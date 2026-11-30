@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { pbr, patchMaterial } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -17,6 +17,8 @@ const SPECS: Record<MatId, MatSpec> = {
   mosswood: { make: () => pbr('wood_moss'), uv: 2.4, tag: 'wood' },
   pale: { make: () => pbr('wood_pale', { color: 0xe6e2d2, roughness: 0.7 }), uv: 2.4, tag: 'wood' },
   stone: { make: () => pbr('stone_wall'), uv: 2.6, tag: 'stone' },
+  rock: { make: () => pbr('rock_mossy'), uv: 3.4, tag: 'stone' },
+  char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
   blocks: { make: () => pbr('stone_blocks', { color: 0xb9b4ac }), uv: 3.2, tag: 'stone' },
   floor: { make: () => pbr('stone_floor', { color: 0xb0aca4 }), uv: 3.0, tag: 'stone' },
   roof: { make: () => pbr('roof_slate', { color: 0x9c958c }), uv: 2.4, tag: 'stone' },

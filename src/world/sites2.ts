@@ -1,0 +1,219 @@
+// More of the forest floor: Cinder Lookout, Barrow Sawmill, Alder Watermill, the Ashcloak camp,
+// the Listening Stones, hunters' blinds and the beaver dam.
+import * as THREE from 'three';
+import type { Physics } from '../core/physics';
+import { Kit } from './kit';
+import { groundHeight, poi, CRAG } from './layout';
+import type { Lamps } from './lamps';
+import { cabin, crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './sites';
+
+let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+export interface Spinner { group: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number; id: string }
+
+/** Cinder Lookout: a burned fire tower fought landing by landing. Landings every 5.2 m; flights alternate sides. */
+function lookout(physics: Physics, lamps: Lamps): THREE.Group {
+  const y = groundHeight(CRAG.x, CRAG.z); const k = new Kit(CRAG.x, y, CRAG.z, 0);
+  const LV = 5.2, S = 5.2; // half-width of a landing
+  // corner posts, mid posts and bracing
+  for (const [x, z] of [[-S, -S], [S, -S], [-S, S], [S, S]]) k.log('logs', x, -1.5, z, x * 0.96, LV * 4 + 1.2, z * 0.96, 0.34, { seg: 9, r2: 0.26, solid: true });
+  for (const [x, z] of [[0, -S], [0, S], [-S, 0], [S, 0]]) k.log('char', x, -1, z, x, LV * 4, z, 0.2, { seg: 7, solid: true });
+  for (let i = 0; i < 4; i++) {
+    const y0 = i * LV + 0.2, y1 = (i + 1) * LV - 0.3;
+    for (const s of [-1, 1]) { k.beam('char', -S, y0, s * S, 0, y1, s * S, 0.16, 0.2); k.beam('char', S, y0, s * S, 0, y1, s * S, 0.16, 0.2); k.beam('char', s * S, y0, -S, s * S, y1, 0, 0.16, 0.2); k.beam('char', s * S, y0, S, s * S, y1, 0, 0.16, 0.2); }
+  }
+  for (let i = 1; i <= 4; i++) {
+    const L = i * LV, east = i % 2 === 1, sx = east ? 1 : -1;
+    // deck with a stair opening on one side (x 2.4..4.6, z -3.6..3.6)
+    k.box('old', -sx * 1.4, L - 0.08, 0, 7.6, 0.16, S * 2);           // main part
+    k.box('old', sx * 4.9, L - 0.08, 0, 0.6, 0.16, S * 2);             // outer strip
+    k.box('old', sx * 3.5, L - 0.08, -4.4, 2.2, 0.16, 1.6); k.box('old', sx * 3.5, L - 0.08, 4.4, 2.2, 0.16, 1.6);
+    for (const s of [-1, 1]) { k.beam('logs', -S, L - 0.3, s * S, S, L - 0.3, s * S, 0.24, 0.3); k.beam('logs', s * S, L - 0.3, -S, s * S, L - 0.3, S, 0.24, 0.3); }
+    for (let j = -2; j <= 2; j++) k.beam('char', -S, L - 0.25, j * 1.7, S, L - 0.25, j * 1.7, 0.14, 0.2);
+    // flight from the level below: rises along +z on the east side, along -z on the west
+    const dir = east ? 1 : -1;
+    k.stairs('old', sx * 3.5, L - LV, -dir * 3.6, sx * 3.5, L, dir * 3.6, 2.0, { rail: true });
+    // railings round the edge, with a gap of charred, broken rail for drama
+    const R = S - 0.12;
+    k.fence('char', [[-R, L, -R], [0, L, -R], [R, L, -R]], 1.05); k.fence('char', [[R, L, -R], [R, L, 0], [R, L, R]], 1.05);
+    k.fence('char', [[R, L, R], [0, L, R], [-R, L, R]], 1.05); k.fence('char', [[-R, L, R], [-R, L, 0], [-R, L, -R]], 1.05);
+    // inner rail along the stair opening
+    k.fence('char', [[sx * 2.3, L, -3.6], [sx * 2.3, L, 0], [sx * 2.3, L, 3.6 * (dir > 0 ? 0.35 : 1)]], 1.0);
+    // cover: crates, barrels, sandbag walls
+    if (i < 4) {
+      crate(k, -sx * 1.5, L, 1.6, 0.9, 0.3); crate(k, -sx * 1.4, L, -2.6, 0.8, 0.9); crate(k, -sx * 3.8, L, 0.2, 1.0, 0.1); barrel(k, -sx * 2.8, L, 3.8); barrel(k, sx * 0.6, L, -4.1, 0.9);
+      k.box('hide', -sx * 0.2, L + 0.45, 0.2, 2.4, 0.9, 0.5, { yaw: 0.3 * sx });
+      k.lantern(-sx * 4.6, L + 2.6, -4.6, { intensity: 10, dist: 13 }); k.lantern(sx * 4.6, L + 2.6, 4.6, { intensity: 8, dist: 11 });
+    }
+  }
+  // the cab on top: half-burned walls, roof on posts, the chief's table and strongbox
+  const T = LV * 4;
+  for (const [x, z] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) k.log('char', x, T, z, x, T + 3.0, z, 0.16, { seg: 7, solid: true });
+  k.box('roof', 0, T + 3.3, 0, 9.4, 0.14, 9.4, { roll: 0.06, solid: false }); k.box('char', 0, T + 3.12, 0, 7.4, 0.12, 7.4, { solid: false });
+  k.logWall(-3.4, -3.4, 3.4, -3.4, T, 1.1, 0.13, [], 'char'); k.logWall(-3.4, -3.4, -3.4, 0.4, T, 1.1, 0.13, [], 'char');
+  k.box('planks', 2.2, T + 0.42, -2.4, 1.6, 0.08, 0.9); for (const [x, z] of [[1.5, -2.8], [2.9, -2.8], [1.5, -2.0], [2.9, -2.0]]) k.log('old', x, T, z, x, T + 0.4, z, 0.04, { seg: 5 });
+  k.box('rust', -2.4, T + 0.3, -2.6, 0.9, 0.6, 0.6); k.box('bronze', -2.4, T + 0.62, -2.6, 0.94, 0.06, 0.64, { solid: false });
+  k.lantern(0, T + 2.8, 0, { intensity: 16, dist: 18 }); k.lantern(2.2, T + 0.62, -2.4, { intensity: 5, dist: 6, size: 0.12 });
+  crate(k, 3.6, T, 2.8, 0.9, 0.5); crate(k, -3.9, T, 3.2, 1.0, 0.2); barrel(k, 0.5, T, 4.2);
+  // zipline anchor on the west rail and the old signal brazier
+  k.log('logs', -S, T, 2.0, -S, T + 3.4, 2.0, 0.16, { seg: 7 }); k.beam('logs', -S, T + 3.3, 2.0, -S - 1.2, T + 3.3, 2.0, 0.14);
+  k.log('rust', 4.2, T, -4.2, 4.2, T + 0.9, -4.2, 0.3, { seg: 8, r2: 0.42 }); k.box('ember', 4.2, T + 0.92, -4.2, 0.6, 0.06, 0.6, { solid: false }); k.lamp(4.2, T + 1.4, -4.2, 0xff7030, 14, 16, 0.3);
+  k.fires.push({ x: CRAG.x + 4.2, y: y + T + 1.0, z: CRAG.z - 4.2, size: 0.7 });
+  // ground level: palisade stubs and a guard fire
+  k.campfire(-8.5, groundHeight(CRAG.x - 8.5, CRAG.z + 3) - y, 3, 0.9);
+  for (let i = 0; i < 9; i++) { const a = -0.9 + i * 0.22; const px = Math.sin(a) * 11.5, pz = Math.cos(a) * 11.5; const gy = groundHeight(CRAG.x + px, CRAG.z + pz) - y; k.log('char', px, gy - 0.5, pz, px + (rnd() - 0.5) * 0.3, gy + 2.2 + rnd() * 0.8, pz + (rnd() - 0.5) * 0.3, 0.16, { seg: 6, r2: 0.03, solid: true }); }
+  lamps.add(k.lamps, k.fires, k.smokes);
+  return k.finish(physics, 'lookout');
+}
+
+function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
+  const p = poi('sawmill'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 0.35);
+  // long open shed: 3 bays, ridge along z
+  const W = 8, D = 18, H = 3.8;
+  for (const sx of [-1, 1]) for (let i = 0; i <= 3; i++) { const z = -D / 2 + i * (D / 3); k.log('logs', sx * W / 2, -0.3, z, sx * W / 2, H, z, 0.2, { seg: 8, solid: true }); k.beam('dark', sx * W / 2, H - 1.1, z, sx * (W / 2 - 1.1), H, z, 0.12, 0.16); }
+  for (const sx of [-1, 1]) k.beam('logs', sx * W / 2, H, -D / 2 - 0.4, sx * W / 2, H, D / 2 + 0.4, 0.24, 0.28);
+  for (let i = 0; i <= 3; i++) { const z = -D / 2 + i * (D / 3); k.beam('logs', -W / 2, H, z, W / 2, H, z, 0.2, 0.24); k.beam('dark', -W / 2, H, z, 0, H + 2.6, z, 0.14, 0.2); k.beam('dark', W / 2, H, z, 0, H + 2.6, z, 0.14, 0.2); }
+  k.gable(0, H + 0.1, 0, W, D, 2.6, { over: 0.9, solid: false });
+  k.box('planks', 0, 0.06, 0, W - 0.6, 0.12, D - 0.4, { solid: false });
+  // saw bench with the big blade, carriage rails and a log on the carriage
+  k.box('dark', 0.6, 0.55, 0, 1.4, 0.9, 6.5); k.box('planks', 0.6, 1.03, 0, 1.6, 0.08, 7);
+  k.log('plate', 0.55, 1.0, 0, 0.62, 1.0, 0, 1.05, { seg: 24 }); k.log('rust', 0.4, 1.0, 0, 0.8, 1.0, 0, 0.16, { seg: 8 });
+  for (const sx of [-1.9, -0.9]) k.beam('rust', sx, 0.2, -8, sx, 0.2, 8, 0.07, 0.1);
+  k.box('dark', -1.4, 0.42, -2, 1.5, 0.3, 3.4); k.log('bark', -1.4, 0.95, -5, -1.4, 0.95, 1.6, 0.42, { seg: 10, solid: true });
+  // engine house lean-to with stack
+  k.box('planks', -W / 2 - 1.4, 1.4, 5, 2.6, 2.8, 4); k.box('roof', -W / 2 - 1.5, 2.95, 5, 3.2, 0.1, 4.6, { roll: 0.22, solid: false });
+  k.log('rust', -W / 2 - 1.4, 2.8, 5.6, -W / 2 - 1.4, 6.8, 5.6, 0.24, { seg: 9 }); k.smoke(-W / 2 - 1.4, 7.1, 5.6, 1.2);
+  // yard: log decks, lumber stacks, a wagon, the foreman's cabin
+  for (let d = 0; d < 2; d++) for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) { const z = 14 + d * 8 + (rnd() - 0.5) * 0.5; const x = -6 + i * 0.95 + row * 0.47 + d * 9; k.log('bark', x, 0.45 + row * 0.82, z - 3.2, x + (rnd() - 0.5) * 0.2, 0.45 + row * 0.82, z + 3.2, 0.44, { seg: 9 }); }
+  k.collider(-4, 1.2, 14, 5, 2.4, 6.6); k.collider(5, 1.2, 22, 5, 2.4, 6.6);
+  for (let s = 0; s < 3; s++) { const x = 8 + s * 0.1, z = -8 + s * 4.4; for (let l = 0; l < 5; l++) for (let b = 0; b < 4; b++) k.box('pale', x - 0.57 + b * 0.38, 0.2 + l * 0.24, z + (rnd() - 0.5) * 0.25, 0.34, 0.07, 3.6, { yaw: (rnd() - 0.5) * 0.03, solid: false }); for (let l = 0; l < 5; l++) for (const sz of [-1.2, 1.2]) k.box('dark', x, 0.1 + l * 0.24, z + sz, 1.5, 0.06, 0.08, { solid: false }); k.collider(x, 0.65, z, 1.5, 1.3, 3.6); }
+  // wagon
+  k.box('old', 12.5, 0.95, 6, 1.7, 0.14, 3.6); for (const sx of [-1, 1]) { k.box('old', 12.5 + sx * 0.85, 1.25, 6, 0.08, 0.5, 3.6, { solid: false }); for (const sz of [-1.2, 1.2]) k.log('dark', 12.5 + sx * 0.95, 0.55, 6 + sz, 12.5 + sx * 1.05, 0.55, 6 + sz, 0.55, { seg: 14 }); }
+  k.beam('old', 12.5, 0.8, 7.8, 12.5, 0.35, 10.6, 0.1); k.collider(12.5, 0.7, 6, 2, 1.4, 3.8);
+  const fy = cabin(k, -13, 0, -8, 5, 6, { door: 0.5, east: [-1.6], south: [0], chimney: 'n', rise: 1.9 });
+  k.stairs('planks', -9.2, 0, -7.5, -10.4, fy, -7.5, 1.4); k.lantern(-10.3, fy + 2.1, -6.4, { intensity: 9, dist: 12 });
+  lampPost(k, 5.6, 0, -10.5, 2.4); lampPost(k, -6, 0, 10.5, 0.4); lampPost(k, 13, 0, 0, -1.6);
+  woodpile(k, 6.2, 0, 10, 4, 0); barrel(k, -4.6, 0, -9.6); barrel(k, -5.4, 0, -9.2, 0.9); crate(k, 3.2, 0.12, 7.6, 0.9, 0.2);
+  k.campfire(-8, 0, 2, 0.9); bench(k, -8, 0, 4.2, 0, 1.8);
+  lamps.add(k.lamps, k.fires, k.smokes);
+  return k.finish(physics, 'sawmill');
+}
+
+function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.Group {
+  const p = poi('mill'); const y = groundHeight(p.x, p.z); const yaw = -0.435; const k = new Kit(p.x, y, p.z, yaw); // local +x faces the river
+  const g = new THREE.Group();
+  // stone ground floor, log upper floor
+  k.box('stone', 0, 1.3, 0, 6.4, 3.4, 7.4);
+  for (const [z, w] of [[-2, 1.1], [2, 1.1]]) k.window(-3.22, 1.7, z, w, 1.0, Math.PI / 2);
+  k.box('dark', 0.6, 1.0, 3.72, 1.3, 2.1, 0.1); k.box('old', 0.6, 2.15, 3.76, 1.7, 0.16, 0.14, { solid: false });
+  const fy = 3.0;
+  k.logWall(3.2, -3.7, 3.2, 3.7, fy, 2.3, 0.16, [[1.2, 2.4, 0.7, 1.7], [5, 6.2, 0.7, 1.7]]); k.logWall(-3.2, -3.7, -3.2, 3.7, fy, 2.3, 0.16, [[3.1, 4.3, 0.7, 1.7]]);
+  k.logWall(-3.2, -3.7, 3.2, -3.7, fy + 0.14, 2.16, 0.16); k.logWall(-3.2, 3.7, 3.2, 3.7, fy + 0.14, 2.16, 0.16, [[2.6, 3.8, 0.7, 1.7]]);
+  k.window(3.2, fy + 1.2, -1.9, 1.2, 1.0, Math.PI / 2); k.window(3.2, fy + 1.2, 1.9, 1.2, 1.0, Math.PI / 2); k.window(-3.2, fy + 1.2, 0, 1.2, 1.0, Math.PI / 2); k.window(0, fy + 1.2, 3.7, 1.2, 1.0, 0);
+  k.gable(0, fy + 2.3, 0, 6.4, 7.4, 2.5, { gableMat: 'planks', over: 0.8 });
+  k.box('stone', -1.6, 4.6, -4.0, 1.3, 9.4, 0.9); k.smoke(-1.6, 9.6, -4.0, 0.9);
+  // wheel pit, axle bearing, flume from upstream with three sluice gates
+  k.box('stone', 4.9, -0.6, 0, 0.7, 3.4, 5.2); k.box('stone', 6.9, -1.5, 0, 0.5, 2.2, 5.2, { solid: false });
+  k.log('rust', 3.2, 1.9, 0, 6.0, 1.9, 0, 0.16, { seg: 8 });
+  for (let i = 0; i < 6; i++) { const z = -3 - i * 2.6; k.box('old', 5.9, 4.3 + i * 0.06, z, 1.1, 0.08, 2.6, { solid: false }); for (const s of [-1, 1]) k.box('old', 5.9 + s * 0.55, 4.55 + i * 0.06, z, 0.07, 0.5, 2.6, { solid: false }); if (i % 2 === 0) for (const s of [-1, 1]) k.log('bark', 5.9 + s * 0.5, -2.5, z, 5.9 + s * 0.5, 4.3 + i * 0.06, z, 0.11, { seg: 6 }); }
+  for (let i = 0; i < 3; i++) { const z = -5 - i * 4.4; k.box('dark', 5.9, 4.95 + i * 0.1, z, 1.2, 0.9, 0.08, { solid: false }); k.log('rust', 5.9, 5.3, z, 5.9, 6.2, z, 0.03, { seg: 5 }); k.box('old', 5.9, 6.2, z, 1.5, 0.1, 0.12, { solid: false }); }
+  // millrace walkway and sacks
+  k.box('planks', 4.3, 3.02, 2.6, 1.6, 0.1, 2.2); k.fence('old', [[5.05, 3.07, 1.5], [5.05, 3.07, 3.7], [3.5, 3.07, 3.7]], 0.95);
+  for (let i = 0; i < 5; i++) k.box('canvas', -1.2 + (i % 3) * 0.75, 0.2 + Math.floor(i / 3) * 0.36, 4.7, 0.7, 0.36, 0.45, { yaw: (rnd() - 0.5) * 0.5, solid: false });
+  k.collider(-0.4, 0.4, 4.7, 2.4, 0.8, 0.6);
+  barrel(k, 2.3, 0, 4.5); crate(k, -4.2, 0, 2.6, 0.8, 0.4); lampPost(k, -4.6, 0, 5.4, 2.2); k.lantern(0.6, 2.6, 3.95, { intensity: 9, dist: 12 });
+  bench(k, -5.4, 0, -1, Math.PI / 2, 1.8);
+  lamps.add(k.lamps, k.fires, k.smokes);
+  g.add(k.finish(physics, 'mill'));
+  // the wheel, built at the origin so it can spin about its axle
+  const w = new Kit(0, 0, 0, 0); const R = 2.7, N = 14;
+  for (let i = 0; i < N; i++) {
+    const a0 = (i / N) * 6.283, a1 = ((i + 1) / N) * 6.283;
+    for (const sx of [-0.55, 0.55]) { w.beam('old', sx, Math.cos(a0) * R, Math.sin(a0) * R, sx, Math.cos(a1) * R, Math.sin(a1) * R, 0.1, 0.2); w.beam('old', sx, Math.cos(a0) * R * 0.78, Math.sin(a0) * R * 0.78, sx, Math.cos(a1) * R * 0.78, Math.sin(a1) * R * 0.78, 0.08, 0.14); if (i % 2 === 0) w.beam('dark', sx, 0, 0, sx, Math.cos(a0) * R, Math.sin(a0) * R, 0.09, 0.14); }
+    const am = (a0 + a1) / 2; w.box('mosswood', 0, Math.cos(am) * R * 0.9, Math.sin(am) * R * 0.9, 1.15, 0.05, R * 0.3, { pitch: am + Math.PI / 2 + 0.5, solid: false });
+  }
+  w.log('dark', -0.9, 0, 0, 0.9, 0, 0, 0.2, { seg: 8 });
+  const wheel = w.finish(null, 'millwheel'); const holder = new THREE.Group();
+  const c = k.world(5.9, 1.9, 0); holder.position.copy(c); holder.rotation.y = yaw; holder.add(wheel); g.add(holder);
+  spinners.push({ group: wheel, axis: 'x', speed: 0.5, id: 'mill_wheel' });
+  return g;
+}
+
+function ashcloakCamp(physics: Physics, lamps: Lamps): THREE.Group {
+  const p = poi('poachers'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 1.9); const gy = (x: number, z: number) => { const w = k.world(x, 0, z); return groundHeight(w.x, w.z) - y; };
+  // palisade arc with a gate gap toward local +z
+  for (let i = 0; i < 46; i++) { const a = 0.38 + (i / 45) * (6.283 - 0.76); const r = 14.5 + Math.sin(i * 1.7) * 0.3; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 3.1 + rnd() * 0.7; k.log('char', x, gy(x, z) - 0.6, z, x + (rnd() - 0.5) * 0.2, gy(x, z) + h, z + (rnd() - 0.5) * 0.2, 0.2, { seg: 6, r2: 0.04 }); }
+  for (let i = 0; i < 15; i++) { const a0 = 0.38 + (i / 15) * (6.283 - 0.76), a1 = 0.38 + ((i + 1) / 15) * (6.283 - 0.76), am = (a0 + a1) / 2; const len = 2 * 14.5 * Math.sin((a1 - a0) / 2) + 0.3; k.collider(Math.sin(am) * 14.4, gy(Math.sin(am) * 14.4, Math.cos(am) * 14.4) + 1.6, Math.cos(am) * 14.4, len, 3.4, 0.5, 'wood', am); }
+  for (const s of [-1, 1]) { const x = s * 3.2, z = 14.2; k.log('logs', x, gy(x, z) - 0.5, z, x, gy(x, z) + 4.4, z, 0.26, { seg: 8, solid: true }); k.lantern(x * 0.86, gy(x, z) + 3.5, z + 0.4, { color: 0xff7038, intensity: 10, dist: 13 }); }
+  k.beam('logs', -3.4, gy(0, 14.2) + 4.3, 14.2, 3.4, gy(0, 14.2) + 4.3, 14.2, 0.24, 0.26);
+  for (let i = 0; i < 3; i++) k.quad('hide', [[-1.6 + i * 1.2, gy(0, 14.2) + 4.1, 14.25], [-0.7 + i * 1.2, gy(0, 14.2) + 4.1, 14.25], [-0.8 + i * 1.2, gy(0, 14.2) + 2.9, 14.3], [-1.5 + i * 1.2, gy(0, 14.2) + 2.8, 14.3]], true);
+  // tents round a big fire, the chief's ledger tent, hound pens, loot
+  k.campfire(0, 0, 0, 1.3); bench(k, 0, 0, 2.8, 0, 2.2); bench(k, -2.9, 0, -0.4, Math.PI / 2, 2); bench(k, 2.8, 0, -1, 1.2, 2);
+  k.tent(-7.5, gy(-7.5, 4), 4, 3.2, 4, 2.2, 1.0, 'hide'); k.tent(-8, gy(-8, -4), -4, 3.2, 4, 2.2, 2.0, 'hide'); k.tent(7.5, gy(7.5, 5), 5, 3.2, 4, 2.2, -1.0, 'hide'); k.tent(1, gy(1, -9.5), -9.5, 4.4, 5, 2.8, 1.57, 'canvas');
+  k.box('planks', 4.6, gy(4.6, -8.6) + 0.8, -8.6, 1.5, 0.08, 0.9); for (const [x, z] of [[4, -8.9], [5.2, -8.9], [4, -8.3], [5.2, -8.3]]) k.log('old', x, gy(x, z), z, x, gy(x, z) + 0.8, z, 0.04, { seg: 5 });
+  k.box('pale', 4.6, gy(4.6, -8.6) + 0.87, -8.6, 0.5, 0.05, 0.36, { yaw: 0.3, solid: false }); k.lantern(5.1, gy(4.6, -8.6) + 1.0, -8.8, { intensity: 6, dist: 7, size: 0.12 }); k.collider(4.6, gy(4.6, -8.6) + 0.45, -8.6, 1.5, 0.9, 0.9);
+  k.fence('char', [[6, gy(6, -3), -3], [10.5, gy(10.5, -3), -3], [11.5, gy(11.5, -7), -7], [7, gy(7, -8), -8], [6, gy(6, -3), -3]], 1.3, { rails: 3 });
+  hideRack(k, -4.5, gy(-4.5, 9), 9, 0.4); hideRack(k, 10, gy(10, 2), 2, 1.4);
+  for (const [x, z, s] of [[-10.5, 0, 1], [-10, 1.1, 0.8], [3.6, 9.5, 0.9], [-3, -10.6, 1], [-2, -11.2, 0.7]]) crate(k, x, gy(x, z), z, s, rnd());
+  barrel(k, 9.2, gy(9.2, 8.5), 8.5); barrel(k, 8.3, gy(8.3, 9.2), 9.2, 0.9); woodpile(k, -11.5, gy(-11.5, -1.5), -4.5, 3, 1.3);
+  // watch platform inside the gate
+  for (const [x, z] of [[4.2, 10.2], [6.4, 10.2], [4.2, 12.4], [6.4, 12.4]]) k.log('char', x, gy(x, z) - 0.3, z, x, gy(x, z) + 4.6, z, 0.13, { seg: 6, solid: true });
+  const py = gy(5.3, 11.3) + 3.4; k.box('old', 5.3, py, 11.3, 2.8, 0.12, 2.8); k.fence('char', [[4, py + 0.06, 12.6], [6.6, py + 0.06, 12.6], [6.6, py + 0.06, 10], [4, py + 0.06, 10]], 1.0);
+  k.stairs('old', 2.6, gy(2.6, 9.6), 9.6, 4.0, py, 10.6, 0.9, { rail: true });
+  lamps.add(k.lamps, k.fires, k.smokes);
+  return k.finish(physics, 'ashcloak');
+}
+
+/** Standing stones that hum: a ring of leaning monoliths with moon-lit runes, and a cracked altar. */
+function listeningStones(physics: Physics, lamps: Lamps): THREE.Group {
+  const p = poi('stones'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 0.3);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * 6.283 + 0.2; const r = 9.2 + (i % 2) * 0.5; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 4.2 + rnd() * 2.4, w = 1.3 + rnd() * 0.6; const lean = (rnd() - 0.5) * 0.24;
+    const fallen = i === 6;
+    if (fallen) { k.box('rock', x, 0.5, z, 1.4, 1.0, 5.2, { yaw: a + 1.2, roll: 0.1 }); continue; }
+    k.box('rock', x, h / 2 - 0.5, z, w, h, 0.85, { yaw: a, pitch: lean, roll: lean * 0.6 });
+    k.box('rock', x + Math.sin(a) * 0.05, h - 0.35, z + Math.cos(a) * 0.05, w * 0.78, 0.9, 0.7, { yaw: a + 0.2, pitch: lean, solid: false });
+    // runes facing inward
+    for (let j = 0; j < 3; j++) k.box('moon', x - Math.sin(a) * 0.45, 1.2 + j * 0.7, z - Math.cos(a) * 0.45, 0.07 + (j % 2) * 0.2, 0.34, 0.03, { yaw: a, pitch: lean, solid: false });
+    if (i % 3 === 0) k.lamp(x - Math.sin(a) * 1.2, 2.2, z - Math.cos(a) * 1.2, 0x7fe8ff, 7, 12, 0.08);
+  }
+  // lintels across two pairs
+  k.box('rock', Math.sin(0.55) * 9.4, 5.6, Math.cos(0.55) * 9.4, 6.4, 0.8, 1.0, { yaw: 0.55 + Math.PI / 2, roll: 0.03, solid: false });
+  k.log('rock', 0, -0.2, 0, 0, 0.9, 0, 1.5, { seg: 9, r2: 1.3, solid: true }); k.box('moon', 0, 0.92, 0, 1.2, 0.03, 0.08, { yaw: 0.4, solid: false }); k.box('moon', 0, 0.92, 0, 0.08, 0.03, 0.9, { yaw: 0.4, solid: false });
+  k.lamp(0, 1.6, 0, 0x7fe8ff, 12, 16, 0.1);
+  lamps.add(k.lamps, k.fires, k.smokes);
+  return k.finish(physics, 'stones');
+}
+
+/** Hunter's blind: a raised hide on stilts with a ladder-stair, a cold camp below. */
+function blind(physics: Physics, lamps: Lamps, x: number, z: number, yaw: number, lit = true): THREE.Group {
+  const y = groundHeight(x, z); const k = new Kit(x, y, z, yaw);
+  for (const [px, pz] of [[-1.2, -1.2], [1.2, -1.2], [-1.2, 1.2], [1.2, 1.2]]) k.log('bark', px * 1.25, -0.4, pz * 1.25, px, 5.6, pz, 0.11, { seg: 6, solid: true });
+  k.box('old', 0, 3.4, 0, 2.9, 0.1, 2.9);
+  k.logWall(-1.3, -1.3, 1.3, -1.3, 3.45, 1.0, 0.09, [], 'bark'); k.logWall(-1.3, -1.3, -1.3, 1.3, 3.45, 1.0, 0.09, [], 'bark'); k.logWall(1.3, -1.3, 1.3, 1.3, 3.45, 1.0, 0.09, [], 'bark');
+  k.box('mosswood', 0, 5.7, 0, 3.6, 0.1, 3.6, { roll: 0.14, solid: false });
+  k.stairs('old', 0, 0, 4.4, 0, 3.4, 1.5, 0.8, { rail: true });
+  k.campfire(3.6, 0, 2.6, 0.8); bench(k, 3.6, 0, 4.6, 0, 1.6); hideRack(k, -3.4, 0, 2, 0.8); crate(k, 2.4, 0, -2.2, 0.7, 0.4);
+  if (lit) k.lantern(1.1, 5.2, 1.1, { intensity: 8, dist: 11 });
+  lamps.add(k.lamps, k.fires, k.smokes);
+  return k.finish(physics, 'blind');
+}
+
+/** Beaver dam: a tangle of gnawed logs and mud across the river. */
+function beaverDam(physics: Physics, x: number, z: number, yaw: number, waterY: number): THREE.Group {
+  const k = new Kit(x, waterY, z, yaw);
+  for (let i = 0; i < 70; i++) { const u = (rnd() - 0.5) * 15, v = (rnd() - 0.5) * 3.2, h = (1 - Math.abs(v) / 1.8) * 0.9 - 0.5 + rnd() * 0.3; const a = (rnd() - 0.5) * 1.2 + (rnd() < 0.3 ? 1.57 : 0), l = 1.2 + rnd() * 2.2; k.log(rnd() < 0.3 ? 'pale' : 'bark', u - Math.cos(a) * l / 2, h, v - Math.sin(a) * l / 2, u + Math.cos(a) * l / 2, h + (rnd() - 0.5) * 0.5, v + Math.sin(a) * l / 2, 0.06 + rnd() * 0.1, { seg: 5 }); }
+  k.collider(0, -0.3, 0, 15, 1.4, 2.6, 'wood');
+  // the lodge mound
+  for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, r = rnd() * 2.2, l = 1 + rnd() * 1.4; const cx = 5 + Math.cos(a) * r, cz = -4.5 + Math.sin(a) * r; k.log('bark', cx, (2.2 - r) * 0.5 - 0.2, cz, cx + Math.cos(a + 1.5) * l, (2.2 - r) * 0.5 + rnd() * 0.3 - 0.4, cz + Math.sin(a + 1.5) * l, 0.07 + rnd() * 0.07, { seg: 5 }); }
+  return k.finish(physics, 'beaverdam');
+}
+
+export function buildSites2(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.Group {
+  const g = new THREE.Group(); g.name = 'sites2';
+  g.add(lookout(physics, lamps), sawmill(physics, lamps), watermill(physics, lamps, spinners), ashcloakCamp(physics, lamps), listeningStones(physics, lamps));
+  g.add(blind(physics, lamps, 124, 152, 2.2), blind(physics, lamps, -146, 150, 0.6, false), blind(physics, lamps, -60, 52, -1.2));
+  g.add(beaverDam(physics, 110, 85, 0.66, 2.75));
+  // where tracks meet the river: east track below the mill, the ring road twice
+  g.add(bridge(physics, lamps, 168, -2, 147, 1.5), bridge(physics, lamps, -150.5, 187, -148.5, 207, 3.2, true));
+  return g;
+}

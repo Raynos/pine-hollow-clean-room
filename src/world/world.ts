@@ -15,6 +15,7 @@ import type { Vec3 } from '../game/types';
 import { Lamps } from './lamps';
 import { buildSites } from './sites';
 import { Water } from './water';
+import { buildSites2, type Spinner } from './sites2';
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -26,6 +27,7 @@ export class World {
   readonly scatter = new Scatter();
   readonly atmos: Atmos;
   readonly lamps: Lamps;
+  readonly spinners: Spinner[] = [];
   private readonly o = new THREE.Vector3();
   private readonly d = new THREE.Vector3();
   private static readonly DOWN = new THREE.Vector3(0, -1, 0);
@@ -42,7 +44,7 @@ export class World {
 
   async build(): Promise<void> {
     await this.scatter.build(this.gfx.quality.phone);
-    this.gfx.scene.add(buildSites(this.physics, this.lamps));
+    this.gfx.scene.add(buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners));
     await Promise.all(pending);
     this.forest.finish(this.gfx.renderer);
     this.colliders();
@@ -76,7 +78,7 @@ export class World {
   }
 
   update(cam: THREE.Camera, dt: number): void {
-    void dt;
+    for (const s of this.spinners) s.group.rotation[s.axis] += s.speed * dt;
     this.sky.mesh.position.copy(cam.position);
     this.sky.update(this.gfx.fog);
     this.forest.update(cam.position);
