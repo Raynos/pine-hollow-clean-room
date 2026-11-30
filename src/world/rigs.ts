@@ -112,15 +112,15 @@ export class RigBuilder {
 
 // ---------------------------------------------------------------------------------------------
 // Material: bark / cloth / bronze skins with mana veins, hit flash and dissolve.
-export type Skin = 'bark' | 'cloth' | 'bronze' | 'pale' | 'spirit';
-export interface SkinUniforms { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; uVein: { value: number } }
+export type Skin = 'bark' | 'fur' | 'cloth' | 'bronze' | 'pale' | 'spirit';
+export interface SkinUniforms { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; uVein: { value: number }; uH: { value: number } }
 const GLSL_NOISE = /* glsl */ `
   float phH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
   float phN( vec3 x ) { vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
     return mix( mix( mix( phH( i ), phH( i + vec3( 1, 0, 0 ) ), f.x ), mix( phH( i + vec3( 0, 1, 0 ) ), phH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                 mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
 export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: SkinUniforms } {
-  const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 } };
+  const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 } };
   const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'cloth' ? null : null;
   const mat = new THREE.MeshStandardMaterial({
     map: tp ? tp.map : null, normalMap: tp ? tp.nra : null, vertexColors: true,
@@ -128,23 +128,33 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin2-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
-    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
+    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
     fragmentColor: /* glsl */ `
       float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
-      diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn );`,
+      float phBark = 1.0;
+${skin === 'fur' ? `
+      {
+        float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.6 + phN( vRest * 90.0 ) * 0.4;
+        float mott = phN( vRest * 4.0 + 5.0 );
+        vec3 fur = diffuseColor.rgb * ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott );
+        phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.22 );
+        vec3 bark = vec3( 0.055, 0.045, 0.036 ) * ( 0.5 + 1.2 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) );
+        diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
+      }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn );'}`,
     fragmentEnd: /* glsl */ `
       {
         float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
         float veins = smoothstep( 0.05, 0.0, vn ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein;
+        ${skin === 'fur' ? 'veins = ( smoothstep( 0.06, 0.0, vn ) * phBark + smoothstep( 0.1, 0.0, abs( phBark - 0.5 ) ) * 0.5 ) * uVein;' : ''}
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + vGlow * 3.0 * uGlowAmt + edge * 9.0 );
         float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-        outgoingLight += rim * vec3( 0.32, 0.38, 0.42 ) * 0.5;
+        outgoingLight += rim * vec3( 0.32, 0.38, 0.42 ) * ${skin === 'fur' ? '0.9' : '0.5'};
         outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 1.6;
       }`,
   });
@@ -166,9 +176,9 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (x: number) => { x = clamp01(x); return x * x * (3 - 2 * x); };
 const hex = (h: number, k = 1): RGB => { const c = new THREE.Color(h); return [c.r * k, c.g * k, c.b * k]; };
 
-export interface QuadSpec { len: number; h: number; chest: number; belly: number; neck: number; neckUp: number; head: number; skull: number; snout: number; leg: number; tail: number; ears: number; antlers?: number; tusks?: number; hump?: number; mane?: boolean; bulk?: number }
+export interface QuadSpec { len: number; h: number; chest: number; belly: number; neck: number; neckUp: number; head: number; skull: number; snout: number; leg: number; tail: number; ears: number; antlers?: number; tusks?: number; hump?: number; mane?: boolean; bulk?: number; ruff?: number; spikes?: number; bushy?: number }
 export const QUADS: Record<string, QuadSpec> = {
-  wolf: { len: 1.05, h: 0.78, chest: 0.2, belly: 0.15, neck: 0.3, neckUp: 0.5, head: 0.36, skull: 0.11, snout: 0.055, leg: 0.05, tail: 0.5, ears: 0.1 },
+  wolf: { len: 1.1, h: 0.8, chest: 0.215, belly: 0.14, neck: 0.34, neckUp: 0.42, head: 0.38, skull: 0.115, snout: 0.056, leg: 0.05, tail: 0.55, ears: 0.14, ruff: 1, spikes: 6, bushy: 1.9 },
   boar: { len: 1.0, h: 0.7, chest: 0.3, belly: 0.27, neck: 0.16, neckUp: 0.12, head: 0.42, skull: 0.16, snout: 0.085, leg: 0.065, tail: 0.18, ears: 0.08, tusks: 0.14, hump: 0.1 },
   bear: { len: 1.5, h: 1.05, chest: 0.42, belly: 0.4, neck: 0.3, neckUp: 0.2, head: 0.46, skull: 0.2, snout: 0.095, leg: 0.12, tail: 0.08, ears: 0.07, hump: 0.16 },
   stag: { len: 1.35, h: 1.25, chest: 0.26, belly: 0.2, neck: 0.62, neckUp: 1.05, head: 0.4, skull: 0.105, snout: 0.055, leg: 0.045, tail: 0.14, ears: 0.13, antlers: 0.8 },
@@ -193,20 +203,23 @@ export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): RigInst {
     const rear = n[0] === 'r';
     const top = h - (rear ? q.belly : q.chest) * 0.25;
     R.bone(n + '0', par, wide, top, z); R.bone(n + '1', n + '0', wide, top * 0.5, z + (rear ? 0.1 : -0.03) * h); R.bone(n + '2', n + '1', wide, top * 0.2, z + (rear ? -0.13 : 0.02) * h);
-    R.limb([n + '0', n + '1', n + '2'], V(wide, 0, z + (rear ? -0.04 : 0.07) * h), [q.leg * (rear ? 2.6 : 2.0), q.leg * (rear ? 1.5 : 1.2), q.leg * 0.8, q.leg * 1.1], { c: dark, seg: 7 });
+    R.limb([n + '0', n + '1', n + '2'], V(wide, 0, z + (rear ? -0.04 : 0.07) * h), [q.leg * (rear ? 2.6 : 2.0), q.leg * (rear ? 1.5 : 1.2), q.leg * 0.8, q.leg * 1.1], { c: dark, seg: 10, sub: 4 });
     legs.push(n);
   }
   // torso
-  R.limb(['hips', 'spine', 'chest'], nb.clone().add(V(0, -q.chest * 0.25, q.chest * 0.25)), [q.belly * 0.95, q.belly * 1.05 + (q.hump ?? 0) * 0.5, q.chest * 1.05 + (q.hump ?? 0) * 0.5, q.chest * 0.62], { pre: [V(0, h + q.belly * 0.15, zb - q.belly * 0.45), q.belly * 0.5], sx: 0.86, sy: 1.02, seg: 12, sub: 3 });
+  R.limb(['hips', 'spine', 'chest'], nb.clone().add(V(0, -q.chest * 0.25, q.chest * 0.25)), [q.belly * 0.95, q.belly * 1.05 + (q.hump ?? 0) * 0.5, q.chest * 1.05 + (q.hump ?? 0) * 0.5, q.chest * 0.62], { pre: [V(0, h + q.belly * 0.15, zb - q.belly * 0.45), q.belly * 0.5], sx: 0.8, sy: 1.1, seg: 18, sub: 5 });
+  // ruff of fur tufts around the neck and shards of bark breaking through the spine
+  if (q.ruff) for (let i = 0; i < 14; i++) { const a = (i / 14) * 6.283, rr = q.chest * 0.78; const p = nb.clone().lerp(ne, 0.22 + (i % 3) * 0.16).add(V(S(a) * rr * 0.8, C(a) * rr * 0.9, 0)); R.panel([[p.clone().add(V(-C(a) * 0.05, S(a) * 0.05, 0.02)), 'neck'], [p.clone().add(V(C(a) * 0.05, -S(a) * 0.05, 0.02)), 'neck'], [p.clone().add(V(S(a) * 0.07, C(a) * 0.07, -0.2)), 'chest']], [dark[0] * (i % 2 ? 0.6 : 0.9), dark[1] * (i % 2 ? 0.6 : 0.9), dark[2] * (i % 2 ? 0.6 : 0.9)]); }
+  if (q.spikes) for (let i = 0; i < q.spikes; i++) { const t = i / (q.spikes - 1); const z = zb + q.len * (0.18 + t * 0.62); const y = h + (q.belly + (q.chest - q.belly) * t) * 1.08; const hh = 0.07 + 0.08 * S(t * 3.1) + (i % 2) * 0.03; const p = V((i % 2 ? 1 : -1) * 0.02, y, z); R.panel([[p.clone().add(V(0, -0.05, -0.07)), 'spine'], [p.clone().add(V(0, -0.05, 0.06)), 'spine'], [p.clone().add(V((i % 2 ? 1 : -1) * 0.03, hh, -0.1)), 'spine']], [0.05, 0.04, 0.03], 0.1); }
   // neck + head
-  R.limb(['neck'], ne.clone(), [q.chest * 0.62, q.skull * 1.15], { seg: 9, sx: 0.85, c: q.mane ? light : undefined });
+  R.limb(['neck'], ne.clone(), [q.chest * 0.62, q.skull * 1.15], { seg: 14, sub: 4, sx: 0.85, c: q.mane ? light : undefined });
   const hf = V(0, ne.y - q.head * 0.22, ne.z + q.head);
-  R.blob('head', ne.clone().add(V(0, 0.01, -q.skull * 0.7)), hf, [[0, q.skull * 0.5], [0.18, q.skull * 1.0], [0.42, q.skull * 0.95], [0.7, q.snout * 1.25], [0.94, q.snout], [1, q.snout * 0.5]], { sx: 0.9, seg: 9 });
+  R.blob('head', ne.clone().add(V(0, 0.01, -q.skull * 0.7)), hf, [[0, q.skull * 0.5], [0.18, q.skull * 1.0], [0.42, q.skull * 0.95], [0.7, q.snout * 1.25], [0.94, q.snout], [1, q.snout * 0.5]], { sx: 0.9, seg: 14 });
   R.blob('jaw', ne.clone().add(V(0, -q.skull * 0.6, q.skull * 0.2)), hf.clone().add(V(0, -q.snout * 0.9, -q.snout * 0.3)), [[0, q.skull * 0.5], [0.5, q.snout * 0.9], [1, q.snout * 0.5]], { sx: 0.85, sy: 0.55, c: dark, seg: 7 });
   // eyes (glow) and ears
   for (const sx of [-1, 1]) {
     const e = ne.clone().add(V(sx * q.skull * 0.72, q.skull * 0.28, q.skull * 0.55));
-    R.blob('head', e.clone().add(V(0, 0, -0.02)), e.clone().add(V(sx * 0.012, 0, 0.03)), [[0, 0.018], [0.5, 0.026], [1, 0.012]], { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
+    R.blob('head', e.clone().add(V(0, 0, -0.02)), e.clone().add(V(sx * 0.012, 0, 0.03)), [[0, 0.011], [0.5, 0.017], [1, 0.008]], { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
     const eb = ne.clone().add(V(sx * q.skull * 0.6, q.skull * 0.8, -q.skull * 0.2));
     R.panel([[eb.clone().add(V(-0.03, 0, 0)), 'head'], [eb.clone().add(V(0.03, 0, 0)), 'head'], [eb.clone().add(V(sx * q.ears * 0.5, q.ears, -q.ears * 0.25)), 'head']], dark);
     if (q.tusks) R.blob('jaw', hf.clone().add(V(sx * q.snout * 0.8, -q.snout * 0.5, -q.snout * 1.2)), hf.clone().add(V(sx * q.snout * 1.7, q.tusks * 0.75, -q.snout * 0.2)), [[0, 0.022], [0.6, 0.016], [1, 0.003]], { seg: 5, c: [0.85, 0.8, 0.68] });
@@ -219,7 +232,7 @@ export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): RigInst {
   }
   if (q.mane) for (let i = 0; i < 9; i++) { const p = nb.clone().lerp(ne, i / 9).add(V(0, q.chest * 0.5, -0.05)); R.panel([[p.clone().add(V(-0.12, 0, 0)), 'neck'], [p.clone().add(V(0.12, 0, 0)), 'neck'], [p.clone().add(V((i % 2 ? 1 : -1) * 0.1, 0.34, -0.2)), 'neck']], [0.25, 0.5, 0.2], 0.12); }
   if (q.hump) for (let i = 0; i < 7; i++) { const z = zb + q.len * (0.25 + i * 0.1); const p = V(0, h + q.chest * 0.95 + q.hump * 0.4, z); R.panel([[p.clone().add(V(0, -0.06, -0.05)), 'spine'], [p.clone().add(V(0, -0.06, 0.05)), 'spine'], [p.clone().add(V(0, 0.1 + (i % 2) * 0.05, -0.04)), 'spine']], dark); }
-  R.limb(['tail', 'tail2'], V(0, t0.y - q.tail * 0.75, t0.z - q.tail * 0.75), [q.belly * 0.28, q.belly * 0.2, 0.012], { seg: 6, c: dark });
+  R.limb(['tail', 'tail2'], V(0, t0.y - q.tail * 0.75, t0.z - q.tail * 0.75), [q.belly * 0.28 * (q.bushy ?? 1), q.belly * 0.24 * (q.bushy ?? 1), 0.012], { seg: 7, c: dark });
   const { mat, u } = skinMaterial(skin);
   const mesh = R.build(mat);
   const B = R.by; const lp = [0, Math.PI, Math.PI, 0]; // trot pairs by default
@@ -476,12 +489,15 @@ export function buildWisp(base: RGB): RigInst {
 
 /** Pick and build the rig for an enemy archetype. */
 export function buildRig(a: Archetype, tint: number, boss: boolean): RigInst {
-  const c = hex(tint, 1.9);
+  const r = buildRig0(a, tint, boss); r.u.uH.value = r.height; return r;
+}
+function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
+  const c = hex(tint, 1.9); const f = hex(tint, 1.0);
   switch (a) {
-    case 'wolf': return buildQuad(QUADS.wolf, c, 'bark');
-    case 'boar': return buildQuad(QUADS.boar, c, 'bark');
-    case 'bear': return buildQuad(QUADS.bear, c, 'bark');
-    case 'stag': return buildQuad(QUADS.stag, c, 'bark');
+    case 'wolf': return buildQuad(QUADS.wolf, f, 'fur');
+    case 'boar': return buildQuad(QUADS.boar, f, 'fur');
+    case 'bear': return buildQuad(QUADS.bear, f, 'fur');
+    case 'stag': return buildQuad(QUADS.stag, f, 'fur');
     case 'king': return buildQuad(QUADS.king, c, 'pale');
     case 'human': return buildBiped(BIPEDS.human, hex(tint, 1.5), 'cloth');
     case 'automaton': return buildBiped(BIPEDS.automaton, hex(tint, 1.6), 'bronze');
@@ -489,8 +505,8 @@ export function buildRig(a: Archetype, tint: number, boss: boolean): RigInst {
     case 'sentinel': return buildBiped(BIPEDS.sentinel, c, 'pale');
     case 'treant': return buildBiped(BIPEDS.treant, c, 'bark');
     case 'crawler': return buildCrawler(c, 'bark', boss ? 2.4 : 1);
-    case 'bat': return buildFlyer(c, 'bark', false);
-    case 'owl': return buildFlyer(c, 'bark', true);
+    case 'bat': return buildFlyer(f, 'fur', false);
+    case 'owl': return buildFlyer(f, 'fur', true);
     case 'wisp': return buildWisp(c);
   }
 }

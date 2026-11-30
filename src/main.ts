@@ -92,6 +92,7 @@ async function boot(): Promise<void> {
   let nearNpc: Marker | null = null, markT = 0;
   hud.onUse = () => { if (nearNpc && !hud.talking) { arsenal.equip(null); const lines = game.talk(nearNpc.id); if (lines.length) hud.say(lines, true); } };
   hud.setPlace(ZONES.stillwater.name, 'Levels 1 – 3');
+  if (q.has('nohud')) document.getElementById('ui')!.style.display = 'none';
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
   (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE };
@@ -187,6 +188,7 @@ async function boot(): Promise<void> {
       hud.prompt = nearNpc ? 'Talk to ' + nearNpc.name.split(' ')[0] : null;
     }
     world.update(gfx.camera, dt);
+    world.lamps.update(dt, gfx.camera.position, fx);
     hud.update(dt, feet, rig.yaw);
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);

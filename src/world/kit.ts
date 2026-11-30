@@ -1,0 +1,238 @@
+// Construction kit: sites (lodge, mills, camps, towers, bridges) are written as a few dozen calls
+// against a Kit, which merges everything into one mesh per material and registers colliders.
+import * as THREE from 'three';
+import { pbr, patchMaterial } from '../core/gfx';
+import { Layer, type Physics } from '../core/physics';
+
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black';
+interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
+const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
+const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
+const SPECS: Record<MatId, MatSpec> = {
+  logs: { make: () => pbr('bark_pine', { color: 0xc9b8a4 }), uv: 1.4, tag: 'wood' },
+  bark: { make: () => pbr('bark_old'), uv: 1.6, tag: 'wood' },
+  planks: { make: () => pbr('wood_planks', { color: 0xd8c8b0 }), uv: 2.2, tag: 'wood' },
+  old: { make: () => pbr('wood_old', { color: 0xbfb4a4 }), uv: 2.2, tag: 'wood' },
+  dark: { make: () => pbr('wood_old', { color: 0x5a4a3c }), uv: 2.2, tag: 'wood' },
+  mosswood: { make: () => pbr('wood_moss'), uv: 2.4, tag: 'wood' },
+  pale: { make: () => pbr('wood_pale', { color: 0xe6e2d2, roughness: 0.7 }), uv: 2.4, tag: 'wood' },
+  stone: { make: () => pbr('stone_wall'), uv: 2.6, tag: 'stone' },
+  blocks: { make: () => pbr('stone_blocks', { color: 0xb9b4ac }), uv: 3.2, tag: 'stone' },
+  floor: { make: () => pbr('stone_floor', { color: 0xb0aca4 }), uv: 3.0, tag: 'stone' },
+  roof: { make: () => pbr('roof_slate', { color: 0x9c958c }), uv: 2.4, tag: 'stone' },
+  rust: { make: () => pbr('metal_rust', { metalness: 0.6 }), uv: 2.0, tag: 'metal' },
+  plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },
+  bronze: { make: () => pbr('metal_plate', { metalness: 1, color: 0xb9853e, roughness: 0.75 }), uv: 2.0, tag: 'metal' },
+  canvas: { make: () => { const m = basic(0xb8a888, 0.95, 0, 'cv') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
+  hide: { make: () => { const m = basic(0x7a5a40, 0.9, 0, 'hd') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
+  rope: { make: () => basic(0x8a7658, 1, 0, 'rp'), uv: 1, tag: 'wood' },
+  black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
+  window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
+  glow: { make: () => emissive(5.0, 2.6, 0.8), uv: 1, tag: 'wood', shadow: false },
+  ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
+  moon: { make: () => emissive(1.2, 3.2, 3.6), uv: 1, tag: 'wood', shadow: false },
+};
+const MATS = new Map<MatId, THREE.Material>();
+export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
+
+interface Acc { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
+export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number }
+export interface Fire { x: number; y: number; z: number; size: number }
+export interface BoxOpts { yaw?: number; pitch?: number; roll?: number; solid?: boolean; walk?: boolean }
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+export class Kit {
+  readonly lamps: Lamp[] = [];
+  readonly fires: Fire[] = [];
+  readonly smokes: Fire[] = [];
+  private readonly acc = new Map<MatId, Acc>();
+  private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string }[] = [];
+  private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string }[] = [];
+  private readonly base = new THREE.Matrix4();
+  private readonly baseQ = new THREE.Quaternion();
+
+  /** Everything is authored in site-local space: origin at (x, y, z), +Z forward rotated by yaw. */
+  constructor(readonly x: number, readonly y: number, readonly z: number, readonly yaw = 0) {
+    this.baseQ.setFromAxisAngle(_up, yaw);
+    this.base.compose(new THREE.Vector3(x, y, z), this.baseQ, new THREE.Vector3(1, 1, 1));
+  }
+  /** site-local point to world */
+  world(lx: number, ly: number, lz: number, out = new THREE.Vector3()): THREE.Vector3 { return out.set(lx, ly, lz).applyMatrix4(this.base); }
+
+  private a(mat: MatId): Acc { let a = this.acc.get(mat); if (!a) { a = { pos: [], nor: [], uv: [], idx: [] }; this.acc.set(mat, a); } return a; }
+  private push(mat: MatId, g: THREE.BufferGeometry, local: THREE.Matrix4): void {
+    const a = this.a(mat); const base = a.pos.length / 3;
+    _m.multiplyMatrices(this.base, local); _nm.getNormalMatrix(_m);
+    const p = g.getAttribute('position'), n = g.getAttribute('normal'), u = g.getAttribute('uv');
+    for (let i = 0; i < p.count; i++) {
+      _p.fromBufferAttribute(p, i).applyMatrix4(_m); a.pos.push(_p.x, _p.y, _p.z);
+      _n.fromBufferAttribute(n, i).applyMatrix3(_nm).normalize(); a.nor.push(_n.x, _n.y, _n.z);
+      a.uv.push(u.getX(i), u.getY(i));
+    }
+    const ix = g.getIndex()!; for (let i = 0; i < ix.count; i++) a.idx.push(base + ix.getX(i));
+    g.dispose();
+  }
+
+  /** Axis box centred at (x, y, z) with full sizes. Solid by default. */
+  box(mat: MatId, x: number, y: number, z: number, sx: number, sy: number, sz: number, o: BoxOpts = {}): this {
+    const g = new THREE.BoxGeometry(sx, sy, sz); const uv = g.getAttribute('uv') as THREE.BufferAttribute; const k = 1 / SPECS[mat].uv;
+    const ou = rnd(), ov = rnd(); const dims = [[sz, sy], [sz, sy], [sx, sz], [sx, sz], [sx, sy], [sx, sy]];
+    for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const j = f * 4 + i; uv.setXY(j, uv.getX(j) * dims[f][0] * k + ou, uv.getY(j) * dims[f][1] * k + ov); }
+    const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ')), _s.set(1, 1, 1));
+    this.push(mat, g, local);
+    if (o.solid !== false && SPECS[mat].shadow !== false) this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag: SPECS[mat].tag });
+    return this;
+  }
+  /** Box-section beam from a to b (local points). */
+  beam(mat: MatId, ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, h = w, o: { solid?: boolean; roll?: number } = {}): this {
+    _a.set(ax, ay, az); _b.set(bx, by, bz); const len = _a.distanceTo(_b); const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+    return this.box(mat, (ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, w, h, len, { yaw, pitch, roll: o.roll, solid: o.solid ?? false });
+  }
+  /** Round log / pole / pipe from a to b. */
+  log(mat: MatId, ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, o: { r2?: number; seg?: number; solid?: boolean } = {}): this {
+    _a.set(ax, ay, az); _b.set(bx, by, bz); const len = _a.distanceTo(_b);
+    const g = new THREE.CylinderGeometry(o.r2 ?? r, r, len, o.seg ?? 8, 1, false);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute; const k = 1 / SPECS[mat].uv; const ou = rnd();
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(1, Math.round(r * 6.283 * k)) + ou, uv.getY(i) * len * k);
+    _q.setFromUnitVectors(_up, _b.clone().sub(_a).normalize());
+    const local = new THREE.Matrix4().compose(_p.addVectors(_a, _b).multiplyScalar(0.5), _q, _s.set(1, 1, 1));
+    this.push(mat, g, local);
+    if (o.solid) { const vertical = Math.abs(by - ay) > len * 0.9; if (vertical) { const w = this.world((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: len / 2, r, tag: SPECS[mat].tag }); } else this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: r * 0.85, hy: len / 2, hz: r * 0.85, tag: SPECS[mat].tag }); }
+    return this;
+  }
+  /** Wall of stacked round logs from (ax, az) to (bx, bz), with optional openings [from, to, y0, y1] measured along the wall. */
+  logWall(ax: number, az: number, bx: number, bz: number, y0: number, h: number, r = 0.16, openings: [number, number, number, number][] = [], mat: MatId = 'logs'): this {
+    const len = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / len, uz = (bz - az) / len; const n = Math.round(h / (r * 1.82));
+    for (let i = 0; i < n; i++) {
+      const y = y0 + r + i * r * 1.82; const over = 0.28 + (i % 2) * 0.1;
+      // split the course around openings
+      let segs: [number, number][] = [[-over, len + over]];
+      for (const [f, t, oy0, oy1] of openings) if (y + r > y0 + oy0 && y - r < y0 + oy1) { const next: [number, number][] = []; for (const [s, e] of segs) { if (t <= s || f >= e) next.push([s, e]); else { if (f > s) next.push([s, f]); if (t < e) next.push([t, e]); } } segs = next; }
+      for (const [s, e] of segs) if (e - s > 0.15) this.log(mat, ax + ux * s, y, az + uz * s, ax + ux * e, y, az + uz * e, r * (0.94 + rnd() * 0.1), { seg: 7 });
+    }
+    // colliders: one box per solid span (full height), plus lintels above openings
+    const yaw = Math.atan2(bx - ax, bz - az);
+    const spans: [number, number, number, number][] = [];
+    const cuts = [0, len, ...openings.flatMap((o) => [o[0], o[1]])].sort((p, q) => p - q);
+    for (let i = 0; i + 1 < cuts.length; i++) { const s = cuts[i], e = cuts[i + 1]; if (e - s < 0.05) continue; const op = openings.find((o) => o[0] <= s + 0.01 && o[1] >= e - 0.01); if (!op) spans.push([s, e, 0, h]); else { if (op[2] > 0.3) spans.push([s, e, 0, op[2]]); if (op[3] < h - 0.1) spans.push([s, e, op[3], h]); } }
+    for (const [s, e, ya, yb] of spans) { const mx = ax + ux * (s + e) / 2, mz = az + uz * (s + e) / 2; const local = new THREE.Matrix4().compose(_p.set(mx, y0 + (ya + yb) / 2, mz), _q.setFromAxisAngle(_up, yaw), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: r, hy: (yb - ya) / 2, hz: (e - s) / 2, tag: 'wood' }); }
+    return this;
+  }
+  /** Arbitrary quad (counter-clockwise seen from the front), UVs in metres. */
+  quad(mat: MatId, p: number[][], twoSided = false): this {
+    const a = this.a(mat); const k = 1 / SPECS[mat].uv;
+    const pts = p.map((q) => this.world(q[0], q[1], q[2]));
+    const e1 = pts[1].clone().sub(pts[0]), e2 = pts[3].clone().sub(pts[0]); const n = e1.clone().cross(e2).normalize();
+    const w = e1.length(), h = e2.length(); const uvs = [[0, 0], [w * k, 0], [w * k, h * k], [0, h * k]];
+    const emit = (flip: boolean) => { const b = a.pos.length / 3; pts.forEach((q, i) => { a.pos.push(q.x, q.y, q.z); a.nor.push(flip ? -n.x : n.x, flip ? -n.y : n.y, flip ? -n.z : n.z); a.uv.push(uvs[i][0], uvs[i][1]); }); if (flip) a.idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else a.idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+    emit(false); if (twoSided) emit(true);
+    return this;
+  }
+  tri(mat: MatId, p: number[][], twoSided = true): this {
+    const a = this.a(mat); const k = 1 / SPECS[mat].uv; const pts = p.map((q) => this.world(q[0], q[1], q[2]));
+    const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])).normalize();
+    for (const flip of twoSided ? [false, true] : [false]) { const b = a.pos.length / 3; pts.forEach((q, i) => { a.pos.push(q.x, q.y, q.z); a.nor.push(flip ? -n.x : n.x, flip ? -n.y : n.y, flip ? -n.z : n.z); a.uv.push(p[i][0] * k, p[i][1] * k); }); if (flip) a.idx.push(b, b + 2, b + 1); else a.idx.push(b, b + 1, b + 2); }
+    return this;
+  }
+  /** Gable roof over a w (x) by d (z) footprint centred at (cx, cz); ridge runs along z. Thick, with overhang. */
+  gable(cx: number, y: number, cz: number, w: number, d: number, rise: number, o: { over?: number; mat?: MatId; gableMat?: MatId; thick?: number; solid?: boolean } = {}): this {
+    const ov = o.over ?? 0.5, mat = o.mat ?? 'roof', t = o.thick ?? 0.14; const hw = w / 2 + ov, hd = d / 2 + ov;
+    const slope = Math.atan2(rise, w / 2), run = hw / Math.cos(slope), tan = rise / (w / 2);
+    for (const s of [-1, 1]) this.box(mat, cx + s * hw / 2, y + rise - (hw / 2) * tan + t * 0.5, cz, run, t, hd * 2, { roll: -s * slope, solid: o.solid ?? true });
+    this.log('dark', cx, y + rise + t + 0.03, cz - hd - 0.05, cx, y + rise + t + 0.03, cz + hd + 0.05, 0.1, { seg: 6 });
+    if (o.gableMat) for (const s of [-1, 1]) this.tri(o.gableMat, [[cx - w / 2, y, cz + s * d / 2], [cx + w / 2, y, cz + s * d / 2], [cx, y + rise, cz + s * d / 2]]);
+    return this;
+  }
+  /** Straight flight of steps from (x0, y0, z0) up to (x1, y1, z1), with a ramp collider so characters glide up. */
+  stairs(mat: MatId, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, width: number, o: { rail?: boolean } = {}): this {
+    const run = Math.hypot(x1 - x0, z1 - z0), rise = y1 - y0; const n = Math.max(2, Math.round(Math.abs(rise) / 0.2)); const yaw = Math.atan2(x1 - x0, z1 - z0);
+    for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; this.box(mat, x0 + (x1 - x0) * t, y0 + rise * ((i + 1) / n) - 0.05, z0 + (z1 - z0) * t, width, 0.1, run / n + 0.04, { yaw, solid: false }); }
+    const len = Math.hypot(run, rise); const pitch = -Math.atan2(rise, run);
+    const local = new THREE.Matrix4().compose(_p.set((x0 + x1) / 2, (y0 + y1) / 2 - 0.12, (z0 + z1) / 2), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1));
+    this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: width / 2, hy: 0.1, hz: len / 2, tag: SPECS[mat].tag });
+    // stringers
+    const sx = Math.cos(yaw) * width / 2, sz = -Math.sin(yaw) * width / 2;
+    if (Math.abs(rise) > 1.2) for (const s of [-1, 1]) this.beam(mat, x0 + s * sx, y0 - 0.12, z0 + s * sz, x1 + s * sx, y1 - 0.12, z1 + s * sz, 0.08, 0.26);
+    else this.box('stone', (x0 + x1) / 2, (y0 + y1) / 2 - 0.5, (z0 + z1) / 2, width, Math.abs(rise) + 0.6, run, { yaw, solid: false });
+    if (o.rail) for (const s of [-1, 1]) { this.beam(mat, x0 + s * sx, y0 + 0.95, z0 + s * sz, x1 + s * sx, y1 + 0.95, z1 + s * sz, 0.07, 0.07); for (let i = 0; i <= 3; i++) { const t = i / 3; this.beam(mat, x0 + (x1 - x0) * t + s * sx, y0 + rise * t, z0 + (z1 - z0) * t + s * sz, x0 + (x1 - x0) * t + s * sx, y0 + rise * t + 0.95, z0 + (z1 - z0) * t + s * sz, 0.07); } }
+    return this;
+  }
+  /** Post-and-rail fence / railing along a polyline of local [x, y, z] points. */
+  fence(mat: MatId, pts: number[][], h = 1, o: { rails?: number; post?: number; solid?: boolean } = {}): this {
+    const post = o.post ?? 0.07;
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y, z] = pts[i]; this.log(mat, x, y - 0.15, z, x, y + h + 0.06, z, post, { seg: 6 });
+      if (i + 1 < pts.length) { const [x2, y2, z2] = pts[i + 1]; for (let r = 0; r < (o.rails ?? 2); r++) { const hh = h * (1 - r * 0.45); this.beam(mat, x, y + hh, z, x2, y2 + hh, z2, 0.05, 0.09); }
+        if (o.solid !== false) { const len = Math.hypot(x2 - x, z2 - z); const local = new THREE.Matrix4().compose(_p.set((x + x2) / 2, (y + y2) / 2 + h / 2, (z + z2) / 2), _q.setFromAxisAngle(_up, Math.atan2(x2 - x, z2 - z)), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: 0.05, hy: h / 2, hz: len / 2, tag: 'wood' }); } }
+    }
+    return this;
+  }
+  /** Glowing pane (window, lantern glass). Faces +normal given by yaw; no collider. */
+  pane(mat: MatId, x: number, y: number, z: number, w: number, h: number, yaw: number): this { return this.box(mat, x, y, z, w, h, 0.03, { yaw, solid: false }); }
+  /** A lit window with frame and mullions on a wall facing `yaw`. */
+  window(x: number, y: number, z: number, w: number, h: number, yaw: number, lit = true): this {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    this.pane(lit ? 'window' : 'black', x, y, z, w, h, yaw);
+    for (const k of [-1, 1]) { this.box('dark', x + c * k * w / 2, y, z - s * k * w / 2, 0.09, h + 0.16, 0.12, { yaw, solid: false }); this.box('dark', x, y + k * h / 2, z, w + 0.16, 0.09, 0.12, { yaw, solid: false }); }
+    this.box('dark', x, y, z, 0.045, h, 0.07, { yaw, solid: false }); this.box('dark', x, y, z, w, 0.045, 0.07, { yaw, solid: false });
+    return this;
+  }
+  /** Hanging / standing lantern: small glowing box plus a pooled light. */
+  lantern(x: number, y: number, z: number, o: { color?: number; intensity?: number; dist?: number; mat?: MatId; size?: number } = {}): this {
+    const sz = o.size ?? 0.16;
+    this.box(o.mat ?? 'glow', x, y, z, sz, sz * 1.3, sz, { solid: false }); this.box('black', x, y + sz * 0.8, z, sz * 1.3, 0.04, sz * 1.3, { solid: false }); this.box('black', x, y - sz * 0.75, z, sz * 1.2, 0.04, sz * 1.2, { solid: false });
+    return this.lamp(x, y, z, o.color ?? 0xffa040, o.intensity ?? 9, o.dist ?? 13, 0.12);
+  }
+  lamp(x: number, y: number, z: number, color: number, intensity: number, dist: number, flicker = 0): this { const w = this.world(x, y, z); this.lamps.push({ x: w.x, y: w.y, z: w.z, color, intensity, dist, flicker }); return this; }
+  /** Camp fire: stone ring, logs, embers; flames come from the Fires system. */
+  campfire(x: number, y: number, z: number, size = 1): this {
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; this.box('stone', x + Math.cos(a) * 0.62 * size, y + 0.1, z + Math.sin(a) * 0.62 * size, 0.3 * size, 0.24, 0.24 * size, { yaw: -a + rnd(), solid: false }); }
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.4; this.log('bark', x + Math.cos(a) * 0.42 * size, y + 0.08, z + Math.sin(a) * 0.42 * size, x - Math.cos(a) * 0.1, y + 0.36 * size, z - Math.sin(a) * 0.1, 0.07 * size, { seg: 6 }); }
+    this.box('ember', x, y + 0.07, z, 0.5 * size, 0.08, 0.5 * size, { yaw: 0.6, solid: false });
+    const w = this.world(x, y + 0.25, z); this.fires.push({ x: w.x, y: w.y, z: w.z, size });
+    this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: 0.25, r: 0.7 * size, tag: 'stone' });
+    return this.lamp(x, y + 0.7, z, 0xff8a3a, 26 * size, 20 * size, 0.35);
+  }
+  /** chimney / vent smoke source */
+  smoke(x: number, y: number, z: number, size = 1): this { const w = this.world(x, y, z); this.smokes.push({ x: w.x, y: w.y, z: w.z, size }); return this; }
+  /** A-frame canvas tent, ridge along local z. */
+  tent(x: number, y: number, z: number, w: number, d: number, h: number, yaw = 0, mat: MatId = 'canvas'): this {
+    const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
+    this.quad(mat, [P(-w / 2, 0, -d / 2), P(-w / 2, 0, d / 2), P(0, h, d / 2), P(0, h, -d / 2)], true); this.quad(mat, [P(w / 2, 0, d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2), P(0, h, d / 2)], true);
+    this.tri(mat, [P(-w / 2, 0, -d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2)]);
+    const a = P(0, 0, -d / 2 - 0.05), b = P(0, h + 0.15, -d / 2 - 0.05), a2 = P(0, 0, d / 2 + 0.05), b2 = P(0, h + 0.15, d / 2 + 0.05);
+    this.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.045, { seg: 5 }); this.log('old', a2[0], a2[1], a2[2], b2[0], b2[1], b2[2], 0.045, { seg: 5 }); this.log('old', b[0], b[1] - 0.15, b[2], b2[0], b2[1] - 0.15, b2[2], 0.04, { seg: 5 });
+    const local = new THREE.Matrix4().compose(_p.set(x, y + h * 0.4, z), _q.setFromAxisAngle(_up, yaw), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: w * 0.36, hy: h * 0.4, hz: d / 2, tag: 'leaf' });
+    return this;
+  }
+  /** Sagging rope / chain between two local points. */
+  rope(ax: number, ay: number, az: number, bx: number, by: number, bz: number, sag = 0.3, r = 0.025, mat: MatId = 'rope'): this {
+    const n = 8; let px = ax, py = ay, pz = az;
+    for (let i = 1; i <= n; i++) { const t = i / n; const x = ax + (bx - ax) * t, y = ay + (by - ay) * t - Math.sin(t * Math.PI) * sag, z = az + (bz - az) * t; this.log(mat, px, py, pz, x, y, z, r, { seg: 4 }); px = x; py = y; pz = z; }
+    return this;
+  }
+  /** Extra collider with no geometry (invisible floor, blocker). */
+  collider(x: number, y: number, z: number, sx: number, sy: number, sz: number, tag = 'wood', yaw = 0, pitch = 0): this {
+    const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag }); return this;
+  }
+
+  /** Merge into meshes (one per material) and register colliders. */
+  finish(physics: Physics | null, name = 'site'): THREE.Group {
+    const g = new THREE.Group(); g.name = name;
+    for (const [mat, a] of this.acc) {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(a.pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(a.nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(a.uv, 2));
+      geo.setIndex(a.idx); geo.computeBoundingSphere(); geo.computeBoundingBox();
+      const m = new THREE.Mesh(geo, kitMaterial(mat)); const sh = SPECS[mat].shadow !== false; m.castShadow = sh; m.receiveShadow = sh; m.name = name + ':' + mat;
+      g.add(m);
+    }
+    if (physics) {
+      for (const b of this.boxes) { b.m.decompose(_p, _q, _s); physics.addBox(_p.x, _p.y, _p.z, b.hx, b.hy, b.hz, { x: _q.x, y: _q.y, z: _q.z, w: _q.w }, b.tag, Layer.World); }
+      for (const c of this.cyls) physics.addCylinder(c.x, c.y, c.z, c.hh, c.r, c.tag);
+    }
+    return g;
+  }
+}

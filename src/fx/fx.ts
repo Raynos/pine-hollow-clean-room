@@ -266,6 +266,18 @@ export class Fx {
       this.add.spawn(pos.x, pos.y, pos.z, Math.sin(e) * Math.cos(a) * speed * (0.4 + rnd()), Math.cos(e) * speed * (0.4 + rnd()) + up, Math.sin(e) * Math.sin(a) * speed * (0.4 + rnd()), life * (0.6 + rnd() * 0.8), size, size * 0.2, col[0], col[1], col[2], 1, 0, gravity, 1.6, 0, 0);
     }
   }
+  /** continuous camp-fire flames: call every frame */
+  flame(pos: THREE.Vector3, size: number, dt: number): void {
+    this.flameAcc += dt * 34;
+    while (this.flameAcc > 1) {
+      this.flameAcc -= 1;
+      const a = rnd() * 6.283, r = rnd() * 0.22 * size, hot = rnd();
+      this.add.spawn(pos.x + Math.cos(a) * r, pos.y + rnd() * 0.1, pos.z + Math.sin(a) * r, sr() * 0.25, (1.1 + rnd() * 1.3) * size, sr() * 0.25, 0.45 + rnd() * 0.4, 0.5 * size, 0.08 * size, 2.6 + hot * 1.6, 0.8 + hot * 0.9, 0.12 + hot * 0.25, 0.9, 1, -0.6, 0.6, 0, sr() * 2);
+      if (rnd() < 0.1) this.add.spawn(pos.x + sr() * 0.2, pos.y + 0.3, pos.z + sr() * 0.2, sr() * 0.8, 1.6 + rnd() * 2.2, sr() * 0.8, 0.9 + rnd() * 0.9, 0.03, 0.01, 4, 1.6, 0.3, 1, 0, -0.4, 0.5, 0, 0);
+      if (rnd() < 0.06) this.alpha.spawn(pos.x, pos.y + 0.9 * size, pos.z, sr() * 0.2, 0.9, sr() * 0.2, 3.5, 0.4 * size, 1.8 * size, 0.2, 0.19, 0.18, 0.14, 1, -0.15, 0.4, 0, sr() * 0.4);
+    }
+  }
+  private flameAcc = 0;
   /** single glow / smoke sprite for bespoke effects */
   glow(pos: THREE.Vector3, size0: number, size1: number, life: number, col: [number, number, number], vy = 0): void { this.add.spawn(pos.x, pos.y, pos.z, 0, vy, 0, life, size0, size1, col[0], col[1], col[2], 1, 0, 0, 0, 0, 0); }
   smoke(pos: THREE.Vector3, size: number, life: number, col: [number, number, number], alpha = 0.25, vy = 0.5): void { this.alpha.spawn(pos.x, pos.y, pos.z, sr() * 0.3, vy, sr() * 0.3, life, size * 0.4, size, col[0], col[1], col[2], alpha, 1, -0.1, 1, 0, sr() * 0.5); }

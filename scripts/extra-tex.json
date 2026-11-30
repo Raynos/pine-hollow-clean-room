@@ -1,0 +1,11 @@
+[
+  ["roof_slate", "Textures", "roof_slates_03", "", 1024],
+  ["stone_wall", "Textures", "rustic_stone_wall", "", 1024],
+  ["stone_blocks", "Textures", "medieval_blocks_05", "", 1024],
+  ["stone_floor", "Textures", "slate_floor_02", "", 1024],
+  ["metal_rust", "Textures", "rusty_metal_02", "", 1024],
+  ["metal_plate", "Textures", "metal_plate", "", 1024],
+  ["wood_pale", "Textures", "hinoki_planks", "", 1024],
+  ["wood_moss", "Textures", "moss_wood", "", 1024],
+  ["pebbles", "Textures", "ganges_river_pebbles", "", 1024]
+]

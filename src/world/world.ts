@@ -12,6 +12,8 @@ import { Atmos } from './atmos';
 import { MANA, Species, groundHeight, waterLevel } from './layout';
 import { locPos } from './locs';
 import type { Vec3 } from '../game/types';
+import { Lamps } from './lamps';
+import { buildSites } from './sites';
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -22,6 +24,7 @@ export class World {
   readonly sky: Sky;
   readonly scatter = new Scatter();
   readonly atmos: Atmos;
+  readonly lamps: Lamps;
   private readonly o = new THREE.Vector3();
   private readonly d = new THREE.Vector3();
   private static readonly DOWN = new THREE.Vector3(0, -1, 0);
@@ -31,11 +34,14 @@ export class World {
     this.forest = new Forest(phone);
     this.sky = new Sky(gfx.fog);
     this.atmos = new Atmos(phone);
+    this.lamps = new Lamps(phone ? 3 : 5);
+    gfx.scene.add(this.lamps.group);
     gfx.scene.add(this.terrain.group, this.forest.group, this.heart.group, this.sky.mesh, this.scatter.group, this.atmos.group);
   }
 
   async build(): Promise<void> {
     await this.scatter.build(this.gfx.quality.phone);
+    this.gfx.scene.add(buildSites(this.physics, this.lamps));
     await Promise.all(pending);
     this.forest.finish(this.gfx.renderer);
     this.colliders();
