@@ -188,7 +188,7 @@ export const QUADS: Record<string, QuadSpec> = {
   boar: { len: 1.0, h: 0.7, chest: 0.3, belly: 0.27, neck: 0.16, neckUp: 0.12, head: 0.42, skull: 0.16, snout: 0.085, leg: 0.065, tail: 0.18, ears: 0.08, tusks: 0.14, hump: 0.1 },
   bear: { len: 1.5, h: 1.05, chest: 0.42, belly: 0.4, neck: 0.3, neckUp: 0.2, head: 0.46, skull: 0.2, snout: 0.095, leg: 0.12, tail: 0.08, ears: 0.07, hump: 0.16 },
   stag: { len: 1.35, h: 1.25, chest: 0.26, belly: 0.2, neck: 0.62, neckUp: 1.05, head: 0.4, skull: 0.105, snout: 0.055, leg: 0.045, tail: 0.14, ears: 0.13, antlers: 0.8 },
-  king: { len: 1.5, h: 1.45, chest: 0.34, belly: 0.25, neck: 0.75, neckUp: 1.0, head: 0.46, skull: 0.125, snout: 0.065, leg: 0.06, tail: 0.2, ears: 0.14, antlers: 1.5, mane: true },
+  king: { len: 1.65, h: 1.45, chest: 0.44, belly: 0.31, neck: 0.62, neckUp: 0.82, head: 0.52, skull: 0.155, snout: 0.078, leg: 0.088, tail: 0.2, ears: 0.15, antlers: 1.5, mane: true, hump: 0.13, ruff: 1 },
 };
 
 export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): RigInst {
@@ -233,6 +233,13 @@ export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): RigInst {
       const a = q.antlers; const b0 = ne.clone().add(V(sx * q.skull * 0.45, q.skull * 0.85, -q.skull * 0.1));
       const main = [b0, b0.clone().add(V(sx * a * 0.22, a * 0.3, -a * 0.12)), b0.clone().add(V(sx * a * 0.5, a * 0.62, -a * 0.05)), b0.clone().add(V(sx * a * 0.52, a * 0.98, a * 0.18))];
       for (let i = 0; i < main.length - 1; i++) R.blob('head', main[i], main[i + 1], [[0, 0.03 * a * (1 - i * 0.25) + 0.008], [1, 0.03 * a * (1 - (i + 1) * 0.27) + 0.006]], { seg: 5, c: light, g: i === 2 ? 0.25 : 0 });
+      if (a > 1.2) {
+        const back = [main[1], main[1].clone().add(V(sx * a * 0.3, a * 0.2, -a * 0.3)), main[1].clone().add(V(sx * a * 0.44, a * 0.58, -a * 0.4))];
+        for (let i = 0; i < 2; i++) R.blob('head', back[i], back[i + 1], [[0, 0.022 * a * (1 - i * 0.3) + 0.006], [1, 0.014 * a * (1 - i * 0.5) + 0.004]], { seg: 5, c: light, g: i ? 0.3 : 0 });
+        R.blob('head', back[1], back[1].clone().add(V(sx * a * 0.2, a * 0.18, -a * 0.02)), [[0, 0.014 * a], [1, 0.003]], { seg: 4, c: light, g: 0.35 });
+        R.blob('head', b0.clone().lerp(main[1], 0.35), b0.clone().add(V(sx * a * 0.16, a * 0.12, a * 0.36)), [[0, 0.018 * a], [1, 0.003]], { seg: 4, c: light, g: 0.35 });
+        for (let i = 0; i < 4; i++) { const p = (i < 2 ? main[1].clone().lerp(main[2], 0.2 + i * 0.4) : back[0].clone().lerp(back[1], 0.3 + (i - 2) * 0.5)); const d = 0.2 + 0.1 * (i % 2); R.panel([[p.clone().add(V(0, 0, -0.07)), 'head'], [p.clone().add(V(0, 0, 0.07)), 'head'], [p.clone().add(V(0, -d, 0.01)), 'head']], [0.2, 0.3, 0.14]); }
+      }
       for (let i = 1; i < 4; i++) { const p = main[Math.min(3, i)].clone().lerp(main[i - 1], 0.3); R.blob('head', p, p.clone().add(V(sx * a * 0.1 * (i % 2 ? 1 : -0.4), a * 0.26, a * 0.2)), [[0, 0.016 * a + 0.005], [1, 0.003]], { seg: 4, c: light, g: 0.35 }); }
     }
   }
