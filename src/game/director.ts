@@ -381,13 +381,16 @@ export class Director {
     if (def.kind === 'canoe') {
       const river = resample(RIVER_LOWER, 1.5);
       const near = (p: Vec3): number => { let bi = 0, bd = Infinity; river.forEach((r, i) => { const d = Math.hypot(r[0] - p.x, r[1] - p.z); if (d < bd) { bd = d; bi = i; } }); return bi; };
-      const i0 = near(fa), i1 = near(fb), dir = i1 >= i0 ? 1 : -1;
+      const n0 = near(fa), i1 = near(fb), dir = i1 >= n0 ? 1 : -1, i0 = Math.abs(i1 - n0) > 20 ? n0 + dir * 7 : n0; // clear of the building it is named for
       for (let i = i0; ; i += dir) {
         const r = river[i];
         out.push(r[0], r[2], r[1]);
         if (i === i1) break;
       }
       if (out.length < 6) out.push(out[0] + 1, out[1], out[2]);
+      // moored at the near bank: the first strokes carry it out to midstream
+      { const w = river[i0][3] ?? 5, bx = fa.x - out[0], bz = fa.z - out[2], bl = Math.hypot(bx, bz) || 1, K = Math.min(10, out.length / 3 - 1);
+        for (let i = 0; i < K; i++) { const q = 1 - i / K, o = Math.max(0, w - 1.1) * q * q * (3 - 2 * q); out[i * 3] += (bx / bl) * o; out[i * 3 + 2] += (bz / bl) * o; } }
     } else {
       const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z;
       const L = Math.hypot(dx, dy, dz);
