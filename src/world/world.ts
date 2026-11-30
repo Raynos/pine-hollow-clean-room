@@ -7,7 +7,8 @@ import { Terrain } from './terrain';
 import { Forest } from './forest';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
-import { Heartpine, HEART } from './heartpine';
+import { Heartpine, HEART, trunkShell } from './heartpine';
+import { buildHeartwood } from './heartwood';
 import { Atmos } from './atmos';
 import { MANA, Species, groundHeight, waterLevel } from './layout';
 import { locPos } from './locs';
@@ -16,7 +17,9 @@ import { Lamps } from './lamps';
 import { buildSites } from './sites';
 import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
+import { buildSites3 } from './sites3';
 import { buildCanopy } from './canopy';
+import { buildMines } from './mines';
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -45,7 +48,9 @@ export class World {
 
   async build(): Promise<void> {
     await this.scatter.build(this.gfx.quality.phone);
-    this.gfx.scene.add(buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners));
+    this.gfx.scene.add(buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples));
+    this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps));
+    this.gfx.scene.add(await buildMines(this.physics, this.lamps));
     this.gfx.scene.add(buildCanopy(this.physics, this.lamps));
     await Promise.all(pending);
     this.forest.finish(this.gfx.renderer);
@@ -63,9 +68,8 @@ export class World {
       ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
     }
     for (const b of this.scatter.blockers) ph.addCylinder(b.x, b.y + b.h * 0.5 - 0.2, b.z, b.h * 0.5 + 0.2, b.r, 'stone', Layer.World);
-    // Heartpine: stacked cylinders following the trunk profile, plus the great roots.
-    const gy = groundHeight(MANA.x, MANA.z);
-    for (let y = -6; y < 236; y += 6) ph.addCylinder(MANA.x, gy + y + 3, MANA.z, 3, HEART.radius(y + 3) * 0.96, 'wood');
+    // Heartpine: a hollow trimesh of the bark (the Heartwood is inside), plus the great roots.
+    { const s = trunkShell(); ph.addTrimesh(s.vertices, s.indices, 'wood'); }
     const rs = this.heart.rootSamples;
     for (let i = 0; i < rs.length; i += 4) ph.addBall(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], 'wood');
     // interpolate between root samples so they can be walked on without gaps
