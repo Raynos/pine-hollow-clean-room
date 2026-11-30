@@ -1,0 +1,142 @@
+// Shared game contracts. Data tables, simulation and presentation all meet here.
+// Keep this file free of three.js / DOM imports.
+
+export interface Vec3 { x: number; y: number; z: number }
+
+// ------------------------------------------------------------------------------------------------
+// World locations. Game data refers to places by id; the world layer registers coordinates.
+export type LocId = string;
+export interface Loc { id: LocId; pos: Vec3; realm: Realm; yaw?: number }
+export type Realm = 'forest' | 'mines' | 'canopy' | 'heartwood';
+/** Level bands, one per part of the zone. */
+export type ZoneId = 'stillwater' | 'ashridge' | 'brakkenhold' | 'silverbough' | 'hush';
+export interface ZoneDef { id: ZoneId; name: string; levels: [number, number]; blurb: string }
+
+// ------------------------------------------------------------------------------------------------
+// Weapons
+export type WeaponId = 'bow' | 'revolver' | 'lever' | 'crossbow' | 'pistol' | 'ar15' | 'thunderbore' | 'starstring';
+export type WeaponClass = 'bow' | 'crossbow' | 'rifle' | 'auto' | 'pistol' | 'revolver' | 'dwarven' | 'elven';
+export type FireMode = 'draw' /* hold to draw, release to loose */ | 'semi' | 'auto' | 'charge';
+export type Rarity = 'common' | 'fine' | 'rare' | 'epic' | 'legendary';
+export interface WeaponDef {
+  id: WeaponId; name: string; cls: WeaponClass; mode: FireMode; desc: string;
+  /** player level at which the base weapon is balanced */
+  level: number;
+  damage: number;            // per projectile at `level`, before crit
+  pellets?: number;
+  rpm: number;               // rounds per minute (semi = max tap rate)
+  mag: number;               // rounds per reload; bows = 1
+  reload: number;            // seconds for a full reload
+  reloadPerRound?: boolean;  // lever rifle / revolver style
+  drawTime?: number;         // bows / charge weapons: seconds to full power
+  velocity: number;          // m/s; >= 600 is treated as hitscan
+  gravity: number;           // projectile drop multiplier (bows ~1, bullets ~0.15)
+  spreadHip: number; spreadAds: number;   // degrees
+  recoil: { kick: number; rise: number; side: number; recover: number }; // camera kick in degrees
+  adsZoom: number;           // fov multiplier when aiming (0.5 = 2x)
+  adsTime: number;           // seconds to aim
+  critMult: number;          // weak-point multiplier
+  stagger: number;           // 0..1 chance-like weight to stagger normal enemies
+  pierce?: number;           // enemies a projectile can pass through
+  splash?: { radius: number; mult: number };
+  falloff: [number, number]; // metres: full damage until [0], minimum (50%) from [1]
+  sfx: { fire: string; reload?: string; cycle?: string; draw?: string };
+  rarity: Rarity;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Enemies
+export type Archetype = 'wolf' | 'boar' | 'bear' | 'stag' | 'human' | 'crawler' | 'bat' | 'owl' | 'automaton' | 'sentinel' | 'wisp' | 'treant' | 'engine' | 'king';
+export type Behavior = 'pack' | 'charger' | 'brute' | 'gunner' | 'skirmisher' | 'swarm' | 'diver' | 'turret' | 'caster' | 'boss';
+export interface AttackDef {
+  id: string; kind: 'melee' | 'lunge' | 'charge' | 'shot' | 'burst' | 'lob' | 'dive' | 'slam' | 'beam' | 'summon' | 'nova';
+  damage: number;            // at the enemy's base level; scaled per level by combat.ts
+  range: [number, number];   // usable distance band
+  windup: number; active: number; recover: number; cooldown: number;
+  projectileSpeed?: number; radius?: number; count?: number; spread?: number;
+  telegraph?: 'ground' | 'line' | 'glow' | 'none';
+  sfx?: string;
+}
+export interface EnemyDef {
+  id: string; name: string; rareName: string; archetype: Archetype; behavior: Behavior;
+  zone: ZoneId; levels: [number, number];
+  hp: number;                // at levels[0]
+  speed: number; runSpeed: number;
+  aggro: number; leash: number;
+  radius: number; height: number;       // hit capsule
+  weakPoint: { name: string; mult: number; height: number; radius: number }; // e.g. head
+  attacks: AttackDef[];
+  xp: number;                // at levels[0]
+  flies?: boolean; hover?: number;
+  scale?: number; tint?: number; rareTint?: number;
+  loot: string;              // loot table id
+  sfx: { alert?: string; attack?: string; hurt?: string; death?: string };
+  lore: string;
+}
+export interface EliteDef { id: string; base: string; name: string; title: string; level: number; hpMult: number; dmgMult: number; scale: number; loc: LocId; loot: string; respawn: number; lore: string }
+export interface BossPhase { at: number /* hp fraction */; attacks: string[]; speedMult?: number; summon?: { enemy: string; count: number }; say?: string }
+export interface BossDef { id: string; base: string; name: string; title: string; level: number; hp: number; arena: LocId; arenaRadius: number; phases: BossPhase[]; loot: string; music: 'boss'; lore: string }
+export interface CampDef {
+  id: string; loc: LocId; radius: number; zone: ZoneId;
+  enemies: { def: string; count: number }[];
+  level: [number, number]; respawn: number; rareChance: number;
+  /** only present while this quest step is active / after it */
+  requires?: string;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Items & loot
+export type ItemKind = 'weapon' | 'charm' | 'consumable' | 'material' | 'key' | 'collectible' | 'currency';
+export interface ItemDef {
+  id: string; name: string; kind: ItemKind; rarity: Rarity; desc: string; icon: string; stack?: number;
+  weapon?: WeaponId;
+  /** charms: passive bonuses */
+  bonus?: Partial<{ damage: number; crit: number; reload: number; hp: number; speed: number; xp: number; armor: number }>;
+  heal?: number; value?: number;
+}
+export interface LootEntry { item: string; chance: number; min?: number; max?: number }
+export interface LootTable { id: string; coins: [number, number]; rolls: LootEntry[] }
+
+// ------------------------------------------------------------------------------------------------
+// NPCs, dialogue, quests
+export interface NpcDef { id: string; name: string; title: string; people: 'human' | 'dwarf' | 'elf'; loc: LocId; look: string; vendor?: string[]; barks: string[] }
+export interface DialogueLine { who: string; text: string }
+export type Objective =
+  | { kind: 'talk'; npc: string; text: string; lines: DialogueLine[] }
+  | { kind: 'kill'; enemy: string | string[]; count: number; text: string; zone?: ZoneId; camp?: string }
+  | { kind: 'reach'; loc: LocId; radius: number; text: string }
+  | { kind: 'interact'; target: string; count?: number; text: string }
+  | { kind: 'collect'; item: string; count: number; text: string }
+  | { kind: 'boss'; boss: string; text: string }
+  | { kind: 'defend'; loc: LocId; waves: { enemy: string; count: number; level: number }[]; text: string }
+  | { kind: 'ride'; ride: string; text: string };
+export interface QuestStep { id: string; title: string; objectives: Objective[]; onStart?: DialogueLine[]; onDone?: DialogueLine[]; marker?: LocId }
+export interface QuestReward { xp: number; coins: number; items?: string[]; unlock?: string[] }
+export interface QuestDef {
+  id: string; name: string; kind: 'main' | 'side' | 'hunt' | 'happening';
+  giver?: string; level: number; zone: ZoneId; summary: string;
+  requires?: string[];       // quest ids that must be complete
+  steps: QuestStep[]; reward: QuestReward; repeatable?: boolean;
+}
+export interface HappeningDef { id: string; name: string; zone: ZoneId; loc: LocId; radius: number; minLevel: number; duration: number; cooldown: number; quest: string; announce: string }
+export interface CollectibleDef { id: string; name: string; set: string; loc: LocId; text: string }
+
+// ------------------------------------------------------------------------------------------------
+// Runtime events (typed bus lives in game/events.ts)
+export interface HitInfo { weapon: WeaponId; damage: number; crit: boolean; killed: boolean; pos: Vec3; dir: Vec3; part: 'body' | 'weak' }
+export interface GameEvents {
+  enemyKilled: { enemyId: number; def: string; level: number; rare: boolean; elite?: string; boss?: string; pos: Vec3; zone: ZoneId; camp?: string };
+  enemyHit: { enemyId: number; info: HitInfo };
+  enemyAlert: { enemyId: number; def: string; pos: Vec3 };
+  enemyAttack: { enemyId: number; def: string; attack: string; pos: Vec3 };
+  bossStart: { boss: string }; bossPhase: { boss: string; phase: number; say?: string }; bossEnd: { boss: string; win: boolean };
+  playerHurt: { amount: number; from?: Vec3; source: string }; playerHealed: { amount: number }; playerDied: { source: string }; playerRespawn: { loc: LocId };
+  xp: { amount: number; source: string; pos?: Vec3 }; levelUp: { level: number };
+  loot: { item: string; count: number; rarity: Rarity; pos?: Vec3 }; coins: { amount: number };
+  questOffered: { quest: string }; questStarted: { quest: string }; questStep: { quest: string; step: number }; questProgress: { quest: string; objective: number; have: number; need: number }; questDone: { quest: string };
+  dialogue: { lines: DialogueLine[]; npc?: string }; toast: { text: string; kind?: 'info' | 'good' | 'warn' | 'area' };
+  discover: { loc: LocId; name: string }; zoneEntered: { zone: ZoneId }; realmChanged: { realm: Realm };
+  interact: { target: string }; collectible: { id: string }; happeningStart: { id: string }; happeningEnd: { id: string; success: boolean };
+  weaponEquipped: { weapon: WeaponId | null }; weaponUnlocked: { weapon: WeaponId }; rideStart: { ride: string }; rideEnd: { ride: string };
+  saved: Record<string, never>;
+}
