@@ -154,7 +154,7 @@ function buildLever(): ViewModel {
   b.cyl(M.steel, 0.0082, 0.0082, 0.5, 0, 0.031, -0.39, 10);
   b.box(M.walnut, 0.04, 0.044, 0.25, 0, 0.034, -0.27);
   b.box(M.steel, 0.042, 0.012, 0.02, 0, 0.034, -0.4);
-  const hide = [b.box(M.walnut, 0.036, 0.085, 0.16, 0, 0.012, 0.1, -0.2), b.box(M.walnut, 0.036, 0.11, 0.2, 0, -0.022, 0.26, -0.14), b.box(M.steel, 0.038, 0.115, 0.012, 0, -0.03, 0.365, -0.14)];
+  const hide: THREE.Object3D[] = [b.box(M.walnut, 0.036, 0.085, 0.16, 0, 0.012, 0.1, -0.2), b.box(M.walnut, 0.036, 0.11, 0.2, 0, -0.022, 0.26, -0.14), b.box(M.steel, 0.038, 0.115, 0.012, 0, -0.03, 0.365, -0.14)];
   b.box(M.dark, 0.016, 0.012, 0.008, 0, 0.074, -0.2); b.box(M.dark, 0.004, 0.012, 0.008, 0.007, 0.082, -0.2); b.box(M.dark, 0.004, 0.012, 0.008, -0.007, 0.082, -0.2);
   b.box(M.brass, 0.004, 0.016, 0.008, 0, 0.07, -0.705);
   const lever = b.add(new THREE.Group()); lever.position.set(0, 0.004, -0.03);
@@ -198,7 +198,7 @@ function buildPistol(): ViewModel {
 function buildCrossbow(): ViewModel {
   const M = mats(), b = new B();
   b.box(M.walnut, 0.042, 0.05, 0.5, 0, 0.02, -0.1);
-  const hide = [b.box(M.walnut, 0.04, 0.11, 0.22, 0, -0.01, 0.25, -0.12)];
+  const hide: THREE.Object3D[] = [b.box(M.walnut, 0.04, 0.11, 0.22, 0, -0.01, 0.25, -0.12)];
   b.box(M.steel, 0.02, 0.012, 0.46, 0, 0.049, -0.12);
   for (const sx of [-1, 1]) { const l = b.add(limbCurve([[0.02 * sx, 0.04, -0.34], [0.14 * sx, 0.04, -0.33], [0.27 * sx, 0.04, -0.28], [0.34 * sx, 0.04, -0.2]], 0.009, M.steel)); l.scale.set(1, 1.8, 1); l.position.y = -0.032; }
   b.box(M.steel, 0.07, 0.04, 0.05, 0, 0.035, -0.34);
@@ -234,7 +234,7 @@ function buildAR(): ViewModel {
   b.box(M.dark, 0.022, 0.012, 0.5, 0, 0.078, -0.19);
   b.cyl(M.steel, 0.0088, 0.0088, 0.18, 0, 0.05, -0.52, 10);
   b.cyl(M.dark, 0.012, 0.012, 0.05, 0, 0.05, -0.615, 8);
-  const hide = [b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.05, 0.16, 10), b.box(M.polymer, 0.036, 0.1, 0.13, 0, 0.022, 0.26, -0.06)];
+  const hide: THREE.Object3D[] = [b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.05, 0.16, 10), b.box(M.polymer, 0.036, 0.1, 0.13, 0, 0.022, 0.26, -0.06)];
   // red-dot optic
   const tube = b.mesh(new THREE.CylinderGeometry(0.0215, 0.0215, 0.06, 20, 1, true).rotateX(Math.PI / 2), M.dark, 0, 0.115, -0.03); void tube;
   const tubeIn = b.mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.06, 20, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.6, side: THREE.BackSide }), 0, 0.115, -0.03); void tubeIn;
@@ -268,7 +268,7 @@ function buildThunderbore(): ViewModel {
   b.mesh(new THREE.OctahedronGeometry(0.014), M.ember, 0, 0.1, -0.02);
   const drum = b.cyl(M.iron, 0.046, 0.046, 0.075, 0, -0.022, -0.08, 12);
   for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.78; b.cyl(M.brass, 0.012, 0.012, 0.078, Math.cos(a) * 0.027, Math.sin(a) * 0.027, 0, 8, drum); }
-  const hide = [b.box(M.walnut, 0.05, 0.1, 0.18, 0, 0.005, 0.11, -0.2), b.box(M.walnut, 0.05, 0.13, 0.2, 0, -0.03, 0.28, -0.14), b.box(M.brass, 0.052, 0.135, 0.014, 0, -0.04, 0.385, -0.14)];
+  const hide: THREE.Object3D[] = [b.box(M.walnut, 0.05, 0.1, 0.18, 0, 0.005, 0.11, -0.2), b.box(M.walnut, 0.05, 0.13, 0.2, 0, -0.03, 0.28, -0.14), b.box(M.brass, 0.052, 0.135, 0.014, 0, -0.04, 0.385, -0.14)];
   b.box(M.iron, 0.006, 0.03, 0.006, 0, 0.11, -0.6); b.ring(M.iron, 0.014, 0.003, 0, 0.112, -0.1);
   const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.25, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.03, 0.11); hide.push(right);
   const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.0, -0.3);
