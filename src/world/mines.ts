@@ -530,7 +530,10 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         alb = mix( alb, vec3( 0.25, 0.4, 0.5 ), seam * 0.6 );
         float ao = mix( 0.2, 1.0, vCvAO ) * mix( 1.0, ra.y, 0.7 );
         diffuseColor.rgb = alb * ao;
-        cvEmit += diffuseColor.rgb * vCvLit * uCvBake;   // baked lamp light
+        // baked lamp light: firelight pooled on stone reads gold, not red, and never clips
+        float cvLl = dot( vCvLit, vec3( 0.3333 ) );
+        vec3 cvLit = mix( cvLl * vec3( 1.12, 0.9, 0.66 ), vCvLit, 0.3 ) / ( 1.0 + cvLl * 0.5 );
+        cvEmit += diffuseColor.rgb * cvLit * uCvBake;
         cvNrm = normalize( n + dn * 0.85 );
       }`,
     fragmentNormal: /* glsl */ `

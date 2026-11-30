@@ -9,11 +9,12 @@ import type { Fx } from '../fx/fx';
 
 type RGB = [number, number, number];
 const rgb = (h: number): RGB => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const DWARF: BipedSpec = { h: 1.34, shoulder: 0.3, limb: 0.078, torso: 0.25, head: 0.135, style: 'human' };
-const ELF: BipedSpec = { h: 1.98, shoulder: 0.2, limb: 0.046, torso: 0.14, head: 0.1, style: 'human' };
-const HUMAN: BipedSpec = { ...BIPEDS.human, gun: false };
+const DWARF: BipedSpec = { h: 1.34, shoulder: 0.3, limb: 0.078, torso: 0.25, head: 0.135, style: 'human', beard: true, hair: [0.16, 0.07, 0.025], skin: [0.27, 0.16, 0.11] };
+const ELF: BipedSpec = { h: 1.98, shoulder: 0.2, limb: 0.046, torso: 0.14, head: 0.1, style: 'human', ears: true, cloak: true, hair: [0.3, 0.28, 0.2], skin: [0.3, 0.24, 0.2], accent: [0.2, 0.22, 0.16] };
+const HUMAN: BipedSpec = { h: 1.78, shoulder: 0.22, limb: 0.055, torso: 0.17, head: 0.11, style: 'human' };
+const dim = (h: number, l: number): RGB => { const c = rgb(h), k = l / Math.max(0.01, (c[0] + c[1] + c[2]) / 3); return [c[0] * k, c[1] * k, c[2] * k]; };
 const LOOKS: Record<string, [BipedSpec, number, Skin]> = {
-  hunter: [HUMAN, 0x5a4a36, 'cloth'], ranger: [HUMAN, 0x3c4a32, 'cloth'], trader: [HUMAN, 0x70503a, 'cloth'], miller: [HUMAN, 0x8a8070, 'cloth'], sawyer: [HUMAN, 0x6e3c2c, 'cloth'],
+  hunter: [{ ...HUMAN, hat: true, pack: true, accent: [0.16, 0.05, 0.02] }, 0x5a4a36, 'cloth'], ranger: [{ ...HUMAN, hood: true, cloak: true, pack: true }, 0x34482c, 'cloth'], trader: [{ ...HUMAN, accent: [0.2, 0.13, 0.04], hair: [0.1, 0.05, 0.02] }, 0x70503a, 'cloth'], miller: [{ ...HUMAN, hat: true, hair: [0.2, 0.19, 0.17] }, 0x8a8070, 'cloth'], sawyer: [{ ...HUMAN, beard: true, hair: [0.09, 0.04, 0.02] }, 0x6e3c2c, 'cloth'],
   dwarf_miner: [DWARF, 0x5c4a3a, 'cloth'], dwarf_smith: [DWARF, 0x6a3e28, 'cloth'], dwarf_thane: [DWARF, 0x8a6a34, 'bronze'],
   elf_archer: [ELF, 0x6f8a78, 'cloth'], elf_keeper: [ELF, 0x9aa6b0, 'cloth'], elf_speaker: [ELF, 0xc8ccb8, 'pale'],
 };
@@ -83,7 +84,7 @@ export class Actors {
       i++;
       if (it.kind === 'npc' || it.kind === 'vendor') {
         const [spec, tint, skin] = LOOKS[it.prop] ?? LOOKS.hunter;
-        const rig = buildBiped(spec, rgb(tint), skin); rig.u.uH.value = rig.height; rig.mesh.frustumCulled = false; rig.mesh.visible = false;
+        const rig = buildBiped(spec, skin === 'cloth' ? dim(tint, 0.06) : rgb(tint), skin); rig.u.uH.value = rig.height; rig.mesh.frustumCulled = false; rig.mesh.visible = false;
         this.group.add(rig.mesh);
         this.npcs.push({ it, rig, yaw: i * 2.4, pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 1, atk: 'melee', time: i * 3.7, hit: 0, phase: i, aggro: false, dying: 0 } });
       } else if (it.kind === 'ride') {

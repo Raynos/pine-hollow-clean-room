@@ -17,7 +17,7 @@
     let e = nearest(pred);
     if (!e) { target = null; if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 14) tp(home.x, home.y, home.z); return; }
     const f = feet(); const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z);
-    if (d > 26 || !p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + 1, e.pos.z)) stand(e.pos, 13);
+    if (d > 26 || !p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + 1, e.pos.z)) stand(e.pos, e.pos.y > p.groundHeight(e.pos.x, e.pos.z) + 2 || e.pos.y < -15 ? 3.5 : 13);
     target = e;
     if (!p.arsenal.current) { const w = P.loadout.filter(Boolean); p.arsenal.equip(w[bot.slot ?? 0] ?? w[0]); }
   };
@@ -42,7 +42,7 @@
       case 'reach': { const l = D.resolve(o.loc); if (l) tp(l.x + 1.5, l.y, l.z + 1.5); break; }
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
-      case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id), home); break; }
+      case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id) && (!o.camp || e.camp === o.camp), home); break; }
       case 'boss': fight((e) => e.boss && e.boss.id === o.boss, home); if (!target) fight(() => true, home); break;
       default: { const l = o.loc ? D.resolve(o.loc) : home; if (l && Math.hypot(l.x - feet().x, l.z - feet().z) > 40) tp(l.x + 2, l.y, l.z + 2); fight((e) => !l || Math.hypot(e.pos.x - l.x, e.pos.z - l.z) < 48, l); break; }
     }

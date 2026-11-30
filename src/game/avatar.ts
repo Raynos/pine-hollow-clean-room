@@ -84,6 +84,11 @@ export class Avatar {
     // head + hood
     this.chest.add(this.head); this.head.position.y = 0.56;
     add(this.head, new THREE.SphereGeometry(0.105, 12, 10).scale(0.92, 1.08, 1).translate(0, 0.1, -0.01), skin);
+    // face: brow, eyes, nose, and a scarf pulled up over the chin
+    add(this.head, new THREE.SphereGeometry(0.02, 8, 6).scale(0.9, 1.5, 1.3), skin, 0, 0.088, -0.108);
+    add(this.head, new THREE.BoxGeometry(0.15, 0.022, 0.05), skin, 0, 0.135, -0.086);
+    for (const sx of [-1, 1]) { add(this.head, new THREE.SphereGeometry(0.014, 8, 6).scale(1.5, 0.8, 0.6), dark, 0.037 * sx, 0.112, -0.097); add(this.head, new THREE.BoxGeometry(0.05, 0.012, 0.02), dark, 0.037 * sx, 0.139, -0.106); }
+    add(this.head, new THREE.CylinderGeometry(0.105, 0.125, 0.11, 14).scale(1, 1, 1.02), wool, 0, 0.012, -0.004);
     const hoodPts = [[0.02, 0.27], [0.09, 0.25], [0.135, 0.18], [0.15, 0.08], [0.15, -0.02], [0.17, -0.09], [0.24, -0.15]].map(([x, y]) => new THREE.Vector2(x, y));
     const hood = new THREE.LatheGeometry(hoodPts, 14, Math.PI * 0.22 + Math.PI, Math.PI * 1.56);
     add(this.head, hood, wool, 0, 0.02, 0.012);

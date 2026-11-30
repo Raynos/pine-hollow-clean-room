@@ -178,7 +178,7 @@ export class Hud {
     bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, 'Quest complete'); });
     bus.on('zoneEntered', ({ zone }) => { const z = ZONES[zone]; this.announce(z.name, `Levels ${z.levels[0]} – ${z.levels[1]}`); });
     bus.on('discover', ({ name }) => this.line(`Discovered: ${name}`, 'good'));
-    bus.on('bossStart', ({ boss }) => { const b = BOSSES[boss]; if (b) this.announce(b.name, b.title); });
+    bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
     bus.on('bossPhase', ({ boss, say }) => { if (say) this.say([{ who: BOSSES[boss]?.name ?? '', text: say }], false); });
     bus.on('weaponUnlocked', ({ weapon }) => this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity));
     bus.on('happeningStart', ({ id }) => { const q = g.happenings.active; this.announce(q?.name ?? id, 'Something is happening nearby'); });
@@ -310,6 +310,7 @@ export class Hud {
       const dx = e.pos.x - cx, dy = e.pos.y - cy, dz = e.pos.z - cz; const dist = Math.hypot(dx, dy, dz);
       const hurt = e.hp < e.maxHp;
       if (dist > 60 || !(e.aggro || hurt || dist < 18 || e.elite)) continue;
+      if (!e.aggro && !hurt && Math.abs(dy) > 4.5) continue;
       this.d.creatures.headPos(e, _v);
       // visibility is re-tested a few enemies per frame; value = last frame seen (negative = hidden)
       let sv = this.seen.get(e.id);
@@ -391,7 +392,7 @@ export class Hud {
         if (mp) { this.markerPos.x = mp.x; this.markerPos.y = mp.y; this.markerPos.z = mp.z; this.hasMarker = true; }
       }
       const hp2 = game.happenings.active;
-      if (hp2) html += `<div class="ph-happen"><h4><small>Happening · ${Math.ceil(hp2.timeLeft)}s</small>${hp2.name}</h4><p>Wave ${Math.min(hp2.wave + 1, hp2.waves)} of ${hp2.waves} · ${hp2.alive} left</p></div>`;
+      if (hp2) html += `<div class="ph-happen"><h4><small>Happening · ${Math.ceil(hp2.timeLeft)}s</small>${hp2.name}</h4>${hp2.waves > 0 ? `<p>Wave ${Math.min(hp2.wave + 1, hp2.waves)} of ${hp2.waves} · ${hp2.alive} left</p>` : ''}</div>`;
       const df = game.happenings.defense;
       if (df.running && !hp2) html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
       if (html !== this.questHtml) { this.questHtml = html; this.quest.innerHTML = html; }

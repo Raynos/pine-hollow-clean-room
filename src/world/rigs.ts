@@ -93,10 +93,16 @@ export class RigBuilder {
   panel(pts: [THREE.Vector3, string][], c?: RGB, g = 0): void {
     const s = this.pos.length / 3; const col = c ?? this.color;
     pts.forEach(([p, bn], i) => { this.pos.push(p.x, p.y, p.z); this.uv.push(i % 2, i > 1 ? 1 : 0); this.col.push(col[0], col[1], col[2]); this.glow.push(g); this.si.push(this.bi(bn), 0, 0, 0); this.sw.push(1, 0, 0, 0); });
-    if (pts.length === 3) this.idx.push(s, s + 1, s + 2, s, s + 2, s + 1);
-    else this.idx.push(s, s + 1, s + 2, s + 1, s + 3, s + 2, s, s + 2, s + 1, s + 1, s + 2, s + 3);
+    if (pts.length === 3) this.idx.push(s, s + 1, s + 2);
+    else this.idx.push(s, s + 1, s + 2, s + 1, s + 3, s + 2);
   }
 
+  /** cloth sheet: rows of points sharing vertices, so it shades as one smooth surface */
+  sheet(rows: [THREE.Vector3, string][][], c?: RGB): void {
+    const s = this.pos.length / 3, n = rows[0].length; const col = c ?? this.color;
+    rows.forEach((row, j) => row.forEach(([p, bn], i) => { this.pos.push(p.x, p.y, p.z); this.uv.push(i / (n - 1), j / (rows.length - 1)); const k = 0.82 + 0.18 * Math.cos(i * 2.6 + j); this.col.push(col[0] * k, col[1] * k, col[2] * k); this.glow.push(0); this.si.push(this.bi(bn), 0, 0, 0); this.sw.push(1, 0, 0, 0); }));
+    for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = s + j * n + i, b = a + 1, d = a + n, e = d + 1; this.idx.push(a, b, d, b, e, d); }
+  }
   build(mat: THREE.Material): THREE.SkinnedMesh {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('aRest', new THREE.Float32BufferAttribute(this.pos.slice(), 3));
@@ -144,7 +150,7 @@ ${skin === 'fur' ? `
         phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.22 );
         vec3 bark = vec3( 0.055, 0.045, 0.036 ) * ( 0.5 + 1.2 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) );
         diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
-      }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn );'}`,
+      }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
     fragmentEnd: /* glsl */ `
       {
         float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
@@ -290,37 +296,86 @@ export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): RigInst {
 }
 
 // ---------------------------------------------------------------------------------------------
-export interface BipedSpec { h: number; shoulder: number; limb: number; torso: number; head: number; style: 'human' | 'automaton' | 'sentinel' | 'treant' | 'engine'; gun?: boolean }
+export interface BipedSpec { h: number; shoulder: number; limb: number; torso: number; head: number; style: 'human' | 'automaton' | 'sentinel' | 'treant' | 'engine'; gun?: boolean; hood?: boolean; cloak?: boolean; hat?: boolean; beard?: boolean; ears?: boolean; pack?: boolean; eyes?: number; accent?: RGB; hair?: RGB; skin?: RGB }
 export const BIPEDS: Record<string, BipedSpec> = {
-  human: { h: 1.78, shoulder: 0.22, limb: 0.055, torso: 0.17, head: 0.11, style: 'human', gun: true },
+  human: { h: 1.78, shoulder: 0.22, limb: 0.055, torso: 0.17, head: 0.11, style: 'human', gun: true, hood: true, cloak: true, eyes: 1, accent: [0.2, 0.045, 0.02] },
   automaton: { h: 1.5, shoulder: 0.3, limb: 0.085, torso: 0.26, head: 0.14, style: 'automaton', gun: true },
   sentinel: { h: 2.25, shoulder: 0.26, limb: 0.05, torso: 0.15, head: 0.1, style: 'sentinel' },
   treant: { h: 3.6, shoulder: 0.7, limb: 0.19, torso: 0.5, head: 0.3, style: 'treant' },
   engine: { h: 4.4, shoulder: 1.15, limb: 0.3, torso: 0.9, head: 0.42, style: 'engine' },
 };
+/** A dressed figure: long coat, shoulder mantle, boots, hood or hat. Colours are albedo / 2.3 (the cloth shader lifts them). */
+function human(R: RigBuilder, s: BipedSpec, base: RGB, hip: number, sh: number): void {
+  const T = s.torso, L = s.limb, Hd = s.head, H = s.h, armLen = H * 0.36;
+  const mul = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+  const coat = base, dark = mul(base, 0.5);
+  const cloth: RGB = [0.036, 0.032, 0.03], leather: RGB = [0.07, 0.042, 0.024], boot: RGB = [0.02, 0.017, 0.015];
+  const skinC: RGB = s.skin ?? [0.26, 0.17, 0.115], hair: RGB = s.hair ?? [0.035, 0.026, 0.018], acc = s.accent ?? leather;
+  for (const sx of [-1, 1]) {
+    const n = sx < 0 ? 'l' : 'r', lx = sx * T * 0.55, ax = sx * (s.shoulder + 0.03);
+    R.limb(['l' + n + '0', 'l' + n + '1'], V(lx, 0.07, 0), [L * 1.8, L * 1.42, L * 1.1], { seg: 8, c: cloth });
+    R.blob('l' + n + '1', V(lx, hip * 0.4, 0.012), V(lx, 0.05, 0), [[0, L * 1.5], [0.1, L * 1.58], [0.7, L * 1.25], [1, L * 1.32]], { seg: 8, c: boot });
+    R.blob('l' + n + '1', V(lx, 0.06, -L * 1.2), V(lx, 0.042, L * 3.3), [[0, L * 1.0], [0.4, L * 1.32], [0.85, L * 1.12], [1, L * 0.5]], { seg: 6, sy: 0.62, c: boot });
+    R.limb(['a' + n + '0', 'a' + n + '1'], V(ax, sh - armLen * 0.9, 0.02), [L * 1.4, L * 1.12, L * 0.95], { seg: 8, c: mul(coat, 0.82) });
+    R.blob('a' + n + '1', V(ax, sh - armLen * 0.66, 0.02), V(ax, sh - armLen * 0.9, 0.02), [[0, L * 1.16], [1, L * 1.04]], { seg: 8, c: leather });
+    R.blob('a' + n + '1', V(ax, sh - armLen * 0.9, 0.02), V(ax, sh - armLen * 1.09, 0.035), [[0, L * 0.85], [0.5, L * 0.98], [1, L * 0.5]], { seg: 6, sx: 0.72, c: boot });
+  }
+  // body: pelvis to collar, coat skirt, belt, strap, pouch
+  R.limb(['root', 'spine', 'chest'], V(0, sh + 0.03, 0), [T * 1.0, T * 0.94, T * 1.14, T * 0.6], { sy: 0.68, seg: 10, c: coat, pre: [V(0, hip - 0.09, 0), T * 0.8] });
+  const N = 14, y0 = hip + 0.05, y1 = hip * 0.58;
+  const legBone = (p: THREE.Vector3) => (p.z > -0.03 && Math.abs(p.x) > 0.03 ? (p.x < 0 ? 'll0' : 'lr0') : 'root');
+  const ringAt = (y: number, r: number, bound: boolean): [THREE.Vector3, string][] => { const o: [THREE.Vector3, string][] = []; for (let i = 0; i <= N; i++) { const a = (i / N) * 6.2832, w = 1 + (bound ? 0.07 * C(i * 3.1416) : 0); const p = V(S(a) * T * r * w, y, C(a) * T * r * 0.72 * w - (bound ? 0.01 : 0)); o.push([p, bound ? legBone(p) : 'root']); } return o; };
+  R.sheet([ringAt(y0, 1.03, false), ringAt((y0 + y1) / 2, 1.22, true), ringAt(y1, 1.42, true)], mul(coat, 0.88));
+  R.blob('root', V(0, hip + 0.03, 0), V(0, hip + 0.1, 0), [[0, T * 1.07], [1, T * 1.03]], { sy: 0.71, seg: 10, c: leather });
+  R.blob('root', V(0, hip + 0.065, T * 0.72), V(0, hip + 0.065, T * 0.79), [[0, 0.032], [1, 0.03]], { seg: 4, c: [0.2, 0.15, 0.06] });
+  R.blob('root', V(-T * 1.0, hip + 0.03, 0.03), V(-T * 1.02, hip - 0.13, 0.03), [[0, 0.04], [0.2, 0.06], [1, 0.055]], { seg: 4, c: leather });
+  R.panel([[V(-T * 0.8, sh - 0.03, T * 0.7), 'chest'], [V(-T * 0.5, sh - 0.02, T * 0.76), 'chest'], [V(T * 0.72, hip + 0.1, T * 0.8), 'root'], [V(T * 0.98, hip + 0.1, T * 0.66), 'root']], leather);
+  // mantle over the shoulders
+  R.blob('chest', V(0, sh - T * 1.0, -0.012), V(0, sh + 0.06, 0), [[0, s.shoulder * 1.24], [0.45, s.shoulder * 1.22], [0.8, s.shoulder * 0.82], [1, T * 0.45]], { sy: 0.66, seg: 10, c: dark });
+  if (s.cloak) {
+    const row = (y: number, rx: number, rz: number, back: number, bone: string): [THREE.Vector3, string][] => { const o: [THREE.Vector3, string][] = []; for (let i = 0; i <= 10; i++) { const a = Math.PI * (0.56 + (i / 10) * 0.88), w = 1 + 0.06 * C(i * 3.1416) * back; o.push([V(S(a) * rx * w, y, C(a) * rz * w - back * 0.05), bone]); } return o; };
+    R.sheet([row(sh + 0.01, s.shoulder * 1.2, 0.2, 0, 'chest'), row(sh - T * 1.2, s.shoulder * 1.36, 0.25, 0.4, 'chest'), row(hip + 0.02, 0.36, 0.3, 0.8, 'root'), row(hip * 0.5, 0.42, 0.36, 1, 'root')], dark);
+  }
+  if (s.pack) R.blob('chest', V(-T * 0.95, sh - T * 1.35, -T * 0.98), V(T * 0.95, sh - T * 1.35, -T * 0.98), [[0, 0.06], [0.08, 0.085], [0.92, 0.085], [1, 0.06]], { seg: 7, c: leather });
+  // head
+  R.blob('chest', V(0, sh, 0), V(0, sh + Hd * 0.6, 0.01), [[0, Hd * 0.5], [1, Hd * 0.42]], { seg: 6, c: skinC });
+  R.blob('head', V(0, sh + Hd * 0.35, 0.012), V(0, sh + Hd * 2.3, 0), [[0, Hd * 0.5], [0.22, Hd * 0.82], [0.55, Hd * 0.95], [0.82, Hd * 0.78], [1, Hd * 0.2]], { seg: 10, sx: 0.86, c: skinC });
+  R.blob('head', V(0, sh + Hd * 1.3, Hd * 0.84), V(0, sh + Hd * 1.1, Hd * 1.07), [[0, Hd * 0.09], [1, Hd * 0.13]], { seg: 4, c: skinC });
+  for (const sx of [-1, 1]) R.blob('head', V(sx * Hd * 0.33, sh + Hd * 1.46, Hd * 0.78), V(sx * Hd * 0.33, sh + Hd * 1.46, Hd * 0.9), [[0, Hd * 0.1], [1, Hd * 0.055]], { seg: 5, c: s.eyes ? [0.5, 0.2, 0.05] : [0.015, 0.015, 0.015], g: s.eyes ?? 0 });
+  if (s.hood) {
+    R.blob('head', V(0, sh - Hd * 0.1, -Hd * 0.5), V(0, sh + Hd * 2.64, -Hd * 0.5), [[0, Hd * 1.36], [0.3, Hd * 1.2], [0.62, Hd * 1.25], [0.86, Hd * 0.95], [1, Hd * 0.2]], { seg: 10, c: dark });
+    R.blob('head', V(0, sh + Hd * 1.92, Hd * 0.2), V(0, sh + Hd * 2.24, -Hd * 0.12), [[0, Hd * 0.98], [1, Hd * 0.86]], { seg: 10, c: mul(dark, 0.8) });
+    if (s.accent) R.blob('head', V(0, sh + Hd * 0.42, Hd * 0.15), V(0, sh + Hd * 1.2, Hd * 0.13), [[0, Hd * 0.74], [0.5, Hd * 0.93], [1, Hd * 0.87]], { seg: 10, sx: 0.9, c: acc });
+  } else {
+    R.blob('head', V(0, sh + Hd * 1.2, -Hd * 0.2), V(0, sh + Hd * 2.42, -Hd * 0.07), [[0, Hd * 0.82], [0.5, Hd * 0.98], [0.85, Hd * 0.76], [1, Hd * 0.2]], { seg: 10, sx: 0.9, c: hair });
+    if (s.accent) R.blob('chest', V(0, sh - 0.01, 0.01), V(0, sh + Hd * 0.5, 0.012), [[0, Hd * 0.74], [1, Hd * 0.62]], { seg: 8, c: acc });
+  }
+  if (s.hat) {
+    R.blob('head', V(0, sh + Hd * 2.02, 0), V(0, sh + Hd * 2.1, 0), [[0, Hd * 1.95], [1, Hd * 1.9]], { seg: 12, c: leather });
+    R.blob('head', V(0, sh + Hd * 2.08, 0), V(0, sh + Hd * 2.8, -Hd * 0.05), [[0, Hd * 1.0], [0.8, Hd * 0.9], [1, Hd * 0.55]], { seg: 10, c: leather });
+  }
+  if (s.beard) R.blob('head', V(0, sh + Hd * 1.12, Hd * 0.5), V(0, sh - Hd * 0.5, Hd * 0.8), [[0, Hd * 0.82], [0.4, Hd * 0.74], [1, Hd * 0.14]], { seg: 8, sy: 0.7, c: hair });
+  if (s.ears) for (const sx of [-1, 1]) R.panel([[V(sx * Hd * 0.78, sh + Hd * 1.3, 0), 'head'], [V(sx * Hd * 0.8, sh + Hd * 1.62, Hd * 0.1), 'head'], [V(sx * Hd * 1.25, sh + Hd * 2.15, -Hd * 0.35), 'head']], skinC);
+}
+
 export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): RigInst {
   const R = new RigBuilder(); R.color = base;
   const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5], light: RGB = [Math.min(1, base[0] * 1.4), Math.min(1, base[1] * 1.4), Math.min(1, base[2] * 1.3)];
   const H = s.h, hip = H * 0.52, sh = H * 0.82, boxy = s.style === 'automaton' || s.style === 'engine';
-  const seg = boxy ? 4 : 8;
+  const seg = boxy ? 4 : 8, hum = s.style === 'human';
   R.bone('root', null, 0, hip, 0); R.bone('spine', 'root', 0, hip + (sh - hip) * 0.45, 0); R.bone('chest', 'spine', 0, sh - s.torso * 0.3, 0); R.bone('head', 'chest', 0, sh + s.head * 0.9, 0);
   for (const sx of [-1, 1]) {
     const n = sx < 0 ? 'l' : 'r';
     const armLen = H * (s.style === 'treant' || s.style === 'engine' ? 0.44 : 0.36);
     R.bone('a' + n + '0', 'chest', sx * s.shoulder, sh, 0); R.bone('a' + n + '1', 'a' + n + '0', sx * (s.shoulder + 0.02), sh - armLen * 0.5, 0);
-    R.limb(['a' + n + '0', 'a' + n + '1'], V(sx * (s.shoulder + 0.03), sh - armLen, 0.02), [s.limb * 1.25, s.limb, s.limb * (s.style === 'treant' ? 1.6 : boxy ? 1.3 : 0.8)], { seg, c: s.style === 'human' ? base : dark });
+    if (!hum) R.limb(['a' + n + '0', 'a' + n + '1'], V(sx * (s.shoulder + 0.03), sh - armLen, 0.02), [s.limb * 1.25, s.limb, s.limb * (s.style === 'treant' ? 1.6 : boxy ? 1.3 : 0.8)], { seg, c: s.style === 'human' ? base : dark });
     R.bone('l' + n + '0', 'root', sx * s.torso * 0.55, hip, 0); R.bone('l' + n + '1', 'l' + n + '0', sx * s.torso * 0.55, hip * 0.5, 0.02);
-    R.limb(['l' + n + '0', 'l' + n + '1'], V(sx * s.torso * 0.55, 0.02, 0), [s.limb * 1.6, s.limb * 1.2, s.limb * (boxy || s.style === 'treant' ? 1.7 : 1.0)], { seg, c: dark });
-    R.blob('l' + n + '1', V(sx * s.torso * 0.55, 0.06, -s.limb), V(sx * s.torso * 0.55, 0.04, s.limb * 2.6), [[0, s.limb * 0.9], [0.5, s.limb * 1.2], [1, s.limb * 0.7]], { seg: boxy ? 4 : 6, sy: 0.6, c: dark });
+    if (!hum) R.limb(['l' + n + '0', 'l' + n + '1'], V(sx * s.torso * 0.55, 0.02, 0), [s.limb * 1.6, s.limb * 1.2, s.limb * (boxy || s.style === 'treant' ? 1.7 : 1.0)], { seg, c: dark });
+    if (!hum) R.blob('l' + n + '1', V(sx * s.torso * 0.55, 0.06, -s.limb), V(sx * s.torso * 0.55, 0.04, s.limb * 2.6), [[0, s.limb * 0.9], [0.5, s.limb * 1.2], [1, s.limb * 0.7]], { seg: boxy ? 4 : 6, sy: 0.6, c: dark });
   }
   // torso
-  if (s.style === 'human') {
-    R.limb(['root', 'spine', 'chest'], V(0, sh + 0.03, 0), [s.torso * 0.95, s.torso * 0.9, s.torso * 1.1, s.torso * 0.55], { sy: 0.72, seg: 10 });
-    // hood + cloak
-    R.blob('head', V(0, sh - 0.02, 0), V(0, sh + s.head * 2.25, -0.01), [[0, s.head * 1.5], [0.35, s.head * 1.15], [0.7, s.head * 1.2], [1, s.head * 0.3]], { c: dark, seg: 9 });
-    R.blob('head', V(0, sh + s.head * 0.85, s.head * 0.25), V(0, sh + s.head * 0.9, s.head * 1.02), [[0, s.head * 0.85], [1, s.head * 0.7]], { c: [0.03, 0.03, 0.03], seg: 8 });
-    for (let i = 0; i < 7; i++) { const a = Math.PI * (0.62 + (i / 6) * 0.76); const a2 = Math.PI * (0.62 + ((i + 1) / 6) * 0.76); if (i === 6) break;
-      R.panel([[V(S(a) * 0.2, sh, C(a) * 0.17), 'chest'], [V(S(a2) * 0.2, sh, C(a2) * 0.17), 'chest'], [V(S(a) * 0.34, hip * 0.72, C(a) * 0.3), 'root'], [V(S(a2) * 0.34, hip * 0.72, C(a2) * 0.3), 'root']], dark); }
+  if (hum) {
+    human(R, s, base, hip, sh);
   } else if (s.style === 'treant') {
     R.limb(['root', 'spine', 'chest'], V(0, sh + s.torso * 0.5, 0), [s.torso * 0.8, s.torso, s.torso * 1.15, s.torso * 0.6], { seg: 10, sy: 0.85 });
     R.blob('head', V(0, sh + 0.1, 0.1), V(0, sh + s.head * 2.4, 0.16), [[0, s.head * 1.1], [0.5, s.head], [1, s.head * 0.5]], { seg: 8 });
@@ -344,7 +399,14 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): RigInst {
     for (const sx of [-1, 1]) R.blob('chest', V(sx * s.shoulder * 0.95, sh + 0.02, 0), V(sx * s.shoulder * 1.25, sh + 0.04, 0), [[0, s.limb * 1.9], [1, s.limb * 1.7]], { seg: 6, c: light });
     if (s.style === 'engine') { for (const sx of [-1, 1]) R.blob('chest', V(sx * s.torso * 0.5, sh + s.torso * 0.2, -s.torso * 0.6), V(sx * s.torso * 0.6, sh + s.torso * 1.5, -s.torso * 0.9), [[0, 0.22], [0.9, 0.18], [1, 0.24]], { seg: 6, c: dark }); }
   }
-  if (s.gun) {
+  if (s.gun && hum) {
+    // long gun: stock, receiver, barrel
+    const hx = s.shoulder + 0.03, hy = sh - H * 0.36;
+    R.blob('ar1', V(hx, hy - 0.02, -0.34), V(hx, hy + 0.035, -0.02), [[0, 0.03], [0.15, 0.04], [1, 0.028]], { seg: 5, sx: 0.55, c: [0.07, 0.04, 0.02] });
+    R.blob('ar1', V(hx, hy + 0.035, -0.04), V(hx, hy + 0.05, 0.3), [[0, 0.03], [0.85, 0.028], [1, 0.02]], { seg: 5, sx: 0.6, c: [0.02, 0.02, 0.022] });
+    R.blob('ar1', V(hx, hy + 0.058, 0.28), V(hx, hy + 0.066, 0.86), [[0, 0.014], [1, 0.012]], { seg: 5, c: [0.015, 0.015, 0.018] });
+    R.blob('ar1', V(hx, hy + 0.03, 0.26), V(hx, hy + 0.036, 0.6), [[0, 0.024], [1, 0.02]], { seg: 5, sx: 0.7, c: [0.07, 0.04, 0.02] });
+  } else if (s.gun) {
     const hx = s.shoulder + 0.03, hy = sh - H * 0.36;
     R.blob('ar1', V(hx, hy + 0.02, -0.25), V(hx, hy + 0.06, 0.75), [[0, 0.035], [0.3, 0.03], [0.32, 0.018], [1, 0.016]], { seg: 5, c: [0.08, 0.07, 0.06] });
   }
@@ -499,7 +561,7 @@ function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
     case 'bear': return buildQuad(QUADS.bear, f, 'fur');
     case 'stag': return buildQuad(QUADS.stag, f, 'fur');
     case 'king': return buildQuad(QUADS.king, c, 'pale');
-    case 'human': return buildBiped(BIPEDS.human, hex(tint, 0.8), 'cloth');
+    case 'human': { const t0 = hex(tint), m = (t0[0] + t0[1] + t0[2]) / 3, t: RGB = [(t0[0] + m) / 2, (t0[1] + m) / 2, (t0[2] + m * 1.1) / 2], l = 0.036 / Math.max(0.01, m); return buildBiped(boss ? { ...BIPEDS.human, accent: [0.24, 0.15, 0.04], pack: true } : BIPEDS.human, [t[0] * l, t[1] * l, t[2] * l], 'cloth'); }
     case 'automaton': return buildBiped(BIPEDS.automaton, hex(tint, 1.6), 'bronze');
     case 'engine': return buildBiped(BIPEDS.engine, hex(tint, 1.6), 'bronze');
     case 'sentinel': return buildBiped(BIPEDS.sentinel, c, 'pale');

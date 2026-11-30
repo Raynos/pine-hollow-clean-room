@@ -26,7 +26,11 @@ import { NPCS, ZONES } from './game/data';
 import { Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
-import { DOORS, RIDE_PATHS, door, type Door } from './world/doors';
+import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
+import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
+import { HEART_DOORS, heartMap } from './world/heartwood';
+import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
+import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
@@ -65,6 +69,8 @@ async function boot(): Promise<void> {
   const game = new Game({});
   if (q.has('new') || !game.continueGame()) game.newGame();
   if (q.has('all')) for (const w of WEAPON_ORDER) game.player.unlockWeapon(w);
+  // ?skip=mq1_tracks,mq2_tanner : finish quests outright (testing)
+  for (const id of (q.get('skip') ?? '').split(',').filter(Boolean)) { const qs = game.quests; if (qs.status(id) !== 'active') qs.start(id, true); for (let n = 0; n < 200 && qs.status(id) === 'active'; n++) for (let i = 0; i < 8; i++) qs.completeObjective(id, i); }
   if (q.has('lvl')) while (game.player.level < Number(q.get('lvl'))) game.player.addXp(game.player.xpNext, 'debug');
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
@@ -93,14 +99,25 @@ async function boot(): Promise<void> {
   director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
   director.onRideEnd = (id, p) => { player.teleport(p.x, p.y + 0.1, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
-  for (const id in RIDE_PATHS) director.setRidePath(id, RIDE_PATHS[id].map(([x, y, z]) => ({ x, y, z })));
+  // the far side of every threshold, and the rides and maps of the other realms
+  const INSIDE: Record<string, [string, string]> = {
+    gate_inside: ['gate_outside', 'Leave by Brakkenhold Gate'], maw_inside: ['maw_outside', 'Climb out of the Maw'], root_inside: ['root_outside', 'Leave the Heartpine'],
+    crown_inside: ['crowngate_outside', 'Step out onto the Crown Gate'], sapA_low: ['sapA_high', 'Ride the sap up'], sapA_high: ['sapA_low', 'Ride the sap down'], sapB_low: ['sapB_high', 'Ride the sap to the crown'], sapB_high: ['sapB_low', 'Ride the sap down'],
+  };
+  for (const d of [...MINE_DOORS, ...HEART_DOORS]) { const m = INSIDE[d.id]; if (m) addDoor({ id: d.id, x: d.pos[0], y: d.pos[1], z: d.pos[2], yaw: d.yaw, r: 3.2, label: m[1], to: m[0] }); }
+  { const g = director.resolve('crowngate'); if (g && !door('crowngate_outside')) addDoor({ id: 'crowngate_outside', x: g.x, y: g.y, z: g.z, yaw: Math.atan2(g.x, g.z), r: 3.4, label: 'Enter the Heartpine', to: 'crown_inside' }); }
+  RIDE_PATHS.cart_glimmer = CART_PATH; RIDE_PATHS.deep_lift = DEEP_LIFT_PATH; if (LIFT_PATH.length > 1) RIDE_PATHS.whisper_lift = LIFT_PATH;
+  for (const z of CANOPY_ZIPS) RIDE_PATHS[z.id] = z.pts;
+  for (const id in RIDE_PATHS) { try { director.setRidePath(id, RIDE_PATHS[id].map(([x, y, z]) => ({ x, y, z }))); } catch { /* a cable with no ride of its own */ } }
+  const full = { minX: -250, minZ: -250, maxX: 250, maxZ: 250 };
+  registerMapLayer('mines', minesMap, full); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 });
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
   const env = new RealmEnv(gfx);
-  env.surface = [world.terrain.group, world.forest.group, world.scatter.group, world.atmos.group, world.sky.mesh, ...gfx.scene.children.filter((c) => /^(sites|water)/.test(c.name))];
+  env.surface = [world.terrain.group, world.forest.group, world.heart.group, world.scatter.group, world.atmos.group, world.sky.mesh, ...gfx.scene.children.filter((c) => /^(sites|water|canopy)/.test(c.name))];
   const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);
-  env.only = { mines: named('mines'), heartwood: named('heartwood') };
+  env.only = { mines: named('mines'), heartwood: named('heartwood').map((g) => g.getObjectByName('heartwood:inner') ?? g) };
   let musicT = 0, music = '', calm = 9;
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
@@ -218,7 +235,7 @@ async function boot(): Promise<void> {
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.update(dt, feet, rig.yaw, { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
     // ---- simulation
-    probe.alive = !game.player.dead; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
+    probe.alive = !game.player.dead && !attract; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const min = 1.25 + e.def.radius * e.scale; const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; (e.pos as { x: number }).x += dx * k; (e.pos as { z: number }).z += dz * k; } }

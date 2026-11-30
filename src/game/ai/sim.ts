@@ -546,6 +546,9 @@ export class EnemySim {
     if (!this.alive) return;
     const d3 = this.dist3(m);
     if (d3 < SIM.closeSense) { this.aggroOn(m, true, true); return; }
+    // a storey apart is out of mind: towers and mine galleries are fought one level at a time
+    const vy = Math.abs(this.py - m.pos.y), vh = hypot(this.px - m.pos.x, this.pz - m.pos.z);
+    if (vy > 3.6 + vh * 0.12) return;
     if (d3 < this.aggroRadius(m) && this.losTo(m)) this.aggroOn(m, true, true);
   }
 
@@ -573,6 +576,7 @@ export class EnemySim {
     for (let i = 0; i < this.mobs.length; i++) {
       const o = this.mobs[i];
       if (o === m || o.aggro || o.alertT >= 0 || o.state === 'dying' || o.state === 'return') continue;
+      if (Math.abs(o.pos.y - m.pos.y) > 3.6) continue;
       let mate = false;
       if (m.camp !== undefined) mate = o.camp === m.camp;
       else if (o.camp === undefined) {
