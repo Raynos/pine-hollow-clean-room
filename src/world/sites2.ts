@@ -2,7 +2,7 @@
 // the Listening Stones, hunters' blinds and the beaver dam.
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
-import { Kit } from './kit';
+import { Kit, ANCHORS } from './kit';
 import { groundHeight, poi, CRAG } from './layout';
 import type { Lamps } from './lamps';
 import { cabin, crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './sites';
@@ -93,7 +93,7 @@ function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
   k.stairs('planks', -9.2, 0, -7.5, -10.4, fy, -7.5, 1.4); k.lantern(-10.3, fy + 2.1, -6.4, { intensity: 9, dist: 12 });
   lampPost(k, 5.6, 0, -10.5, 2.4); lampPost(k, -6, 0, 10.5, 0.4); lampPost(k, 13, 0, 0, -1.6);
   woodpile(k, 6.2, 0, 10, 4, 0); barrel(k, -4.6, 0, -9.6); barrel(k, -5.4, 0, -9.2, 0.9); crate(k, 3.2, 0.12, 7.6, 0.9, 0.2);
-  k.campfire(-8, 0, 2, 0.9); bench(k, -8, 0, 4.2, 0, 1.8);
+  k.campfire(-8, 0, 2, 0.9); bench(k, -8, 0, 4.2, 0, 1.8); k.anchor('npc:sawyer', 3.2, 4.6);
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'sawmill');
 }
@@ -121,7 +121,7 @@ function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.G
   for (let i = 0; i < 5; i++) k.box('canvas', -1.2 + (i % 3) * 0.75, 0.2 + Math.floor(i / 3) * 0.36, 4.7, 0.7, 0.36, 0.45, { yaw: (rnd() - 0.5) * 0.5, solid: false });
   k.collider(-0.4, 0.4, 4.7, 2.4, 0.8, 0.6);
   barrel(k, 2.3, 0, 4.5); crate(k, -4.2, 0, 2.6, 0.8, 0.4); lampPost(k, -4.6, 0, 5.4, 2.2); k.lantern(0.6, 2.6, 3.95, { intensity: 9, dist: 12 });
-  bench(k, -5.4, 0, -1, Math.PI / 2, 1.8);
+  bench(k, -5.4, 0, -1, Math.PI / 2, 1.8); k.anchor('npc:miller', 1.9, 5.8);
   lamps.add(k.lamps, k.fires, k.smokes);
   g.add(k.finish(physics, 'mill'));
   // the wheel, built at the origin so it can spin about its axle
@@ -210,6 +210,7 @@ function beaverDam(physics: Physics, x: number, z: number, yaw: number, waterY: 
 
 export function buildSites2(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.Group {
   const g = new THREE.Group(); g.name = 'sites2';
+  ANCHORS['npc:jory'] = { x: -146.6, y: 0, z: 209.6, ground: true };
   g.add(lookout(physics, lamps), sawmill(physics, lamps), watermill(physics, lamps, spinners), ashcloakCamp(physics, lamps), listeningStones(physics, lamps));
   g.add(blind(physics, lamps, 124, 152, 2.2), blind(physics, lamps, -146, 150, 0.6, false), blind(physics, lamps, -60, 52, -1.2));
   g.add(beaverDam(physics, 110, 85, 0.66, 2.75));

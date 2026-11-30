@@ -45,6 +45,9 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
+/** Standing spots named by the sites, applied to the director at boot. */
+export const ANCHORS: Record<string, { x: number; y: number; z: number; ground: boolean }> = {};
+
 export class Kit {
   readonly lamps: Lamp[] = [];
   readonly fires: Fire[] = [];
@@ -62,6 +65,8 @@ export class Kit {
   }
   /** site-local point to world */
   world(lx: number, ly: number, lz: number, out = new THREE.Vector3()): THREE.Vector3 { return out.set(lx, ly, lz).applyMatrix4(this.base); }
+  /** Name a standing spot for the director (npc:<id>, board:hunt, target instance ids). ly undefined = on the terrain. */
+  anchor(id: string, lx: number, lz: number, ly?: number): this { const w = this.world(lx, ly ?? 0, lz); ANCHORS[id] = { x: w.x, y: w.y, z: w.z, ground: ly === undefined }; return this; }
 
   private a(mat: MatId): Acc { let a = this.acc.get(mat); if (!a) { a = { pos: [], nor: [], uv: [], idx: [] }; this.acc.set(mat, a); } return a; }
   private push(mat: MatId, g: THREE.BufferGeometry, local: THREE.Matrix4): void {

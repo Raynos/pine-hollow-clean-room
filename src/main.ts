@@ -23,6 +23,10 @@ import { locPos } from './world/locs';
 import { buildRig, type RigInst, type Pose } from './world/rigs';
 import { Hud, type Layout, type Marker } from './ui/hud';
 import { NPCS, ZONES } from './game/data';
+import { Director, RESPAWN_DELAY } from './game/director';
+import { Actors } from './world/actors';
+import { ANCHORS } from './world/kit';
+import { Panels } from './ui/panels';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -76,28 +80,45 @@ async function boot(): Promise<void> {
       return list.length;
     },
   };
-  let hurtFx = 0, deadT = 0;
-  sim.onPlayerHit = (amount, from, source) => {
-    const dealt = game.player.damage(amount, from, source);
-    if (dealt > 0) { hurtFx = Math.min(1, hurtFx + 0.35 + dealt / game.player.maxHp * 2); rig.shake(0.35 + dealt / game.player.maxHp * 1.5); audio.play('hurt', { volume: 0.8 }); }
-  };
+  let hurtFx = 0;
+  const director = new Director({ game, sim, world });
+  director.onPlayerHit = (dealt) => { if (dealt > 0) { hurtFx = Math.min(1, hurtFx + 0.35 + dealt / game.player.maxHp * 2); rig.shake(0.35 + dealt / game.player.maxHp * 1.5); audio.play('hurt', { volume: 0.8 }); } };
+  director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
+  director.onRideEnd = (id, p) => { player.teleport(p.x, p.y + 0.1, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
+  for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
+  const actors = new Actors(director, fx);
+  gfx.scene.add(actors.group);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
-  bus.on('playerDied', () => { deadT = 3; audio.play('death'); arsenal.equip(null); });
+  bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
   const probe = { pos: player.body.position, vel: player.velocity, alive: true, radius: 0.35, height: 1.8, level: 1, crouching: false, sinceShot: 99 };
   if (q.has('w')) arsenal.equip(q.get('w') as WeaponId);
   // ---- HUD
-  const resolve = (id: string) => locPos(NPCS[id] ? NPCS[id].loc : id);
+  const resolve = (id: string) => director.resolve(id);
   const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
-  const npcMarkers: Marker[] = Object.values(NPCS).map((n) => ({ id: n.id, pos: locPos(n.loc) ?? { x: 0, y: 0, z: 0 }, name: n.name, title: n.title, kind: 'npc' as const, mark: '' as const }));
-  hud.markers = npcMarkers;
-  let nearNpc: Marker | null = null, markT = 0;
-  hud.onUse = () => { if (nearNpc && !hud.talking) { arsenal.equip(null); const lines = game.talk(nearNpc.id); if (lines.length) hud.say(lines, true); } };
-  hud.setPlace(ZONES.stillwater.name, 'Levels 1 – 3');
+  const markerOf = new Map<string, Marker>();
+  for (const it of director.interactables) markerOf.set(it.id, { id: it.id, pos: it.pos, name: it.label, title: it.kind === 'npc' ? NPCS[it.ref]?.title : undefined, kind: it.kind === 'npc' || it.kind === 'vendor' ? 'npc' : 'thing', mark: '' });
+  let markT = 0, placeKey = '';
+  const panels = new Panels({
+    root: document.getElementById('ui')!, input, game, layout: () => hud.layout, playerPos: () => player.body.position, playerYaw: () => rig.yaw,
+    markers: () => hud.markers, equip: (w) => arsenal.equip(w),
+    questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
+  });
+  hud.onMenu = (m) => panels.toggle(m);
+  hud.onUse = () => {
+    if (hud.talking || panels.open) return;
+    const f = director.focus; const r = director.use(); if (!r) return;
+    if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) hud.say(r.lines, true); }
+    else if (r.kind === 'vendor') { arsenal.equip(null); panels.show('vendor', r.npc); }
+    else if (r.kind === 'board') { arsenal.equip(null); panels.show('hunt'); }
+    else if (r.kind === 'ride') { arsenal.equip(null); const k = director.ride?.kind; audio.play(k === 'cart' ? 'lever_pull' : k === 'lift' ? 'lift_start' : k === 'zip' ? 'zipline_attach' : 'canoe_paddle'); if (k && k !== 'canoe') audio.loop(k === 'cart' ? 'cart_run' : k === 'lift' ? 'lift_run' : 'zipline_run', 'ride', { volume: 0.7 }); }
+    else if (r.kind === 'target' && f) { audio.play(f.prop === 'strongbox' || f.prop === 'cache' || f.prop === 'vault' ? 'chest_open' : f.prop === 'lock' || f.prop === 'seal' ? 'gate_rumble' : 'lever_pull'); fx.burst(new THREE.Vector3(f.pos.x, f.pos.y + 0.8, f.pos.z), 26, 2.5, 1.1, 0.05, [2.6, 1.7, 0.5], 1.6, 0); }
+    else if (r.kind === 'collectible' && f) { audio.play('collectible'); fx.burst(new THREE.Vector3(f.pos.x, f.pos.y + 1, f.pos.z), 22, 2, 1.0, 0.05, [0.8, 1.8, 2.4], 1.6, 0); }
+  };
   if (q.has('nohud')) document.getElementById('ui')!.style.display = 'none';
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   // debug: ?zoo=state[,attack] lines every creature rig up along the track
@@ -131,6 +152,7 @@ async function boot(): Promise<void> {
     if (input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
     for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
     if (input.pressed('skill1')) hud.useTonic();
+    if (!hud.talking) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
     if (input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
@@ -138,7 +160,7 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    player.frozen = game.player.dead;
+    player.frozen = game.player.dead || !!director.ride;
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
@@ -163,11 +185,16 @@ async function boot(): Promise<void> {
     probe.alive = !game.player.dead; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
     game.update(dt, feet, locPos);
+    director.update(dt, feet);
+    const ride = director.ride;
+    if (ride) { player.teleport(ride.pos.x, ride.pos.y, ride.pos.z); if (ride.kind !== 'lift') { let dy = ride.yaw - rig.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); rig.yaw += dy * Math.min(1, dt * 0.9); } }
+    actors.update(dt, gfx.camera.position, feet);
+    panels.update(dt);
     creatures.update(dt);
     hurtFx = Math.max(0, hurtFx - dt * 1.6);
     const low = 1 - game.player.hp / game.player.maxHp;
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
-    if (game.player.dead) { deadT -= dt; gfx.fx.fade = Math.min(1, (3 - deadT) / 2); gfx.fx.saturation = 0.3; if (deadT <= 0) { game.player.respawn(); const l = loc(game.player.safeLoc) ?? start; player.teleport(l.pos.x, l.pos.y + 0.2, l.pos.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); } } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
+    if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(dt, gfx.fog.far);
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
     avatar.setHidden(rig.fp > 0.55);
@@ -177,17 +204,21 @@ async function boot(): Promise<void> {
       c.rotation.set(free[4], free[3], 0, 'YXZ');
       if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
     }
-    // ---- npcs in reach, quest glyphs
+    // ---- prompt, markers, place label
+    const focus = director.focus;
+    hud.prompt = focus && !ride && !game.player.dead ? focus.verb : null;
     markT -= dt;
     if (markT <= 0) {
-      markT = 0.25; nearNpc = null; let best = 3.4;
-      const tracked = game.quests.active().map((id) => game.quests.currentMarker(id));
-      for (const m of npcMarkers) {
-        const d = Math.hypot(m.pos.x - feet.x, m.pos.y - feet.y, m.pos.z - feet.z);
-        if (d < best) { best = d; nearNpc = m; }
-        m.mark = tracked.includes(m.id) ? '?' : game.quests.available(m.id).length ? '!' : '';
+      markT = 0.25; const list: Marker[] = []; const realm = director.area.realm;
+      for (const it of director.interactables) {
+        if (it.realm !== realm || (it.kind === 'ride' && !it.active)) continue;
+        const npc = it.kind === 'npc' || it.kind === 'vendor';
+        if (!npc && (!it.active || it.spent)) continue;
+        const m = markerOf.get(it.id)!; m.mark = it.mark; m.name = it.label; list.push(m);
       }
-      hud.prompt = nearNpc ? 'Talk to ' + nearNpc.name.split(' ')[0] : null;
+      hud.markers = list;
+      const a = director.area; const key = a.name + a.zone;
+      if (key !== placeKey) { placeKey = key; const z = ZONES[a.zone]; hud.setPlace(a.name || z.name, 'Levels ' + z.levels[0] + ' – ' + z.levels[1]); }
     }
     world.update(gfx.camera, dt);
     world.lamps.update(dt, gfx.camera.position, fx);

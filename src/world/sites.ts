@@ -136,6 +136,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   // paddock rails behind
   k.fence('old', [[-9, 0, -9], [-13, 0, -6], [-14, 0, 0], [-13, 0, 7], [-9.5, 0, 10.5]], 1.05);
   signpost(k, 18.5, 0, 9, [0.4, 2.2, -1.6]);
+  k.anchor('npc:warden', 3.5, 2.1, fy).anchor('npc:huntmaster', 9.8, 5.2).anchor('board:hunt', 9.3, 7.2).anchor('npc:quartermaster', 10.9, -5.6);
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'lodge');
 }
@@ -176,6 +177,7 @@ function tannerCamp(physics: Physics, lamps: Lamps): THREE.Group {
   for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.3; k.log('old', Math.cos(a) * 0.95, 0, Math.sin(a) * 0.95, 0, 1.9, 0, 0.035, { seg: 5 }); }
   k.log('black', 0, 1.85, 0, 0, 0.95, 0, 0.01, { seg: 4 }); k.log('rust', 0, 0.62, 0, 0, 0.95, 0, 0.2, { seg: 9, r2: 0.24 });
   lampPost(k, 6.6, 0, 5.2, -2.4, 2.3);
+  k.anchor('npc:tanner', -1.9, 1.7);
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'camp1');
 }
@@ -186,7 +188,7 @@ function rangerCabin(physics: Physics, lamps: Lamps): THREE.Group {
   for (const z of [-2.6, 2.6]) k.log('logs', 4.3, fy, z, 4.3, fy + 2.3, z, 0.1, { seg: 7, solid: true });
   k.box('roof', 3.55, fy + 2.5, 0, 2.5, 0.1, 6.2, { roll: -0.22 }); k.lantern(4.2, fy + 1.95, -1.9, { intensity: 9, dist: 12 });
   bench(k, 3.3, fy, 1.6, Math.PI / 2, 1.5); woodpile(k, -3.4, 0, 1, 3, Math.PI / 2); barrel(k, 3.2, 0, 4.2);
-  k.campfire(8, 0, 1.5, 0.9); bench(k, 8, 0, 3.8, 0, 1.8);
+  k.campfire(8, 0, 1.5, 0.9); bench(k, 8, 0, 3.8, 0, 1.8); k.anchor('npc:ranger', 6.4, 0.2);
   // watch platform on stilts beside the cabin
   for (const [x, z] of [[-1.3, -8.2], [1.3, -8.2], [-1.3, -5.8], [1.3, -5.8]]) k.log('bark', x, -0.2, z, x, 5.2, z, 0.12, { seg: 7, solid: true });
   k.box('planks', 0, 4.0, -7, 3.2, 0.12, 3.0); k.fence('old', [[-1.5, 4.06, -8.4], [1.5, 4.06, -8.4], [1.5, 4.06, -5.6]], 0.95); k.fence('old', [[-1.5, 4.06, -5.6], [-1.5, 4.06, -8.4]], 0.95);
