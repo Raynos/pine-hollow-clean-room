@@ -1,0 +1,1752 @@
+// Enemy simulation for Pine Hollow: camp streaming, perception, local steering, behaviours,
+// telegraphed attacks, enemy projectiles and hit volumes. No three.js, no DOM.
+// Allocation-free per frame in steady state; spawns and bus events allocate (they are rare).
+import type { AttackDef, BossDef, BossPhase, CampDef, EliteDef, EnemyDef, GameEvents, Vec3 } from '../types';
+import { BOSSES, CAMPS, ELITES, ENEMIES } from '../data';
+import { bus as globalBus, type EventBus } from '../events';
+import { enemyDamage, enemyHp, type EnemyOpts } from '../combat';
+import type {
+  DamageInfo, Enemy, EnemyShot, EnemyState, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
+} from './types';
+import { MOTION, SIM, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
+import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
+
+export type * from './types';
+
+const v3 = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
+const BIG = 1e9;
+/** attacks that need a clear line to the player (projectiles, beams, and anything that travels) */
+const needsPath = (a: AttackDef): boolean => !isMelee(a) || a.kind === 'charge' || a.kind === 'lunge' || a.kind === 'dive';
+type Beh = EnemyDef['behavior'];
+
+// movement sub-modes
+const M_NONE = 0, M_HOLD = 1, M_STRAFE = 2, M_BACKOFF = 3, M_DASH = 4;
+
+/** knockback strength (horizontal, up) per attack kind */
+const KNOCK: Record<AttackDef['kind'], [number, number]> = {
+  melee: [3, 1], lunge: [4, 1.5], charge: [9, 3.5], dive: [4, 1.5], slam: [6, 4], nova: [7, 3],
+  shot: [1, 0], burst: [0.6, 0], lob: [4, 3], beam: [2, 0.5], summon: [0, 0],
+};
+
+interface Slot { def: string; enemy: Mob | null; respawnAt: number; killed: boolean }
+interface Group {
+  loc: string; radius: number; center: Vec3 | null; active: boolean; respawn: number;
+  camp?: CampDef; elite?: EliteDef; boss?: BossDef; slots: Slot[];
+}
+
+class TeleImpl implements Telegraph {
+  id = 0; owner = 0; shape: 'ground' | 'line' = 'ground';
+  pos = v3(); dir = v3(0, 0, 1); radius = 1; length = 0; t = 0; dur = 1;
+  /** kept alive past dur while something still refers to it (beam firing, orb in flight) */
+  attached = false;
+}
+
+class ShotImpl implements EnemyShot {
+  id = 0; kind: AttackDef['kind'] = 'shot'; owner = 0; pos = v3(); vel = v3(); radius = 0.2; age = 0; alive = false; splash = 0;
+  src: Mob | null = null; atk: AttackDef | null = null; life = 0; g = 0; tele: TeleImpl | null = null;
+}
+
+class Mob implements Enemy {
+  readonly id: number; readonly def: EnemyDef; readonly level: number; readonly rare: boolean;
+  readonly elite?: EliteDef; readonly boss?: BossDef; readonly camp?: string;
+  pos = v3(); vel = v3(); yaw = 0; scale = 1;
+  hp = 1; maxHp = 1; state: EnemyState = 'idle'; stateTime = 0; stateDur = 0;
+  attack: AttackDef | undefined = undefined; attackTarget = v3(); moveSpeed = 0;
+  hitFlash = 0; lastHitDir = v3(); staggerDir = v3(); aggro = false; grounded = true; phase = 0;
+
+  // ---- internal (not part of the renderer contract)
+  beh: Beh; motion: Motion; copts: EnemyOpts;
+  r = 0.5; h = 1.5; hitK = 1; flies = false; hover = 0;
+  cd: Float64Array; home = v3(); leashC = v3(); leashR = 40; leashBase = 0;
+  group: Group | null = null; slot: Slot | null = null; master: Mob | null = null; adds = 0;
+  atkIdx = -1; intent = -1; commitT = 0; token = 0; tokenRest = 0; gapT = 0;
+  tele: TeleImpl | null = null; hitDone = false; shotsLeft = 0; shotT = 0; shotI = 0; sweepSign = 1;
+  actSpeed = 0; dx = 0; dy = 0; dz = 1; hx = 0; hz = 1; travel = 0; travel1 = 0; lockDist = 0;
+  alertT = -1; senseT = 0; canSee = false; seeAge = 99;
+  stuckT = 0; detourT = 0; detourYaw = 0; detourSide = 1; detourD0 = 0; detourDur = 0; losT = 0; slideSide = 1; tgtX = 0; tgtZ = 0;
+  desX = 0; desZ = 0; desSpeed = 0; faceYaw = 0; hasFace = false; forced = false; sepX = 0; sepZ = 0;
+  orbitR = 7; orbitSign = 1; orbitT = 0; seed = 0; mode = M_NONE; modeT = 0; strafeSign = 1;
+  stag = 0; stagMax = 1; enraged = false; rushT = 0;
+  phases: BossPhase[] = []; phaseAtk: number[][] = []; pendingPhase = -1; bossActive = false; cycle = 0;
+  lodAcc = 0; step = 0; floorRef = 0; retT = 0; wx = 0; wz = 0;
+  prefLo = 12; prefHi = 24;
+  // relation to the player, refreshed every tick
+  pd = 0; pdx = 0; pdz = 1; gap = 0; pdy = 0;
+
+  constructor(id: number, def: EnemyDef, level: number, rare: boolean, elite: EliteDef | undefined, boss: BossDef | undefined, camp: string | undefined) {
+    this.id = id; this.def = def; this.level = level; this.rare = rare;
+    if (elite) this.elite = elite;
+    if (boss) this.boss = boss;
+    if (camp !== undefined) this.camp = camp;
+    this.beh = boss ? 'boss' : def.behavior;
+    this.motion = MOTION[def.archetype] ?? MOTION.human;
+    this.copts = { rare, elite, boss };
+    this.cd = new Float64Array(def.attacks.length);
+  }
+}
+
+export interface EnemySimOpts {
+  rng?: () => number;
+  /** defaults to the game-wide bus */
+  bus?: EventBus;
+  /** data tables (default: src/game/data) — handy for headless tests */
+  enemies?: Record<string, EnemyDef>;
+  elites?: Record<string, EliteDef>;
+  bosses?: Record<string, BossDef>;
+  camps?: CampDef[];
+}
+
+export class EnemySim {
+  /** alive + dying enemies; order is not stable */
+  readonly enemies: Enemy[];
+  /** live enemy projectiles (+ ones that ended this update with alive=false) */
+  readonly shots: EnemyShot[];
+  /** active telegraphs */
+  readonly telegraphs: Telegraph[];
+  /** called when an enemy hit lands on the player. `from` and `knock` are scratch vectors: copy them if kept. */
+  onPlayerHit: PlayerHitFn = () => {};
+  /** predicate used for CampDef.requires ("questId:stepId"); default always true */
+  campEnabled: (camp: CampDef) => boolean = () => true;
+  /** elites/bosses: lead decides when they are available; default always true */
+  uniqueEnabled: (id: string) => boolean = () => true;
+  /** sim clock, seconds */
+  time = 0;
+
+  private readonly world: WorldQuery;
+  private readonly rng: () => number;
+  private readonly bus: EventBus;
+  private readonly defs: Record<string, EnemyDef>;
+  private readonly eliteDefs: Record<string, EliteDef>;
+  private readonly bossDefs: Record<string, BossDef>;
+  private readonly mobs: Mob[] = [];
+  private readonly shotList: ShotImpl[] = [];
+  private readonly shotFree: ShotImpl[] = [];
+  private readonly teleList: TeleImpl[] = [];
+  private readonly teleFree: TeleImpl[] = [];
+  private readonly groups: Group[] = [];
+  private cursor = 0;
+  private ids = 1; private shotIds = 1; private teleIds = 1;
+  private meleeUsed = 0; private rangedUsed = 0; private waitNow = 0; private waitLast = 0;
+  // player snapshot
+  private alive = false; private px = 0; private py = -BIG; private pz = 0; private pr = 0.35; private ph = 1.8;
+  private crouch = false; private sinceShot = 99;
+  // scratch
+  private standY = 0;
+  private readonly sp = v3();
+  private readonly from = v3();
+  private readonly knock = v3();
+  private readonly warned = new Set<string>();
+
+  constructor(world: WorldQuery, opts: EnemySimOpts = {}) {
+    this.world = world;
+    this.rng = opts.rng ?? Math.random;
+    this.bus = opts.bus ?? globalBus;
+    this.defs = opts.enemies ?? ENEMIES;
+    this.eliteDefs = opts.elites ?? ELITES;
+    this.bossDefs = opts.bosses ?? BOSSES;
+    this.enemies = this.mobs;
+    this.shots = this.shotList;
+    this.telegraphs = this.teleList;
+    for (let i = 0; i < SIM.maxShots; i++) this.shotFree.push(new ShotImpl());
+    for (let i = 0; i < SIM.maxTelegraphs; i++) this.teleFree.push(new TeleImpl());
+
+    for (const c of opts.camps ?? CAMPS) {
+      const slots: Slot[] = [];
+      for (const e of c.enemies) for (let i = 0; i < e.count; i++) slots.push({ def: e.def, enemy: null, respawnAt: 0, killed: false });
+      this.groups.push({ loc: c.loc, radius: c.radius, center: null, active: false, respawn: c.respawn, camp: c, slots });
+    }
+    for (const id in this.eliteDefs) {
+      const e = this.eliteDefs[id];
+      this.groups.push({ loc: e.loc, radius: 3, center: null, active: false, respawn: e.respawn, elite: e, slots: [{ def: e.base, enemy: null, respawnAt: 0, killed: false }] });
+    }
+    for (const id in this.bossDefs) {
+      const b = this.bossDefs[id];
+      this.groups.push({ loc: b.arena, radius: 0, center: null, active: false, respawn: SIM.bossRespawn, boss: b, slots: [{ def: b.base, enemy: null, respawnAt: 0, killed: false }] });
+    }
+  }
+
+  // =============================================================================================
+  // public API
+
+  update(dt: number, player: PlayerProbe): void {
+    if (!(dt > 0)) return;
+    if (dt > SIM.maxDt) dt = SIM.maxDt;
+    this.time += dt;
+    this.alive = player.alive;
+    this.px = player.pos.x; this.py = player.pos.y; this.pz = player.pos.z;
+    this.pr = player.radius; this.ph = player.height;
+    this.crouch = player.crouching; this.sinceShot = player.sinceShot;
+
+    this.stream();
+
+    let mu = 0, ru = 0;
+    const mobs = this.mobs;
+    for (let i = 0; i < mobs.length; i++) { const t = mobs[i].token; if (t === 1) mu++; else if (t === 2) ru++; }
+    this.meleeUsed = mu; this.rangedUsed = ru;
+    this.waitLast = this.waitNow; this.waitNow = 0;
+
+    const lod2 = SIM.lodDist * SIM.lodDist;
+    for (let i = mobs.length - 1; i >= 0; i--) {
+      const m = mobs[i];
+      m.step = 0;
+      if (m.state === 'dying') {
+        m.stateTime += dt;
+        m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
+        m.moveSpeed = 0;
+        if (m.stateTime >= m.stateDur) this.removeAt(i);
+        continue;
+      }
+      const ddx = m.pos.x - this.px, ddz = m.pos.z - this.pz;
+      if (ddx * ddx + ddz * ddz > lod2) {
+        m.lodAcc += dt;
+        if (m.lodAcc < SIM.lodStep) continue;
+        m.step = m.lodAcc; m.lodAcc = 0;
+      } else { m.step = dt; m.lodAcc = 0; }
+      this.think(m, m.step);
+    }
+
+    this.separate();
+    for (let i = 0; i < mobs.length; i++) {
+      const m = mobs[i];
+      if (m.step > 0 && m.state !== 'dying') this.locomote(m, m.step);
+    }
+    this.updateShots(dt);
+    this.updateTeles(dt);
+  }
+
+  /** ray vs enemy hit volumes (capsule body + weak-point sphere), nearest first; ignores dying/dead */
+  raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, radius = 0): ShotHit | null {
+    const l = hypot(dx, dy, dz);
+    if (!(l > 0)) return null;
+    dx /= l; dy /= l; dz /= l;
+    let best: Mob | null = null, bestT = maxDist, bestWeak = false;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (m.state === 'dying') continue;
+      const wr = m.def.weakPoint.radius * m.hitK + radius;
+      // broad phase: sphere around the whole creature
+      const cy = m.pos.y + m.h * 0.5;
+      const br = m.h * 0.5 + m.r + wr + radius + m.r * m.motion.headFwd;
+      const tc = (m.pos.x - ox) * dx + (cy - oy) * dy + (m.pos.z - oz) * dz;
+      if (tc < -br || tc - br > bestT) continue;
+      const qx = ox + dx * tc - m.pos.x, qy = oy + dy * tc - cy, qz = oz + dz * tc - m.pos.z;
+      if (qx * qx + qy * qy + qz * qz > br * br) continue;
+      const r = m.r + radius;
+      let y0 = m.pos.y + m.r, y1 = m.pos.y + m.h - m.r;
+      if (y1 < y0) { y0 = y1 = m.pos.y + m.h * 0.5; }
+      const tb = rayVCapsule(ox, oy, oz, dx, dy, dz, m.pos.x, y0, y1, m.pos.z, r);
+      const fwd = m.r * m.motion.headFwd;
+      const wx = m.pos.x + Math.sin(m.yaw) * fwd, wz = m.pos.z + Math.cos(m.yaw) * fwd;
+      const wy = m.pos.y + m.def.weakPoint.height * m.hitK;
+      const tw = raySphere(ox, oy, oz, dx, dy, dz, wx, wy, wz, wr);
+      let t = -1, weak = false;
+      if (tw >= 0 && (tb < 0 || tw <= tb + 2 * wr)) { t = tw; weak = true; } else if (tb >= 0) t = tb;
+      if (t >= 0 && t <= bestT) { best = m; bestT = t; bestWeak = weak; }
+    }
+    if (!best) return null;
+    return { enemy: best, part: bestWeak ? 'weak' : 'body', dist: bestT, point: v3(ox + dx * bestT, oy + dy * bestT, oz + dz * bestT) };
+  }
+
+  /** all enemies (not dying) whose hit capsule is within r of a point (for splash / pierce) */
+  query(x: number, y: number, z: number, r: number, out: Enemy[]): Enemy[] {
+    out.length = 0;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (m.state === 'dying') continue;
+      let y0 = m.pos.y + m.r, y1 = m.pos.y + m.h - m.r;
+      if (y1 < y0) { y0 = y1 = m.pos.y + m.h * 0.5; }
+      const d2 = pointSegDist2(x, y, z, m.pos.x, y0, m.pos.z, m.pos.x, y1, m.pos.z);
+      const rr = r + m.r;
+      if (d2 <= rr * rr) out.push(m);
+    }
+    return out;
+  }
+
+  /** weak-point centre of an enemy (for aim assist / debug) */
+  weakPoint(e: Enemy, out: Vec3): Vec3 {
+    const m = e as Mob;
+    const fwd = m.r * m.motion.headFwd;
+    out.x = m.pos.x + Math.sin(m.yaw) * fwd;
+    out.y = m.pos.y + m.def.weakPoint.height * m.hitK;
+    out.z = m.pos.z + Math.cos(m.yaw) * fwd;
+    return out;
+  }
+
+  /** apply player damage; handles stagger, aggro of the whole camp, death, and emits enemyHit / enemyKilled */
+  damage(enemy: Enemy, amount: number, info: DamageInfo): void {
+    const m = enemy as Mob;
+    if (m.state === 'dying' || m.state === 'dead' || this.mobs.indexOf(m) < 0) return;
+    const hl = hypot(info.dir.x, info.dir.z);
+    if (hl > 1e-6) { m.lastHitDir.x = info.dir.x / hl; m.lastHitDir.y = 0; m.lastHitDir.z = info.dir.z / hl; }
+    m.hitFlash = 1;
+    if (m.state === 'return') {
+      // evading: immune while it walks home
+      this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: 0, crit: false, killed: false, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
+      return;
+    }
+    amount = Math.max(0, amount);
+    m.hp -= amount;
+    const killed = m.hp <= 0;
+    this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: amount, crit: info.crit, killed, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
+    if (killed) { this.kill(m); return; }
+
+    if (!m.aggro) this.aggroOn(m, false, true);
+    m.canSee = true; m.seeAge = 0;
+
+    m.staggerDir.x = m.lastHitDir.x; m.staggerDir.y = 0; m.staggerDir.z = m.lastHitDir.z;
+    if (!m.boss && !m.elite) {
+      m.stag += Math.max(0, info.stagger) * (info.part === 'weak' ? 2 : 1);
+      if (m.stag >= m.stagMax && m.state !== 'attack' && m.state !== 'stagger') this.enterStagger(m);
+    }
+    if (m.boss && m.phases.length) {
+      const f = m.hp / m.maxHp;
+      let idx = m.phase;
+      for (let j = m.phase + 1; j < m.phases.length; j++) if (f <= m.phases[j].at) idx = j;
+      if (idx > m.phase && idx > m.pendingPhase) m.pendingPhase = idx;
+    }
+  }
+
+  spawn(defId: string, pos: Vec3, level: number, opts: SpawnOpts = {}): Enemy {
+    const def = this.defs[defId];
+    if (!def) throw new Error(`EnemySim.spawn: unknown enemy '${defId}'`);
+    const elite = opts.elite !== undefined ? this.eliteDefs[opts.elite] : undefined;
+    if (opts.elite !== undefined && !elite) throw new Error(`EnemySim.spawn: unknown elite '${opts.elite}'`);
+    const boss = opts.boss !== undefined ? this.bossDefs[opts.boss] : undefined;
+    if (opts.boss !== undefined && !boss) throw new Error(`EnemySim.spawn: unknown boss '${opts.boss}'`);
+    const rng = this.rng;
+    const rare = !!opts.rare && !elite && !boss;
+    const m = new Mob(this.ids++, def, level, rare, elite, boss, opts.camp ?? (boss ? 'boss:' + boss.id : undefined));
+    const baseScale = def.scale ?? 1;
+    m.scale = baseScale * (elite ? elite.scale : 1) * (rare ? 1.1 : 1);
+    m.hitK = m.scale / baseScale;
+    m.r = def.radius * m.hitK; m.h = def.height * m.hitK;
+    m.flies = !!def.flies; m.hover = def.hover ?? 3; m.grounded = !m.flies;
+    m.maxHp = m.hp = Math.max(1, enemyHp(def, level, m.copts));
+    m.stagMax = rare ? 1.6 : SIM.staggerMax;
+    for (let i = 0; i < def.attacks.length; i++) m.cd[i] = rng() * 0.4 * def.attacks[i].cooldown;
+    m.seed = rng() * TAU; m.orbitR = 6 + rng() * 3; m.orbitSign = rng() < 0.5 ? -1 : 1; m.strafeSign = m.orbitSign;
+    m.lodAcc = rng() * SIM.lodStep; m.senseT = rng() / SIM.senseHz; m.detourSide = rng() < 0.5 ? -1 : 1;
+    const fy = this.world.floorY(pos.x, pos.y, pos.z) ?? pos.y;
+    m.floorRef = fy;
+    m.pos.x = pos.x; m.pos.z = pos.z; m.pos.y = m.flies ? fy + m.hover : fy;
+    m.home.x = pos.x; m.home.y = fy; m.home.z = pos.z;
+    m.leashC.x = pos.x; m.leashC.y = fy; m.leashC.z = pos.z;
+    m.leashR = Math.max(def.leash, 20);
+    m.yaw = rng() * TAU - Math.PI; m.faceYaw = m.yaw;
+    this.prefBand(m);
+    if (boss) {
+      const ph = boss.phases.slice().sort((a, b) => b.at - a.at);
+      m.phases = ph;
+      for (const p of ph) {
+        const list: number[] = [];
+        for (const id of p.attacks) { const k = def.attacks.findIndex((a) => a.id === id); if (k >= 0) list.push(k); }
+        m.phaseAtk.push(list);
+      }
+      if (!m.phaseAtk.length) m.phaseAtk.push([]);
+      for (const list of m.phaseAtk) if (!list.length) for (let k = 0; k < def.attacks.length; k++) list.push(k);
+      m.leashR = boss.arenaRadius + 10;
+    }
+    this.setState(m, 'idle', 1 + rng() * 4);
+    this.mobs.push(m);
+    if (opts.aggro) {
+      m.leashR = BIG;
+      this.aggroOn(m, false, false);
+    }
+    return m;
+  }
+
+  despawn(id: number): void {
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (m.id !== id) continue;
+      if (m.slot) { m.slot.killed = true; m.slot.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
+      if (m.boss && m.bossActive) this.bossReset(m);
+      this.removeAt(i);
+      return;
+    }
+  }
+
+  // =============================================================================================
+  // streaming
+
+  private stream(): void {
+    const n = this.groups.length;
+    if (!n) return;
+    const per = Math.min(n, 6);
+    for (let k = 0; k < per; k++) {
+      const g = this.groups[this.cursor];
+      this.cursor = (this.cursor + 1) % n;
+      this.streamGroup(g);
+    }
+  }
+
+  private streamGroup(g: Group): void {
+    if (!g.center) {
+      const c = this.world.loc(g.loc);
+      if (!c) return;
+      g.center = v3(c.x, c.y, c.z);
+    }
+    const c = g.center;
+    const dx = c.x - this.px, dy = c.y - this.py, dz = c.z - this.pz;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const enabled = g.camp ? this.campEnabled(g.camp) : this.uniqueEnabled(g.elite ? g.elite.id : g.boss ? g.boss.id : '');
+    if (!g.active) {
+      if (enabled && d < SIM.populateDist) g.active = true;
+      else return;
+    }
+    const slots = g.slots;
+    let fighting = false;
+    for (let i = 0; i < slots.length; i++) { const e = slots[i].enemy; if (e && e.aggro) fighting = true; }
+    if (!fighting && (d > SIM.despawnDist || !enabled)) {
+      for (let k = 0; k < slots.length; k++) {
+        const s = slots[k];
+        const e = s.enemy;
+        if (e && e.state !== 'dying') { const i = this.mobs.indexOf(e); if (i >= 0) this.removeAt(i); s.enemy = null; }
+      }
+      g.active = false;
+      return;
+    }
+    if (!enabled) return;
+    let spawned = 0;
+    for (let k = 0; k < slots.length; k++) {
+      const s = slots[k];
+      if (s.enemy || this.time < s.respawnAt) continue;
+      if (s.killed && this.alive && d <= SIM.respawnMinDist && this.world.los(c.x, c.y + 1.5, c.z, this.px, this.py + this.ph * 0.9, this.pz)) continue;
+      if (!this.defs[s.def]) { this.warnOnce('missing enemy def ' + s.def); s.respawnAt = BIG; continue; }
+      this.spawnSlot(g, s);
+      if (++spawned >= 4) break;
+    }
+  }
+
+  private spawnSlot(g: Group, s: Slot): void {
+    const c = g.center!;
+    const rng = this.rng;
+    let m: Mob;
+    if (g.camp) {
+      this.scatter(c, g.radius);
+      const [lo, hi] = g.camp.level;
+      const level = lo + Math.floor(rng() * (hi - lo + 1));
+      m = this.spawn(s.def, this.sp, level, { rare: rng() < g.camp.rareChance, camp: g.camp.id }) as Mob;
+      m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
+      m.leashR = Math.max(m.def.leash, g.radius + 15);
+    } else if (g.elite) {
+      this.scatter(c, g.radius);
+      m = this.spawn(s.def, this.sp, g.elite.level, { elite: g.elite.id }) as Mob;
+      m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
+      m.leashR = Math.max(m.def.leash, 30);
+    } else {
+      const b = g.boss!;
+      m = this.spawn(s.def, c, b.level, { boss: b.id }) as Mob;
+      m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
+      m.leashR = b.arenaRadius + 10;
+    }
+    m.group = g; m.slot = s; s.enemy = m; s.killed = false;
+  }
+
+  /** random valid floor point inside a disc → this.sp */
+  private scatter(c: Vec3, radius: number): void {
+    const rng = this.rng;
+    for (let k = 0; k < 10; k++) {
+      const a = rng() * TAU, rr = Math.sqrt(rng()) * radius * 0.85;
+      const x = c.x + Math.sin(a) * rr, z = c.z + Math.cos(a) * rr;
+      const fy = this.world.floorY(x, c.y + 4, z);
+      if (fy === null || Math.abs(fy - c.y) > 6) continue;
+      if (this.world.waterY(x, z) - fy > SIM.deepWater) continue;
+      this.sp.x = x; this.sp.y = fy; this.sp.z = z;
+      return;
+    }
+    this.sp.x = c.x; this.sp.y = c.y; this.sp.z = c.z;
+  }
+
+  // =============================================================================================
+  // per-enemy brain
+
+  private think(m: Mob, dt: number): void {
+    m.stateTime += dt;
+    m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
+    m.stag = Math.max(0, m.stag - SIM.staggerDecay * dt);
+    for (let i = 0; i < m.cd.length; i++) if (m.cd[i] > 0) m.cd[i] -= dt;
+    if (m.tokenRest > 0) m.tokenRest -= dt;
+    if (m.gapT > 0) m.gapT -= dt;
+    if (m.rushT > 0) m.rushT -= dt;
+    m.desSpeed = 0; m.hasFace = false; m.forced = false;
+    this.relate(m);
+
+    if (m.alertT >= 0 && !m.aggro) {
+      m.alertT -= dt;
+      if (m.alertT < 0 && (m.state === 'idle' || m.state === 'wander')) this.aggroOn(m, true, false);
+    }
+    if (m.aggro) this.updateSight(m, dt);
+    if (m.pendingPhase >= 0 && m.state !== 'attack' && m.state !== 'return') this.applyPhase(m);
+
+    switch (m.state) {
+      case 'idle': case 'wander':
+        this.ambient(m, dt);
+        this.sense(m, dt);
+        break;
+      case 'alert':
+        this.facePlayer(m);
+        if (m.stateTime >= m.stateDur) this.toCombat(m);
+        break;
+      case 'stagger':
+        if (m.stateTime >= m.stateDur) this.toCombat(m);
+        break;
+      case 'return':
+        this.returning(m, dt);
+        return;
+      case 'windup': case 'attack': case 'recover':
+        this.runAttack(m, dt);
+        break;
+      default:
+        this.fight(m, dt);
+    }
+    if (m.aggro) this.leashCheck(m);
+  }
+
+  private relate(m: Mob): void {
+    const dx = this.px - m.pos.x, dz = this.pz - m.pos.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    m.pd = d;
+    if (d > 1e-4) { m.pdx = dx / d; m.pdz = dz / d; } else { m.pdx = Math.sin(m.yaw); m.pdz = Math.cos(m.yaw); }
+    m.gap = Math.max(0, d - m.r - this.pr);
+    m.pdy = this.py - m.pos.y;
+  }
+
+  private updateSight(m: Mob, dt: number): void {
+    m.senseT -= dt;
+    if (m.senseT > 0) { if (!m.canSee) m.seeAge += dt; return; }
+    m.senseT = (0.8 + this.rng() * 0.4) / SIM.senseHz;
+    if (!this.alive) { m.canSee = false; return; }
+    const d3 = this.dist3(m);
+    m.canSee = d3 < SIM.closeSense || this.losTo(m);
+    if (m.canSee) m.seeAge = 0; else m.seeAge += dt;
+  }
+
+  private dist3(m: Mob): number {
+    const dx = this.px - m.pos.x, dy = (this.py + this.ph * 0.5) - (m.pos.y + m.h * 0.5), dz = this.pz - m.pos.z;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+  }
+
+  private losTo(m: Mob): boolean {
+    return this.world.los(m.pos.x, m.pos.y + m.h * 0.8, m.pos.z, this.px, this.py + this.ph * 0.9, this.pz);
+  }
+
+  private aggroRadius(m: Mob): number {
+    let r = m.def.aggro;
+    if (m.boss) r = Math.max(r, m.boss.arenaRadius * 0.75);
+    if (this.crouch) r *= SIM.crouchMult;
+    const g = Math.max(0, 1 - this.sinceShot / SIM.gunfireFade);
+    return r * (1 + SIM.gunfireBoost * g);
+  }
+
+  private sense(m: Mob, dt: number): void {
+    m.senseT -= dt;
+    if (m.senseT > 0) return;
+    m.senseT = (0.8 + this.rng() * 0.4) / SIM.senseHz;
+    if (!this.alive) return;
+    const d3 = this.dist3(m);
+    if (d3 < SIM.closeSense) { this.aggroOn(m, true, true); return; }
+    if (d3 < this.aggroRadius(m) && this.losTo(m)) this.aggroOn(m, true, true);
+  }
+
+  private aggroOn(m: Mob, anim: boolean, propagate: boolean): void {
+    if (m.aggro || m.state === 'dying' || m.state === 'return') return;
+    m.aggro = true; m.alertT = -1; m.canSee = true; m.seeAge = 0;
+    // ranged-only game: a sniper outside the leash still gets chased (bosses stay arena-bound)
+    if (m.leashBase === 0) m.leashBase = m.leashR;
+    if (!m.boss && m.leashR < BIG) m.leashR = Math.max(m.leashBase, hypot(this.px - m.leashC.x, this.pz - m.leashC.z) + 25);
+    this.bus.emit('enemyAlert', { enemyId: m.id, def: m.def.id, pos: v3(m.pos.x, m.pos.y, m.pos.z) });
+    if (m.boss && !m.bossActive) {
+      m.bossActive = true;
+      this.bus.emit('bossStart', { boss: m.boss.id });
+      const p0 = m.phases[0];
+      if (p0 && p0.say) this.bus.emit('bossPhase', { boss: m.boss.id, phase: 0, say: p0.say });
+    }
+    if (m.boss) this.setState(m, 'alert', 1.4);
+    else if (anim) this.setState(m, 'alert', 0.45 + this.rng() * 0.35);
+    else this.toCombat(m);
+    if (propagate) this.alertMates(m);
+  }
+
+  private alertMates(m: Mob): void {
+    const [a, b] = SIM.alertDelay;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const o = this.mobs[i];
+      if (o === m || o.aggro || o.alertT >= 0 || o.state === 'dying' || o.state === 'return') continue;
+      let mate = false;
+      if (m.camp !== undefined) mate = o.camp === m.camp;
+      else if (o.camp === undefined) {
+        const dx = o.pos.x - m.pos.x, dz = o.pos.z - m.pos.z;
+        mate = dx * dx + dz * dz < 144;
+      }
+      if (mate) o.alertT = a + this.rng() * (b - a);
+    }
+  }
+
+  private leashCheck(m: Mob): void {
+    if (m.state === 'return' || m.state === 'dying') return;
+    if (!this.alive) { this.startReturn(m); return; }
+    const c = m.leashC;
+    const dx = this.px - c.x, dz = this.pz - c.z;
+    const R = m.leashR;
+    if (dx * dx + dz * dz > R * R || Math.abs(this.py - c.y) > 30) { this.startReturn(m); return; }
+    const ex = m.pos.x - c.x, ez = m.pos.z - c.z;
+    const R2 = R + 15;
+    if (ex * ex + ez * ez > R2 * R2) { this.startReturn(m); return; }
+    if (m.seeAge > SIM.loseSight) this.startReturn(m);
+  }
+
+  private startReturn(m: Mob): void {
+    this.cancelAttack(m);
+    m.aggro = false; m.alertT = -1; m.retT = 0; m.intent = -1; m.mode = M_NONE;
+    this.setState(m, 'return', 0);
+    if (m.boss && m.bossActive) this.bossReset(m);
+  }
+
+  private bossReset(m: Mob): void {
+    m.bossActive = false;
+    this.bus.emit('bossEnd', { boss: m.boss!.id, win: false });
+    m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
+    this.dismissAdds(m);
+  }
+
+  private dismissAdds(m: Mob): void {
+    for (let i = 0; i < this.mobs.length; i++) {
+      const o = this.mobs[i];
+      if (o.master === m && o.state !== 'dying') this.fade(o);
+    }
+  }
+
+  private returning(m: Mob, dt: number): void {
+    m.retT += dt;
+    m.hp = Math.min(m.maxHp, m.hp + m.maxHp * SIM.returnHeal * dt);
+    const dx = m.home.x - m.pos.x, dz = m.home.z - m.pos.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < 1.2 || m.retT > 20 || d > 250) {
+      if (d >= 1.2) {
+        const fy = this.world.floorY(m.home.x, m.home.y + 1, m.home.z) ?? m.home.y;
+        m.pos.x = m.home.x; m.pos.z = m.home.z; m.floorRef = fy; m.pos.y = m.flies ? fy + m.hover : fy;
+        m.vel.x = m.vel.z = 0;
+      }
+      if (m.leashBase > 0) m.leashR = m.leashBase;
+      m.hp = m.maxHp; m.stag = 0; m.enraged = false; m.rushT = 0; m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
+      for (let i = 0; i < m.cd.length; i++) m.cd[i] = 0;
+      m.seeAge = 99; m.canSee = false;
+      this.setState(m, 'idle', 1 + this.rng() * 3);
+      return;
+    }
+    this.goTo(m, m.home.x, m.home.z, m.def.runSpeed, 1);
+  }
+
+  private ambient(m: Mob, dt: number): void {
+    if (m.beh === 'turret') {
+      m.faceYaw = wrapAngle(m.faceYaw + Math.sin(this.time * 0.35 + m.seed) * 0.4 * dt);
+      m.hasFace = true;
+      return;
+    }
+    if (m.flies) {
+      // lazy circles around home
+      if (m.state !== 'wander') this.setState(m, 'wander', 0);
+      const a = this.time * 0.35 * m.orbitSign + m.seed;
+      const R = 3 + (m.orbitR - 6);
+      this.goTo(m, m.home.x + Math.sin(a) * R, m.home.z + Math.cos(a) * R, m.def.speed * 0.6, 1.5);
+      return;
+    }
+    if (m.state === 'idle') {
+      if (m.stateTime >= m.stateDur) {
+        const g = m.group;
+        const R = g && g.camp ? g.radius * 0.6 : 5;
+        const c = g && g.camp && g.center ? g.center : m.home;
+        const a = this.rng() * TAU, rr = Math.sqrt(this.rng()) * R;
+        m.wx = c.x + Math.sin(a) * rr; m.wz = c.z + Math.cos(a) * rr;
+        this.setState(m, 'wander', 6 + this.rng() * 4);
+      }
+      return;
+    }
+    const d = this.goTo(m, m.wx, m.wz, m.def.speed * 0.5, 0.8);
+    if (d < 0.6 || m.stateTime >= m.stateDur) this.setState(m, 'idle', 2 + this.rng() * 5);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // combat movement per behaviour
+
+  private fight(m: Mob, dt: number): void {
+    if (!this.alive) return;
+    const def = m.def;
+    switch (m.beh) {
+      case 'pack': {
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        if (m.pd > m.orbitR + 6) { this.approach(m, def.runSpeed); this.moveState(m, 'chase'); }
+        else { this.orbit(m, m.orbitR, def.speed + (def.runSpeed - def.speed) * 0.55, dt); this.moveState(m, 'strafe'); }
+        this.facePlayer(m);
+        return;
+      }
+      case 'charger': {
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        if (m.pd > 17) { this.approach(m, def.speed * 1.4); this.moveState(m, 'chase'); }
+        else if (m.pd < 8) { this.away(m, def.speed * 1.4); this.moveState(m, 'flee'); }
+        else { this.orbit(m, 12, def.speed, dt); this.moveState(m, 'strafe'); }
+        this.facePlayer(m);
+        return;
+      }
+      case 'brute': {
+        if (!m.enraged && m.hp < m.maxHp * 0.3) { m.enraged = true; m.phase = 1; m.rushT = 2.5; m.gapT = 0; }
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        this.facePlayer(m);
+        if (m.gap > 3.5) { this.approach(m, this.approachSpeed(m)); this.moveState(m, 'chase'); }
+        else this.moveState(m, 'strafe');
+        return;
+      }
+      case 'gunner': case 'caster': {
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        this.facePlayer(m);
+        if (m.seeAge > 1.5 || m.gap > m.prefHi) { this.approach(m, m.gap > m.prefHi + 10 ? def.runSpeed : def.speed * 1.3); this.moveState(m, 'chase'); return; }
+        if (m.gap < m.prefLo) { this.away(m, def.speed * 1.1); this.moveState(m, 'flee'); return; }
+        m.modeT -= dt;
+        if (m.modeT <= 0) {
+          if (m.mode === M_STRAFE || m.mode === M_DASH) { m.mode = M_HOLD; m.modeT = 0.7 + this.rng() * 1.2; }
+          else {
+            m.strafeSign = this.rng() < 0.5 ? -1 : 1;
+            if (m.beh === 'caster' && this.rng() < 0.4) { m.mode = M_DASH; m.modeT = 0.35; }
+            else { m.mode = M_STRAFE; m.modeT = 1.4 + this.rng() * 1.6; }
+          }
+        }
+        if (m.mode === M_STRAFE || m.mode === M_DASH) {
+          const s = m.strafeSign;
+          this.goDir(m, -m.pdz * s, m.pdx * s, m.mode === M_DASH ? 12 : def.speed * 1.1);
+        }
+        this.moveState(m, 'strafe');
+        return;
+      }
+      case 'skirmisher': {
+        if (m.mode === M_BACKOFF) {
+          m.modeT -= dt;
+          if (m.modeT <= 0 || m.gap > 10) m.mode = M_NONE;
+          else { this.away(m, def.runSpeed * 0.8); this.moveState(m, 'flee'); this.facePlayer(m); return; }
+        }
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        this.facePlayer(m);
+        if (m.pd > 14) { this.approach(m, def.runSpeed); this.moveState(m, 'chase'); }
+        else { this.orbit(m, 8, def.speed * 1.2, dt); this.moveState(m, 'strafe'); }
+        return;
+      }
+      case 'swarm': {
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        this.facePlayer(m);
+        if (m.gap > 4.5) { this.approach(m, def.runSpeed); this.moveState(m, 'chase'); }
+        else { this.orbit(m, 3.8 + (m.orbitR - 6) * 0.5, def.runSpeed * 0.55, dt); this.moveState(m, 'strafe'); }
+        return;
+      }
+      case 'diver': {
+        if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
+        this.facePlayer(m);
+        this.orbit(m, m.orbitR + 2, def.runSpeed * 0.7, dt);
+        this.moveState(m, m.pd > m.orbitR + 8 ? 'chase' : 'strafe');
+        return;
+      }
+      case 'turret': {
+        this.facePlayer(m);
+        if (this.tryCommit(m)) this.pursue(m, dt, SIM.commitTimeout);
+        else this.moveState(m, 'strafe');
+        return;
+      }
+      case 'boss': {
+        this.fightBoss(m, dt);
+        return;
+      }
+    }
+  }
+
+  private fightBoss(m: Mob, dt: number): void {
+    const sm = this.speedMult(m);
+    if (m.intent < 0 && m.gapT <= 0) {
+      const list = m.phaseAtk[Math.min(m.phase, m.phaseAtk.length - 1)];
+      const n = list.length;
+      for (let k = 0; k < n; k++) {
+        const idx = list[(m.cycle + k) % n];
+        if (m.cd[idx] <= 0) { m.intent = idx; m.cycle += k + 1; m.commitT = 0; break; }
+      }
+    }
+    if (m.intent >= 0) { this.pursue(m, dt, 3.5); return; }
+    this.facePlayer(m);
+    if (m.gap > 10) { this.approach(m, m.def.speed * sm); this.moveState(m, 'chase'); }
+    else { this.orbit(m, Math.max(7, m.pd), m.def.speed * 0.7 * sm, dt); this.moveState(m, 'strafe'); }
+  }
+
+  private speedMult(m: Mob): number {
+    if (!m.boss) return 1;
+    const p = m.phases[m.phase];
+    return p && p.speedMult ? p.speedMult : 1 + 0.08 * m.phase;
+  }
+
+  private windMult(m: Mob): number {
+    if (m.boss) return 1 / this.speedMult(m);
+    return m.enraged ? 0.8 : 1;
+  }
+
+  private approachSpeed(m: Mob): number {
+    const def = m.def;
+    if (m.seeAge > 1) return def.runSpeed * this.speedMult(m); // lost sight: hurry to find the player again
+    switch (m.beh) {
+      case 'brute': return m.rushT > 0 ? def.runSpeed : m.gap > 14 ? def.runSpeed * 0.75 : def.speed * (m.enraged ? 1.4 : 1);
+      case 'gunner': case 'caster': return m.gap > 30 ? def.runSpeed : def.speed * 1.2;
+      case 'boss': return (m.gap > 12 ? def.runSpeed : def.speed * 1.3) * this.speedMult(m);
+      default: return def.runSpeed;
+    }
+  }
+
+  /** pick an attack and grab a group token; true when the enemy is committed to an attack */
+  private tryCommit(m: Mob): boolean {
+    if (m.intent >= 0) return true;
+    // after a turn, step back only if somebody else is waiting for a token
+    if (m.gapT > 0 || (m.tokenRest > 0 && this.waitLast > 0)) return false;
+    const atks = m.def.attacks;
+    // shooters only use their melee when the player is already in reach
+    const rangedFirst = m.beh === 'gunner' || m.beh === 'caster' || m.beh === 'turret';
+    let best = -1, total = 0;
+    for (let i = 0; i < atks.length; i++) {
+      const a = atks[i];
+      if (m.cd[i] > 0 || a.kind === 'summon') continue;
+      const inBand = m.gap >= a.range[0] - 0.3 && m.gap <= a.range[1];
+      if (needsPath(a) && !m.canSee) continue;
+      if (!isMelee(a)) { if (!inBand) continue; }
+      else if (m.gap > a.range[1] + (rangedFirst ? 0 : 14)) continue;
+      const w = inBand ? 4 : 1;
+      total += w;
+      if (this.rng() * total < w) best = i;
+    }
+    if (best < 0) return false;
+    if (!this.acquire(m, atks[best])) return false;
+    m.intent = best; m.commitT = 0;
+    return true;
+  }
+
+  private acquire(m: Mob, a: AttackDef): boolean {
+    if (m.boss || m.elite) return true;
+    if (m.token) return true;
+    if (isMelee(a)) {
+      if (this.meleeUsed >= SIM.meleeTokens) { this.waitNow++; return false; }
+      this.meleeUsed++; m.token = 1;
+    } else {
+      if (this.rangedUsed >= SIM.rangedTokens) { this.waitNow++; return false; }
+      this.rangedUsed++; m.token = 2;
+    }
+    return true;
+  }
+
+  private release(m: Mob): void {
+    if (!m.token) return;
+    if (m.token === 1) this.meleeUsed = Math.max(0, this.meleeUsed - 1);
+    else this.rangedUsed = Math.max(0, this.rangedUsed - 1);
+    m.token = 0;
+    const [a, b] = SIM.tokenRest;
+    m.tokenRest = a + this.rng() * (b - a);
+  }
+
+  /** move into the committed attack's range band, then start it */
+  private pursue(m: Mob, dt: number, timeout: number): void {
+    const a = m.def.attacks[m.intent];
+    m.commitT += dt;
+    if (m.commitT > timeout) { this.abandon(m); return; }
+    this.facePlayer(m);
+    if (a.kind === 'summon') { this.startAttack(m, m.intent); return; }
+    const lo = a.range[0], hi = a.range[1];
+    const margin = Math.min(0.6, (hi - lo) * 0.3);
+    const fixed = m.beh === 'turret';
+    if (needsPath(a) && !m.canSee) {
+      if (!fixed) { this.approach(m, this.approachSpeed(m)); this.moveState(m, 'chase'); }
+      if (m.commitT > 1.5) this.abandon(m);
+      return;
+    }
+    if (m.gap > hi - margin) {
+      if (!fixed) { this.approach(m, this.approachSpeed(m)); this.moveState(m, 'chase'); }
+      return;
+    }
+    if (m.gap < lo) {
+      if (!fixed) { this.away(m, m.def.speed * 1.3); this.moveState(m, 'flee'); }
+      return;
+    }
+    // beasts (and anything charging) square up first, so the windup visibly points at the player
+    if ((!m.motion.strafes || a.kind === 'charge') && !fixed && Math.abs(wrapAngle(yawOf(m.pdx, m.pdz) - m.yaw)) > 0.45) {
+      this.moveState(m, 'strafe');
+      return;
+    }
+    this.startAttack(m, m.intent);
+  }
+
+  private abandon(m: Mob): void {
+    this.release(m);
+    m.intent = -1;
+    m.gapT = 0.4 + this.rng() * 0.5;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // attacks
+
+  private startAttack(m: Mob, i: number): void {
+    const a = m.def.attacks[i];
+    m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false;
+    this.setState(m, 'windup', Math.max(0.15, a.windup * this.windMult(m)));
+    const k = a.kind;
+    const t = m.attackTarget;
+    if (k === 'slam') {
+      const reach = Math.min(m.pd, m.r + a.range[1]);
+      t.x = m.pos.x + m.pdx * reach; t.z = m.pos.z + m.pdz * reach;
+      t.y = this.world.floorY(t.x, m.pos.y + 1, t.z) ?? m.pos.y;
+    } else if (k === 'nova' || k === 'summon') {
+      t.x = m.pos.x; t.y = m.flies ? m.floorRef : m.pos.y; t.z = m.pos.z;
+    } else if (k === 'lob') {
+      t.x = this.px; t.z = this.pz; t.y = this.world.floorY(this.px, this.py + 0.5, this.pz) ?? this.py;
+    } else if (k === 'charge') {
+      m.lockDist = m.pd;
+    } else {
+      this.chest(t);
+    }
+    const tg = telegraphOf(a);
+    m.tele = null;
+    if (tg === 'ground' || tg === 'line') {
+      const te = this.addTele(m, tg);
+      if (te) {
+        te.dur = m.stateDur;
+        if (k === 'lob') te.dur += this.lobTime(a, m.pos.x, m.pos.z, t.x, t.z);
+        te.attached = true;
+        m.tele = te;
+      }
+    }
+    this.aimTrack(m, a);
+  }
+
+  private chest(out: Vec3): void { out.x = this.px; out.y = this.py + this.ph * 0.6; out.z = this.pz; }
+
+  /** windup aiming: track the player until the lock moment, then hold still so a sidestep dodges */
+  private aimTrack(m: Mob, a: AttackDef): void {
+    const k = a.kind;
+    if (k === 'melee' || k === 'lunge') {
+      this.chest(m.attackTarget); this.facePlayer(m);
+    } else if (k === 'charge' || k === 'dive' || k === 'shot' || k === 'burst' || k === 'beam') {
+      const lead = k === 'charge' || k === 'dive' ? 0.3 : Math.min(0.35, m.stateDur * 0.5);
+      if (m.stateTime < m.stateDur - lead) {
+        this.facePlayer(m);
+        if (k === 'charge') m.lockDist = m.pd;
+        else this.chest(m.attackTarget);
+      }
+    } else if (k === 'slam' || k === 'lob') {
+      m.faceYaw = yawOf(m.attackTarget.x - m.pos.x, m.attackTarget.z - m.pos.z); m.hasFace = true;
+    }
+    if (k === 'charge') {
+      const L = m.lockDist + 6;
+      m.attackTarget.x = m.pos.x + Math.sin(m.yaw) * L;
+      m.attackTarget.z = m.pos.z + Math.cos(m.yaw) * L;
+      m.attackTarget.y = m.pos.y;
+    }
+    this.updateTele(m, a);
+  }
+
+  private areaRadius(a: AttackDef): number {
+    if (a.radius) return a.radius;
+    return a.kind === 'nova' ? 5 : a.kind === 'lob' ? 2.2 : 3;
+  }
+
+  private updateTele(m: Mob, a: AttackDef): void {
+    const te = m.tele;
+    if (!te) return;
+    const t = m.attackTarget;
+    if (te.shape === 'ground') {
+      te.pos.x = t.x; te.pos.y = t.y; te.pos.z = t.z;
+      te.radius = this.areaRadius(a);
+      return;
+    }
+    const k = a.kind;
+    if (k === 'shot' || k === 'burst' || k === 'beam') {
+      // aim line from the muzzle
+      const mx = m.pos.x + Math.sin(m.yaw) * m.r * 0.8, my = m.pos.y + m.h * 0.7, mz = m.pos.z + Math.cos(m.yaw) * m.r * 0.8;
+      let dx = t.x - mx, dy = t.y - my, dz = t.z - mz;
+      const l = hypot(dx, dy, dz) || 1;
+      dx /= l; dy /= l; dz /= l;
+      te.pos.x = mx; te.pos.y = my; te.pos.z = mz;
+      te.dir.x = dx; te.dir.y = dy; te.dir.z = dz;
+      te.length = a.range[1];
+      te.radius = k === 'beam' ? (a.radius ?? 0.6) : 0.15;
+      return;
+    }
+    // ground strip (charge, lunge, dive)
+    te.pos.x = m.pos.x; te.pos.y = m.flies ? m.floorRef : m.pos.y; te.pos.z = m.pos.z;
+    let dx: number, dz: number, len: number;
+    if (k === 'charge') { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); len = m.lockDist + 6; }
+    else {
+      dx = t.x - m.pos.x; dz = t.z - m.pos.z;
+      const l = hypot(dx, dz);
+      if (l > 1e-4) { dx /= l; dz /= l; } else { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); }
+      len = k === 'dive' ? l + 5 : clamp(m.gap + 0.8, 1, a.range[1] + 1.5) + m.r;
+    }
+    te.dir.x = dx; te.dir.y = 0; te.dir.z = dz;
+    te.length = len;
+    te.radius = k === 'charge' ? (a.radius ?? m.r + 0.3) : m.r + 0.35;
+  }
+
+  private runAttack(m: Mob, dt: number): void {
+    const a = m.attack;
+    if (!a) { this.toCombat(m); return; }
+    if (m.state === 'windup') {
+      this.aimTrack(m, a);
+      if (m.stateTime >= m.stateDur) this.beginActive(m, a);
+      return;
+    }
+    if (m.state === 'attack') {
+      this.activeTick(m, a, dt);
+      if (m.state === 'attack' && m.stateTime >= m.stateDur) this.beginRecover(m, a, 1);
+      return;
+    }
+    // recover: winded after charges/dives (punish window), otherwise keep an eye on the player
+    if (a.kind !== 'charge' && a.kind !== 'dive' && a.kind !== 'lunge') this.facePlayer(m);
+    if (m.stateTime >= m.stateDur) this.finishAttack(m);
+  }
+
+  private beginActive(m: Mob, a: AttackDef): void {
+    this.setState(m, 'attack', Math.max(0.05, a.active));
+    this.bus.emit('enemyAttack', { enemyId: m.id, def: m.def.id, attack: a.id, pos: v3(m.pos.x, m.pos.y, m.pos.z) });
+    const te = m.tele;
+    switch (a.kind) {
+      case 'lunge': {
+        const L = clamp(m.gap + 0.8, 1, a.range[1] + 1.5);
+        m.actSpeed = Math.min(L / m.stateDur, 20);
+        m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw);
+        break;
+      }
+      case 'charge': {
+        const L = m.lockDist + 6;
+        m.actSpeed = clamp(L / a.active, m.def.runSpeed * 1.5, 24);
+        m.stateDur = L / m.actSpeed;
+        m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw);
+        break;
+      }
+      case 'slam': {
+        const t = m.attackTarget;
+        this.areaHit(m, a, t.x, t.y, t.z, this.areaRadius(a), false);
+        m.hitDone = true;
+        break;
+      }
+      case 'nova': {
+        this.areaHit(m, a, m.pos.x, m.flies ? m.floorRef : m.pos.y, m.pos.z, this.areaRadius(a), true);
+        m.hitDone = true;
+        break;
+      }
+      case 'shot': {
+        const n = Math.max(1, a.count ?? 1);
+        const spread = ((a.spread ?? 0) * Math.PI) / 180;
+        for (let i = 0; i < n; i++) this.fire(m, a, n > 1 ? -spread / 2 + (spread * i) / (n - 1) : 0);
+        break;
+      }
+      case 'burst': {
+        m.shotsLeft = Math.max(1, a.count ?? 3); m.shotI = 0; m.shotT = 0;
+        m.sweepSign = this.rng() < 0.5 ? -1 : 1;
+        break;
+      }
+      case 'lob': {
+        this.launchLobs(m, a);
+        break;
+      }
+      case 'beam': {
+        const mx = m.pos.x, my = m.pos.y + m.h * 0.7, mz = m.pos.z;
+        const t = m.attackTarget;
+        let dx = t.x - mx, dy = t.y - my, dz = t.z - mz;
+        const l = hypot(dx, dy, dz) || 1;
+        m.dx = dx / l; m.dy = dy / l; m.dz = dz / l;
+        break;
+      }
+      case 'dive': {
+        const t = m.attackTarget;
+        const tx = t.x, ty = t.y - m.h * 0.5, tz = t.z;
+        let dx = tx - m.pos.x, dy = ty - m.pos.y, dz = tz - m.pos.z;
+        const L1 = hypot(dx, dy, dz) || 1;
+        dx /= L1; dy /= L1; dz /= L1;
+        const hl = hypot(dx, dz);
+        m.hx = hl > 1e-4 ? dx / hl : Math.sin(m.yaw); m.hz = hl > 1e-4 ? dz / hl : Math.cos(m.yaw);
+        m.dx = dx; m.dy = dy; m.dz = dz;
+        m.travel = 0; m.travel1 = L1;
+        const L = L1 + 5;
+        m.actSpeed = clamp(L / a.active, 9, 26);
+        m.stateDur = L / m.actSpeed;
+        m.grounded = false;
+        break;
+      }
+      case 'summon': {
+        this.summonFor(m);
+        break;
+      }
+      default: break;
+    }
+    if (te && a.kind !== 'beam' && a.kind !== 'lob') { te.attached = false; m.tele = null; }
+  }
+
+  private activeTick(m: Mob, a: AttackDef, dt: number): void {
+    switch (a.kind) {
+      case 'melee':
+        if (!m.hitDone && this.meleeReach(m, a)) { m.hitDone = true; this.hurt(m, a, m.pos.x, m.pos.y, m.pos.z); }
+        return;
+      case 'lunge': case 'charge': {
+        const sx = m.pos.x, sy = m.pos.y, sz = m.pos.z;
+        const sp = m.actSpeed;
+        const f = this.moveStep(m, m.hx * sp * dt, m.hz * sp * dt);
+        m.forced = true;
+        m.vel.x = m.hx * sp * f; m.vel.z = m.hz * sp * f; m.moveSpeed = sp * f;
+        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, m.r + 0.1)) {
+          m.hitDone = true; this.hurt(m, a, sx, sy, sz);
+        }
+        if (f < 0.35) {
+          // ran into something: a charger that hits a tree is stunned for longer
+          m.vel.x = m.vel.z = 0;
+          this.beginRecover(m, a, a.kind === 'charge' ? 1.6 : 1);
+        }
+        return;
+      }
+      case 'dive': {
+        const sx = m.pos.x, sy = m.pos.y, sz = m.pos.z;
+        let step = m.actSpeed * dt;
+        if (m.travel < m.travel1) {
+          const s = Math.min(step, m.travel1 - m.travel);
+          m.pos.x += m.dx * s; m.pos.y += m.dy * s; m.pos.z += m.dz * s;
+          m.travel += s; step -= s;
+        }
+        if (step > 0) { m.pos.x += m.hx * step; m.pos.z += m.hz * step; m.travel += step; }
+        const fy = this.world.floorY(m.pos.x, m.pos.y, m.pos.z);
+        m.forced = true;
+        if (fy === null) {
+          m.pos.x = sx; m.pos.y = sy; m.pos.z = sz;
+          this.beginRecover(m, a, 1);
+          return;
+        }
+        m.floorRef = fy;
+        if (m.pos.y < fy + 0.15) m.pos.y = fy + 0.15;
+        m.vel.x = (m.pos.x - sx) / dt; m.vel.y = (m.pos.y - sy) / dt; m.vel.z = (m.pos.z - sz) / dt;
+        m.moveSpeed = hypot(m.vel.x, m.vel.z);
+        m.yaw = yawOf(m.hx, m.hz);
+        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, m.r + 0.3)) {
+          m.hitDone = true; this.hurt(m, a, sx, sy, sz);
+        }
+        return;
+      }
+      case 'beam': {
+        // the beam sweeps slowly toward the player: stepping out of it works, standing still does not
+        const mx = m.pos.x, my = m.pos.y + m.h * 0.7, mz = m.pos.z;
+        const cur = yawOf(m.dx, m.dz);
+        const want = yawOf(this.px - mx, this.pz - mz);
+        const ny = approachAngle(cur, want, 0.45 * dt);
+        const hd = hypot(this.px - mx, this.pz - mz) || 1;
+        const pitch = Math.atan2(this.py + this.ph * 0.6 - my, hd);
+        const cp = Math.cos(pitch);
+        m.dx = Math.sin(ny) * cp; m.dy = Math.sin(pitch); m.dz = Math.cos(ny) * cp;
+        m.yaw = ny; m.faceYaw = ny;
+        const L = a.range[1];
+        const t = m.attackTarget;
+        t.x = mx + m.dx * hd; t.y = my + m.dy * hd; t.z = mz + m.dz * hd;
+        const te = m.tele;
+        if (te) {
+          te.pos.x = mx; te.pos.y = my; te.pos.z = mz;
+          te.dir.x = m.dx; te.dir.y = m.dy; te.dir.z = m.dz; te.length = L;
+        }
+        if (!m.hitDone && this.alive) {
+          const rr = (a.radius ?? 0.6) + this.pr;
+          const d2 = segSegDist2(mx, my, mz, mx + m.dx * L, my + m.dy * L, mz + m.dz * L,
+            this.px, this.py + this.pr, this.pz, this.px, this.py + this.ph - this.pr, this.pz);
+          if (d2 <= rr * rr && this.world.los(mx, my, mz, this.px, this.py + this.ph * 0.6, this.pz)) {
+            m.hitDone = true; this.hurt(m, a, mx, my, mz);
+          }
+        }
+        return;
+      }
+      case 'burst': {
+        const n = Math.max(1, a.count ?? 3);
+        const interval = m.stateDur / n;
+        const spread = ((a.spread ?? 0) * Math.PI) / 180;
+        m.shotT -= dt;
+        while (m.shotsLeft > 0 && m.shotT <= 0) {
+          const u = n > 1 ? m.shotI / (n - 1) - 0.5 : 0;
+          this.fire(m, a, u * spread * m.sweepSign);
+          m.shotsLeft--; m.shotI++; m.shotT += interval;
+        }
+        return;
+      }
+      default: return;
+    }
+  }
+
+  private beginRecover(m: Mob, a: AttackDef, mult: number): void {
+    // burst leftovers fire on the way out so the count stays honest
+    if (a.kind === 'burst') while (m.shotsLeft > 0) { this.fire(m, a, 0); m.shotsLeft--; }
+    let dur = a.recover * this.windMult(m) * mult;
+    if (a.kind === 'charge') dur = Math.max(dur, 1.2 * mult);
+    this.setState(m, 'recover', dur);
+    if (a.kind === 'charge' && mult === 1) { m.vel.x = m.hx * m.actSpeed * 0.45; m.vel.z = m.hz * m.actSpeed * 0.45; }
+    else if (a.kind === 'dive') { m.vel.x = m.hx * m.actSpeed * 0.5; m.vel.z = m.hz * m.actSpeed * 0.5; m.vel.y = 0; }
+    if (m.tele && a.kind === 'beam') { m.tele.attached = false; m.tele.dur = m.tele.t; m.tele = null; }
+  }
+
+  private finishAttack(m: Mob): void {
+    const a = m.attack;
+    if (a && m.atkIdx >= 0) m.cd[m.atkIdx] = a.cooldown * (m.boss ? 1 / this.speedMult(m) : 1);
+    m.attack = undefined; m.atkIdx = -1;
+    this.release(m);
+    m.gapT = m.boss ? (0.9 + this.rng() * 0.8) / this.speedMult(m) : 0.3 + this.rng() * 0.8;
+    if (m.beh === 'skirmisher') { m.mode = M_BACKOFF; m.modeT = 1.4 + this.rng() * 1.1; }
+    if (m.flies) m.grounded = false;
+    if (m.stag >= m.stagMax && !m.boss && !m.elite) this.enterStagger(m);
+    else this.toCombat(m);
+  }
+
+  /** interrupt whatever attack is in progress (stagger, death, leash) */
+  private cancelAttack(m: Mob): void {
+    const a = m.attack;
+    if (a && m.atkIdx >= 0 && (m.state === 'windup' || m.state === 'attack')) m.cd[m.atkIdx] = Math.max(m.cd[m.atkIdx], a.cooldown * 0.5);
+    if (m.tele) { m.tele.attached = false; this.removeTele(m.tele); m.tele = null; }
+    m.attack = undefined; m.atkIdx = -1; m.intent = -1;
+    this.release(m);
+  }
+
+  private enterStagger(m: Mob): void {
+    this.cancelAttack(m);
+    m.stag = 0;
+    const [a, b] = SIM.staggerDur;
+    this.setState(m, 'stagger', a + this.rng() * (b - a));
+    m.vel.x = m.staggerDir.x * 2.5; m.vel.z = m.staggerDir.z * 2.5;
+  }
+
+  private applyPhase(m: Mob): void {
+    const p = m.pendingPhase;
+    m.pendingPhase = -1;
+    if (p <= m.phase || !m.boss) return;
+    this.cancelAttack(m);
+    m.phase = p; m.cycle = 0;
+    const ph = m.phases[p];
+    this.bus.emit('bossPhase', ph.say ? { boss: m.boss.id, phase: p, say: ph.say } : { boss: m.boss.id, phase: p });
+    this.setState(m, 'alert', 1.4);
+    m.gapT = 0.5;
+    if (ph.summon) this.summonAdds(m, ph.summon.enemy, ph.summon.count);
+  }
+
+  private summonFor(m: Mob): void {
+    if (!m.boss) return;
+    let spec = m.phases[m.phase]?.summon;
+    if (!spec) for (const p of m.phases) if (p.summon) { spec = p.summon; break; }
+    if (spec) this.summonAdds(m, spec.enemy, spec.count);
+  }
+
+  private summonAdds(m: Mob, enemy: string, count: number): void {
+    const def = this.defs[enemy];
+    if (!def) { this.warnOnce('missing summon def ' + enemy); return; }
+    const level = Math.max(def.levels[0], m.level - 1);
+    for (let i = 0; i < count && m.adds < SIM.maxBossAdds; i++) {
+      for (let k = 0; k < 5; k++) {
+        const a = this.rng() * TAU, d = 5 + this.rng() * 4;
+        const x = m.pos.x + Math.sin(a) * d, z = m.pos.z + Math.cos(a) * d;
+        const fy = this.world.floorY(x, m.floorRef + 1, z);
+        if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
+        this.sp.x = x; this.sp.y = fy; this.sp.z = z;
+        const add = this.spawn(enemy, this.sp, level, { camp: m.camp, aggro: true }) as Mob;
+        add.master = m; m.adds++;
+        add.leashC.x = m.leashC.x; add.leashC.y = m.leashC.y; add.leashC.z = m.leashC.z;
+        add.leashR = m.leashR + 10;
+        break;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // hit tests against the player
+
+  private meleeReach(m: Mob, a: AttackDef): boolean {
+    if (!this.alive) return false;
+    if (m.gap > a.range[1] + 0.3) return false;
+    if (m.pdy < -1.2 || m.pdy > m.h + 0.3) return false;
+    if (m.gap < 0.4) return true;
+    return Math.sin(m.yaw) * m.pdx + Math.cos(m.yaw) * m.pdz > 0.34;
+  }
+
+  private sweptHit(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number): boolean {
+    if (!this.alive) return false;
+    const rr = r + this.pr;
+    return segSegDist2(ax, ay, az, bx, by, bz, this.px, this.py + this.pr, this.pz, this.px, this.py + this.ph - this.pr, this.pz) <= rr * rr;
+  }
+
+  private areaHit(m: Mob, a: AttackDef, x: number, y: number, z: number, R: number, nova: boolean): void {
+    if (!this.alive) return;
+    const dx = this.px - x, dz = this.pz - z;
+    const rr = R + this.pr;
+    if (dx * dx + dz * dz > rr * rr) return;
+    const dy = this.py - y;
+    if (nova ? (dy < -2 || dy > (m.flies ? m.hover + 2 : 2.5)) : (dy < -1.5 || dy > 0.9)) return;
+    this.hurt(m, a, x, y, z);
+  }
+
+  private hurt(m: Mob, a: AttackDef, fx: number, fy: number, fz: number): void {
+    if (!this.alive) return;
+    const amount = enemyDamage(a, m.def, m.level, m.copts);
+    this.from.x = fx; this.from.y = fy; this.from.z = fz;
+    let dx = this.px - fx, dz = this.pz - fz;
+    const l = hypot(dx, dz);
+    if (l > 1e-4) { dx /= l; dz /= l; } else { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); }
+    const k = KNOCK[a.kind];
+    this.knock.x = dx * k[0]; this.knock.y = k[1]; this.knock.z = dz * k[0];
+    this.onPlayerHit(amount, this.from, m.def.id, this.knock);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // projectiles
+
+  private fire(m: Mob, a: AttackDef, yawOff: number): void {
+    const s = this.shotFree.pop();
+    if (!s) return;
+    const mx = m.pos.x + Math.sin(m.yaw) * m.r * 0.8, my = m.pos.y + m.h * 0.7, mz = m.pos.z + Math.cos(m.yaw) * m.r * 0.8;
+    const t = m.attackTarget;
+    let dx = t.x - mx, dy = t.y - my, dz = t.z - mz;
+    const l = hypot(dx, dy, dz) || 1;
+    dx /= l; dy /= l; dz /= l;
+    const jit = (this.rng() - 0.5) * 0.012;
+    const c = Math.cos(yawOff + jit), sn = Math.sin(yawOff + jit);
+    const rx = dx * c + dz * sn, rz = -dx * sn + dz * c;
+    const sp = Math.min(defaultProjectileSpeed(a), SIM.maxShotSpeed);
+    this.initShot(s, m, a, mx, my, mz, rx * sp, dy * sp, rz * sp, Math.min(a.radius ?? 0.2, 0.6), 0, (a.range[1] + 12) / sp, 0);
+  }
+
+  private lobTime(a: AttackDef, sx: number, sz: number, tx: number, tz: number): number {
+    const sp = defaultProjectileSpeed(a);
+    return clamp(hypot(tx - sx, tz - sz) / sp, 0.6, 2.0);
+  }
+
+  private launchLobs(m: Mob, a: AttackDef): void {
+    const n = Math.max(1, a.count ?? 1);
+    const R = this.areaRadius(a);
+    const g = SIM.shotGravity;
+    const mx = m.pos.x, my = m.pos.y + m.h * 0.8, mz = m.pos.z;
+    for (let i = 0; i < n; i++) {
+      let tx = m.attackTarget.x, ty = m.attackTarget.y, tz = m.attackTarget.z;
+      if (i > 0) {
+        const ang = this.rng() * TAU, d = R * 0.8 + this.rng() * (R + 2);
+        tx += Math.sin(ang) * d; tz += Math.cos(ang) * d;
+        ty = this.world.floorY(tx, ty + 1.5, tz) ?? ty;
+      }
+      const tf = this.lobTime(a, mx, mz, tx, tz);
+      let te: TeleImpl | null = null;
+      if (i === 0 && m.tele) { te = m.tele; m.tele = null; te.dur = te.t + tf; }
+      else {
+        te = this.addTele(m, 'ground');
+        if (te) { te.pos.x = tx; te.pos.y = ty; te.pos.z = tz; te.radius = R; te.dur = tf; }
+      }
+      if (te) te.attached = true;
+      const s = this.shotFree.pop();
+      if (!s) { if (te) te.attached = false; continue; }
+      const vx = (tx - mx) / tf, vz = (tz - mz) / tf, vy = (ty - my + 0.5 * g * tf * tf) / tf;
+      this.initShot(s, m, a, mx, my, mz, vx, vy, vz, 0.3, g, tf + 0.6, R);
+      s.tele = te;
+    }
+  }
+
+  private initShot(s: ShotImpl, m: Mob, a: AttackDef, x: number, y: number, z: number, vx: number, vy: number, vz: number,
+    radius: number, g: number, life: number, splash: number): void {
+    s.id = this.shotIds++; s.kind = a.kind; s.owner = m.id; s.src = m; s.atk = a;
+    s.pos.x = x; s.pos.y = y; s.pos.z = z; s.vel.x = vx; s.vel.y = vy; s.vel.z = vz;
+    s.radius = radius; s.age = 0; s.alive = true; s.splash = splash; s.g = g; s.life = life; s.tele = null;
+    this.shotList.push(s);
+  }
+
+  private updateShots(dt: number): void {
+    const list = this.shotList;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const s = list[i];
+      if (!s.alive) {
+        // shown dead for one update (impact frame), now recycle
+        list[i] = list[list.length - 1]; list.length--;
+        s.src = null; s.atk = null; s.tele = null;
+        this.shotFree.push(s);
+        continue;
+      }
+      const ox = s.pos.x, oy = s.pos.y, oz = s.pos.z;
+      s.age += dt;
+      s.vel.y -= s.g * dt;
+      s.pos.x += s.vel.x * dt; s.pos.y += s.vel.y * dt; s.pos.z += s.vel.z * dt;
+      const m = s.src!, a = s.atk!;
+      // direct hit on the player
+      if (this.alive) {
+        const rr = s.radius + this.pr;
+        const d2 = segSegDist2(ox, oy, oz, s.pos.x, s.pos.y, s.pos.z,
+          this.px, this.py + this.pr, this.pz, this.px, this.py + this.ph - this.pr, this.pz);
+        if (d2 <= rr * rr) { this.hurt(m, a, ox, oy, oz); this.endShot(s, false); continue; }
+      }
+      // ground
+      const fy = this.world.floorY(s.pos.x, oy, s.pos.z);
+      if (fy !== null && s.pos.y <= fy) { s.pos.y = fy; this.endShot(s, true); continue; }
+      // walls
+      if (!this.world.los(ox, oy, oz, s.pos.x, s.pos.y, s.pos.z)) { s.pos.x = ox; s.pos.y = oy; s.pos.z = oz; this.endShot(s, true); continue; }
+      if (s.age >= s.life) this.endShot(s, s.splash > 0);
+    }
+  }
+
+  private endShot(s: ShotImpl, impact: boolean): void {
+    s.alive = false;
+    if (impact && s.splash > 0 && s.src && s.atk) {
+      const dx = this.px - s.pos.x, dz = this.pz - s.pos.z, dy = this.py - s.pos.y;
+      const rr = s.splash + this.pr;
+      if (this.alive && dx * dx + dz * dz <= rr * rr && dy > -1.5 && dy < 1.2) this.hurt(s.src, s.atk, s.pos.x, s.pos.y, s.pos.z);
+    }
+    if (s.tele) { s.tele.attached = false; this.removeTele(s.tele); s.tele = null; }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // telegraphs
+
+  private addTele(m: Mob, shape: 'ground' | 'line'): TeleImpl | null {
+    const te = this.teleFree.pop();
+    if (!te) return null;
+    te.id = this.teleIds++; te.owner = m.id; te.shape = shape; te.t = 0; te.dur = 1; te.attached = false;
+    te.radius = 1; te.length = 0; te.dir.x = 0; te.dir.y = 0; te.dir.z = 1;
+    te.pos.x = m.pos.x; te.pos.y = m.pos.y; te.pos.z = m.pos.z;
+    this.teleList.push(te);
+    return te;
+  }
+
+  private removeTele(te: TeleImpl): void {
+    const i = this.teleList.indexOf(te);
+    if (i < 0) return;
+    const list = this.teleList;
+    list[i] = list[list.length - 1]; list.length--;
+    te.attached = false;
+    this.teleFree.push(te);
+  }
+
+  private updateTeles(dt: number): void {
+    const list = this.teleList;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const te = list[i];
+      te.t += dt;
+      if (!te.attached && te.t > te.dur + 0.15) {
+        list[i] = list[list.length - 1]; list.length--;
+        this.teleFree.push(te);
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // death / removal
+
+  private kill(m: Mob): void {
+    this.cancelAttack(m);
+    m.hp = 0; m.aggro = false; m.alertT = -1;
+    this.setState(m, 'dying', SIM.dyingDur);
+    m.vel.x = m.vel.y = m.vel.z = 0; m.moveSpeed = 0;
+    const ev: GameEvents['enemyKilled'] = { enemyId: m.id, def: m.def.id, level: m.level, rare: m.rare, pos: v3(m.pos.x, m.pos.y, m.pos.z), zone: m.def.zone };
+    if (m.elite) ev.elite = m.elite.id;
+    if (m.boss) ev.boss = m.boss.id;
+    if (m.camp !== undefined) ev.camp = m.camp;
+    if (m.slot) { m.slot.killed = true; m.slot.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
+    this.bus.emit('enemyKilled', ev);
+    if (m.boss) {
+      if (m.bossActive) { m.bossActive = false; this.bus.emit('bossEnd', { boss: m.boss.id, win: true }); }
+      this.dismissAdds(m);
+    }
+  }
+
+  /** silent dissolve (boss adds when the fight ends): no kill event, no loot */
+  private fade(m: Mob): void {
+    this.cancelAttack(m);
+    m.aggro = false; m.alertT = -1;
+    this.setState(m, 'dying', SIM.dyingDur);
+    m.vel.x = m.vel.y = m.vel.z = 0; m.moveSpeed = 0;
+  }
+
+  private removeAt(i: number): void {
+    const list = this.mobs;
+    const m = list[i];
+    list[i] = list[list.length - 1]; list.length--;
+    this.cancelAttack(m);
+    m.state = 'dead';
+    if (m.slot && m.slot.enemy === m) m.slot.enemy = null;
+    if (m.master) { m.master.adds = Math.max(0, m.master.adds - 1); m.master = null; }
+  }
+
+  // =============================================================================================
+  // locomotion
+
+  private setState(m: Mob, s: EnemyState, dur: number): void { m.state = s; m.stateTime = 0; m.stateDur = dur; }
+  private moveState(m: Mob, s: EnemyState): void { if (m.state !== s) this.setState(m, s, 0); }
+  private toCombat(m: Mob): void { this.setState(m, 'chase', 0); }
+  private facePlayer(m: Mob): void { m.faceYaw = yawOf(m.pdx, m.pdz); m.hasFace = true; }
+
+  private goDir(m: Mob, dx: number, dz: number, speed: number): void {
+    const l = hypot(dx, dz);
+    if (l < 1e-6 || speed <= 0) { m.desSpeed = 0; return; }
+    m.desX = dx / l; m.desZ = dz / l; m.desSpeed = speed;
+    m.tgtX = m.pos.x + m.desX * 30; m.tgtZ = m.pos.z + m.desZ * 30;
+  }
+
+  /** steer toward a point, slowing inside `arrive`; returns the distance */
+  private goTo(m: Mob, x: number, z: number, speed: number, arrive: number): number {
+    const dx = x - m.pos.x, dz = z - m.pos.z;
+    const d = hypot(dx, dz);
+    m.tgtX = x; m.tgtZ = z;
+    if (d < 1e-3) { m.desSpeed = 0; return d; }
+    m.desX = dx / d; m.desZ = dz / d;
+    m.desSpeed = speed * Math.min(1, d / Math.max(arrive, 1e-3));
+    return d;
+  }
+
+  private approach(m: Mob, speed: number): void {
+    let dx = m.pdx, dz = m.pdz;
+    if (m.beh === 'swarm' && m.gap > 2.5) {
+      // zig-zag approach
+      const a = Math.sin(this.time * 4.5 + m.seed) * 0.75;
+      const c = Math.cos(a), s = Math.sin(a);
+      const rx = dx * c + dz * s, rz = -dx * s + dz * c;
+      dx = rx; dz = rz;
+    }
+    this.goDir(m, dx, dz, speed);
+    m.tgtX = this.px; m.tgtZ = this.pz;
+  }
+
+  private away(m: Mob, speed: number): void {
+    // back off with a slight sideways bias so it does not back straight into a wall
+    const s = m.strafeSign * 0.35;
+    this.goDir(m, -m.pdx - m.pdz * s, -m.pdz + m.pdx * s, speed);
+  }
+
+  private orbit(m: Mob, R: number, speed: number, dt: number): void {
+    const ax = m.pos.x - this.px, az = m.pos.z - this.pz;
+    const a = Math.atan2(ax, az) + m.orbitSign * 0.55;
+    this.goTo(m, this.px + Math.sin(a) * R, this.pz + Math.cos(a) * R, speed, 0.6);
+    m.orbitT -= dt;
+    if (m.orbitT <= 0) {
+      m.orbitT = 3 + this.rng() * 4;
+      if (this.rng() < 0.35) m.orbitSign = -m.orbitSign;
+    }
+  }
+
+  /** separation steering between nearby enemies (only the ones ticking this frame) */
+  private separate(): void {
+    const mobs = this.mobs, n = mobs.length;
+    for (let i = 0; i < n; i++) { mobs[i].sepX = 0; mobs[i].sepZ = 0; }
+    for (let i = 0; i < n; i++) {
+      const a = mobs[i];
+      if (a.step <= 0 || a.state === 'dying') continue;
+      for (let j = i + 1; j < n; j++) {
+        const b = mobs[j];
+        if (b.state === 'dying') continue;
+        const dy = b.pos.y - a.pos.y;
+        if (dy > 2.5 || dy < -2.5) continue;
+        const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
+        const minD = a.r + b.r + 0.6;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= minD * minD) continue;
+        let d = Math.sqrt(d2), nx: number, nz: number;
+        if (d < 1e-3) { const r = (a.id * 2.399) % TAU; nx = Math.sin(r); nz = Math.cos(r); d = 0; }
+        else { nx = dx / d; nz = dz / d; }
+        const push = ((minD - d) / minD) * 3.5;
+        a.sepX -= nx * push; a.sepZ -= nz * push;
+        b.sepX += nx * push; b.sepZ += nz * push;
+      }
+    }
+  }
+
+  private locomote(m: Mob, dt: number): void {
+    if (m.forced) { m.forced = false; return; }
+    const mo = m.motion;
+    const fixed = m.beh === 'turret';
+    const turn = fixed ? SIM.turretTurn : mo.turn;
+    const ox = m.pos.x, oz = m.pos.z;
+
+    if (m.state === 'stagger') {
+      const k = Math.exp(-6 * dt);
+      m.vel.x *= k; m.vel.z *= k;
+      if (!fixed) this.moveStep(m, m.vel.x * dt, m.vel.z * dt);
+      m.moveSpeed = hypot(m.vel.x, m.vel.z);
+      this.hoverY(m, dt);
+      return;
+    }
+
+    let dirX = m.desX, dirZ = m.desZ;
+    const want = m.desSpeed;
+    if (want > 0.01 && m.detourT > 0) {
+      m.detourT -= dt;
+      if (m.detourT <= 0) m.detourSide = -m.detourSide; // gave up: try the other way round next time
+      else this.followWall(m, yawOf(dirX, dirZ), want, dt);
+      if (m.detourT > 0) { dirX = Math.sin(m.detourYaw); dirZ = Math.cos(m.detourYaw); }
+    }
+    let tvx = want > 0.01 ? dirX * want : 0, tvz = want > 0.01 ? dirZ * want : 0;
+    tvx += m.sepX; tvz += m.sepZ;
+    const ts = hypot(tvx, tvz);
+
+    if (!mo.strafes && want > 0.3 && !fixed) {
+      // beasts move where they face: turn toward the heading, slow down in tight turns
+      const wy = yawOf(tvx, tvz);
+      m.yaw = approachAngle(m.yaw, wy, turn * dt);
+      const f = clamp(Math.cos(wrapAngle(wy - m.yaw)), 0.15, 1);
+      tvx = Math.sin(m.yaw) * ts * f; tvz = Math.cos(m.yaw) * ts * f;
+    } else if (m.hasFace) {
+      m.yaw = approachAngle(m.yaw, m.faceYaw, turn * dt);
+    } else if (want > 0.3) {
+      m.yaw = approachAngle(m.yaw, yawOf(tvx, tvz), turn * dt);
+    }
+
+    if (fixed) { m.vel.x = m.vel.z = 0; m.moveSpeed = 0; return; }
+
+    // acceleration limit
+    const acc = mo.accel * (ts < hypot(m.vel.x, m.vel.z) ? 1.5 : 1) * dt;
+    let dvx = tvx - m.vel.x, dvz = tvz - m.vel.z;
+    const dl = hypot(dvx, dvz);
+    if (dl > acc) { dvx *= acc / dl; dvz *= acc / dl; }
+    m.vel.x += dvx; m.vel.z += dvz;
+
+    const moved = m.vel.x * m.vel.x + m.vel.z * m.vel.z > 1e-6 ? this.moveStep(m, m.vel.x * dt, m.vel.z * dt) : 1;
+    // keep out of the player's capsule
+    if (!m.flies && this.alive && m.pdy > -m.h && m.pdy < m.h) {
+      const dx = m.pos.x - this.px, dz = m.pos.z - this.pz;
+      const minD = m.r + this.pr;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < minD * minD) {
+        const d = Math.sqrt(d2);
+        const nx = d > 1e-4 ? dx / d : -Math.sin(m.yaw), nz = d > 1e-4 ? dz / d : -Math.cos(m.yaw);
+        const x = this.px + nx * minD, z = this.pz + nz * minD;
+        if (this.canStand(m, x, z)) this.commit(m, x, z);
+      }
+    }
+    const ax = m.pos.x - ox, az = m.pos.z - oz;
+    m.vel.x = ax / dt; m.vel.z = az / dt;
+    m.moveSpeed = hypot(m.vel.x, m.vel.z);
+
+    // stuck detection → detour
+    // stuck = blocked steps, or no headway although already facing the right way (beasts turning are not stuck)
+    if (want > 0.5 && m.detourT <= 0) {
+      const prog = ax * dirX + az * dirZ;
+      const facing = mo.strafes || Math.abs(wrapAngle(yawOf(dirX, dirZ) - m.yaw)) < 0.6;
+      if (moved < 0.5 || (facing && prog < want * dt * 0.3)) m.stuckT += dt; else m.stuckT = Math.max(0, m.stuckT - dt);
+      if (m.stuckT > SIM.stuckTime) this.startDetour(m, m.desX, m.desZ);
+    } else m.stuckT = Math.max(0, m.stuckT - dt);
+
+    this.hoverY(m, dt);
+  }
+
+  private hoverY(m: Mob, dt: number): void {
+    if (!m.flies) return;
+    if (m.state === 'attack' && m.attack && m.attack.kind === 'dive') return;
+    const bob = Math.sin(this.time * 1.7 + m.seed) * 0.35;
+    const ty = m.floorRef + m.hover + bob;
+    const dy = ty - m.pos.y;
+    const maxV = 4 * dt;
+    m.pos.y += dy > maxV ? maxV : dy < -maxV ? -maxV : dy;
+    m.grounded = false;
+  }
+
+  /** stuck: pick a side and follow the obstacle (wall on the other hand) until the way to the goal opens */
+  private startDetour(m: Mob, dx: number, dz: number): void {
+    const base = yawOf(dx, dz);
+    let side = 0;
+    for (let k = 0; k < 2 && !side; k++) {
+      const s = k === 0 ? m.detourSide : -m.detourSide;
+      if (this.probe(m, base + s * Math.PI * 0.5, 2)) side = s;
+    }
+    if (side) { m.detourSide = side; m.detourYaw = base + side * Math.PI * 0.5; }
+    else { m.detourYaw = base + Math.PI; }
+    m.detourD0 = hypot(m.tgtX - m.pos.x, m.tgtZ - m.pos.z);
+    // give up after roughly `detourDist` metres of wall following
+    m.detourDur = clamp(SIM.detourDist / Math.max(m.desSpeed, 1), SIM.detourTime + 2, SIM.detourMax);
+    m.detourT = m.detourDur;
+    m.stuckT = 0; m.losT = 0;
+  }
+
+  /** wall following while detouring; returns the heading to use */
+  private followWall(m: Mob, goalYaw: number, speed: number, dt: number): void {
+    if (m.detourDur - m.detourT > SIM.detourTime) {
+      const dGoal = hypot(m.tgtX - m.pos.x, m.tgtZ - m.pos.z);
+      let exit = dGoal < m.detourD0 - 1 && this.probe(m, goalYaw, 1.5);
+      m.losT -= dt;
+      if (!exit && m.losT <= 0) {
+        // a clear straight line to the goal ends the detour too (throttled raycast)
+        m.losT = 0.25;
+        const y = m.pos.y + m.h * 0.5;
+        exit = this.probe(m, goalYaw, 1.5) && this.world.los(m.pos.x, y, m.pos.z, m.tgtX, y, m.tgtZ);
+      }
+      if (exit) { m.detourT = 0; return; }
+    }
+    // hug: lean toward the wall side (curving about as wide as the hugging distance, so convex
+    // corners are wrapped instead of circled), then sweep away from it until a step is free
+    const s = m.detourSide;
+    const y0 = m.detourYaw - s * Math.min(1, (speed / (2.4 + m.r)) * dt);
+    for (let k = 0; k < 18; k++) {
+      const y = y0 + s * k * 0.35;
+      if (this.probe(m, y, 1.2)) { m.detourYaw = wrapAngle(y); return; }
+    }
+  }
+
+  private probe(m: Mob, yaw: number, d: number): boolean {
+    return this.canStand(m, m.pos.x + Math.sin(yaw) * d, m.pos.z + Math.cos(yaw) * d);
+  }
+
+  /** try to move by (mx,mz), sliding left/right when blocked; returns the fraction of the move achieved */
+  private moveStep(m: Mob, mx: number, mz: number): number {
+    const l2 = mx * mx + mz * mz;
+    if (l2 < 1e-12) return 1;
+    if (this.canStand(m, m.pos.x + mx, m.pos.z + mz)) { this.commit(m, m.pos.x + mx, m.pos.z + mz); return 1; }
+    // slide: try rotated moves, starting on the side that worked last time
+    for (let k = 0; k < 4; k++) {
+      const ang = (k < 2 ? 0.7 : 1.5708) * (k % 2 === 0 ? m.slideSide : -m.slideSide);
+      const f = k < 2 ? 0.76 : 0.6;
+      const c = Math.cos(ang), s = Math.sin(ang);
+      const rx = (mx * c + mz * s) * f, rz = (-mx * s + mz * c) * f;
+      if (this.canStand(m, m.pos.x + rx, m.pos.z + rz)) {
+        if (k % 2 === 1) m.slideSide = -m.slideSide;
+        this.commit(m, m.pos.x + rx, m.pos.z + rz);
+        return Math.max(0, c) * f;
+      }
+    }
+    return 0;
+  }
+
+  /** floor test for a step; result floor in this.standY */
+  private canStand(m: Mob, x: number, z: number): boolean {
+    const hint = m.flies ? m.pos.y - 0.3 : m.pos.y;
+    const fy = this.world.floorY(x, hint, z);
+    if (fy === null) return false;
+    // leading edge of the body must have floor too, so big creatures do not half-overlap walls
+    const dx = x - m.pos.x, dz = z - m.pos.z;
+    const l = hypot(dx, dz);
+    if (l > 1e-4 && m.r > 0.25) {
+      const e = Math.min(m.r, 1.5) * 0.9 / l;
+      const ey = this.world.floorY(x + dx * e, hint, z + dz * e);
+      if (ey === null || (!m.flies && Math.abs(ey - m.pos.y) > SIM.maxStep + 0.3)) return false;
+    }
+    if (!m.flies) {
+      if (Math.abs(fy - m.pos.y) > SIM.maxStep) return false;
+      const wy = this.world.waterY(x, z);
+      if (wy - fy > SIM.deepWater) {
+        // only allowed when already in deep water and not getting deeper
+        const cw = this.world.waterY(m.pos.x, m.pos.z);
+        if (!(cw - m.floorRef > SIM.deepWater && fy >= m.floorRef - 0.05)) return false;
+      }
+    }
+    this.standY = fy;
+    return true;
+  }
+
+  private commit(m: Mob, x: number, z: number): void {
+    m.pos.x = x; m.pos.z = z;
+    m.floorRef = this.standY;
+    if (!m.flies) m.pos.y = this.standY;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // misc
+
+  private prefBand(m: Mob): void {
+    let lo = Infinity, hi = 0;
+    for (const a of m.def.attacks) if (!isMelee(a) && a.kind !== 'summon') { lo = Math.min(lo, a.range[0]); hi = Math.max(hi, a.range[1]); }
+    if (hi <= 0) { m.prefLo = 1.5; m.prefHi = 4; return; }
+    const [bl, bh] = m.beh === 'gunner' ? [14, 28] : m.beh === 'caster' ? [10, 22] : [8, 20];
+    m.prefHi = Math.min(bh, hi * 0.85);
+    m.prefLo = Math.max(bl, lo + 1);
+    if (m.prefLo > m.prefHi - 5) m.prefLo = Math.max(lo, m.prefHi - 5);
+  }
+
+  private warnOnce(msg: string): void {
+    if (this.warned.has(msg)) return;
+    this.warned.add(msg);
+    console.warn('[EnemySim] ' + msg);
+  }
+}
