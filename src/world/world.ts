@@ -14,6 +14,7 @@ import { locPos } from './locs';
 import type { Vec3 } from '../game/types';
 import { Lamps } from './lamps';
 import { buildSites } from './sites';
+import { Water } from './water';
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -35,7 +36,7 @@ export class World {
     this.sky = new Sky(gfx.fog);
     this.atmos = new Atmos(phone);
     this.lamps = new Lamps(phone ? 3 : 5);
-    gfx.scene.add(this.lamps.group);
+    gfx.scene.add(this.lamps.group, new Water().group);
     gfx.scene.add(this.terrain.group, this.forest.group, this.heart.group, this.sky.mesh, this.scatter.group, this.atmos.group);
   }
 

@@ -202,7 +202,7 @@ export function bridge(physics: Physics, lamps: Lamps, ax: number, az: number, b
   const k = new Kit(ax, ya + 0.12, az, yaw); const rise = yb - ya; const arch = 0.5;
   const H = (z: number) => rise * (z / len) + Math.sin((z / len) * Math.PI) * arch;
   const n = Math.round(len / 0.34);
-  for (let i = 0; i < n; i++) { const z = (i + 0.5) * (len / n); k.box('mosswood', (rnd() - 0.5) * 0.05, H(z), z, width + (rnd() - 0.5) * 0.14, 0.09, len / n - 0.03, { pitch: -Math.atan2(H(z + 0.2) - H(z - 0.2), 0.4), yaw: (rnd() - 0.5) * 0.02, solid: false }); }
+  for (let i = 0; i < n; i++) { const z = (i + 0.5) * (len / n); k.box('old', (rnd() - 0.5) * 0.05, H(z), z, width + (rnd() - 0.5) * 0.14, 0.09, len / n - 0.03, { pitch: -Math.atan2(H(z + 0.2) - H(z - 0.2), 0.4), yaw: (rnd() - 0.5) * 0.02, solid: false }); }
   const segs = 6; for (let i = 0; i < segs; i++) { const z0 = (i / segs) * len, z1 = ((i + 1) / segs) * len; k.collider(0, (H(z0) + H(z1)) / 2 - 0.12, (z0 + z1) / 2, width, 0.3, len / segs + 0.1, 'wood', 0, -Math.atan2(H(z1) - H(z0), z1 - z0)); }
   for (const s of [-1, 1]) {
     const pts: number[][] = []; for (let i = 0; i <= 5; i++) { const z = (i / 5) * len; pts.push([s * (width / 2 - 0.08), H(z), z]); }

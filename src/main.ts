@@ -41,7 +41,9 @@ async function boot(): Promise<void> {
 
   const q = new URLSearchParams(location.search);
   // debug: ?cam=x,y,z,yaw,pitch = fixed camera; ?at=x,z,yaw = spawn point
-  const free = q.has('cam') ? q.get('cam')!.split(',').map(Number) : null;
+  let free = q.has('cam') ? q.get('cam')!.split(',').map(Number) : null;
+  // debug: ?look=tx,tz,dist,azimuth,height[,targetHeight] = camera orbiting a ground point
+  if (q.has('look')) { const [tx, tz, dist, az, hh, th] = q.get('look')!.split(',').map(Number); const cx = tx + Math.sin(az) * dist, cz = tz + Math.cos(az) * dist; const cy = Math.max(groundHeight(cx, cz), waterLevel(cx, cz)) + hh; const ty = groundHeight(tx, tz) + (th ?? 1.5); free = [cx, cy, cz, Math.atan2(cx - tx, cz - tz), Math.atan2(ty - cy, dist)]; }
   const start = loc('start')!;
   const at = q.has('at') ? q.get('at')!.split(',').map(Number) : [start.pos.x, start.pos.z, 0];
   player.teleport(at[0], groundHeight(at[0], at[1]) + 0.1, at[1]);
@@ -171,7 +173,7 @@ async function boot(): Promise<void> {
     avatar.setHidden(rig.fp > 0.55);
     if (free) {
       const c = gfx.camera;
-      c.position.set(free[0], q.has('abs') ? free[1] : groundHeight(free[0], free[2]) + free[1], free[2]);
+      c.position.set(free[0], q.has('abs') || q.has('look') ? free[1] : groundHeight(free[0], free[2]) + free[1], free[2]);
       c.rotation.set(free[4], free[3], 0, 'YXZ');
       if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
     }
