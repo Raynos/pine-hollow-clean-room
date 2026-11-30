@@ -138,6 +138,8 @@ export class Director {
   readonly area: PlaceInfo = { name: '', zone: 'stillwater', realm: 'forest' };
   onRespawn?: (p: Vec3) => void;
   onRideEnd?: (ride: string, p: Vec3) => void;
+  /** an enemy hit landed (after armour / invulnerability): drive hurt fx and knockback from here. `from` and `knock` are scratch vectors. */
+  onPlayerHit?: (dealt: number, from: Vec3, knock: Vec3) => void;
 
   private readonly game: Game;
   private readonly sim: EnemySim;
@@ -191,6 +193,11 @@ export class Director {
     const g = this.game, q = g.quests;
     const host: HappeningHost = { spawnWave: (l, def, n, lvl) => this.spawnWave(l, def, n, lvl), alive: (ids) => this.alive(ids) };
     g.happenings.setHost(host);
+    this.sim.onPlayerHit = (amount, from, source, knock) => {
+      if (this.riding) return; // rides are safe passage
+      const dealt = g.player.damage(amount, from, source);
+      if (dealt > 0) this.onPlayerHit?.(dealt, from, knock);
+    };
     this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
     this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (!this.worldBosses.has(id) || q.isDone(this.lastMain));
     const dirty = (): void => { this.dirty = true; };

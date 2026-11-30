@@ -276,6 +276,12 @@ function run(P: string[], I: string[], seed: number): void {
     const r = dir.use();
     if (r?.kind !== 'vendor') P.push(`vendor ${n.id}: use() gave ${r?.kind ?? 'null'} with no quest business`);
   }
+  let hits = 0;
+  dir.onPlayerHit = () => { hits++; };
+  const hp0 = player.hp, v0 = { x: 0, y: 0, z: 0 };
+  sim.onPlayerHit(5, v0, 'selftest', v0);
+  if (!(player.hp < hp0) || hits !== 1) P.push(`hits: sim.onPlayerHit did not reach the player (hp ${hp0} -> ${player.hp}, callbacks ${hits})`);
+  tick(10, 0.1); // hit invulnerability wears off
   let respawned: Vec3 | null = null;
   dir.onRespawn = (p) => { respawned = { ...p }; };
   player.damage(1e9, undefined, 'selftest');
