@@ -44,9 +44,12 @@ async function boot(): Promise<void> {
   if (!attract) titleEl?.remove();
   const gfx = new Gfx(canvas);
   setMaxAnisotropy(Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()));
+  const bootT = performance.now();
   const physics = await Physics.create();
   const world = new World(gfx, physics);
+  { const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); L.boot = Math.round(bootT); L.world = Math.round(performance.now() - bootT); }
   await world.build();
+  (globalThis as unknown as { __load: Record<string, number> }).__load.built = Math.round(performance.now());
 
   const input = new Input(canvas);
   input.onAnyInput = () => audio.unlock();
