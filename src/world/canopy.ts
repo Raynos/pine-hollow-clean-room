@@ -1106,8 +1106,8 @@ export function canopyMap(): HTMLCanvasElement {
   const g = c.getContext('2d')!;
   const X = (x: number): number => (x + WORLD_HALF) * k, Y = (z: number): number => (z + WORLD_HALF) * k;
   // the forest far below, sunk into shadow
-  g.filter = 'saturate(0.45) brightness(0.42) blur(1.5px)'; g.drawImage(baseMap(), 0, 0, N, N); g.filter = 'none';
-  g.fillStyle = 'rgba(16,24,22,0.35)'; g.fillRect(0, 0, N, N);
+  g.filter = 'saturate(0.5) brightness(0.56) blur(1.5px)'; g.drawImage(baseMap(), 0, 0, N, N); g.filter = 'none';
+  g.fillStyle = 'rgba(16,24,22,0.25)'; g.fillRect(0, 0, N, N);
   // crowns
   for (const gt of P.giants) { const gr = g.createRadialGradient(X(gt.x), Y(gt.z), 2, X(gt.x), Y(gt.z), 30 * k); gr.addColorStop(0, 'rgba(44,66,48,0.75)'); gr.addColorStop(1, 'rgba(44,66,48,0)'); g.fillStyle = gr; g.beginPath(); g.arc(X(gt.x), Y(gt.z), 30 * k, 0, TAU); g.fill(); }
   { const gr = g.createRadialGradient(X(0), Y(0), 10 * k, X(0), Y(0), 95 * k); gr.addColorStop(0, 'rgba(48,70,46,0.7)'); gr.addColorStop(1, 'rgba(48,70,46,0)'); g.fillStyle = gr; g.beginPath(); g.arc(X(0), Y(0), 95 * k, 0, TAU); g.fill(); }
@@ -1161,6 +1161,6 @@ export function canopyMap(): HTMLCanvasElement {
     const n = names[id] ?? id; const below = id === 'crowngate' || id === 'bridge_e' || id === 'bridge_w' ? -12 : 12;
     label(n, dx, dz, id === 'plaza' ? 15 : 12, below);
   }
-  label('The Heartpine', 0, 0, 13, 0);
+  label('The Heartpine', 0, -24, 13, 0);
   return c;
 }
