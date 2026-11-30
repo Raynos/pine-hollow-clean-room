@@ -33,6 +33,10 @@ import { Panels } from './ui/panels';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
+  const q0 = new URLSearchParams(location.search);
+  const titleEl = document.getElementById('title');
+  let attract = !!titleEl && [...q0.keys()].length === 0;
+  if (!attract) titleEl?.remove();
   const gfx = new Gfx(canvas);
   setMaxAnisotropy(Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()));
   const physics = await Physics.create();
@@ -132,7 +136,22 @@ async function boot(): Promise<void> {
     else if (r.kind === 'target' && f) { audio.play(f.prop === 'strongbox' || f.prop === 'cache' || f.prop === 'vault' ? 'chest_open' : f.prop === 'lock' || f.prop === 'seal' ? 'gate_rumble' : 'lever_pull'); fx.burst(new THREE.Vector3(f.pos.x, f.pos.y + 0.8, f.pos.z), 26, 2.5, 1.1, 0.05, [2.6, 1.7, 0.5], 1.6, 0); }
     else if (r.kind === 'collectible' && f) { audio.play('collectible'); fx.burst(new THREE.Vector3(f.pos.x, f.pos.y + 1, f.pos.z), 22, 2, 1.0, 0.05, [0.8, 1.8, 2.4], 1.6, 0); }
   };
-  if (q.has('nohud')) document.getElementById('ui')!.style.display = 'none';
+  if (q.has('nohud') || attract) document.getElementById('ui')!.style.display = 'none';
+  if (attract && titleEl) {
+    // the world is up: drop the painted backdrop, offer the way in
+    const has = game.hasSave();
+    titleEl.querySelector<HTMLElement>('[data-go="continue"]')!.classList.toggle('show', has);
+    const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) { nw.classList.add('main'); nw.textContent = 'Begin'; }
+    titleEl.classList.add('ready');
+    titleEl.addEventListener('click', (e) => {
+      const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
+      audio.unlock(); audio.play('ui_open');
+      if (go === 'new' && has) { game.newGame(); location.search = '?go'; return; }
+      attract = false; free = null; gfx.fx.fade = 1; titleEl.classList.add('gone'); setTimeout(() => titleEl.remove(), 1200);
+      document.getElementById('ui')!.style.display = ''; rig.snap(player.body.position);
+    });
+  }
+  let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
   (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors };
@@ -177,7 +196,7 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    player.frozen = game.player.dead || !!director.ride || !!going;
+    player.frozen = game.player.dead || !!director.ride || !!going || attract;
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
@@ -232,9 +251,15 @@ async function boot(): Promise<void> {
     fx.update(dt, gfx.fog.far);
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
     avatar.setHidden(rig.fp > 0.55);
+    if (attract) {
+      // title shot: a slow drift over the Stillwater toward the lodge lights
+      attractT += dt; const az = -2.3 + Math.sin(attractT * 0.05) * 0.1, dist = 14.5 - Math.sin(attractT * 0.07) * 1.2; const tx = -72, tz = 150;
+      const cx = tx + Math.sin(az) * dist, cz = tz + Math.cos(az) * dist, cy = Math.max(groundHeight(cx, cz), waterLevel(cx, cz)) + 2.1 + Math.sin(attractT * 0.1) * 0.2;
+      free = [cx, cy, cz, Math.atan2(cx - tx, cz - tz), Math.atan2(groundHeight(tx, tz) + 0.9 - cy, dist)];
+    }
     if (free) {
       const c = gfx.camera;
-      c.position.set(free[0], q.has('abs') || q.has('look') ? free[1] : groundHeight(free[0], free[2]) + free[1], free[2]);
+      c.position.set(free[0], q.has('abs') || q.has('look') || attract ? free[1] : groundHeight(free[0], free[2]) + free[1], free[2]);
       c.rotation.set(free[4], free[3], 0, 'YXZ');
       if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
     }
