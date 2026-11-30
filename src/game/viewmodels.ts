@@ -1,6 +1,6 @@
 // First-person weapon models, built procedurally. Local space: barrel along -Z, up +Y, right +X, metres.
 import * as THREE from 'three';
-import { pbr } from '../core/gfx';
+import { envMap, pbr } from '../core/gfx';
 import type { WeaponId } from './types';
 
 export interface VMState { draw: number; cycle: number; reload: number; ammo: number; mag: number; charge: number; t: number; loaded: boolean }
@@ -24,7 +24,7 @@ interface Mats { steel: THREE.Material; dark: THREE.Material; brass: THREE.Mater
 let MATS: Mats | null = null;
 function mats(): Mats {
   if (MATS) return MATS;
-  const std = (color: number, rough: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal });
+  const std = (color: number, rough: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal > 0.5 ? envMap() : null, envMapIntensity: 0.85 });
   const wood = (name: string, color: number, rough: number) => { const m = pbr(name, { color, roughness: rough, canopy: false }); return m; };
   MATS = {
     steel: std(0x53575c, 0.34, 0.9), dark: std(0x1c1d20, 0.42, 0.85), brass: std(0xb08a3c, 0.32, 0.95), iron: std(0x3a3632, 0.55, 0.85),

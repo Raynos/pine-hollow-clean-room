@@ -9,9 +9,9 @@ interface Env { sun: number; fill: number; hemi: number; sky: [number, number, n
 const ENVS: Record<EnvId, Env> = {
   forest: { sun: 5.2, fill: 1, hemi: 1.25, sky: [0.52, 0.66, 0.86], ground: [0.2, 0.17, 0.11], fog: [0.47, 0.56, 0.62], scatter: 1, density: 0.0044, exposure: 1.3, rays: 1, bloom: 1, surface: true },
   canopy: { sun: 5.6, fill: 1.1, hemi: 1.45, sky: [0.6, 0.7, 0.86], ground: [0.26, 0.24, 0.13], fog: [0.5, 0.62, 0.74], scatter: 1.35, density: 0.0026, exposure: 1.3, rays: 1.15, bloom: 1.1, surface: true },
-  crown: { sun: 5.8, fill: 1.1, hemi: 1.3, sky: [0.62, 0.66, 0.8], ground: [0.3, 0.2, 0.1], fog: [0.66, 0.62, 0.52], scatter: 1.4, density: 0.003, exposure: 1.3, rays: 1.2, bloom: 1.15, surface: true },
+  crown: { sun: 6.2, fill: 0.7, hemi: 0.85, sky: [0.6, 0.6, 0.74], ground: [0.34, 0.2, 0.08], fog: [0.78, 0.56, 0.34], scatter: 1.9, density: 0.0042, exposure: 1.12, rays: 1.35, bloom: 1.3, surface: true },
   mines: { sun: 0, fill: 0, hemi: 0.42, sky: [0.34, 0.42, 0.56], ground: [0.26, 0.18, 0.1], fog: [0.016, 0.024, 0.036], scatter: 0, density: 0.011, exposure: 1.45, rays: 0, bloom: 1.15, surface: false },
-  heartwood: { sun: 0, fill: 0, hemi: 0.5, sky: [0.24, 0.42, 0.44], ground: [0.32, 0.17, 0.07], fog: [0.04, 0.03, 0.02], scatter: 0, density: 0.008, exposure: 1.2, rays: 0, bloom: 1.05, surface: false },
+  heartwood: { sun: 0, fill: 0, hemi: 0.5, sky: [0.24, 0.42, 0.44], ground: [0.32, 0.17, 0.07], fog: [0.04, 0.03, 0.02], scatter: 0, density: 0.007, exposure: 1.4, rays: 0, bloom: 1.05, surface: false },
 };
 const NUM: (keyof Env)[] = ['sun', 'fill', 'hemi', 'scatter', 'density', 'exposure', 'rays', 'bloom'];
 

@@ -5,7 +5,7 @@
   const p = window.__ph; if (!p) return 'no __ph';
   const { QUESTS } = await import('/src/game/data/index.ts');
   const q = p.game.quests, P = p.game.player, D = p.director;
-  let blind = 0; const log = []; const bot = (window.__bot = { log, god: !!window.__god, stop: () => { clearInterval(a); clearInterval(b); clearInterval(c); p.dbg.fire = false; } });
+  let blind = 0; const log = []; const bot = (window.__bot = { log, god: !!window.__god, slot: window.__slot || 0, stop: () => { clearInterval(a); clearInterval(b); clearInterval(c); p.dbg.fire = false; } });
   const feet = () => p.player.body.position;
   const floor = (x, y, z) => p.world.floorY(x, y + 1.5, z) ?? p.world.floorY(x, y + 6, z) ?? y;
   const tp = (x, y, z) => p.player.teleport(x, floor(x, y, z) + 0.25, z);

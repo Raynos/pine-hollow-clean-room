@@ -345,7 +345,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         vec3 wood = hwTri( uWoodA, tp, w );
         float lum = dot( wood, vec3( 0.333 ) );
         // heartwood: warm red-brown, the grey texture pushed toward old resinous pine
-        vec3 heart = mix( vec3( 0.30, 0.13, 0.065 ), vec3( 0.62, 0.36, 0.19 ), smoothstep( 0.15, 0.75, lum ) ) * ( 0.75 + 0.5 * hwN( p * vec3( 0.6, 0.08, 0.6 ) ) );
+        vec3 heart = mix( vec3( 0.2, 0.1, 0.06 ), vec3( 0.46, 0.3, 0.18 ), smoothstep( 0.15, 0.75, lum ) ) * ( 0.75 + 0.5 * hwN( p * vec3( 0.6, 0.08, 0.6 ) ) );
         // cut floors: growth rings round the trunk's heart, latewood lines darker, radial checks
         float up = smoothstep( 0.62, 0.9, n.y );
         float rr = length( p.xz - uAxis );
@@ -376,8 +376,8 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         // long runs that follow the grain (stretched along y, warped), with finer branches off them
         vec3 vp = p * vec3( 0.5, 0.11, 0.5 ) + vec3( hwN( p * 0.27 ), 0.0, hwN( p * 0.27 + 9.0 ) ) * 1.4;
         float vn = abs( hwN( vp + 3.1 ) - 0.5 ), vb = abs( hwN( vp * vec3( 2.6, 1.6, 2.6 ) + 5.0 ) - 0.5 );
-        float vw = 0.007 + fwidth( vn ) * 0.9;
-        float veins = smoothstep( vw, 0.0, vn ) + 0.5 * smoothstep( 0.005 + fwidth( vb ) * 0.9, 0.0, vb ) * smoothstep( 0.06, 0.0, vn );
+        float vw = 0.0055 + min( fwidth( vn ) * 0.9, 0.009 );
+        float veins = smoothstep( vw, 0.0, vn ) + 0.5 * smoothstep( 0.004 + min( fwidth( vb ) * 0.9, 0.008 ), 0.0, vb ) * smoothstep( 0.06, 0.0, vn );
         veins *= smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) );
         float amount = 0.55 * wWood + 1.4 * wSap + 0.25 * wBark + 0.35 * up;
         amount *= 1.0 + 1.2 * smoothstep( uArenaY - 3.0, uArenaY, p.y );

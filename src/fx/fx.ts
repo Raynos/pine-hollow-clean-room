@@ -14,13 +14,15 @@ function atlas(): THREE.CanvasTexture {
   { const { x, y } = cell(0); const r = g.createRadialGradient(x + 64, y + 64, 0, x + 64, y + 64, 62); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(x, y, 128, 128); }
   // 1 smoke puff
   { const { x, y } = cell(1); let s = 9; const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-    for (let i = 0; i < 46; i++) { const px = x + 64 + (rnd() - 0.5) * 60, py = y + 64 + (rnd() - 0.5) * 60, rr = 14 + rnd() * 22; const r = g.createRadialGradient(px, py, 0, px, py, rr); r.addColorStop(0, 'rgba(255,255,255,0.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(px - rr, py - rr, rr * 2, rr * 2); } }
+    for (let i = 0; i < 46; i++) { const px = x + 64 + (rnd() - 0.5) * 60, py = y + 64 + (rnd() - 0.5) * 60, rr = 14 + rnd() * 22; const r = g.createRadialGradient(px, py, 0, px, py, rr); r.addColorStop(0, 'rgba(255,255,255,0.16)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
+    // fade to nothing before the cell edge, or the quad shows as a hard-edged plate
+    g.save(); g.beginPath(); g.rect(x, y, 128, 128); g.clip(); g.globalCompositeOperation = 'destination-in'; const m = g.createRadialGradient(x + 64, y + 64, 18, x + 64, y + 64, 60); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(x, y, 128, 128); g.restore(); g.globalCompositeOperation = 'source-over'; }
   // 2 streak (sparks, tracers)
   { const { x, y } = cell(2); const r = g.createLinearGradient(x, y + 52, x, y + 76); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.5, 'rgba(255,255,255,1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(x + 6, y + 52, 116, 24);
     g.globalCompositeOperation = 'destination-in'; const m = g.createLinearGradient(x, 0, x + 128, 0); m.addColorStop(0, 'rgba(0,0,0,0)'); m.addColorStop(0.75, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = m; g.fillRect(x, y, 128, 128); g.globalCompositeOperation = 'source-over'; }
   // 3 chip / leaf shard
   { const { x, y } = cell(3); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x + 30, y + 70); g.lineTo(x + 58, y + 34); g.lineTo(x + 100, y + 52); g.lineTo(x + 88, y + 86); g.lineTo(x + 50, y + 96); g.closePath(); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; return t;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.flipY = false; return t;   // cells are addressed top row first
 }
 
 const P_VS = /* glsl */ `

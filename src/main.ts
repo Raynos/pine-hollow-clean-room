@@ -22,7 +22,8 @@ import { bus } from './game/events';
 import { locPos } from './world/locs';
 import { buildRig, type RigInst, type Pose } from './world/rigs';
 import { Hud, type Layout, type Marker } from './ui/hud';
-import { NPCS, ZONES } from './game/data';
+import { ELITES, NPCS, QUESTS, ZONES } from './game/data';
+import { showEnding } from './ui/ending';
 import { Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
@@ -119,6 +120,15 @@ async function boot(): Promise<void> {
   const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);
   env.only = { mines: named('mines'), heartwood: named('heartwood').map((g) => g.getObjectByName('heartwood:inner') ?? g) };
   let musicT = 0, music = '', calm = 9;
+  // the ending: a breath after the Hollow King falls, then the forest's fate and the zone handed back
+  let ending = false;
+  bus.on('questDone', ({ quest }) => {
+    if (quest !== 'mq9_king') return;
+    setTimeout(() => {
+      ending = true; input.uiMode = true; audio.music('victory'); music = 'victory'; const ui = document.getElementById('ui')!; ui.style.transition = 'opacity 1.5s'; ui.style.opacity = '0';
+      void showEnding({ level: game.player.level, quests: Object.keys(QUESTS).filter((id) => game.quests.isDone(id)).length, legends: Object.keys(ELITES).length }).then(() => { ending = false; input.uiMode = false; ui.style.opacity = '1'; hud.line('The legends of the forest still roam. The hunting board has new marks.', 'good'); });
+    }, 5200);
+  });
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
@@ -213,7 +223,7 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    player.frozen = game.player.dead || !!director.ride || !!going || attract;
+    player.frozen = game.player.dead || !!director.ride || !!going || attract || ending;
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
@@ -235,7 +245,7 @@ async function boot(): Promise<void> {
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.update(dt, feet, rig.yaw, { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
     // ---- simulation
-    probe.alive = !game.player.dead && !attract; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
+    probe.alive = !game.player.dead && !attract && !ending; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const min = 1.25 + e.def.radius * e.scale; const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; (e.pos as { x: number }).x += dx * k; (e.pos as { z: number }).z += dz * k; } }
@@ -250,7 +260,7 @@ async function boot(): Promise<void> {
       musicT = 0.5; let hot = 0, boss = false;
       for (const e of sim.enemies) { if (e.state === 'idle' || e.state === 'wander' || e.state === 'return' || e.state === 'dying' || e.state === 'dead') continue; hot++; if (e.boss) boss = true; }
       calm = hot ? 0 : calm + 0.5;
-      const want = game.player.dead ? 'none' : boss ? 'boss' : hot ? 'combat' : calm < 4 ? music : env.id === 'mines' ? 'dwarven' : env.id === 'canopy' || env.id === 'crown' ? 'elven' : env.id === 'heartwood' ? 'tension' : 'explore';
+      const want = ending ? 'victory' : game.player.dead ? 'none' : boss ? 'boss' : hot ? 'combat' : calm < 4 ? music : env.id === 'mines' ? 'dwarven' : env.id === 'canopy' || env.id === 'crown' ? 'elven' : env.id === 'heartwood' ? 'tension' : 'explore';
       if (want !== music) { music = want; audio.music(want as Parameters<typeof audio.music>[0]); }
       audio.setAmbienceParams({ water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
     }

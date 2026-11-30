@@ -2,7 +2,7 @@
 // every frame from simulation state. Rigs are modelled facing +Z; all bones rest world-aligned,
 // so rotation.x pitches (negative swings a hanging limb forward), .y yaws, .z rolls.
 import * as THREE from 'three';
-import { patchMaterial, texPair } from '../core/gfx';
+import { envMap, patchMaterial, texPair } from '../core/gfx';
 import type { Archetype } from '../game/types';
 
 type RGB = [number, number, number];
@@ -130,7 +130,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'cloth' ? null : null;
   const mat = new THREE.MeshStandardMaterial({
     map: tp ? tp.map : null, normalMap: tp ? tp.nra : null, vertexColors: true,
-    roughness: skin === 'bronze' ? 0.42 : skin === 'cloth' ? 0.92 : 1, metalness: skin === 'bronze' ? 0.85 : 0, side: THREE.DoubleSide,
+    roughness: skin === 'bronze' ? 0.42 : skin === 'cloth' ? 0.92 : 1, metalness: skin === 'bronze' ? 0.85 : 0, side: THREE.DoubleSide, envMap: skin === 'bronze' ? envMap() : null, envMapIntensity: 0.6,
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {

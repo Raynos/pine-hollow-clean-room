@@ -151,6 +151,23 @@ function postMat(fs: string, uniforms: Record<string, THREE.IUniform>): THREE.Sh
 
 export interface Quality { pixelRatioCap: number; msaa: number; shadowSize: number; shadowFar: number; bloomLevels: number; phone: boolean }
 
+/** A small prefiltered sky-and-treeline for metal to reflect (gun steel, brass, bronze automata). */
+let ENV: THREE.Texture | null = null;
+export function envMap(): THREE.Texture | null { return ENV; }
+function makeEnv(r: THREE.WebGLRenderer): void {
+  const pm = new THREE.PMREMGenerator(r); const sc = new THREE.Scene();
+  const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: /* glsl */ `varying vec3 vD; void main() { vec3 d = normalize( vD ); float up = d.y;
+      vec3 sky = mix( vec3( 0.5, 0.58, 0.62 ), vec3( 0.2, 0.36, 0.66 ), smoothstep( 0.0, 0.9, up ) );
+      vec3 c = mix( vec3( 0.08, 0.066, 0.045 ), vec3( 0.03, 0.05, 0.028 ), smoothstep( -0.25, 0.0, up ) );
+      c = mix( c, sky, smoothstep( 0.1, 0.42, up + 0.1 * sin( d.x * 14.0 ) * sin( d.z * 11.0 ) ) );
+      float sun = max( dot( d, normalize( vec3( 0.5, 0.42, -0.6 ) ) ), 0.0 );
+      c += vec3( 1.0, 0.78, 0.5 ) * ( pow( sun, 70.0 ) * 7.0 + pow( sun, 6.0 ) * 0.5 );
+      gl_FragColor = vec4( c, 1.0 ); }` });
+  sc.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), mat));
+  ENV = pm.fromScene(sc, 0.02).texture; pm.dispose(); mat.dispose();
+}
+
 export class Gfx {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -188,6 +205,7 @@ export class Gfx {
     const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' }));
     r.outputColorSpace = THREE.LinearSRGBColorSpace; // the final pass encodes
     r.toneMapping = THREE.NoToneMapping;
+    makeEnv(r);
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.autoClear = false;
@@ -451,7 +469,8 @@ export function pbr(name: string, o: { repeat?: number; color?: number; roughnes
   const p = texPair(name);
   const m = new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.nra, roughness: o.roughness ?? 1, metalness: o.metalness ?? 0, color: o.color ?? 0xffffff, side: o.side ?? THREE.FrontSide });
   if (o.normalScale) m.normalScale.setScalar(o.normalScale);
-  return patchMaterial(m, { nra: true, canopy: o.canopy ?? true, key: name });
+  if ((o.metalness ?? 0) >= 0.5 && ENV) { m.envMap = ENV; m.envMapIntensity = 0.45; }
+  return patchMaterial(m, { nra: true, canopy: o.canopy ?? true, key: name + ((o.metalness ?? 0) >= 0.5 ? ':env' : '') });
 }
 
 /** Two-sided leaf lighting: the viewed side takes sky/ground ambient, and sun arriving on the far side glows through. */
