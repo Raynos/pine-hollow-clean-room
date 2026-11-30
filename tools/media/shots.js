@@ -49,7 +49,7 @@ const MS = {
 };
 
 /** the story stage each realm is shown at: [main quest, level] */
-const STAGE = { forest: ['mq3_barrow', 4], mines: ['mq6_forge', 8], deep: ['mq8_seed', 12], canopy: ['mq8_seed', 12], heart: ['mq9_king', 14] };
+const STAGE = { early: ['mq2_tanner', 2], forest: ['mq3_barrow', 4], mines: ['mq6_forge', 8], deep: ['mq8_seed', 12], canopy: ['mq8_seed', 12], heart: ['mq9_king', 14] };
 
 const MEDIA_SECTIONS = {
   zone: ['The zone, part by part', 'Every part of the 500 x 500 m cube: the forest floor of Stillwater Woods, Ashridge and the Greywood, the dwarven halls and mines of Brakkenhold below it, the elven city of Silverbough in the crowns above it, and the Heartwood inside the Heartpine. Portrait, as a phone player sees it. The sun stands at one low morning angle all day; the titles say where the dawn mist or the rain is on. Coordinates are game metres: x east, z south, y up (src/world/layout.ts, src/world/locs.ts).'],
@@ -380,6 +380,8 @@ MEDIA_SHOTS.push(
 /** spots the zone pass found open, with room behind the hunter for the camera */
 const SPOT = {
   den: { near: 'wolfden', d: 9 },
+  /** Elk Meadow, the cleared ring west of the Heartpine (camp2 in src/world/layout.ts): open ground for fights */
+  field: { at: [-74, 47], look: [-60, 40] },
   birch: { at: [3, 196], look: [14, 176] },
   lodge: { at: [-40, 125], look: [-58, 116] },
   meadow: { at: [-67.5, 45], look: [-60, 40] },
@@ -486,29 +488,29 @@ const H = (name, title, spot, o, fn, c) => ({
 MEDIA_SHOTS.push(
   H('exploring', 'Exploring: the HUD at rest', SPOT.birch, {}, null,
     ['The hunter on the Birch Run with the HUD at rest: level badge, health and experience bars at the top left, the tracked quest under them, the minimap with the area name and its level band at the top right, three panel buttons under it; on touch the move stick, the jump, crouch and swap buttons and the four-slot weapon bar.', 'The South Track (3, 196), main quest "Smoke over Barrow", level 4.', 'Phone first: every control sits under a thumb and nothing covers the middle of the screen (src/ui/hud.ts; layouts in src/ui/hud.css).']),
-  H('aiming', 'Aiming down the sights', SPOT.den, {}, async (M, A) => {
-    const [w] = foes(A, [['sw_wolf', 14, 1, { aggro: false }]]);
-    A.draw('lever'); await M.secs(0.6); A.track(w, 0.6); A.stick({ aim: true }); await M.secs(0.8);
-  }, ['First person behind Holt\'s Lever Rifle with the sights raised on a Hollowed Wolf: the crosshair closes, the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb.', 'Greyjaw Den (-30, 200). Staged: the wolf spawned.', 'Drawing a weapon puts the camera in the hunter\'s eyes; third person is for walking (src/game/rig.ts, src/ui/hud.ts).']),
-  H('in-a-fight', 'In a fight', SPOT.den, {}, async (M, A) => {
+  H('aiming', 'Aiming down the sights', SPOT.field, {}, async (M, A) => {
+    const [w] = foes(A, [['sw_wolf', 22, 1], ['sw_wolf', 24, -3]]);
+    A.draw('lever'); await M.secs(0.5); A.track(w, 0.6); A.stick({ aim: true }); await M.secs(0.5);
+  }, ['First person behind Holt\'s Lever Rifle with the sights raised on a Hollowed Wolf running in across the meadow: the crosshair closes, the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: in portrait the rifle\'s body covers the middle of the frame and the wolves behind the sights; in landscape one shows at the left of the sights.', 'Elk Meadow (-60, 40). Staged: the wolf spawned.', 'Drawing a weapon puts the camera in the hunter\'s eyes; third person is for walking (src/game/rig.ts, src/ui/hud.ts).']),
+  H('in-a-fight', 'In a fight', SPOT.field, {}, async (M, A) => {
     const es = foes(A, [['sw_wolf', 12, -2], ['sw_wolf', 13, 2], ['sw_wolf', 15, 0]]);
     A.draw('lever'); await M.secs(0.5); A.track(es[0], 0.7); await M.secs(0.2);
     await shoot(M, A); await M.secs(0.4); await shoot(M, A); await M.secs(0.15);
-  }, ['Three Hollowed Wolves coming in: their names, levels and health bars float over them, damage numbers and experience pop where the shots land, the loot and silver lines run down the left.', 'Greyjaw Den (-30, 200). Staged: the pack spawned, the hunter cannot die.', 'Feedback without opening a panel (the enemyHit, xp and loot lines in src/ui/hud.ts).']),
+  }, ['Three Hollowed Wolves coming in: their names, levels and health bars float over them, damage numbers and experience pop where the shots land, the loot and silver lines run down the left.', 'Elk Meadow (-60, 40). Staged: the pack spawned, the hunter cannot die.', 'Feedback without opening a panel (the enemyHit, xp and loot lines in src/ui/hud.ts).']),
   H('hurt', 'Taking a hit', SPOT.meadow, {}, async (M, A) => {
     const [b] = foes(A, [['sw_boar', 3, 2.5]]);
     await M.secs(0.3);
     A.g.game.player.damage(38, b.pos, 'sw_boar'); await M.secs(0.35);
-  }, ['A Bristle Boar gores the hunter from the right: the screen edge flushes red, a marker on the ring points to where the blow came from and the health bar drops.', 'Elk Meadow (-67, 45). Staged: the boar spawned and the blow dealt by script.', 'The hunter must always know where a hit came from (dmgFrom in src/ui/hud.ts).']),
-  H('legend', 'A legend: Old Whitemuzzle', SPOT.den, {}, async (M, A) => {
+  }, ['A Bristle Boar gores the hunter from the right: a red arc on the ring round the hunter points to where the blow came from.', 'Elk Meadow (-67, 45). Staged: the boar spawned and the blow dealt by script.', 'The hunter must always know where a hit came from (dmgFrom in src/ui/hud.ts).']),
+  H('legend', 'A legend: Old Whitemuzzle', SPOT.field, {}, async (M, A) => {
     foes(A, [['el_whitemuzzle', 9, 0], ['sw_wolf', 12, -3], ['sw_wolf', 12, 3]]);
     await M.secs(1.2);
-  }, ['Old Whitemuzzle, Alpha of the Wolfden, with two of her pack: a legend gets the big bar across the top with her name and title.', 'Greyjaw Den (-30, 200). Staged: spawned and set on the hunter.', 'Ten named legends hold the side places, one per haunt (ELITES in src/game/data/enemies.ts).']),
+  }, ['Old Whitemuzzle with two of her pack: a legend gets the big bar across the top with her name and "Legend of the Forest", and a gold name plate over her.', 'Staged in Elk Meadow (-60, 40); she lives at Greyjaw Den. Spawned and set on the hunter.', 'Ten named legends hold the side places, one per haunt (ELITES in src/game/data/enemies.ts).']),
   H('boss-bar', 'The boss bar: Garrick Vane', { near: 'lookout_top', dir: [1, 1], d: 6 }, { level: 6 }, async (M, A) => {
     const p = A.at('lookout_top');
     A.spawn('bs_chief', p.x, p.z, { y: p.y, aggro: true });
     await M.secs(2.2);
-  }, ['Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout: the boss bar across the top and his taunt as a subtitle.', 'Cinder Lookout\'s top landing, main quest "Cinder Lookout", level 6. Staged: the chief spawned.', 'Bosses talk as they fight; their lines come in at the phases (BOSSES in src/game/data/enemies.ts, bossPhase in src/ui/hud.ts).']),
+  }, ['Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout: the boss bar across the top and his taunt as a subtitle.', 'Cinder Lookout\'s top landing, at level 6. Staged: the chief spawned and set on the hunter.', 'Bosses talk as they fight; their lines come in at the phases (BOSSES in src/game/data/enemies.ts, bossPhase in src/ui/hud.ts).']),
   H('talking', 'Talking: Maren Holt', SPOT.lodge, {}, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.id === 'npc:warden');
     const x = it.pos.x + 1.6, z = it.pos.z + 1.2;
@@ -516,7 +518,7 @@ MEDIA_SHOTS.push(
     M.cam({ yaw: A.g.rig.yaw + 0.5, pitch: 0, dist: 1 });
     await M.secs(1);
     A.g.hud.onUse(); await M.secs(1.5);
-  }, ['Maren Holt, the Warden, on the lodge porch: her line in the dialogue box at the bottom, the rest of the HUD dimmed back; tap to go on.', 'Hollow Lodge (-58, 116), at "Smoke over Barrow".', 'Every quest is handed over face to face (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts).']),
+  }, ['Maren Holt, the Warden, on the lodge porch: her line in the dialogue box at the bottom with a TAP hint; the rest of the HUD steps away while she talks.', 'Hollow Lodge (-58, 116), at "Smoke over Barrow".', 'Every quest is handed over face to face (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts).']),
   H('prompt', 'The use prompt', { at: [66.5, -48], look: [64.7, -50.2] }, { realm: 'canopy' }, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.id === 'ride:whisper_lift');
     A.place(it.pos.x + 1.2, it.pos.z + 1.2, MS.yaw(it.pos.x + 1.2, it.pos.z + 1.2, it.pos.x, it.pos.z), it.pos.y);
@@ -527,26 +529,29 @@ MEDIA_SHOTS.push(
     A.ride('whisper_lift', 0.55); M.cam({ yaw: A.g.rig.yaw + 2.4, pitch: -0.15, dist: 1.2 }); await M.secs(1.2);
   }, ['Halfway up the Whisper Lift into the crowns: the HUD stays but the weapon bar and move stick have no work until it stops.', 'The Whisper Lift, between the forest floor and Whisper Landing.', 'The realms are joined by rides, not loading screens (RIDES in src/game/data/rides.ts).']),
   H('bag', 'The bag', SPOT.lodge, {}, async (M, A) => { A.openPanel('bag'); await M.secs(0.6); },
-    ['The bag: the inventory grid with what a level 4 hunter carries, the tabs for the other panels along the top.', 'The bag button under the minimap, or I on a keyboard.', 'One panel frame for bag, journal, map and settings, tabbed (src/ui/panels.ts).']),
+    ['The bag: the 40-slot inventory with tonics and a crystal, the hunter\'s 75 silver, health, tonics and charm count beside it, and the Items and Loadout tabs. The panel tabs run along the bottom in portrait, down the side in landscape and along the top on desktop.', 'The bag button under the minimap, or I on a keyboard.', 'One panel frame for bag, journal, map and settings, tabbed (src/ui/panels.ts).']),
   H('journal', 'The journal', SPOT.lodge, {}, async (M, A) => { A.openPanel('quests'); await M.secs(0.6); },
-    ['The journal with the active quests and the steps of the tracked one.', 'The journal button under the minimap, or J.', 'Quests are tracked and read here (src/ui/panels.ts).']),
+    ['The journal: the main story quest with its step and level, the three lore sets (journal pages, rune-stones, songleaves, 0 of 8 each) and the completed count; on desktop the quest\'s text, step 1 of 8, its giver and its rewards beside the list.', 'The journal button under the minimap, or J.', 'Quests are tracked and read here (src/ui/panels.ts).']),
   H('map', 'The map', SPOT.lodge, {}, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
-    ['The forest floor map: the Heartpine at the centre, the Stillwater, the named woods, people, merchants and the quest marker, with tabs for the mines, canopy and Heartwood maps.', 'The map button, or M.', 'Four realms stacked in one place need four maps (MapPane in src/ui/panels.ts).']),
+    ['The forest floor map: the Heartpine at the centre, the Stillwater, the named woods, people and the quest marker on Hollow Lodge with the hunter\'s arrow, a legend and zoom buttons, and tabs for the Mines, Canopy and Heartwood maps.', 'The map button, or M.', 'Four realms stacked in one place need four maps (MapPane in src/ui/panels.ts).']),
   H('settings', 'Settings', SPOT.lodge, {}, async (M, A) => { A.openPanel('gear'); await M.secs(0.6); },
-    ['Settings: controls, graphics and sound.', 'The settings button, or Esc.', 'Phones differ: the quality and sensitivity are the player\'s (src/ui/panels.ts).']),
+    ['Settings: look sensitivity for touch, mouse and gamepad, invert look, the quality choice (Auto, Low, Medium, High), the four volume sliders, and a Journey box with level, time and quests done.', 'The settings button, or Esc.', 'Phones differ: the quality and sensitivity are the player\'s (src/ui/panels.ts).']),
   H('merchant', 'A merchant: Bess Carrow', SPOT.lodge, {}, async (M, A) => { A.openPanel('vendor', 'quartermaster'); await M.secs(0.6); },
-    ['Bess Carrow the quartermaster\'s stall: her stock with prices in silver, and the hunter\'s silver.', 'Hollow Lodge; talk to Bess Carrow.', 'Silver from hunting buys ammunition, tonics and charms (NPCS in src/game/data/npcs.ts).']),
+    ['Bess Carrow, Lodge Quartermaster: Buy and Sell tabs, tonics, a pistol and two charms with prices in silver (red where the hunter\'s 75 silver is short), the Marshal\'s Six marked owned.', 'Hollow Lodge; talk to Bess Carrow.', 'Silver from hunting buys ammunition, tonics and charms (NPCS in src/game/data/npcs.ts).']),
   H('hunting-board', 'The hunting board', SPOT.lodge, {}, async (M, A) => { A.openPanel('hunt'); await M.secs(0.6); },
-    ['Aldo Fenn\'s hunting board at the lodge: the bounties on offer and their rewards.', 'Hollow Lodge, the board by the porch.', 'Repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts).']),
+    ['Aldo Fenn\'s hunting board: the bounties Thin the Pack and Bristle Season and the elite bounty on Old Whitemuzzle, each with its target count, experience, silver and an Accept button.', 'Hollow Lodge, the board by the porch.', 'Repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts).']),
   H('level-up', 'Level up', SPOT.birch, { keep: true }, async (M, A) => {
     A.hideClutter(); const P = A.g.game.player; P.addXp(P.xpNext, 'story'); await M.secs(0.9);
   }, ['The level-up announcement across the middle of the screen as the hunter reaches level 5.', 'The South Track; levelling from 4 to 5.', 'Levels 1 to 15 over the five areas (levelUp in src/ui/hud.ts).']),
-  H('new-quest', 'A new main quest', SPOT.lodge, { keep: true, level: 2 }, async (M, A) => {
-    A.progress('mq2_tanner', 2); A.finish('mq2_tanner'); A.hideClutter();
-    A.g.game.quests.start('mq3_barrow', true); await M.secs(0.9);
+  H('new-quest', 'A new main quest', SPOT.lodge, { keep: true, realm: 'early' }, async (M, A) => {
+    A.progress('mq2_tanner', 2); A.finish('mq2_tanner'); await M.secs(0.2); A.quiet();
+    const q = A.g.game.quests;
+    if (q.status('mq3_barrow') !== 'active') q.start('mq3_barrow', true);
+    else A.g.bus.emit('questStarted', { quest: 'mq3_barrow' }); // already handed on: replay its announcement
+    await M.secs(0.9);
   }, ['The new main quest "Smoke over Barrow" announced across the screen, and the tracker updated under the health bar.', 'Hollow Lodge, after "The Tanner\'s Trail".', 'The main story is nine quests long (QUESTS in src/game/data/quests.ts).']),
   H('in-the-mines', 'Down in Brakkenhold', SPOT.market, { realm: 'mines' }, null,
-    ['The HUD in the dwarven Market Hall: the area and its level band under the minimap, the minimap showing the hall.', 'Brakkenhold, the Market Hall (y -60).', 'The minimap follows the realm the hunter is in (src/ui/hud.ts).']),
+    ['The HUD in the dwarven Market Hall: the area name and its level band (7 to 9) under the minimap, the hall\'s lamps and stalls behind, and four weapons in the bar at level 8.', 'Brakkenhold, the Market Hall (y -60).', 'The minimap follows the realm the hunter is in (src/ui/hud.ts).']),
 );
 
 // ======================================================================= combat
@@ -594,8 +599,8 @@ const BS = (name, title, loc, dir, d, kind, o, c) => ({
 
 MEDIA_SHOTS.push(
   // ---------------------------------------------------------------- the weapons
-  CB('ashwood-bow', "The Ashwood Hunting Bow", SPOT.den, { level: 2, w: 'bow', foes: [['sw_wolf', 15, 0], ['sw_wolf', 17, 3]], shots: 1, hold: 0.7, drawn: 0.6, aim: true },
-    ['The Ashwood Hunting Bow drawn to the cheek in first person, an arrow nocked, two Hollowed Wolves coming through the den.', 'Greyjaw Den (-30, 200). Staged: wolves spawned.', 'The starting weapon: silent, drawn and loosed, its damage grows with the draw (WEAPONS.bow in src/game/data/weapons.ts).']),
+  CB('ashwood-bow', "The Ashwood Hunting Bow", SPOT.field, { level: 2, w: 'bow', foes: [['sw_wolf', 15, 0], ['sw_wolf', 17, 3]], shots: 1, hold: 0.7, drawn: 0.6, aim: true },
+    ['The Ashwood Hunting Bow drawn to the cheek in first person, an arrow nocked, two Hollowed Wolves coming across the meadow.', 'Elk Meadow (-60, 40). Staged: wolves spawned.', 'The starting weapon: silent, drawn and loosed, its damage grows with the draw (WEAPONS.bow in src/game/data/weapons.ts).']),
   CB('marshals-six', "The Marshal's Six against a boar", SPOT.meadow, { level: 3, w: 'revolver', foes: [['sw_boar', 12, 0]], shots: 2, at: 0.6 },
     ["The Marshal's Six revolver fired at a charging Bristle Boar: muzzle flash, the round count dropping, damage numbers on the boar.", 'Elk Meadow (-67, 45). Staged.', 'The sidearm: six quick shots, a slow reload (WEAPONS.revolver).']),
   CB('lever-rifle', "Holt's Lever Rifle against a stag", SPOT.meadow, { level: 4, w: 'lever', foes: [['sw_stag', 16, 1]], shots: 1, aim: true, at: 0.85 },
@@ -627,8 +632,8 @@ MEDIA_SHOTS.push(
     ['A pack of Greywood Stalkers, the Hush\'s wolves, closing in.', 'Greywood Edge (-115, -214). Staged.', 'The north of the zone is the last band, levels 13 to 15 (hu_stalker).']),
   CB('greywood-treant', 'A Greywood Treant', SPOT.hushward, { realm: 'heart', foes: [['hu_treant', 11, 0]], dist: 1.4, pitch: 0.18, wait: 1 },
     ['A Greywood Treant, five metres of walking tree, striding down the Hushward Track at the hunter.', 'The Hushward Track (-3, -231). Staged.', 'The forest itself turned against the hunter (hu_treant, behavior brute).']),
-  CB('amber-eyed-wolf', 'A rare: the Amber-Eyed Wolf', SPOT.den, { level: 3, foes: [['sw_wolf', 8, 0, { rare: true }]], dist: 1.2, wait: 0.8 },
-    ['An Amber-Eyed Wolf, the rare of the Hollowed Wolf, its name in the rare colour.', 'Greyjaw Den (-30, 200). Staged: spawned rare.', 'Every creature has a rare form with better loot (rareName in src/game/data/enemies.ts).']),
+  CB('amber-eyed-wolf', 'A rare: the Amber-Eyed Wolf', SPOT.field, { level: 3, foes: [['sw_wolf', 8, 0, { rare: true }]], dist: 1.2, wait: 0.8 },
+    ['An Amber-Eyed Wolf, the rare of the Hollowed Wolf, its name in the rare colour.', 'Elk Meadow (-60, 40). Staged: spawned rare.', 'Every creature has a rare form with better loot (rareName in src/game/data/enemies.ts).']),
   // ---------------------------------------------------------------- the legends
   CB('sootpaw', 'Legend: Sootpaw', SPOT.crag, { level: 6, foes: [['el_sootpaw', 9, 0]], dist: 1.3, wait: 1 },
     ['Sootpaw, Keeper of the Bear Cave, with the legend bar across the top.', 'Staged at the foot of the crag; she lives in Cinderden.', 'A legend is a named, stronger form of a creature (el_sootpaw).']),
@@ -640,7 +645,7 @@ MEDIA_SHOTS.push(
     ['Old Greybark, Eldest of the Greywood, a treant legend towering over the hunter.', 'Greywood Edge (-115, -214). Staged.', 'el_greybark.']),
   // ---------------------------------------------------------------- the bosses
   BS('garrick-vane', 'Boss: Garrick Vane', 'lookout_top', [1, 1], 6, 'bs_chief', { level: 6 },
-    ['Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top.', 'Cinder Lookout\'s top landing, main quest "Cinder Lookout". Staged: spawned and set on the hunter.', 'The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts).']),
+    ['Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top.', 'Cinder Lookout\'s top landing, at level 6. Staged: spawned and set on the hunter.', 'The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts).']),
   BS('the-taproot-engine', 'Boss: the Taproot Engine', 'deep_arena', [0, 1], 14, 'bs_engine', { realm: 'deep', level: 13 },
     ['The Taproot Engine, Drinker of the Deep, the undermasters\' machine sunk onto the Heartpine\'s root at the bottom of the lost mine.', 'The deep arena (0, -222, 0), main quest "The Heart-Seed". Staged.', 'The second boss (bs_engine).']),
   BS('ashmantle', 'Boss: Ashmantle', 'stones', [-1, 0.3], 14, 'bs_ashmantle', { realm: 'heart' },

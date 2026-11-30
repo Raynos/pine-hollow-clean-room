@@ -25,13 +25,13 @@ const nextFoe = (A, at = 0.6) => {
 
 const MEDIA_CLIPS = [
   CL('the-lever-rifle-against-a-pack', "Holt's Lever Rifle against a pack", 8, {}, async (M, A) => {
-    await stage(M, A, SPOT.den, { level: 4 });
+    await stage(M, A, SPOT.field, { level: 4 });
     A._foes = foes(A, [['sw_wolf', 16, -3], ['sw_wolf', 18, 2], ['sw_wolf', 21, 0]]);
     A.draw('lever'); await M.secs(0.6); nextFoe(A, 0.7); A.stick({ aim: true });
   }, async (M, A) => {
     for (let i = 0; i < 7; i++) { nextFoe(A, 0.7); await M.secs(0.25); await shoot(M, A); await M.secs(0.6); }
     await M.secs(1);
-  }, ['First person behind Holt\'s Lever Rifle as three Hollowed Wolves run in through the den: aimed shots, the lever worked between them, damage numbers and experience, the wolves going down.', 'Greyjaw Den. Staged: the pack spawned, the hunter cannot die, the aim follows the next wolf by script.', 'The core loop: ranged hunting of animals that rush you (src/game/arsenal.ts; the pack brain in src/game/ai/).']),
+  }, ['First person behind Holt\'s Lever Rifle as three Hollowed Wolves run in across Elk Meadow: aimed shots, the lever worked between them, damage numbers and experience, the wolves going down.', 'Elk Meadow (-60, 40). Staged: the pack spawned, the hunter cannot die, the aim follows the next wolf by script.', 'The core loop: ranged hunting of animals that rush you (src/game/arsenal.ts; the pack brain in src/game/ai/).']),
   CL('garrick-vane', 'Garrick Vane on the lookout', 9, {}, async (M, A) => {
     await stage(M, A, { near: 'lookout_top', dir: [1, 1], d: 7 }, { level: 6 });
     const p = A.at('lookout_top');
@@ -136,13 +136,16 @@ const MEDIA_CLIPS = [
     await M.secs(9);
   }, ['A happening starts by the lodge: the announcement, then the wolves coming for the dock.', 'Hollow Lodge and Stillwater Dock.', 'Timed events with waves (HAPPENINGS in src/game/data/quests.ts).']),
   CL('round-the-heartpine', 'Round the Heartpine', 10, { hud: false }, async (M, A) => {
-    await MS.lens(M, A, [-60, 1.6, 66], [0, 40, 0], {});
+    A.progress('mq3_barrow', 4);
+    A.clear();
+    A.place(-58, 40, MS.yaw(-58, 40, 0, 0));
+    await MS.lens(M, A, [-54, 1.6, 36], [0, 30, 0], { hero: [-58, 40] });
     A.trailer.hud(false);
   }, async (M, A) => {
     const t0 = window.__media.frame;
-    M.cam({ pos: (f) => { const a = 2.4 - (f - t0) * 0.0012, r = 78; const x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, A.ground(x, z) + 2, z]; }, at: (f) => [0, 30 + (f - t0) * 0.03, 0] });
+    M.cam({ pos: (f) => { const t = (f - t0) / 60, a = -1.06 + t * 0.03, r = 62; const x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, A.ground(x, z) + 1.6 + t * 0.4, z]; }, at: (f) => [0, A.ground(0, 0) + 30 + (f - t0) * 0.05, 0] });
     await M.secs(10);
-  }, ['A slow arc round the Heartpine at its foot, the lens tilting up the trunk.', 'Round the Heartpine at about 78 m.', 'The landmark the whole zone is built round (src/world/layout.ts).']),
+  }, ['A slow arc across Elk Meadow round the Heartpine\'s foot, the lens rising and tilting up the trunk, HUD off.', 'Round the Heartpine at about 62 m, from Elk Meadow (-54, 36).', 'The landmark the whole zone is built round (src/world/layout.ts).']),
   CL('across-dawnward-bridge', 'Across Dawnward Bridge', 7, {}, async (M, A) => {
     await stage(M, A, { near: 'bridge_e', dir: [1, 0.15], d: 9 }, { realm: 'canopy' });
     M.cam({ yaw: A.g.rig.yaw, pitch: 0.02, dist: 1.2 });
