@@ -78,7 +78,7 @@ export const POIS: Poi[] = [
   { id: 'poachers', name: 'Ashcloak Camp', x: -112, z: -62, r: 13, flatten: true, clear: true },
   { id: 'lookout', name: 'Cinder Lookout', x: CRAG.x, z: CRAG.z, r: 13, clear: true },
   { id: 'falls', name: 'Mossfall', x: 150, z: -150, r: 10, clear: true },
-  { id: 'gate', name: 'Brakkenhold Gate', x: 121, z: -110, r: 9, flatten: true, clear: true },
+  { id: 'gate', name: 'Brakkenhold Gate', x: 121, z: -110, r: 14, flatten: true, clear: true },
   { id: 'maw', name: 'The Maw', x: -48, z: -180, r: 12, clear: true },
   { id: 'stones', name: 'The Listening Stones', x: 106, z: -196, r: 11, flatten: true, clear: true },
   { id: 'mana', name: 'The Heartpine', x: 0, z: 0, r: 46, clear: true },

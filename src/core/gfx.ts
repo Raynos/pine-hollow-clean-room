@@ -29,7 +29,7 @@ const FOG_COMMON = /* glsl */ `
     float f = 1.0 - exp( - dist * dens );
     float s = max( dot( rd, PH_SUN_DIR ), 0.0 );
     float s2 = s * s; float s8 = s2 * s2 * s2 * s2;
-    vec3 c = fogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.9 + s8 * s8 * s8 * s8 * 2.2 ) * fogNear;
+    vec3 c = fogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.5 + s8 * s8 * s8 * s8 * 0.8 ) * fogNear;
     c += fogColor * 0.35 * ( 1.0 - hf ) * fogNear;
     return vec4( c, f );
   }
@@ -229,7 +229,7 @@ export class Gfx {
           float wa = kar( a ), wb = kar( b ), wc = kar( c ), wd = kar( d ), we = kar( e ) * 2.0;
           col = ( a * wa + b * wb + c * wc + d * wd + e * we ) / ( wa + wb + wc + wd + we );
           float l = max( col.r, max( col.g, col.b ) );
-          col *= smoothstep( 0.75, 2.4, l );
+          col *= smoothstep( 0.75, 2.4, l ) / ( 1.0 + l * 0.55 ); // compress: a visible sun or bright haze must not veil the whole frame
         } else {
           col = ( a + b + c + d ) * 0.2 + e * 0.2;
         }
@@ -254,7 +254,7 @@ export class Gfx {
         vec3 acc = vec3( 0.0 ); float w = 1.0, tw = 0.0;
         for ( int i = 0; i < 32; i ++ ) {
           vec3 c = texture2D( tSrc, uv ).rgb;
-
+          c = max( c - vec3( 0.7 ), vec3( 0.0 ) ); // only real highlights throw shafts; open hazy sky does not veil the frame
           acc += c * w; tw += w; w *= 0.975; uv += d;
         }
         float fall = smoothstep( 1.5, 0.05, len );
@@ -293,6 +293,7 @@ export class Gfx {
         } else col = texture2D( tScene, uv ).rgb;
         vec3 bloom = texture2D( tBloom, uv ).rgb;
         vec3 rays = texture2D( tRays, uv ).rgb;
+        rays /= 1.0 + dot( rays, vec3( 0.34 ) ) * 0.9; // soft knee: shafts never white the frame out
         col += bloom * uBloom + rays;
         col *= uExposure * uTint;
         // split-tone before the curve: cool shadows, warm highlights
@@ -396,7 +397,7 @@ export class Gfx {
     const onScreen = fwd > 0 ? THREE.MathUtils.smoothstep(fwd, 0.05, 0.5) : 0;
     this.mRays.uniforms.tSrc.value = mips[Math.min(2, mips.length - 1)].texture;
     (this.mRays.uniforms.uSun.value as THREE.Vector2).set(this.sunScreen.x * 0.5 + 0.5, this.sunScreen.y * 0.5 + 0.5);
-    this.mRays.uniforms.uAmt.value = onScreen * this.fx.rays * 1.25;
+    this.mRays.uniforms.uAmt.value = onScreen * this.fx.rays * 1.6;
     this.mRays.uniforms.uAspect.value = this.width / this.height;
     this.pass(this.mRays, this.rtRays);
     // upsample chain: up[i] = mix(down[i], blur(up[i+1]))

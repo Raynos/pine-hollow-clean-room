@@ -24,16 +24,16 @@ export class Sky {
           vec3 hor = vec3( 0.86, 0.88, 0.86 ) * 2.0;
           vec3 sky = mix( hor, zen, pow( h, 0.42 ) );
           float s2 = s * s, s8 = s2 * s2 * s2 * s2;
-          sky += vec3( 1.0, 0.62, 0.3 ) * ( s8 * 1.2 + s8 * s8 * s8 * s8 * 4.0 ) * uScatter;
+          sky += vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.8 + s8 * s8 * s8 * s8 * 2.2 ) * uScatter;
           // cirrus
           vec2 cuv = d.xz / ( d.y + 0.18 );
           float c = fbm( cuv * vec2( 1.1, 2.4 ) + vec2( uTime * 0.003, 0.0 ) );
           float cl = smoothstep( 0.48, 0.82, c ) * smoothstep( 0.03, 0.3, d.y );
           sky = mix( sky, vec3( 2.4, 2.1, 1.8 ) * ( 0.7 + s8 ), cl * 0.55 );
           // sun disc
-          sky += vec3( 90.0, 62.0, 34.0 ) * smoothstep( 0.99955, 0.9998, s ) * uScatter;
+          sky += vec3( 40.0, 28.0, 15.0 ) * smoothstep( 0.99955, 0.9998, s ) * uScatter;
           // haze toward the horizon
-          vec3 fogC = uFogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.9 + s8 * s8 * s8 * s8 * 2.2 ) * uScatter;
+          vec3 fogC = uFogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.5 + s8 * s8 * s8 * s8 * 0.8 ) * uScatter;
           sky = mix( sky, fogC * 1.25, exp( - h * 5.5 ) * 0.92 );
           if ( d.y < 0.0 ) sky = mix( sky, fogC, smoothstep( 0.0, -0.12, d.y ) );
           gl_FragColor = vec4( sky, 1.0 );

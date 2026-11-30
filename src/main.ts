@@ -26,6 +26,7 @@ import { NPCS, ZONES } from './game/data';
 import { Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
+import { DOORS, RIDE_PATHS, door, type Door } from './world/doors';
 import { Panels } from './ui/panels';
 
 async function boot(): Promise<void> {
@@ -86,6 +87,10 @@ async function boot(): Promise<void> {
   director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
   director.onRideEnd = (id, p) => { player.teleport(p.x, p.y + 0.1, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
+  for (const id in RIDE_PATHS) director.setRidePath(id, RIDE_PATHS[id].map(([x, y, z]) => ({ x, y, z })));
+  // doors: use-to-travel thresholds between realms
+  let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
+  const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
@@ -106,7 +111,12 @@ async function boot(): Promise<void> {
   });
   hud.onMenu = (m) => panels.toggle(m);
   hud.onUse = () => {
-    if (hud.talking || panels.open) return;
+    if (hud.talking || panels.open || going) return;
+    if (!director.focus && nearDoor) {
+      const to = door(nearDoor.to);
+      if (!doorOpen(nearDoor) || !to) { audio.play('ui_error'); hud.line(nearDoor.lockedLabel ?? 'The way is shut', ''); return; }
+      arsenal.equip(null); going = { to, t: 0, done: false }; audio.play(nearDoor.id.startsWith('gate') ? 'door_stone' : 'door_wood'); return;
+    }
     const f = director.focus; const r = director.use(); if (!r) return;
     if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) hud.say(r.lines, true); }
     else if (r.kind === 'vendor') { arsenal.equip(null); panels.show('vendor', r.npc); }
@@ -160,7 +170,7 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    player.frozen = game.player.dead || !!director.ride;
+    player.frozen = game.player.dead || !!director.ride || !!going;
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
@@ -196,7 +206,11 @@ async function boot(): Promise<void> {
     hurtFx = Math.max(0, hurtFx - dt * 1.6);
     const low = 1 - game.player.hp / game.player.maxHp;
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
-    if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
+    if (going) {
+      going.t += dt; gfx.fx.fade = Math.min(1, going.t / 0.4);
+      if (!going.done && going.t >= 0.45) { going.done = true; const d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position); }
+      if (going.t >= 0.8) going = null;
+    } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(dt, gfx.fog.far);
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
     avatar.setHidden(rig.fp > 0.55);
@@ -208,10 +222,11 @@ async function boot(): Promise<void> {
     }
     // ---- prompt, markers, place label
     const focus = director.focus;
-    hud.prompt = focus && !ride && !game.player.dead ? focus.verb : null;
+    hud.prompt = ride || game.player.dead || going ? null : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
     markT -= dt;
     if (markT <= 0) {
-      markT = 0.25; const list: Marker[] = []; const realm = director.area.realm;
+      markT = 0.25; const list: Marker[] = [];
+      nearDoor = null; for (const d of DOORS) { const dd = Math.hypot(d.x - feet.x, d.y - feet.y, d.z - feet.z); if (dd < d.r && (!nearDoor || dd < Math.hypot(nearDoor.x - feet.x, nearDoor.y - feet.y, nearDoor.z - feet.z))) nearDoor = d; } const realm = director.area.realm;
       for (const it of director.interactables) {
         if (it.realm !== realm || (it.kind === 'ride' && !it.active)) continue;
         const npc = it.kind === 'npc' || it.kind === 'vendor';
