@@ -1,0 +1,100 @@
+{
+  "about": "The trailer edits as data, read by trailer/cut.mjs and trailer/audio.ts. bpm is the edit's tempo; every length is in beats (0.5 s at 120 bpm, 15 frames). A shot takes `beats` beats of frames from recorded shot `shot` starting at frame `in`. `card: true` is the title card. `music` lists the game's score states by the beat they start on; `cues` are the game's own sound effects by beat; `ambience` sets the forest bed (environment, rain) by beat.",
+  "fps": 30,
+  "bpm": 120,
+  "name": "pine-hollow",
+  "edits": {
+    "30": {
+      "beats": 60,
+      "shots": [
+        { "shot": "dawn", "in": 0, "beats": 6 },
+        { "shot": "heartpine", "in": 15, "beats": 5 },
+        { "shot": "stillwater-rain", "in": 15, "beats": 4 },
+        { "shot": "wolves", "in": 6, "beats": 5 },
+        { "shot": "lift", "in": 20, "beats": 5 },
+        { "shot": "bridge", "in": 15, "beats": 4 },
+        { "shot": "canoe", "in": 15, "beats": 4 },
+        { "shot": "cart", "in": 10, "beats": 3 },
+        { "shot": "glimmer", "in": 10, "beats": 3 },
+        { "shot": "treant", "in": 30, "beats": 4 },
+        { "shot": "king", "in": 30, "beats": 4 },
+        { "shot": "crown", "in": 15, "beats": 3 },
+        { "card": true, "beats": 10 }
+      ],
+      "music": [
+        { "at": 0, "state": "explore" },
+        { "at": 15, "state": "combat" },
+        { "at": 20, "state": "elven" },
+        { "at": 29, "state": "explore" },
+        { "at": 33, "state": "dwarven" },
+        { "at": 39, "state": "boss" },
+        { "at": 50, "state": "victory" }
+      ],
+      "ambience": [
+        { "at": 0, "env": "forest", "rain": 0 },
+        { "at": 11, "env": "forest", "rain": 1, "water": 0.6 },
+        { "at": 15, "env": "forest", "rain": 0 },
+        { "at": 20, "env": "canopy", "height": 1 },
+        { "at": 29, "env": "forest", "water": 0.8 },
+        { "at": 33, "env": "cave" },
+        { "at": 39, "env": "forest" },
+        { "at": 43, "env": "canopy", "height": 1 }
+      ],
+      "cues": [
+        { "at": 1, "sfx": "wolf_howl", "gain": 0.45 },
+        { "at": 15, "sfx": "wolf_growl", "gain": 0.8 },
+        { "at": 16, "sfx": "lever_fire", "gain": 0.8 },
+        { "at": 17.5, "sfx": "lever_fire", "gain": 0.8 },
+        { "at": 19, "sfx": "lever_fire", "gain": 0.8 },
+        { "at": 20, "sfx": "lift_start", "gain": 0.7 },
+        { "at": 21, "sfx": "horn_elven", "gain": 0.7 },
+        { "at": 29, "sfx": "canoe_paddle", "gain": 0.7 },
+        { "at": 33, "sfx": "bell_dwarven", "gain": 0.8 },
+        { "at": 36, "sfx": "ar_fire", "gain": 0.6 },
+        { "at": 37.5, "sfx": "ar_fire", "gain": 0.6 },
+        { "at": 39, "sfx": "treant_groan", "gain": 0.9 },
+        { "at": 43, "sfx": "boss_roar", "gain": 0.9 },
+        { "at": 44.5, "sfx": "elven_fire", "gain": 0.8 },
+        { "at": 46, "sfx": "elven_fire", "gain": 0.8 },
+        { "at": 50, "sfx": "horn_elven", "gain": 0.6 }
+      ]
+    },
+    "15": {
+      "beats": 30,
+      "shots": [
+        { "shot": "dawn", "in": 0, "beats": 4 },
+        { "shot": "heartpine", "in": 30, "beats": 3 },
+        { "shot": "wolves", "in": 20, "beats": 3 },
+        { "shot": "lift", "in": 30, "beats": 3 },
+        { "shot": "glimmer", "in": 10, "beats": 2 },
+        { "shot": "treant", "in": 40, "beats": 2 },
+        { "shot": "king", "in": 30, "beats": 3 },
+        { "card": true, "beats": 10 }
+      ],
+      "music": [
+        { "at": 0, "state": "explore" },
+        { "at": 7, "state": "combat" },
+        { "at": 10, "state": "elven" },
+        { "at": 13, "state": "boss" },
+        { "at": 20, "state": "victory" }
+      ],
+      "ambience": [
+        { "at": 0, "env": "forest", "rain": 0 },
+        { "at": 10, "env": "canopy", "height": 1 },
+        { "at": 13, "env": "cave" },
+        { "at": 15, "env": "forest" }
+      ],
+      "cues": [
+        { "at": 0.5, "sfx": "wolf_howl", "gain": 0.45 },
+        { "at": 7, "sfx": "lever_fire", "gain": 0.8 },
+        { "at": 8.5, "sfx": "lever_fire", "gain": 0.8 },
+        { "at": 10, "sfx": "horn_elven", "gain": 0.7 },
+        { "at": 13, "sfx": "ar_fire", "gain": 0.6 },
+        { "at": 15, "sfx": "treant_groan", "gain": 0.9 },
+        { "at": 17, "sfx": "boss_roar", "gain": 0.9 },
+        { "at": 18.5, "sfx": "elven_fire", "gain": 0.8 },
+        { "at": 20, "sfx": "horn_elven", "gain": 0.6 }
+      ]
+    }
+  }
+}
