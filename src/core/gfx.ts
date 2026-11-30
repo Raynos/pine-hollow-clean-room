@@ -133,7 +133,7 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     }
     if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
     if (o.fragmentNormal) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
-    if (o.softAlpha) fs = fs.replace("#include <alphatest_fragment>", "diffuseColor.a = smoothstep( 0.22, 0.5, diffuseColor.a ); if ( diffuseColor.a < 0.1 ) discard;");
+    if (o.softAlpha) fs = fs.replace("#include <alphatest_fragment>", "diffuseColor.a = clamp( ( diffuseColor.a - 0.34 ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 ); if ( diffuseColor.a < 0.02 ) discard;");
     if (o.fragmentEnd) fs = fs.replace('#include <opaque_fragment>', `${o.fragmentEnd}\n#include <opaque_fragment>`);
     sh.fragmentShader = fs;
   };
@@ -249,13 +249,13 @@ export class Gfx {
       void main() {
         vec2 d = ( uSun - vUv );
         float len = length( d * vec2( uAspect, 1.0 ) );
-        d *= min( 1.0, 0.85 / max( len, 1e-3 ) ) / 20.0;
-        vec2 uv = vUv + d * ign( gl_FragCoord.xy );
+        d *= min( 1.0, 0.85 / max( len, 1e-3 ) ) / 32.0;
+        vec2 uv = vUv + d * 0.5;
         vec3 acc = vec3( 0.0 ); float w = 1.0, tw = 0.0;
-        for ( int i = 0; i < 20; i ++ ) {
+        for ( int i = 0; i < 32; i ++ ) {
           vec3 c = texture2D( tSrc, uv ).rgb;
-          float l = max( c.r, max( c.g, c.b ) );
-          acc += c * smoothstep( 0.9, 3.0, l ) * w; tw += w; w *= 0.965; uv += d;
+
+          acc += c * w; tw += w; w *= 0.975; uv += d;
         }
         float fall = smoothstep( 1.5, 0.05, len );
         gl_FragColor = vec4( acc / tw * fall * uAmt, 1.0 );
@@ -394,9 +394,9 @@ export class Gfx {
     this.sunScreen.copy(this.camera.position).addScaledVector(SUN_DIR, 500).project(this.camera);
     const fwd = this.camera.getWorldDirection(_v).dot(SUN_DIR);
     const onScreen = fwd > 0 ? THREE.MathUtils.smoothstep(fwd, 0.05, 0.5) : 0;
-    this.mRays.uniforms.tSrc.value = this.rtScene.texture;
+    this.mRays.uniforms.tSrc.value = mips[Math.min(2, mips.length - 1)].texture;
     (this.mRays.uniforms.uSun.value as THREE.Vector2).set(this.sunScreen.x * 0.5 + 0.5, this.sunScreen.y * 0.5 + 0.5);
-    this.mRays.uniforms.uAmt.value = onScreen * this.fx.rays * 0.55;
+    this.mRays.uniforms.uAmt.value = onScreen * this.fx.rays * 1.25;
     this.mRays.uniforms.uAspect.value = this.width / this.height;
     this.pass(this.mRays, this.rtRays);
     // upsample chain: up[i] = mix(down[i], blur(up[i+1]))

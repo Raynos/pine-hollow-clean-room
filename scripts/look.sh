@@ -6,7 +6,7 @@ OUT="$1"; QUERY="${2:-}"; WAIT="${3:-6000}"; W="${4:-402}"; H="${5:-874}"; SCALE
 export AGENT_BROWSER_SESSION="pine-hollow"
 export AGENT_BROWSER_SCREENSHOT_FORMAT=jpeg
 export AGENT_BROWSER_SCREENSHOT_QUALITY=88
-agent-browser open "about:blank" >/dev/null
+for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
 agent-browser set viewport "$W" "$H" "$SCALE" >/dev/null
 agent-browser open "http://localhost:5199/?${QUERY}" >/dev/null
 agent-browser wait "$WAIT" >/dev/null

@@ -1,0 +1,95 @@
+// The zone: every visual layer, the static collision world, and spatial queries for gameplay.
+import * as THREE from 'three';
+import type { Gfx } from '../core/gfx';
+import { pending } from '../core/gfx';
+import { Layer, type Physics } from '../core/physics';
+import { Terrain } from './terrain';
+import { Forest } from './forest';
+import { Sky } from './sky';
+import { Scatter } from './scatter';
+import { Heartpine, HEART } from './heartpine';
+import { Atmos } from './atmos';
+import { MANA, Species, groundHeight, waterLevel } from './layout';
+import { locPos } from './locs';
+import type { Vec3 } from '../game/types';
+
+export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
+
+export class World {
+  readonly terrain = new Terrain();
+  readonly forest: Forest;
+  readonly heart = new Heartpine();
+  readonly sky: Sky;
+  readonly scatter = new Scatter();
+  readonly atmos: Atmos;
+  private readonly o = new THREE.Vector3();
+  private readonly d = new THREE.Vector3();
+  private static readonly DOWN = new THREE.Vector3(0, -1, 0);
+
+  constructor(readonly gfx: Gfx, readonly physics: Physics) {
+    const phone = gfx.quality.phone;
+    this.forest = new Forest(phone);
+    this.sky = new Sky(gfx.fog);
+    this.atmos = new Atmos(phone);
+    gfx.scene.add(this.terrain.group, this.forest.group, this.heart.group, this.sky.mesh, this.scatter.group, this.atmos.group);
+  }
+
+  async build(): Promise<void> {
+    await this.scatter.build(this.gfx.quality.phone);
+    await Promise.all(pending);
+    this.forest.finish(this.gfx.renderer);
+    this.colliders();
+  }
+
+  private colliders(): void {
+    const ph = this.physics;
+    const t = Terrain.collider();
+    ph.addTrimesh(t.vertices, t.indices, 'ground');
+    for (const tr of this.forest.all) {
+      if (tr.r < 0.1) continue;
+      if (tr.sp === Species.Giant) { ph.addCylinder(tr.x, tr.y + tr.s * 0.5, tr.z, tr.s * 0.5, tr.r * 0.92, 'wood'); continue; }
+      const hh = tr.s * 0.42;
+      ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
+    }
+    for (const b of this.scatter.blockers) ph.addCylinder(b.x, b.y + b.h * 0.5 - 0.2, b.z, b.h * 0.5 + 0.2, b.r, 'stone', Layer.World);
+    // Heartpine: stacked cylinders following the trunk profile, plus the great roots.
+    const gy = groundHeight(MANA.x, MANA.z);
+    for (let y = -6; y < 236; y += 6) ph.addCylinder(MANA.x, gy + y + 3, MANA.z, 3, HEART.radius(y + 3) * 0.96, 'wood');
+    const rs = this.heart.rootSamples;
+    for (let i = 0; i < rs.length; i += 4) ph.addBall(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], 'wood');
+    // interpolate between root samples so they can be walked on without gaps
+    for (let i = 0; i + 7 < rs.length; i += 4) {
+      if (((i / 4) % 10) === 9) continue;
+      const n = 2;
+      for (let k = 1; k <= n; k++) {
+        const u = k / (n + 1);
+        ph.addBall(rs[i] + (rs[i + 4] - rs[i]) * u, rs[i + 1] + (rs[i + 5] - rs[i + 1]) * u, rs[i + 2] + (rs[i + 6] - rs[i + 2]) * u, rs[i + 3] + (rs[i + 7] - rs[i + 3]) * u, 'wood');
+      }
+    }
+  }
+
+  update(cam: THREE.Camera, dt: number): void {
+    void dt;
+    this.sky.mesh.position.copy(cam.position);
+    this.sky.update(this.gfx.fog);
+    this.forest.update(cam.position);
+    this.scatter.update(cam.position);
+    this.atmos.update(this.gfx.height * this.gfx.pixelRatio, 1);
+  }
+
+  // ------------------------------------------------------------------ queries (WorldQuery for the AI)
+  floorY(x: number, yHint: number, z: number): number | null {
+    const hit = this.physics.raycast(this.o.set(x, yHint + 1.5, z), World.DOWN, 7, Layer.World);
+    return hit ? hit.point.y : null;
+  }
+  los(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+    this.d.set(bx - ax, by - ay, bz - az);
+    const len = this.d.length();
+    if (len < 0.01) return true;
+    this.d.multiplyScalar(1 / len);
+    return !this.physics.raycast(this.o.set(ax, ay, az), this.d, len, Layer.World);
+  }
+  waterY(x: number, z: number): number { return waterLevel(x, z); }
+  loc(id: string): Vec3 | undefined { return locPos(id); }
+  surfaceOf(tag: unknown): Surface { return tag === 'wood' || tag === 'stone' || tag === 'metal' || tag === 'leaf' ? tag : 'ground'; }
+}

@@ -1,52 +1,85 @@
 import * as THREE from 'three';
-import { Gfx, pending, shared, setMaxAnisotropy } from './core/gfx';
-import { Terrain } from './world/terrain';
-import { Forest } from './world/forest';
-import { Sky } from './world/sky';
-import { Scatter } from './world/scatter';
-import { Heartpine } from './world/heartpine';
-import { Atmos } from './world/atmos';
-import { groundHeight } from './world/layout';
+import { Gfx, shared, setMaxAnisotropy } from './core/gfx';
+import { Physics } from './core/physics';
+import { Input } from './core/input';
+import { World } from './world/world';
+import { groundHeight, waterLevel } from './world/layout';
+import { loc } from './world/locs';
+import { PlayerController } from './game/controller';
+import { CameraRig } from './game/rig';
+import { Avatar } from './game/avatar';
+import { audio } from './audio/audio';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const gfx = new Gfx(canvas);
   setMaxAnisotropy(Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()));
-  const terrain = new Terrain();
-  gfx.scene.add(terrain.group);
-  const forest = new Forest(gfx.quality.phone);
-  gfx.scene.add(forest.group);
-  const heart = new Heartpine();
-  gfx.scene.add(heart.group);
-  const sky = new Sky(gfx.fog);
-  gfx.scene.add(sky.mesh);
-  const scatter = new Scatter();
-  gfx.scene.add(scatter.group);
-  const atmos = new Atmos(gfx.quality.phone);
-  gfx.scene.add(atmos.group);
-  await scatter.build(gfx.quality.phone);
-  await Promise.all(pending);
-  forest.finish(gfx.renderer);
+  const physics = await Physics.create();
+  const world = new World(gfx, physics);
+  await world.build();
+
+  const input = new Input(canvas);
+  input.onAnyInput = () => audio.unlock();
+  const player = new PlayerController(physics, waterLevel);
+  const rig = new CameraRig(gfx.camera, physics);
+  const avatar = new Avatar();
+  gfx.scene.add(avatar.group);
 
   const q = new URLSearchParams(location.search);
-  const cam = (q.get('cam') ?? '2,1.7,236,0,0.12').split(',').map(Number);
-  const state = { x: cam[0], y: cam[1], z: cam[2], yaw: cam[3], pitch: cam[4], abs: q.has('abs') };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, forest, state, THREE };
+  // debug: ?cam=x,y,z,yaw,pitch = fixed camera; ?at=x,z,yaw = spawn point
+  const free = q.has('cam') ? q.get('cam')!.split(',').map(Number) : null;
+  const start = loc('start')!;
+  const at = q.has('at') ? q.get('at')!.split(',').map(Number) : [start.pos.x, start.pos.z, 0];
+  player.teleport(at[0], groundHeight(at[0], at[1]) + 0.1, at[1]);
+  rig.yaw = at[2] ?? 0;
+  rig.wantFP = q.has('fp');
+  const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, THREE };
 
+  const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
+  const up = new THREE.Vector3(0, 1, 0);
+  let stride = 0, moveYaw = 0, crouch = false;
   let last = performance.now();
   const frame = (now: number) => {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
     shared.uTime.value += dt;
-    const c = gfx.camera;
-    c.fov = q.has('fov') ? Number(q.get('fov')) : gfx.portrait ? 78 : 58; c.updateProjectionMatrix();
-    c.position.set(state.x, state.abs ? state.y : groundHeight(state.x, state.z) + state.y, state.z);
-    c.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
-    sky.mesh.position.copy(c.position);
-    sky.update(gfx.fog);
-    forest.update(c.position);
-    scatter.update(c.position);
-    atmos.update(gfx.height * gfx.pixelRatio, 1);
+    input.update();
+    const lk = input.consumeLook();
+    rig.look(lk.x, lk.y);
+    if (input.pressed('holster')) rig.wantFP = !rig.wantFP;
+    if (input.pressed('crouch')) crouch = !crouch;
+    rig.wantADS = input.down('aim');
+    const mv = input.move;
+    intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
+    intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
+    intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
+    if (intent.sprint || intent.jump) crouch = false;
+    player.update(dt, intent);
+    physics.step(dt);
+    const feet = player.body.position, v = player.velocity;
+    const speed = Math.hypot(v.x, v.z);
+    stride += speed * dt * 1.7;
+    if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
+    const ev = player.events;
+    if (ev.footstep) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
+    if (ev.jumped) audio.play('jump');
+    if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
+    if (ev.splash) audio.play('splash');
+
+    rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
+    avatar.update(dt, feet, rig.yaw, { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    avatar.setHidden(rig.fp > 0.55);
+    if (free) {
+      const c = gfx.camera;
+      c.position.set(free[0], q.has('abs') ? free[1] : groundHeight(free[0], free[2]) + free[1], free[2]);
+      c.rotation.set(free[4], free[3], 0, 'YXZ');
+      if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
+    }
+    world.update(gfx.camera, dt);
+    audio.setListener(gfx.camera.position, rig.forward, up);
+    audio.update(dt);
     gfx.render(dt);
+    input.endFrame();
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

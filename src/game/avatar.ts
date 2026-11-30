@@ -1,0 +1,177 @@
+// The ranger: a hooded, cloaked figure seen from behind in third person. Rigid jointed parts
+// with procedural locomotion; the cloak is a draped sheet animated in the vertex shader.
+import * as THREE from 'three';
+import { patchMaterial } from '../core/gfx';
+import { clamp, damp } from '../core/noise';
+
+function limb(r0: number, r1: number, len: number, seg = 10): THREE.BufferGeometry {
+  // tapered capsule hanging down from the origin
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI * 0.5; pts.push(new THREE.Vector2(Math.sin(a) * r1, -len - Math.cos(a) * r1 * 0.9)); }
+  for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI * 0.5; pts.push(new THREE.Vector2(Math.cos(a) * r0, Math.sin(a) * r0 * 0.9)); }
+  return new THREE.LatheGeometry(pts, seg);
+}
+function fabric(base: THREE.Color, weave: number, seed: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  let s = seed;
+  const rnd = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const img = g.createImageData(128, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+    const w = ((x + y * 3) % 4 < 2 ? 1 : 0.86) * (1 - weave) + weave * (0.7 + rnd() * 0.5);
+    const blot = 0.9 + 0.2 * Math.sin(x * 0.09 + Math.sin(y * 0.07) * 3) * Math.sin(y * 0.05);
+    const i = (y * 128 + x) * 4;
+    img.data[i] = Math.min(255, base.r * 255 * w * blot); img.data[i + 1] = Math.min(255, base.g * 255 * w * blot); img.data[i + 2] = Math.min(255, base.b * 255 * w * blot); img.data[i + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return t;
+}
+
+export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number }
+
+export class Avatar {
+  readonly group = new THREE.Group();
+  private readonly hips = new THREE.Group();
+  private readonly chest = new THREE.Group();
+  private readonly head = new THREE.Group();
+  private readonly legs: { thigh: THREE.Group; shin: THREE.Group }[] = [];
+  private readonly arms: { upper: THREE.Group; fore: THREE.Group }[] = [];
+  private readonly cloakU = { uLean: { value: 0 }, uSide: { value: 0 }, uAir: { value: 0 } };
+  private readonly mats: THREE.MeshStandardMaterial[] = [];
+  private yaw = 0; private lean = 0; private phase = 0; private air = 0; private crouch = 0; private hidden = false;
+
+  constructor() {
+    const m = (color: number, rough: number, map?: THREE.Texture): THREE.MeshStandardMaterial => {
+      const mat = new THREE.MeshStandardMaterial({ color: map ? 0xffffff : color, roughness: rough, metalness: 0, map: map ?? null });
+      this.mats.push(mat); return mat;
+    };
+    const wool = m(0, 0.96, fabric(new THREE.Color(0x5d7048), 0.5, 7));
+    wool.map!.repeat.set(3, 3); wool.side = THREE.DoubleSide;
+    const leather = m(0x6b4a30, 0.72), dark = m(0x3a332b, 0.85), cloth = m(0, 0.92, fabric(new THREE.Color(0x6d6552), 0.35, 11)), skin = m(0xb98a6a, 0.6), metal = m(0x8a8578, 0.4);
+    metal.metalness = 0.8;
+    const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {
+      const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, z); mesh.castShadow = true; parent.add(mesh); return mesh;
+    };
+    this.group.add(this.hips);
+    this.hips.position.y = 0.96;
+    // pelvis + belt
+    add(this.hips, new THREE.SphereGeometry(0.17, 12, 8).scale(1.05, 0.8, 0.82), cloth);
+    add(this.hips, new THREE.CylinderGeometry(0.168, 0.172, 0.06, 14).scale(1.05, 1, 0.84), leather, 0, 0.07, 0);
+    add(this.hips, new THREE.BoxGeometry(0.1, 0.12, 0.05), leather, 0.17, -0.02, 0.02);
+    // legs
+    for (const sx of [-1, 1]) {
+      const thigh = new THREE.Group(); thigh.position.set(0.095 * sx, -0.04, 0); this.hips.add(thigh);
+      add(thigh, limb(0.092, 0.07, 0.42), cloth);
+      const shin = new THREE.Group(); shin.position.y = -0.44; thigh.add(shin);
+      add(shin, limb(0.074, 0.06, 0.4), leather);
+      add(shin, new THREE.BoxGeometry(0.1, 0.085, 0.26).translate(0, -0.455, -0.055), dark);
+      add(shin, new THREE.CylinderGeometry(0.08, 0.074, 0.05, 10).translate(0, -0.02, 0), dark);
+      this.legs.push({ thigh, shin });
+    }
+    // chest
+    this.hips.add(this.chest); this.chest.position.y = 0.1;
+    add(this.chest, new THREE.LatheGeometry([[0.15, 0], [0.165, 0.12], [0.185, 0.3], [0.17, 0.42], [0.09, 0.5], [0, 0.52]].map(([x, y]) => new THREE.Vector2(x, y)), 14).scale(1.1, 1, 0.78), leather);
+    for (const sx of [-1, 1]) {
+      const upper = new THREE.Group(); upper.position.set(0.215 * sx, 0.43, 0); this.chest.add(upper);
+      add(upper, limb(0.066, 0.052, 0.27), wool);
+      add(upper, new THREE.SphereGeometry(0.082, 10, 8).scale(1, 0.85, 1), leather);
+      const fore = new THREE.Group(); fore.position.y = -0.29; upper.add(fore);
+      add(fore, limb(0.05, 0.04, 0.24), leather);
+      add(fore, new THREE.SphereGeometry(0.046, 8, 6).translate(0, -0.29, 0), skin);
+      this.arms.push({ upper, fore });
+    }
+    // head + hood
+    this.chest.add(this.head); this.head.position.y = 0.56;
+    add(this.head, new THREE.SphereGeometry(0.105, 12, 10).scale(0.92, 1.08, 1).translate(0, 0.1, -0.01), skin);
+    const hoodPts = [[0.02, 0.27], [0.09, 0.25], [0.135, 0.18], [0.15, 0.08], [0.15, -0.02], [0.17, -0.09], [0.24, -0.15]].map(([x, y]) => new THREE.Vector2(x, y));
+    const hood = new THREE.LatheGeometry(hoodPts, 14, Math.PI * 0.22 + Math.PI, Math.PI * 1.56);
+    add(this.head, hood, wool, 0, 0.02, 0.012);
+    // mantle over the shoulders
+    add(this.chest, new THREE.LatheGeometry([[0.1, 0.56], [0.16, 0.53], [0.25, 0.44], [0.29, 0.33], [0.3, 0.27]].map(([x, y]) => new THREE.Vector2(x, y)), 16).scale(1, 1, 0.8), wool);
+    // cloak: draped sheet behind the body, top row pinned at the shoulders
+    {
+      const W = 9, H = 9; const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+      for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) {
+        const u = i / W, v = j / H;
+        const a = (u - 0.5) * Math.PI * (1.02 + v * 0.26);
+        const r = 0.2 + v * 0.17 + Math.sin(u * Math.PI * 5) * 0.012 * v * 4;
+        pos.push(Math.sin(a) * r * 1.12, 0.47 - v * 0.98, Math.cos(a) * r * 0.92 + 0.02);
+        uv.push(u, 1 - v);
+      }
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i; idx.push(a, a + W + 1, a + 1, a + 1, a + W + 1, a + W + 2); }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      const cm = wool.clone(); cm.side = THREE.DoubleSide; this.mats.push(cm);
+      patchMaterial(cm, {
+        key: 'cloak', uniforms: this.cloakU,
+        vertexPars: 'uniform float uLean; uniform float uSide; uniform float uAir;',
+        vertexMain: /* glsl */ `{
+          float w = ( 1.0 - uv.y ); w *= w;
+          float flap = sin( uTime * 6.0 + uv.x * 5.0 + uv.y * 3.0 ) * 0.035 + sin( uTime * 2.3 + uv.x * 9.0 ) * 0.02;
+          transformed.z += w * ( uLean * 0.5 + flap * ( 0.4 + uLean * 2.2 ) );
+          transformed.y += w * ( uLean * 0.2 + uAir * 0.3 );
+          transformed.x += w * ( uSide * 0.3 + flap * 0.5 );
+        }`,
+      });
+      const mesh = add(this.chest, g, cm); mesh.frustumCulled = false;
+    }
+    // quiver and bow across the back
+    const quiver = new THREE.Group(); quiver.position.set(0.1, 0.28, 0.2); quiver.rotation.set(0.12, 0, -0.42); this.chest.add(quiver);
+    add(quiver, new THREE.CylinderGeometry(0.05, 0.042, 0.46, 10), leather);
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.3; const ax = Math.cos(a) * 0.022, az = Math.sin(a) * 0.022;
+      add(quiver, new THREE.CylinderGeometry(0.004, 0.004, 0.2, 4), dark, ax, 0.3, az);
+      add(quiver, new THREE.BoxGeometry(0.03, 0.07, 0.002), cloth, ax, 0.37, az).rotation.y = a;
+    }
+    const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, -0.62, 0.06), new THREE.Vector3(0, -0.36, -0.04), new THREE.Vector3(0, 0, -0.085), new THREE.Vector3(0, 0.36, -0.04), new THREE.Vector3(0, 0.62, 0.06)]);
+    const bow = new THREE.Group(); bow.position.set(-0.06, 0.22, 0.23); bow.rotation.set(0, Math.PI, 0.5); this.chest.add(bow);
+    add(bow, new THREE.TubeGeometry(curve, 16, 0.014, 6), leather);
+    add(bow, new THREE.CylinderGeometry(0.0025, 0.0025, 1.24, 3), metal, 0, 0, 0.06);
+  }
+
+  /** In first person the body is not drawn but still casts its shadow. */
+  setHidden(h: boolean): void {
+    if (h === this.hidden) return;
+    this.hidden = h;
+    for (const m of this.mats) { m.colorWrite = !h; m.depthWrite = !h; }
+  }
+
+  update(dt: number, feet: THREE.Vector3, camYaw: number, p: AvatarPose, aiming: boolean): void {
+    this.group.position.copy(feet);
+    const moving = p.speed > 0.3;
+    // face the direction of travel; face the camera heading when aiming or idle-turning
+    const target = aiming || !moving ? (aiming ? camYaw : this.yaw) : p.moveYaw;
+    let dy = target - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    this.yaw += dy * (1 - Math.exp(-12 * dt));
+    this.group.rotation.y = this.yaw;
+    const run = clamp(p.speed / 5.4, 0, 1.5);
+    this.lean = damp(this.lean, run, 8, dt);
+    this.air = damp(this.air, p.grounded || p.swimming ? 0 : 1, 12, dt);
+    this.crouch = damp(this.crouch, p.crouch ? 1 : 0, 12, dt);
+    this.phase = p.stride;
+    const ph = this.phase, sw = Math.sin(ph), cw = Math.cos(ph);
+    const amp = clamp(run, 0, 1.2) * (1 - this.air);
+    const t = performance.now() / 1000;
+    const breathe = Math.sin(t * 1.6) * 0.012;
+    this.hips.position.y = 0.96 - this.crouch * 0.3 + Math.abs(cw) * 0.045 * amp - 0.03 * amp + (p.swimming ? -0.25 : 0);
+    this.hips.rotation.set(-0.06 - this.lean * 0.16 - this.crouch * 0.25 - (p.swimming ? 1.1 : 0), sw * 0.12 * amp, 0);
+    this.chest.rotation.set(-0.02 - this.lean * 0.1 + breathe - this.crouch * 0.2, -sw * 0.2 * amp, 0);
+    this.head.rotation.set(0.1 + this.lean * 0.2 + this.crouch * 0.35 + (p.swimming ? 0.9 : 0), 0, 0);
+    for (let i = 0; i < 2; i++) {
+      const s = i === 0 ? 1 : -1;
+      const a = Math.sin(ph + (i ? Math.PI : 0));
+      const L = this.legs[i];
+      const jump = this.air * (i ? 0.5 : -0.15);
+      L.thigh.rotation.x = a * 0.75 * amp + this.crouch * 0.95 + jump + (p.swimming ? Math.sin(t * 5 + i * 3.1) * 0.35 : 0);
+      L.shin.rotation.x = -(Math.max(0, -Math.cos(ph + (i ? Math.PI : 0))) * 1.25 * amp + 0.06) - this.crouch * 1.5 - this.air * 0.6;
+      const A = this.arms[i];
+      A.upper.rotation.x = -a * 0.6 * amp - this.air * 0.5 + (p.swimming ? Math.sin(t * 2.5 + i * 3.1) * 0.9 + 2.2 : 0);
+      A.upper.rotation.z = s * (0.1 + this.air * 0.5);
+      A.fore.rotation.x = 0.22 + Math.max(0, a) * 0.6 * amp + amp * 0.5;
+    }
+    this.cloakU.uLean.value = this.lean * 0.9 + this.air * 0.5;
+    this.cloakU.uAir.value = this.air * clamp(-p.vy / 8, -0.5, 1);
+    this.cloakU.uSide.value = damp(this.cloakU.uSide.value, clamp(dy * 3, -1, 1), 6, dt);
+  }
+}
