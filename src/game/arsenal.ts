@@ -1,0 +1,385 @@
+// Weapons at runtime: firing, draw / charge, reloads, projectiles, hit resolution, aim assist,
+// and the first-person presentation (sway, bob, recoil, reload and equip motion).
+import * as THREE from 'three';
+import type { Gfx } from '../core/gfx';
+import { Layer, type Physics } from '../core/physics';
+import { clamp, damp, lerp } from '../core/noise';
+import type { CameraRig } from './rig';
+import type { Fx, Surface } from '../fx/fx';
+import type { SfxId } from '../audio/types';
+import { audio } from '../audio/audio';
+import type { Vec3, WeaponDef, WeaponId } from './types';
+import { buildArrow, buildViewModel, type ViewModel, type VMState } from './viewmodels';
+
+export interface TargetHit { enemy: unknown; part: 'body' | 'weak'; dist: number; point: Vec3 }
+export interface Targets {
+  raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, radius?: number): TargetHit | null;
+  /** returns true if the target died */
+  damage(enemy: unknown, def: WeaponDef, distance: number, part: 'body' | 'weak', point: Vec3, dir: Vec3, mult: number): boolean;
+  splash(x: number, y: number, z: number, radius: number, def: WeaponDef, mult: number, dir: Vec3): number;
+}
+export interface FireIntent { fire: boolean; firePressed: boolean; fireReleased: boolean; aim: boolean; reload: boolean; sprinting: boolean; speed: number; grounded: boolean; vy: number; lookX: number; lookY: number; touch: boolean }
+
+interface Shot { alive: boolean; def: WeaponDef; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D | null; age: number; mult: number; pierce: number; visOff: THREE.Vector3; last: unknown; stuck: number; glow: boolean }
+
+const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Vector3(), _e = new THREE.Euler(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
+const NEG_Z = new THREE.Vector3(0, 0, -1);
+const HOT: Record<string, [number, number, number]> = { def: [1, 0.72, 0.36], dwarven: [1, 0.45, 0.12], elven: [0.5, 0.9, 1] };
+
+export class Arsenal {
+  /** weapons the player can switch between, in bar order */
+  owned: WeaponId[] = [];
+  current: WeaponId | null = null;
+  /** what is in hand right now (lags `current` by the lower/raise animation) */
+  shown: WeaponId | null = null;
+  readonly ammo: Partial<Record<WeaponId, number>> = {};
+  /** 0..1 */
+  draw = 0;
+  reloadT = 0; reloading = false;
+  /** current cone half-angle in degrees (HUD crosshair) */
+  spread = 1;
+  /** 0..1 aim-assist friction for look sensitivity */
+  friction = 0;
+  /** true while a target is under the crosshair */
+  onTarget = false;
+  sinceShot = 99;
+  damageMult = 1;
+  targets: Targets | null = null;
+  onShot?: (def: WeaponDef) => void;
+  onWorldHit?: (pos: THREE.Vector3, surface: Surface) => void;
+
+  private readonly vms = new Map<WeaponId, ViewModel>();
+  private readonly holder = new THREE.Group();
+  private vm: ViewModel | null = null;
+  private readonly st: VMState = { draw: 0, cycle: 1, reload: 0, ammo: 0, mag: 1, charge: 0, t: 0, loaded: true };
+  private cooldown = 0; private cycleT = 1; private cycleDur = 0.3;
+  private raise = 0;            // 0 lowered .. 1 up
+  private bloom = 0;
+  private swayX = 0; private swayY = 0; private bobT = 0;
+  private kZ = 0; private kZv = 0; private kR = 0; private kRv = 0; private kRoll = 0; private kRollV = 0;
+  private rlS = 0; private sprintK = 0; private airY = 0; private roundT = 0; private drawSfx = false;
+  private readonly shots: Shot[] = [];
+  private readonly muzzleWorld = new THREE.Vector3();
+  private t = 0;
+
+  constructor(private readonly gfx: Gfx, private readonly physics: Physics, private readonly rig: CameraRig, private readonly fx: Fx, private readonly defs: Record<WeaponId, WeaponDef>, private readonly surfaceOf: (tag: unknown) => Surface) {
+    gfx.viewScene.add(this.holder, fx.viewGroup);
+    for (let i = 0; i < 24; i++) this.shots.push({ alive: false, def: defs.bow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), mesh: null, age: 0, mult: 1, pierce: 0, visOff: new THREE.Vector3(), last: null, stuck: 0, glow: false });
+  }
+
+  def(): WeaponDef | null { return this.shown ? this.defs[this.shown] : null; }
+  give(id: WeaponId): void { if (!this.owned.includes(id)) { this.owned.push(id); this.ammo[id] = this.defs[id].mag; } }
+  equip(id: WeaponId | null): void {
+    if (id === this.current) return;
+    if (id && !this.owned.includes(id)) return;
+    this.current = id; this.reloading = false; this.reloadT = 0; this.draw = 0;
+    audio.play(id ? (this.shown ? 'weapon_swap' : 'unholster') : 'holster', { volume: 0.6 });
+  }
+  cycleWeapon(dir: number): void {
+    if (!this.owned.length) return;
+    const i = this.current ? this.owned.indexOf(this.current) : -1;
+    this.equip(this.owned[(i + dir + this.owned.length) % this.owned.length]);
+  }
+  toggleHolster(last: WeaponId | null): void { this.equip(this.current ? null : last ?? this.owned[0] ?? null); }
+  get armed(): boolean { return this.current !== null; }
+  get ammoNow(): number { return this.shown ? this.ammo[this.shown] ?? 0 : 0; }
+
+  private model(id: WeaponId): ViewModel {
+    let v = this.vms.get(id);
+    if (!v) { v = buildViewModel(id); v.root.visible = false; this.holder.add(v.root); this.vms.set(id, v); v.root.traverse((o) => { o.frustumCulled = false; }); }
+    return v;
+  }
+  /** build all owned models up front so the first equip never hitches */
+  warm(): void { for (const id of this.owned) this.model(id); }
+
+  update(dt: number, i: FireIntent): void {
+    this.t += dt; this.sinceShot += dt;
+    const rig = this.rig;
+    // ---- lower / raise on weapon change
+    if (this.shown !== this.current) {
+      this.raise = Math.max(0, this.raise - dt / 0.16);
+      if (this.raise === 0) {
+        if (this.vm) this.vm.root.visible = false;
+        this.shown = this.current; this.vm = this.shown ? this.model(this.shown) : null;
+        if (this.vm) this.vm.root.visible = true;
+        this.cooldown = 0; this.cycleT = 1; this.draw = 0; this.bloom = 0;
+      }
+    } else if (this.shown) this.raise = Math.min(1, this.raise + dt / 0.26);
+    rig.wantFP = this.current !== null || (this.shown !== null && this.raise > 0);
+    const def = this.def(), vm = this.vm;
+    this.gfx.viewVisible = !!vm && rig.fp > 0.5;
+    this.updateShots(dt);
+    if (!def || !vm) { rig.wantADS = false; this.spread = 1; this.friction = 0; this.onTarget = false; return; }
+
+    const ready = this.raise >= 1 && this.shown === this.current && rig.fp > 0.85;
+    const mag = def.mag; let ammo = this.ammo[def.id] ?? mag;
+    const drawn = def.mode === 'draw' || def.mode === 'charge';
+    rig.wantADS = i.aim && !this.reloading && !i.sprinting; rig.adsZoom = def.adsZoom; rig.adsTime = def.adsTime;
+    this.cooldown -= dt;
+    this.cycleT = Math.min(1, this.cycleT + dt / this.cycleDur);
+
+    // ---- reload
+    if (ready && !this.reloading && i.reload && ammo < mag && def.mode !== 'draw') this.startReload(def);
+    if (ready && !this.reloading && ammo === 0 && def.mode !== 'draw' && this.cooldown <= 0 && (i.firePressed || def.mag === 1 || this.sinceShot > 0.35)) this.startReload(def);
+    if (this.reloading) {
+      if (def.reloadPerRound) {
+        const per = def.reload / mag;
+        this.roundT += dt;
+        if (this.roundT >= per) { this.roundT -= per; ammo++; this.ammo[def.id] = ammo; audio.play((def.sfx.reload ?? 'reload_shell') as SfxId, { volume: 0.7, pitch: 0.95 + Math.random() * 0.1 }); }
+        this.reloadT = clamp((ammo + this.roundT / per) / mag, 0, 1);
+        if (ammo >= mag || (i.firePressed && ammo > 0)) { this.reloading = false; this.reloadT = 0; this.cycleT = 0.4; audio.play((def.sfx.cycle ?? 'reload_bolt') as SfxId, { volume: 0.7 }); this.cooldown = 0.25; }
+      } else {
+        const before = this.reloadT;
+        this.reloadT += dt / def.reload;
+        if (before < 0.55 && this.reloadT >= 0.55) audio.play((def.sfx.reload ?? 'reload_mag_in') as SfxId, { volume: 0.8 });
+        if (this.reloadT >= 1) { this.reloading = false; this.reloadT = 0; ammo = mag; this.ammo[def.id] = ammo; this.cooldown = 0.08; }
+      }
+    }
+
+    // ---- trigger
+    const canFire = ready && !this.reloading && this.cooldown <= 0 && !i.sprinting;
+    if (drawn) {
+      const dur = def.drawTime ?? 0.6;
+      const has = def.mode === 'draw' ? this.cooldown <= 0 : ammo > 0;
+      if (i.fire && canFire && has) {
+        if (!this.drawSfx) { this.drawSfx = true; if (def.sfx.draw) audio.play(def.sfx.draw as SfxId, { volume: 0.7 }); }
+        this.draw = Math.min(1, this.draw + dt / dur);
+      } else if (this.draw > 0) {
+        if ((i.fireReleased || !i.fire) && canFire && this.draw > 0.22) this.fire(def, vm, def.mode === 'draw' ? 0.3 + 0.7 * this.draw : 0.55 + 0.45 * this.draw, def.mode === 'draw' ? 0.45 + 0.55 * this.draw : 1);
+        this.draw = 0; this.drawSfx = false;
+      } else this.drawSfx = false;
+      if (i.firePressed && ready && !this.reloading && def.mode === 'charge' && ammo === 0) audio.play('dry_fire', { volume: 0.6 });
+    } else if (canFire && ammo > 0 && (def.mode === 'auto' ? i.fire : i.firePressed)) this.fire(def, vm, 1, 1);
+    else if (i.firePressed && ready && ammo === 0 && !this.reloading) audio.play('dry_fire', { volume: 0.6 });
+
+    // ---- spread
+    const ads = rig.ads;
+    this.bloom = damp(this.bloom, 0, def.mode === 'auto' ? 5 : 3.2, dt);
+    const move = clamp(i.speed / 5.4, 0, 1.3) * (i.grounded ? 1 : 1.6);
+    const base = lerp(def.spreadHip, def.spreadAds, ads);
+    this.spread = (base + this.bloom + move * def.spreadHip * 0.6 * (1 - ads * 0.7)) * (drawn ? 1.6 - this.draw * 0.75 : 1);
+
+    this.assist(def, i.touch);
+    this.present(dt, def, vm, i, ammo);
+  }
+
+  private startReload(def: WeaponDef): void {
+    this.reloading = true; this.reloadT = 0; this.roundT = 0; this.draw = 0;
+    audio.play(def.cls === 'crossbow' ? 'crossbow_crank' : def.reloadPerRound ? 'reload_bolt' : 'reload_mag_out', { volume: 0.7 });
+  }
+
+  // ------------------------------------------------------------------ aim assist
+  private assist(def: WeaponDef, touch: boolean): void {
+    const T = this.targets; this.onTarget = false;
+    let f = 0;
+    if (T) {
+      const e = this.rig.eye, d = this.rig.forward;
+      const hit = T.raycast(e.x, e.y, e.z, d.x, d.y, d.z, def.falloff[1] * 1.2, 0);
+      const wall = this.physics.raycast(e, d, 260, Layer.World);
+      if (hit && (!wall || wall.dist > hit.dist - 0.3)) { this.onTarget = true; f = 0.5; }
+      else if (touch) {
+        const near = T.raycast(e.x, e.y, e.z, d.x, d.y, d.z, def.falloff[1], 0.9);
+        if (near && (!wall || wall.dist > near.dist - 0.5)) f = 0.3;
+      }
+    }
+    this.friction = damp(this.friction, touch ? f : f * 0.2, 14, 1 / 60);
+  }
+
+  // ------------------------------------------------------------------ firing
+  private fire(def: WeaponDef, vm: ViewModel, dmgMult: number, velMult: number): void {
+    const rig = this.rig, eye = rig.eye;
+    if (def.mode !== 'draw') this.ammo[def.id] = (this.ammo[def.id] ?? def.mag) - 1;
+    this.cooldown = 60 / def.rpm; this.cycleT = 0; this.cycleDur = Math.min(0.9, 60 / def.rpm);
+    this.sinceShot = 0;
+    this.muzzlePoint(vm, this.muzzleWorld);
+    const pellets = def.pellets ?? 1;
+    const hot = HOT[def.cls === 'dwarven' ? 'dwarven' : def.cls === 'elven' ? 'elven' : 'def'];
+    for (let k = 0; k < pellets; k++) {
+      // direction inside the spread cone, with a little magnetism toward a target near the crosshair
+      const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * this.spread * Math.PI / 180;
+      _d.copy(rig.forward); _r.copy(rig.right); _u.crossVectors(_r, _d);
+      _d.addScaledVector(_r, Math.cos(a) * Math.tan(r)).addScaledVector(_u, Math.sin(a) * Math.tan(r)).normalize();
+      this.magnet(def, eye, _d);
+      if (def.velocity >= 600) this.hitscan(def, eye, _d, dmgMult * this.damageMult, hot);
+      else this.launch(def, eye, _d, dmgMult * this.damageMult, velMult);
+    }
+    // feel
+    const heavy = clamp(def.recoil.kick / 6, 0.1, 1.6);
+    rig.recoil(def.recoil.rise * (1 - rig.ads * 0.25), def.recoil.side, def.recoil.recover);
+    rig.shake(0.1 + heavy * 0.28); rig.punch(def.cls === 'bow' || def.cls === 'elven' ? -1.2 : 0.8 + heavy * 2.2);
+    this.kZv += def.recoil.kick * 0.16; this.kRv += def.recoil.kick * 0.7; this.kRollV += (Math.random() - 0.5) * def.recoil.kick * 0.5;
+    this.bloom = Math.min(def.spreadHip * 1.6, this.bloom + (def.mode === 'auto' ? 0.42 : def.spreadHip * 0.55));
+    audio.play(def.sfx.fire as SfxId, { volume: 1, pitch: 0.97 + Math.random() * 0.06 });
+    if (def.sfx.cycle && !def.reloadPerRound && def.cls !== 'pistol' && def.cls !== 'auto') audio.play(def.sfx.cycle as SfxId, { volume: 0.6, delay: 0.22 });
+    if (def.reloadPerRound && def.sfx.cycle) audio.play(def.sfx.cycle as SfxId, { volume: 0.65, delay: def.cls === 'rifle' ? 0.24 : 0.12 });
+    if (def.cls !== 'bow' && def.cls !== 'crossbow' && def.cls !== 'elven') {
+      // muzzle flash in the weapon layer + light in the world
+      _p.copy(vm.muzzle); vm.root.localToWorld(_p);
+      this.fx.muzzle(_p, NEG_Z, 0.6 + heavy * 0.7, hot, true, def.cls === 'dwarven' ? 2 : 1);
+      this.fx.light(_m.copy(eye).addScaledVector(rig.forward, 1.2), def.cls === 'dwarven' ? 0xff7a30 : 0xffc890, 30 + heavy * 60, 0.07, 18);
+      if (def.cls === 'pistol' || def.cls === 'auto') { _p.set(0.04, 0.05, -0.03); vm.root.localToWorld(_p); this.fx.casing(_p, _m.set(0.9 + Math.random() * 0.5, 0.9 + Math.random() * 0.5, 0.15)); }
+    }
+    this.onShot?.(def);
+  }
+
+  private magnet(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3): void {
+    const T = this.targets; if (!T) return;
+    if (T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, def.falloff[1] * 1.5, 0)) return;
+    const near = T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, def.falloff[1], 0.35 + (1 - this.rig.ads) * 0.2);
+    if (!near) return;
+    // bend a little toward the swept contact (never a full snap: aim still matters)
+    _n.set(near.point.x - eye.x, near.point.y - eye.y, near.point.z - eye.z).normalize();
+    d.lerp(_n, 0.75).normalize();
+  }
+
+  private muzzlePoint(vm: ViewModel, out: THREE.Vector3): void {
+    // view-layer point -> world, compensating for the different fields of view
+    _p.copy(vm.muzzle); vm.root.updateWorldMatrix(true, false); vm.root.localToWorld(_p);
+    const vc = this.gfx.viewCamera, c = this.gfx.camera;
+    const kv = Math.tan(vc.fov * Math.PI / 360), km = Math.tan(c.fov * Math.PI / 360);
+    const depth = Math.max(0.2, -_p.z);
+    out.set((_p.x / (depth * kv)) * km * depth, (_p.y / (depth * kv)) * km * depth, -depth).applyMatrix4(c.matrixWorld);
+  }
+
+  private hitscan(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, hot: [number, number, number]): void {
+    const T = this.targets;
+    const wall = this.physics.raycast(eye, d, 320, Layer.World);
+    let dist = wall ? wall.dist : 320;
+    const th = T ? T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, dist) : null;
+    if (th && th.dist < dist) {
+      dist = th.dist; _p.set(th.point.x, th.point.y, th.point.z);
+      T!.damage(th.enemy, def, dist, th.part, th.point, d, mult);
+    } else if (wall) {
+      _p.copy(wall.point); const s = this.surfaceOf(wall.tag);
+      this.fx.impact(_p, wall.normal, s, 0.7 + def.recoil.kick * 0.08);
+      audio.play(s === 'wood' ? 'bullet_hit_wood' : s === 'stone' ? 'bullet_hit_stone' : s === 'metal' ? 'bullet_hit_metal' : 'bullet_hit_dirt', { pos: _p, volume: 0.8 });
+      this.onWorldHit?.(_p, s);
+    } else _p.copy(eye).addScaledVector(d, dist);
+    this.fx.tracerLine(this.muzzleWorld, _p, hot[0] * 2.2, hot[1] * 2.2, hot[2] * 2.2, 0.02, 520, 16);
+  }
+
+  private launch(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, velMult: number): void {
+    const s = this.shots.find((x) => !x.alive && x.stuck <= 0) ?? this.shots.find((x) => !x.alive) ?? this.shots[0];
+    if (s.mesh) { this.gfx.scene.remove(s.mesh); s.mesh = null; }
+    s.alive = true; s.def = def; s.age = 0; s.mult = mult; s.pierce = def.pierce ?? 0; s.last = null; s.stuck = 0;
+    s.pos.copy(eye).addScaledVector(d, 0.4); s.vel.copy(d).multiplyScalar(def.velocity * velMult);
+    s.visOff.copy(this.muzzleWorld).sub(s.pos);
+    s.glow = def.cls === 'elven' || def.cls === 'dwarven';
+    if (def.cls === 'dwarven') {
+      s.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 3, 0.8) }));
+    } else { s.mesh = buildArrow(def.cls === 'elven', def.cls === 'crossbow' ? 0.36 : 0.72); s.mesh.traverse((o) => { o.castShadow = false; }); }
+    this.gfx.scene.add(s.mesh);
+    audio.play('arrow_fly', { volume: 0.35 });
+  }
+
+  private updateShots(dt: number): void {
+    const T = this.targets;
+    for (const s of this.shots) {
+      if (!s.alive) {
+        if (s.stuck > 0) { s.stuck -= dt; if (s.stuck <= 0 && s.mesh) { this.gfx.scene.remove(s.mesh); s.mesh = null; } }
+        continue;
+      }
+      const def = s.def;
+      s.age += dt;
+      let left = dt;
+      while (left > 0 && s.alive) {
+        const h = Math.min(left, 1 / 120); left -= h;
+        s.vel.y -= 9.81 * def.gravity * h;
+        const sp = s.vel.length(); const step = sp * h;
+        _d.copy(s.vel).multiplyScalar(1 / sp);
+        const wall = this.physics.raycast(s.pos, _d, step, Layer.World);
+        let dist = wall ? wall.dist : step;
+        const th = T ? T.raycast(s.pos.x, s.pos.y, s.pos.z, _d.x, _d.y, _d.z, dist, 0.06) : null;
+        if (th && th.enemy !== s.last && th.dist <= dist) {
+          dist = th.dist; s.last = th.enemy;
+          const travelled = s.age * def.velocity;
+          T!.damage(th.enemy, def, travelled, th.part, th.point, _d, s.mult);
+          if (def.splash) { this.explode(s, _p.set(th.point.x, th.point.y, th.point.z)); break; }
+          if (s.pierce > 0) { s.pierce--; s.mult *= 0.8; s.pos.addScaledVector(_d, dist + 0.05); continue; }
+          this.kill(s, false); break;
+        }
+        if (wall) {
+          s.pos.copy(wall.point);
+          const surf = this.surfaceOf(wall.tag);
+          if (def.splash) { this.explode(s, s.pos); break; }
+          this.fx.impact(s.pos, wall.normal, surf, 0.6);
+          audio.play(surf === 'wood' ? 'arrow_hit_wood' : surf === 'stone' ? 'bullet_hit_stone' : 'bullet_hit_dirt', { pos: s.pos, volume: 0.8 });
+          this.onWorldHit?.(s.pos, surf);
+          // stay stuck in the world for a while
+          s.alive = false; s.stuck = 14;
+          if (s.mesh) { s.mesh.position.copy(s.pos).addScaledVector(_d, -0.12); s.mesh.quaternion.setFromUnitVectors(NEG_Z, _d); }
+          break;
+        }
+        s.pos.addScaledVector(_d, step);
+      }
+      if (s.alive) {
+        if (s.age > 6 || s.pos.y < -260) { this.kill(s, false); continue; }
+        const k = Math.max(0, 1 - s.age / 0.18);
+        if (s.mesh) { s.mesh.position.copy(s.pos).addScaledVector(s.visOff, k * k); s.mesh.quaternion.setFromUnitVectors(NEG_Z, _d.copy(s.vel).normalize()); }
+        if (s.glow && s.mesh) { const dw = def.cls === 'dwarven'; this.fx.glow(s.mesh.position, dw ? 0.28 : 0.12, 0.02, dw ? 0.35 : 0.22, dw ? [3, 1.1, 0.25] : [0.5, 1.6, 2.2]); if (dw) this.fx.smoke(s.mesh.position, 0.5, 0.7, [0.3, 0.26, 0.22], 0.2, 0.3); }
+      }
+    }
+  }
+  private kill(s: Shot, keep: boolean): void { s.alive = false; s.stuck = keep ? 14 : 0; if (!keep && s.mesh) { this.gfx.scene.remove(s.mesh); s.mesh = null; } }
+  private explode(s: Shot, at: THREE.Vector3): void {
+    const def = s.def, sp = def.splash!;
+    _d.copy(s.vel).normalize();
+    this.targets?.splash(at.x, at.y, at.z, sp.radius, def, sp.mult * s.mult, _d);
+    this.fx.burst(at, 26, 9, 0.5, 0.12, [4, 1.6, 0.4], 2, 9);
+    this.fx.glow(at, 1.2, 5.5, 0.22, [3, 1.4, 0.5]);
+    for (let k = 0; k < 6; k++) this.fx.smoke(_m.set(at.x + (Math.random() - 0.5) * 1.6, at.y + Math.random() * 0.8, at.z + (Math.random() - 0.5) * 1.6), 2.2, 1.6, [0.25, 0.22, 0.2], 0.4, 1.2);
+    this.fx.impact(at, _n.set(0, 1, 0), 'stone', 1.6);
+    this.fx.light(_m.copy(at).setY(at.y + 0.6), 0xff7a30, 220, 0.22, 26);
+    audio.play('boss_slam', { pos: at, volume: 0.9, pitch: 1.4 });
+    const d = at.distanceTo(this.rig.eye); this.rig.shake(clamp(0.9 - d / 30, 0, 0.8));
+    this.kill(s, false);
+  }
+
+  // ------------------------------------------------------------------ first-person presentation
+  private present(dt: number, def: WeaponDef, vm: ViewModel, i: FireIntent, ammo: number): void {
+    const rig = this.rig, vc = this.gfx.viewCamera, portrait = this.gfx.portrait;
+    const ads = rig.ads * rig.ads * (3 - 2 * rig.ads);
+    const vfov = (portrait ? 74 : 50) * (1 - ads * 0.12);
+    if (Math.abs(vc.fov - vfov) > 0.01) { vc.fov = vfov; vc.updateProjectionMatrix(); }
+    const halfW = Math.tan(vfov * Math.PI / 360) * vc.aspect;
+    // springs
+    this.kZ += this.kZv * dt; this.kZv += (-this.kZ * 260 - this.kZv * 22) * dt;
+    this.kR += this.kRv * dt; this.kRv += (-this.kR * 190 - this.kRv * 17) * dt;
+    this.kRoll += this.kRollV * dt; this.kRollV += (-this.kRoll * 160 - this.kRollV * 14) * dt;
+    this.swayX = damp(this.swayX, clamp(i.lookX * 5, -0.09, 0.09), 9, dt); this.swayY = damp(this.swayY, clamp(i.lookY * 5, -0.07, 0.07), 9, dt);
+    this.sprintK = damp(this.sprintK, i.sprinting && !this.reloading ? 1 : 0, 9, dt);
+    this.airY = damp(this.airY, i.grounded ? 0 : clamp(i.vy * 0.006, -0.05, 0.05), 10, dt);
+    const run = clamp(i.speed / 5.4, 0, 1.4) * (i.grounded ? 1 : 0.2);
+    this.bobT += dt * (5.4 + run * 5.2) * (run > 0.05 ? 1 : 0.0);
+    const bobA = run * (1 - ads * 0.88);
+    const bx = Math.cos(this.bobT) * 0.011 * bobA, by = -Math.abs(Math.sin(this.bobT)) * 0.012 * bobA + Math.sin(this.t * 1.7) * 0.0016;
+    // rest pose: hip <-> sights
+    const hz = vm.hip.z * (portrait ? 1.3 : 1), hy = vm.hip.y * (portrait ? 0.92 : 1);
+    const hx = Math.min(vm.hip.x, halfW * Math.abs(hz) * (vm.bow ? 0.5 : 0.6));
+    const up = this.raise * this.raise * (3 - 2 * this.raise);
+    const adsZ = -vm.adsDist - vm.sight.z;
+    const px = lerp(hx, -vm.sight.x, ads), py = lerp(hy, -vm.sight.y, ads), pz = lerp(hz, adsZ, ads);
+    // reload motion
+    const rl = this.reloading ? (def.reloadPerRound ? 1 : Math.sin(clamp(this.reloadT, 0, 1) * Math.PI)) : 0;
+    this.rlS = damp(this.rlS, rl, 12, dt); const rlK = this.rlS;
+    const pump = this.reloading && def.reloadPerRound ? Math.sin((this.roundT / (def.reload / def.mag)) * Math.PI * 2) * 0.012 : 0;
+    const root = vm.root;
+    root.position.set(
+      px + bx + this.swayX * 0.12 + this.sprintK * -0.05,
+      py + by + this.airY - (1 - up) * 0.34 - this.sprintK * 0.05 - rlK * 0.07 + pump + this.swayY * 0.06,
+      pz + this.kZ * 0.06 + rlK * 0.03,
+    );
+    const cant = vm.bow ? lerp(vm.hipRot.z, vm.hipRot.z * 0.55, ads) : 0;
+    _e.set(
+      lerp(vm.hipRot.x, 0, ads) + this.kR * 0.02 + (1 - up) * -0.9 + this.sprintK * -0.25 + rlK * 0.45 - this.swayY * 0.5 + pump * 4,
+      lerp(vm.hipRot.y, 0, ads) + this.swayX * 0.7 + this.sprintK * 0.75 + rlK * 0.25,
+      cant + this.kRoll * 0.012 + this.swayX * -0.6 + rlK * (vm.bow ? 0 : 0.42) + this.sprintK * 0.2, 'YXZ');
+    root.quaternion.setFromEuler(_e);
+    const st = this.st;
+    st.draw = this.draw; st.cycle = this.cycleT; st.reload = this.reloading ? this.reloadT : 0; st.ammo = ammo; st.mag = def.mag; st.charge = def.mode === 'charge' ? this.draw : 0; st.t = this.t;
+    st.loaded = def.mode === 'draw' ? this.cooldown <= 0.05 : ammo > 0 && !this.reloading;
+    vm.animate(st);
+    if (vm.hide) { const show = ads < 0.55; for (const o of vm.hide) o.visible = show; }
+
+  }
+}

@@ -214,8 +214,8 @@ export class Gfx {
     this.scene.background = null;
 
     // The viewmodel scene shares the light rig values but has its own instances (no shadows).
-    const vs = new THREE.DirectionalLight(SUN_COLOR, 3.2); vs.position.copy(SUN_DIR); this.viewScene.add(vs);
-    this.viewScene.add(new THREE.HemisphereLight(new THREE.Color(0.6, 0.72, 0.9), new THREE.Color(0.28, 0.24, 0.18), 1.6));
+    const vs = new THREE.DirectionalLight(SUN_COLOR, 3.6); vs.position.set(-0.5, 0.8, 0.45); this.viewScene.add(vs);
+    this.viewScene.add(new THREE.HemisphereLight(new THREE.Color(0.6, 0.72, 0.9), new THREE.Color(0.3, 0.27, 0.2), 2.6));
     this.viewLight = vs;
 
     this.mDown = postMat(/* glsl */ `

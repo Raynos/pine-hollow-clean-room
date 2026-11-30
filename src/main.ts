@@ -9,6 +9,10 @@ import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
 import { Avatar } from './game/avatar';
 import { audio } from './audio/audio';
+import { Fx } from './fx/fx';
+import { Arsenal } from './game/arsenal';
+import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
+import type { WeaponId } from './game/types';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -32,9 +36,17 @@ async function boot(): Promise<void> {
   const at = q.has('at') ? q.get('at')!.split(',').map(Number) : [start.pos.x, start.pos.z, 0];
   player.teleport(at[0], groundHeight(at[0], at[1]) + 0.1, at[1]);
   rig.yaw = at[2] ?? 0;
-  rig.wantFP = q.has('fp');
-  const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, THREE };
+  const fx = new Fx();
+  gfx.scene.add(fx.group);
+  const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
+  for (const w of WEAPON_ORDER) arsenal.give(w);
+  arsenal.warm();
+  if (q.has('w')) arsenal.equip(q.get('w') as WeaponId);
+  let lastWeapon: WeaponId | null = null;
+  const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, THREE };
+  const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
+  let wasFire = false;
 
   const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
   const up = new THREE.Vector3(0, 1, 0);
@@ -45,10 +57,14 @@ async function boot(): Promise<void> {
     shared.uTime.value += dt;
     input.update();
     const lk = input.consumeLook();
-    rig.look(lk.x, lk.y);
-    if (input.pressed('holster')) rig.wantFP = !rig.wantFP;
+    const lkx = lk.x * (1 - arsenal.friction), lky = lk.y * (1 - arsenal.friction);
+    rig.look(lkx, lky);
+    if (input.pressed('holster')) arsenal.toggleHolster(lastWeapon);
+    if (input.pressed('weaponNext')) arsenal.cycleWeapon(1);
+    if (input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
+    for (let k = 0; k < 4; k++) if (input.pressed(('slot' + (k + 1)) as 'slot1') && arsenal.owned[k]) arsenal.equip(arsenal.owned[k]);
+    if (arsenal.current) lastWeapon = arsenal.current;
     if (input.pressed('crouch')) crouch = !crouch;
-    rig.wantADS = input.down('aim');
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
@@ -66,8 +82,15 @@ async function boot(): Promise<void> {
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
 
+    const fire = input.down('fire') || dbg.fire;
+    fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
+    fi.aim = input.down('aim') || dbg.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
+    fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
+    arsenal.update(dt, fi);
+    input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.update(dt, feet, rig.yaw, { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    fx.update(dt, gfx.fog.far);
     avatar.setHidden(rig.fp > 0.55);
     if (free) {
       const c = gfx.camera;
