@@ -15,7 +15,73 @@ export const HEART = {
   },
   crownBase: 138,
   top: 246,
+  // The bark as actually built (all heights relative to the tree's base). The Heartwood lives inside:
+  // a burl swells around the heart chamber, and above the elven realm the trunk opens into the crown
+  // cup, a bowl of living wood 66 m across whose rim (rimY) rings the final arena.
+  burlY: 95, burlH: 14, burlAmp: 5.5,
+  cupY0: 150, rimY: 211.7, rimR: 33,
+  /** 0..1 how far into the crown cup's flare height y is */
+  cupT(y: number): number { return Math.pow(Math.min(1, Math.max(0, (y - HEART.cupY0) / (HEART.rimY - HEART.cupY0))), 2.2); },
+  /** exterior radius at height y including the heart burl and the crown cup (no root lobes) */
+  outer(y: number): number {
+    const r = HEART.radius(y), u = (y - HEART.burlY) / HEART.burlH;
+    const burl = Math.abs(u) < 1 ? HEART.burlAmp * (1 - u * u) * (1 - u * u) : 0;
+    return r + burl + (HEART.rimR - r) * HEART.cupT(y);
+  },
+  /** trunk centreline offset [x, z] at height y */
+  axis(y: number): [number, number] { return [Math.sin(y * 0.02) * 2.2 * (y / 240), Math.cos(y * 0.017) * 2.2 * (y / 240)]; },
+  /** radius multiplier of the bark at tube angle a (direction (cos a, 0, -sin a)) and height y: root lobes and wobble */
+  shape(a: number, y: number): number {
+    const lob = 1.3;
+    const f = y < 30 ? Math.pow(1 - Math.max(y, -2) / 30, 1.5) : 0;
+    const wob = (1 - HEART.cupT(y)) * (0.035 * Math.sin(a * 9 + y * 0.11) + 0.02 * Math.sin(a * 23 + y * 0.3));
+    return 1 + f * (0.34 * Math.sin(a * 7 + lob) + 0.2 * Math.sin(a * 11 + lob * 2.1) + 0.1 * Math.sin(a * 17)) + wob;
+  },
 };
+
+/** Hollow collider for the trunk (world space): a lathe just inside the bark, root lobes, burl and cup
+ *  included, open at the cup rim. Solid to walkers and bullets from outside, walkable inside. */
+export function trunkShell(): { vertices: Float32Array; indices: Uint32Array } {
+  const gy = groundHeight(MANA.x, MANA.z), segs = 56, ys: number[] = [];
+  for (let y = -12; y < HEART.rimY; y += y < 30 ? 1.5 : 3) ys.push(y);
+  ys.push(HEART.rimY);
+  const v = new Float32Array(ys.length * segs * 3), idx: number[] = [];
+  ys.forEach((y, i) => {
+    const [ax, az] = HEART.axis(y), r = HEART.outer(y) * 0.985;
+    for (let k = 0; k < segs; k++) {
+      const a = (k / segs) * Math.PI * 2, rr = r * HEART.shape(a, y), o = (i * segs + k) * 3;
+      v[o] = MANA.x + ax + Math.cos(a) * rr; v[o + 1] = gy + y; v[o + 2] = MANA.z + az - Math.sin(a) * rr;
+      if (i > 0) { const p = (i - 1) * segs, c = i * segs, k1 = (k + 1) % segs; idx.push(p + k, p + k1, c + k, p + k1, c + k1, c + k); }
+    }
+  });
+  return { vertices: v, indices: Uint32Array.from(idx) };
+}
+
+/** Is a crown-local point inside the crown cup's wood or the open arena above it (no foliage there)? */
+function inCup(x: number, y: number, z: number): boolean {
+  if (y < HEART.cupY0 - 6) return false;
+  const [ax, az] = HEART.axis(Math.min(y, HEART.rimY)), r = Math.hypot(x - ax, z - az);
+  return y > HEART.rimY - 4 ? r < HEART.rimR + 3 : r < HEART.outer(y) + 1;
+}
+
+/** Foliage-free capsules (world space: a, b, radius) for structures built into the crown. Cards that
+ *  would sweep through one are left out; the random sequence is unchanged so the rest stays put.
+ *  Filled at import time by the realms that build into the tree (canopy.ts). */
+export const HEART_CLEAR: { a: [number, number, number]; b: [number, number, number]; r: number }[] = [];
+function cleared(c: THREE.Vector3, dir: THREE.Vector3, len: number, ox: number, oy: number, oz: number): boolean {
+  for (let i = 0; i <= 3; i++) {
+    const t = (i / 3) * len, px = c.x + dir.x * t + ox, py = c.y + dir.y * t + oy, pz = c.z + dir.z * t + oz;
+    for (const q of HEART_CLEAR) {
+      const ux = q.b[0] - q.a[0], uy = q.b[1] - q.a[1], uz = q.b[2] - q.a[2];
+      const l2 = ux * ux + uy * uy + uz * uz;
+      const f = l2 > 0 ? Math.max(0, Math.min(1, ((px - q.a[0]) * ux + (py - q.a[1]) * uy + (pz - q.a[2]) * uz) / l2)) : 0;
+      const dx = px - q.a[0] - ux * f, dy = py - q.a[1] - uy * f, dz = pz - q.a[2] - uz * f;
+      const rr = q.r + len * 0.3;
+      if (dx * dx + dy * dy + dz * dz < rr * rr) return true;
+    }
+  }
+  return false;
+}
 
 export class Heartpine {
   readonly group = new THREE.Group();
@@ -24,23 +90,33 @@ export class Heartpine {
   /** root tubes for physics: [x,y,z,r] samples */
   readonly rootSamples: number[] = [];
   readonly limbTips: THREE.Vector3[] = [];
+  /** the most recently built tree (the Heartwood reads its root samples) */
+  static last: Heartpine | null = null;
 
   constructor() {
+    Heartpine.last = this;
     const rnd = mulberry32(4242);
     const bark = new Geo(), leaf = new Geo();
     const gy = groundHeight(MANA.x, MANA.z);
-    const lob = 1.3;
-    // --- trunk -------------------------------------------------------------------------------
-    const ys = [-8, -3, 0, 2, 4, 7, 11, 16, 22, 30, 42, 56, 72, 90, 108, 124, 138, 152, 166, 180, 194, 208, 222, 236];
-    const pts = ys.map((y) => new THREE.Vector3(Math.sin(y * 0.02) * 2.2 * (y / 240), y, Math.cos(y * 0.017) * 2.2 * (y / 240)));
-    tube(bark, pts, ys.map((y) => HEART.radius(y)), {
-      segs: 44, uRep: 12, vScale: 1 / 9, cap: true,
-      shape: (a, _i, y) => {
-        const f = y < 30 ? Math.pow(1 - Math.max(y, -2) / 30, 1.5) : 0;
-        return 1 + f * (0.34 * Math.sin(a * 7 + lob) + 0.2 * Math.sin(a * 11 + lob * 2.1) + 0.1 * Math.sin(a * 17)) + 0.035 * Math.sin(a * 9 + y * 0.11) + 0.02 * Math.sin(a * 23 + y * 0.3);
-      },
+    // --- trunk: flared root lobes, the heart burl, then the crown cup opening at the rim (no cap) ----
+    const ys = [-8, -3, 0, 2, 4, 7, 11, 16, 22, 30, 42, 56, 72, 81, 86, 90, 94, 98, 102, 106, 110, 116, 124, 138, 150, 158, 166, 174, 181, 187, 192, 196.5, 200.5, 204, 207, 209.3, 211, HEART.rimY];
+    const pts = ys.map((y) => { const [x, z] = HEART.axis(y); return new THREE.Vector3(x, y, z); });
+    const t0 = bark.count;
+    tube(bark, pts, ys.map((y) => HEART.outer(y)), {
+      segs: 44, uRep: 12, vScale: 1 / 9, cap: false,
+      shape: (a, _i, y) => HEART.shape(a, y),
       color: (_i, y, c) => { const m = 0.6 + 0.4 * Math.min(1, Math.max(0, y) / 40); c[0] = m; c[1] = m; c[2] = m * 0.97; },
     });
+    // tilt the trunk normals by the profile slope so the burl and the cup's underside shade correctly
+    for (let i = 0; i < ys.length; i++) {
+      const i0 = Math.max(0, i - 1), i1 = Math.min(ys.length - 1, i + 1);
+      const slope = (HEART.outer(ys[i1]) - HEART.outer(ys[i0])) / (ys[i1] - ys[i0]);
+      for (let k = 0; k <= 44; k++) {
+        const o = (t0 + i * 45 + k) * 3, n = bark.nor;
+        const l = Math.hypot(n[o], n[o + 2], slope);
+        n[o] /= l; n[o + 2] /= l; n[o + 1] = -slope / l;
+      }
+    }
     // --- great roots snaking over the ground ---------------------------------------------------
     for (let i = 0; i < 13; i++) {
       const a0 = (i / 13) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
@@ -72,7 +148,10 @@ export class Heartpine {
         side.crossVectors(UP, dir).normalize(); side.applyAxisAngle(dir, (rnd() - 0.5) * 1.2);
         nrm.copy(UP).multiplyScalar(0.7).addScaledVector(dir, 0.6).normalize();
         const s = size * (0.75 + rnd() * 0.5);
-        card(leaf, c, dir, side, { cell: rnd() < 0.7 ? CELL.spruce : CELL.spruce, len: s, width: s * 0.9, bend: 0.22, segs: 2, nrm, tint, ao0: 0.42 * shade, ao1: shade, wind: 0.5 });
+        const cell = rnd() < 0.7 ? CELL.spruce : CELL.spruce;
+        if (HEART_CLEAR.length && cleared(c, dir, s, MANA.x, gy, MANA.z)) continue;
+        if (inCup(c.x, c.y, c.z) || inCup(c.x + dir.x * s * 0.5, c.y + dir.y * s * 0.5, c.z + dir.z * s * 0.5) || inCup(c.x + dir.x * s, c.y + dir.y * s, c.z + dir.z * s)) continue;
+        card(leaf, c, dir, side, { cell, len: s, width: s * 0.9, bend: 0.22, segs: 2, nrm, tint, ao0: 0.42 * shade, ao1: shade, wind: 0.5 });
       }
     };
     const limbs = 22;
@@ -93,7 +172,30 @@ export class Heartpine {
         base.y += d * Math.sin(el) * (1 - 0.35 * u) - Math.sin(u * Math.PI) * L * 0.04 + u * u * L * 0.1;
         lp.push(base.clone()); lr.push(lerp(r0, 0.35, Math.pow(u, 0.6)));
       }
-      tube(bark, lp, lr, { segs: 10, uRep: 2, vScale: 1 / 7, cap: true, color: (_j, _y, c) => { c[0] = 0.8; c[1] = 0.79; c[2] = 0.76; } });
+      // Limbs that would cross the open arena above the cup's floor grow from its rim instead.
+      const [rx, rz] = HEART.axis(HEART.rimY);
+      const rim = lp.some((p, k) => Math.hypot(p.x - rx, p.z - rz) < HEART.rimR - 0.5 && p.y + lr[k] > HEART.rimY - 2.2);
+      if (rim) for (let k = 0; k <= 7; k++) {
+        const u = k / 7, d = HEART.rimR - 1.2 + L * 0.85 * u;
+        lp[k].set(rx, HEART.rimY - 0.3, rz).addScaledVector(radial, d * Math.cos(el)).addScaledVector(tang, Math.sin(u * 2.4) * L * 0.16 * bendA);
+        lp[k].y += L * 0.85 * u * Math.sin(el) * (1 - 0.35 * u) - Math.sin(u * Math.PI) * L * 0.03 + u * u * L * 0.08;
+        lr[k] = lerp(Math.min(r0, 2.2), 0.35, Math.pow(u, 0.6));
+      }
+      // The part of a limb inside the bark is never seen, but above the elven realm the Heartwood is
+      // hollow: those limbs start just under the bark (a thin root inside, full girth where they exit).
+      let tp = lp, tr = lr;
+      if (rim) {
+        tp = [base.set(rx, HEART.rimY - 1.5, rz).addScaledVector(radial, HEART.rimR - 4.4).clone(), ...lp]; tr = [0.3, ...lr];
+      } else if (y > 145) {
+        const out = (p: THREE.Vector3) => { const [ax, az] = HEART.axis(p.y); return Math.hypot(p.x - ax, p.z - az) - (HEART.outer(p.y) - 0.3); };
+        let k = 1; while (k < 7 && out(lp[k]) < 0) k++;
+        let lo = 0, hi = 1;
+        for (let it = 0; it < 20; it++) { const m = (lo + hi) / 2; if (out(base.lerpVectors(lp[k - 1], lp[k], m)) < 0) lo = m; else hi = m; }
+        const e = new THREE.Vector3().lerpVectors(lp[k - 1], lp[k], hi), re = lerp(lr[k - 1], lr[k], hi);
+        const s = e.clone().addScaledVector(base.subVectors(lp[k], lp[k - 1]).normalize(), -1.6);
+        tp = [s, e, ...lp.slice(k)]; tr = [0.3, re, ...lr.slice(k)];
+      }
+      tube(bark, tp, tr, { segs: 10, uRep: 2, vScale: 1 / 7, cap: true, color: (_j, _y, c) => { c[0] = 0.8; c[1] = 0.79; c[2] = 0.76; } });
       this.limbTips.push(lp[7].clone());
       const shade = lerp(0.6, 1.0, t);
       for (let k = 2; k <= 7; k++) {
