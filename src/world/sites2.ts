@@ -48,11 +48,14 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   // the cab on top: half-burned walls, roof on posts, the chief's table and strongbox
   const T = LV * 4;
   for (const [x, z] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) k.log('char', x, T, z, x, T + 3.0, z, 0.16, { seg: 7, solid: true });
-  k.box('roof', 0, T + 3.3, 0, 9.4, 0.14, 9.4, { roll: 0.06, solid: false }); k.box('char', 0, T + 3.12, 0, 7.4, 0.12, 7.4, { solid: false });
+  k.box('roof', 0, T + 3.3, 0, 9.4, 0.14, 9.4, { roll: 0.06, solid: false }); k.box('dark', 0, T + 3.16, 0, 7.4, 0.06, 7.4, { solid: false });
+  // smoke-blackened rafters under the boards, a ridge beam, and the scorch where the fire took the north corner
+  for (let i = -3; i <= 3; i++) k.beam('char', i * 1.12, T + 3.04, -3.6, i * 1.12, T + 3.04, 3.6, 0.11, 0.16, { solid: false });
+  k.beam('old', -3.6, T + 2.9, 0, 3.6, T + 2.9, 0, 0.16, 0.2, { solid: false }); k.box('char', -2.2, T + 3.12, -2.2, 2.8, 0.03, 2.8, { solid: false, yaw: 0.3 });
   k.logWall(-3.4, -3.4, 3.4, -3.4, T, 1.1, 0.13, [], 'char'); k.logWall(-3.4, -3.4, -3.4, 0.4, T, 1.1, 0.13, [], 'char');
   k.box('planks', 2.2, T + 0.42, -2.4, 1.6, 0.08, 0.9); for (const [x, z] of [[1.5, -2.8], [2.9, -2.8], [1.5, -2.0], [2.9, -2.0]]) k.log('old', x, T, z, x, T + 0.4, z, 0.04, { seg: 5 });
   k.box('rust', -2.4, T + 0.3, -2.6, 0.9, 0.6, 0.6); k.box('bronze', -2.4, T + 0.62, -2.6, 0.94, 0.06, 0.64, { solid: false });
-  k.lantern(0, T + 2.8, 0, { intensity: 16, dist: 18 }); k.lantern(2.2, T + 0.62, -2.4, { intensity: 5, dist: 6, size: 0.12 });
+  k.log('rust', 0, T + 2.8, 0, 0, T + 2.5, 0, 0.012, { seg: 3, solid: false }); k.lantern(0, T + 2.36, 0, { intensity: 18, dist: 18 }); k.lantern(2.2, T + 0.62, -2.4, { intensity: 5, dist: 6, size: 0.12 });
   crate(k, 3.6, T, 2.8, 0.9, 0.5); crate(k, -3.9, T, 3.2, 1.0, 0.2); barrel(k, 0.5, T, 4.2);
   // zipline anchor on the west rail and the old signal brazier
   k.log('logs', -S, T, 2.0, -S, T + 3.4, 2.0, 0.16, { seg: 7 }); k.beam('logs', -S, T + 3.3, 2.0, -S - 1.2, T + 3.3, 2.0, 0.14);

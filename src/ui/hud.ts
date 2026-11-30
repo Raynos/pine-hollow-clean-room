@@ -356,7 +356,7 @@ export class Hud {
 
     // ---- boss bar
     if ((boss?.id ?? -1) !== this.bossId) {
-      this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss); this.d.root.toggleAttribute('data-boss', !!boss);
+      this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss); if (boss) this.banner.classList.remove('go'); this.d.root.toggleAttribute('data-boss', !!boss);
       if (boss) { this.bossName.textContent = boss.boss?.name ?? boss.elite?.name ?? boss.def.name; this.bossSub.textContent = boss.boss?.title ?? 'Legend of the forest'; }
     }
     if (boss && this.set('bhp', Math.round((boss.hp / boss.maxHp) * 500))) this.bossFill.style.transform = this.bossLag.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`;
@@ -371,7 +371,7 @@ export class Hud {
 
     // ---- banner queue
     this.bannerT -= dt;
-    if (this.bannerT <= 0 && this.bannerQ.length && !this.talking) {
+    if (this.bannerT <= 0 && this.bannerQ.length && !this.talking && this.boss.classList.contains('hide')) {   // a zone's name waits its turn under a boss bar
       const [t, s] = this.bannerQ.shift()!; const b = this.banner;
       (b.firstElementChild as HTMLElement).textContent = t; (b.lastElementChild as HTMLElement).textContent = s;
       b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); this.bannerT = 3.0;
@@ -431,7 +431,7 @@ export class Hud {
       this.mapT = 0.1;
       drawMinimap(this.mini, pos, yaw, this.layout === 'desktop' ? 0.62 : 0.5, sim.enemies, this.markers, this.hasMarker ? this.markerPos : null);
       const zk = (this.cache.zoneName as string) ?? '';
-      if (zk !== this.zoneKey) { this.zoneKey = zk; this.zone.innerHTML = zk; }
+      if (zk !== this.zoneKey) { this.zoneKey = zk; const zh = zk.replace(/^[^<]{12,}?, ([^<]+)/, '$1'); this.zone.innerHTML = zh; this.zone.classList.toggle('long', zh.indexOf('<') > 19); }   // "Cinder Lookout, Second Landing" names its landing
     }
   }
   /** set the place name under the minimap */

@@ -263,3 +263,41 @@ export class Kit {
     return g;
   }
 }
+
+/** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the
+ *  built pieces round them though only a handful of point lights are live at once. `solid` tests for
+ *  rock between a lamp and a surface; `wrap` softens the terminator on thin many-sided pieces. */
+export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[], o: { wrap?: number; solid?: (x: number, y: number, z: number) => boolean } = {}): void {
+  const col = new THREE.Color(), wrap = o.wrap ?? 0.15, solid = o.solid;
+  root.traverse((ob) => {
+    const m = ob as THREE.Mesh; if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
+    const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
+    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit')) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array, out = new Float32Array(P.count * 3);
+    let any = false;
+    for (const L of lights) {
+      const Rr = L.dist * 1.5, R2 = Rr * Rr;
+      const dx0 = Math.max(b.min.x - L.x, 0, L.x - b.max.x), dy0 = Math.max(b.min.y - L.y, 0, L.y - b.max.y), dz0 = Math.max(b.min.z - L.z, 0, L.z - b.max.z);
+      if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > R2) continue;
+      col.setHex(L.color);
+      const cr = col.r * L.intensity, cg = col.g * L.intensity, cb = col.b * L.intensity;
+      for (let v = 0; v < out.length; v += 3) {
+        const lx = L.x - p[v], ly = L.y - p[v + 1], lz = L.z - p[v + 2];
+        const d2 = lx * lx + ly * ly + lz * lz;
+        if (d2 > R2) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        const ndl = ((n[v] * lx + n[v + 1] * ly + n[v + 2] * lz) / d) * (1 - wrap) + wrap;
+        if (ndl <= 0.02) continue;
+        let vis = 1;
+        if (solid && d > 4) {
+          for (const t of [0.35, 0.65]) { const s = t * (d - 1.0) / d; if (solid(p[v] + lx * s, p[v + 1] + ly * s, p[v + 2] + lz * s)) vis -= 0.5; }
+          if (vis <= 0) continue;
+        }
+        const w = 1 - d2 / R2, k = ndl * vis * w * w / (1 + d2 * 0.35);
+        out[v] += cr * k; out[v + 1] += cg * k; out[v + 2] += cb * k; any = true;
+      }
+    }
+    if (any) g.setAttribute('aLampLit', new THREE.BufferAttribute(out, 3));
+  });
+}

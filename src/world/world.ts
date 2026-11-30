@@ -1,5 +1,6 @@
 // The zone: every visual layer, the static collision world, and spatial queries for gameplay.
 import * as THREE from 'three';
+import { bakeLampLight } from './kit';
 import type { Gfx } from '../core/gfx';
 import { pending } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
@@ -51,7 +52,7 @@ export class World {
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
     const lap = (n: string): void => { const t = performance.now(); L[n] = Math.round(t - t0); t0 = t; };
     await this.scatter.build(this.gfx.quality.phone); lap('scatter');
-    this.gfx.scene.add(buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)); lap('sites');
+    { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites); } lap('sites');
     this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); lap('heartwood');
     this.gfx.scene.add(await buildMines(this.physics, this.lamps)); lap('mines');
     this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); lap('canopy');
