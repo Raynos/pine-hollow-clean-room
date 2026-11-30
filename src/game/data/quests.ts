@@ -164,7 +164,7 @@ const MAIN: QuestDef[] = [
       step('seal', 'Set the Seal', [use('gate_lock', 'Set the seal in the great gate')], {
         marker: 'gate', onDone: [['You', 'The whole cliff shudders. Somewhere far below, a bell answers.']],
       }),
-      step('gatehall', 'The Gate Hall', [kill('bk_crawler', 6, 'Clear the crawlers from the gate hall', { camp: 'c_bk_gatehall' })], { marker: 'gatehall' }),
+      step('gatehall', 'The Gate Hall', [kill('bk_crawler', 5, 'Clear the crawlers from the gate hall', { camp: 'c_bk_gatehall' })], { marker: 'gatehall' }),
       step('thane', 'The Thane', [talk('thane', 'Speak with Thane Halvra in the market hall', [
         ['Halvra', 'Our seal. In a surface-walker\'s hand. I don\'t know whether to thank you or search you.'],
         ['Halvra', 'Thank you, then. We\'ve been cut off for a month. The crawlers came up from Glimmerdeep.'],
@@ -281,8 +281,8 @@ const MAIN: QuestDef[] = [
         ['Old Torvi', 'Lift still runs. I oil it every week. Habit. Get in, I\'ll work the brake.'],
       ])], { marker: 'deeplift' }),
       step('descend', 'The Deep Lift', [ride('deep_lift', 'Ride the deep lift down into the lost mine')], { marker: 'deeplift' }),
-      step('l1', 'The First Gallery', [kill(['hu_deepauto', 'hu_rootcrawler'], 6, 'Fight through the first gallery', { camp: 'c_hu_deep1' })], { marker: 'deep_l1' }),
-      step('l2', 'The Pump Halls', [kill(['hu_deepauto', 'hu_rootcrawler'], 6, 'Fight through the pump halls', { camp: 'c_hu_deep2' })], {
+      step('l1', 'The First Gallery', [kill(['hu_deepauto', 'hu_rootcrawler'], 5, 'Fight through the first gallery', { camp: 'c_hu_deep1' })], { marker: 'deep_l1' }),
+      step('l2', 'The Pump Halls', [kill(['hu_deepauto', 'hu_rootcrawler'], 5, 'Fight through the pump halls', { camp: 'c_hu_deep2' })], {
         marker: 'deep_l2', onDone: [['You', 'The thumping is so loud now my teeth ache with it.']],
       }),
       step('engine', 'The Taproot Engine', [boss('bs_engine', 'Shut down the Taproot Engine')], { marker: 'deep_arena' }),
@@ -310,12 +310,12 @@ const MAIN: QuestDef[] = [
       step('open', 'Open the Door', [use('rootdoor_seal', 'Hold the heart-seed to the root door')], {
         marker: 'rootdoor', onDone: [['You', 'The roots unknot themselves like slow fingers. Inside, everything glows.']],
       }),
-      step('roothall', 'The Root Hall', [kill(['hu_rootcrawler', 'hu_heartwisp'], 6, 'Fight through the root hall', { camp: 'c_hu_roothall' })], { marker: 'roothall' }),
-      step('sapway', 'The Sapway', [kill(['hu_rootcrawler', 'hu_heartwisp'], 6, 'Climb the sapway', { camp: 'c_hu_sapway' })], { marker: 'sapway' }),
+      step('roothall', 'The Root Hall', [kill(['hu_rootcrawler', 'hu_heartwisp'], 4, 'Fight through the root hall', { camp: 'c_hu_roothall' })], { marker: 'roothall' }),
+      step('sapway', 'The Sapway', [kill(['hu_rootcrawler', 'hu_heartwisp'], 4, 'Climb the sapway', { camp: 'c_hu_sapway' })], { marker: 'sapway' }),
       step('plant', 'The Heartchamber', [use('heart_cradle', 'Plant the heart-seed in the cradle of the heartchamber')], {
         marker: 'heartchamber', onDone: [['You', 'Light runs up the walls like water running the wrong way. Up. Toward him.']],
       }),
-      step('rings', 'The Upper Rings', [kill(['hu_heartwisp', 'hu_rootcrawler', 'hu_treant'], 6, 'Climb through the upper rings', { camp: 'c_hu_upper_rings' })], { marker: 'upper_rings' }),
+      step('rings', 'The Upper Rings', [kill(['hu_heartwisp', 'hu_rootcrawler', 'hu_treant'], 4, 'Climb through the upper rings', { camp: 'c_hu_upper_rings' })], { marker: 'upper_rings' }),
       step('crown', 'The Crown', [reach('crown', 'Climb out onto the crown of the Heartpine', 20)], {
         marker: 'crown', onDone: [['You', 'The whole forest below, all three of it. And him, waiting.']],
       }),
