@@ -1,0 +1,831 @@
+// Director: the non-visual glue between the game systems and the world. Owns everything the player
+// can use (NPCs, quest targets, rides, collectibles, the hunt board), the player's place / zone /
+// realm, happening spawns, camp gating and the death -> respawn timer. No three.js, no DOM.
+//
+// Per frame: director.update(dt, feet, realmHint?) after game.update(). It is allocation-free after
+// the first call except when a game event fires (discover, zone change, use()).
+import type { CampDef, DialogueLine, LocId, NpcDef, Realm, Vec3, ZoneId } from './types';
+import {
+  BOSSES, COLLECTIBLES, DEEP_MINE_Y, DISCOVER_RADIUS, ELITES, FOREST_ZONES, HAPPENINGS, HUNT_BOARD,
+  MAIN_QUEST_ORDER, NPCS, PLACE_NAMES, PLACE_RADIUS, QUESTS, RIDE_BY_ID, RIDES, TARGETS, WORLD_BOSSES, ZONES,
+  type RideDef, type RideKind, type TargetDef,
+} from './data';
+import type { Game } from './game';
+import type { EnemySim, WorldQuery } from './ai/sim';
+import type { HappeningHost } from './happenings';
+import { needOf } from './quests';
+import { CRAG, MANA, POIS, RIVER_LOWER, resample } from '../world/layout';
+import { allLocs, INNER, loc as worldLoc } from '../world/locs';
+
+// ------------------------------------------------------------------------------------------------
+// Public contract
+export interface Interactable {
+  /** unique instance id: 'mill_sluice#2', 'npc:warden', 'ride:whisper_lift', 'col:jn_1', 'board:hunt' */
+  id: string;
+  kind: 'npc' | 'target' | 'ride' | 'collectible' | 'board' | 'vendor';
+  /** npc id / interact target id / ride id / collectible id / 'hunt' */
+  ref: string;
+  /** world position (feet / base) */
+  pos: Vec3;
+  realm: Realm;
+  label: string;
+  verb: string;
+  /** can be used right now (quest objective open, ride unlocked, not yet collected...) */
+  active: boolean;
+  /** already done / collected: renderer may hide or dim it */
+  spent: boolean;
+  /** '!' offers a quest (NPCs, board), '?' is a current objective (NPCs, targets, rides) */
+  mark: '' | '!' | '?';
+  /** visual hint: NPCs carry their `look`, rides their kind, targets/collectibles a prop name */
+  prop: string;
+}
+
+export interface RideState {
+  id: string; kind: RideKind;
+  /** seconds since the start, and the total */
+  t: number; dur: number;
+  /** feet position on the ride */
+  pos: Vec3;
+  /** camera convention (CameraRig): forward = (-sin yaw, 0, -cos yaw); pitch = slope (0 on lifts) */
+  yaw: number; pitch: number;
+  /** unit tangent */
+  dir: Vec3;
+}
+
+export interface DirectorDeps { game: Game; sim: EnemySim; world: WorldQuery; rng?: () => number }
+
+export type UseResult =
+  | { kind: 'talk'; npc: string; lines: DialogueLine[] }
+  | { kind: 'vendor'; npc: string }
+  | { kind: 'board' }
+  /** done = this use finished the objective (the quest step moved on) */
+  | { kind: 'target'; target: string; done: boolean }
+  | { kind: 'ride'; ride: string }
+  | { kind: 'collectible'; id: string };
+
+export interface PlaceInfo { name: string; zone: ZoneId; realm: Realm }
+
+/** Seconds between death and respawn. */
+export const RESPAWN_DELAY = 3.5;
+/** Prompt reach per kind (metres, feet to feet). */
+export const REACH: Record<Interactable['kind'], number> = { npc: 3.4, vendor: 3.4, board: 3, target: 2.8, ride: 4, collectible: 2.4 };
+/** Collectibles are picked up automatically this close. */
+export const AUTO_COLLECT = 1.6;
+const COLLECT_PROP: Record<string, string> = { journal: 'scroll', runes: 'rune', songleaves: 'leaf' };
+
+// ------------------------------------------------------------------------------------------------
+// Internals
+interface StepRef { quest: string; ix: number }
+interface Owner { quest: string; ix: number; obj: number }
+interface TargetGroup { id: string; def: TargetDef; owners: Owner[]; insts: Entry[]; used: boolean[]; current: boolean }
+interface RidePath { pts: Float32Array; cum: Float32Array; n: number; len: number; v: number; ta: number; dur: number }
+interface RideSlot { def: RideDef; unlock: StepRef; path: RidePath | null; custom: boolean; dur?: number; entry: Entry }
+interface Entry {
+  it: Interactable;
+  /** default spot: loc + offset; null when it has no default (ride: path start) */
+  loc: LocId | null; dx: number; dz: number;
+  placed: boolean;
+  group?: TargetGroup; k?: number;
+  npc?: NpcDef; ride?: RideSlot; col?: string;
+}
+
+const parsed = new Map<string, StepRef>();
+function stepRef(ref: string): StepRef {
+  let r = parsed.get(ref);
+  if (!r) {
+    const [q, s] = ref.split(':');
+    const ix = QUESTS[q] ? QUESTS[q].steps.findIndex((st) => st.id === s) : -1;
+    r = { quest: q, ix };
+    parsed.set(ref, r);
+  }
+  return r;
+}
+
+function hash(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0) / 4294967296;
+}
+
+const POI_NAMES: Record<string, string> = Object.fromEntries(POIS.map((p) => [p.id, p.name]));
+/** Display name of a location id ('' when it has none). */
+export function placeName(id: LocId): string { return POI_NAMES[id] ?? PLACE_NAMES[id] ?? ''; }
+
+/** Locations sitting on a giant fir's trunk axis: things placed there keep this far from the axis. */
+const TRUNK_CLEAR = 7.5;
+function onTrunk(id: LocId): boolean {
+  const l = worldLoc(id);
+  if (!l || l.realm !== 'canopy') return false;
+  for (const g of INNER) if (Math.hypot(g.x - l.pos.x, g.z - l.pos.z) < g.r + 1) return true;
+  return false;
+}
+
+/** Realm of a point by the shape of the zone (used when the renderer gives no hint). */
+export function realmAt(x: number, y: number, z: number): Realm {
+  const r = Math.hypot(x - MANA.x, z - MANA.z);
+  if (y > -10 && (r < MANA.trunkR * (1 - Math.max(0, y) / 320) || (y > 200 && r < 30))) return 'heartwood';
+  if (y < -15) return 'mines';
+  if (y > 100 && Math.hypot(x - CRAG.x, z - CRAG.z) > 70) return 'canopy';
+  return 'forest';
+}
+
+// ------------------------------------------------------------------------------------------------
+export class Director {
+  readonly interactables: readonly Interactable[];
+  /** the HUD place label: nearest named location within 40 m, else the zone name */
+  readonly area: PlaceInfo = { name: '', zone: 'stillwater', realm: 'forest' };
+  onRespawn?: (p: Vec3) => void;
+  onRideEnd?: (ride: string, p: Vec3) => void;
+
+  private readonly game: Game;
+  private readonly sim: EnemySim;
+  private readonly world: WorldQuery;
+  private readonly rng: () => number;
+  private readonly entries: Entry[] = [];
+  private readonly byId = new Map<string, Entry>();
+  private readonly npcs = new Map<string, Entry>();
+  private readonly rides = new Map<string, RideSlot>();
+  private readonly groups = new Map<string, TargetGroup>();
+  private readonly cols = new Map<string, Entry>();
+  private board: Entry | null = null;
+  private readonly questIds = Object.keys(QUESTS);
+  private readonly offers = new Map<string, string[]>();
+  private readonly npcList: Entry[] = [];
+  private readonly rideList: RideSlot[] = [];
+  private readonly groupList: TargetGroup[] = [];
+  private readonly colList: Entry[] = [];
+  private readonly worldBosses = new Set(WORLD_BOSSES);
+  private readonly lastMain = MAIN_QUEST_ORDER[MAIN_QUEST_ORDER.length - 1];
+  private readonly locIds: LocId[] = [];
+  private readonly locRealm: Realm[] = [];
+  private locPos: (Vec3 | undefined)[] = [];
+  private readonly forestIx: number[] = [];
+
+  private warm = false;
+  private dirty = true;
+  private refreshT = 0;
+  private placeT = 0;
+  private colT = 0;
+  private focusE: Entry | null = null;
+  private dead = 0;
+  private riding: RideSlot | null = null;
+  private readonly rs: RideState = { id: '', kind: 'cart', t: 0, dur: 0, pos: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, dir: { x: 0, y: 0, z: -1 } };
+  private readonly pp: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly spawnP: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly respawnP: Vec3 = { x: 0, y: 0, z: 0 };
+  private zoneSeen: ZoneId | null = null;
+  private realmSeen: Realm | null = null;
+  private readonly offs: (() => void)[] = [];
+
+  constructor(d: DirectorDeps) {
+    this.game = d.game; this.sim = d.sim; this.world = d.world; this.rng = d.rng ?? Math.random;
+    for (const l of allLocs()) { this.locIds.push(l.id); this.locRealm.push(l.realm); if (l.realm === 'forest' && FOREST_ZONES[l.id]) this.forestIx.push(this.locIds.length - 1); }
+    this.buildNpcs();
+    this.buildTargets();
+    this.buildRides();
+    this.buildCollectibles();
+    this.interactables = this.entries.map((e) => e.it);
+
+    const g = this.game, q = g.quests;
+    const host: HappeningHost = { spawnWave: (l, def, n, lvl) => this.spawnWave(l, def, n, lvl), alive: (ids) => this.alive(ids) };
+    g.happenings.setHost(host);
+    this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
+    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (!this.worldBosses.has(id) || q.isDone(this.lastMain));
+    const dirty = (): void => { this.dirty = true; };
+    const b = g.bus;
+    this.offs.push(
+      b.on('questStarted', dirty), b.on('questStep', dirty), b.on('questDone', dirty), b.on('questProgress', dirty),
+      b.on('collectible', dirty), b.on('interact', dirty), b.on('playerRespawn', dirty),
+      b.on('playerDied', () => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; }),
+    );
+  }
+
+  dispose(): void {
+    for (const f of this.offs) f();
+    this.offs.length = 0;
+    if (this.game.happenings.host) this.game.happenings.setHost(null);
+  }
+
+  get focus(): Interactable | null { return this.focusE ? this.focusE.it : null; }
+  get ride(): RideState | null { return this.riding ? this.rs : null; }
+  get respawnIn(): number { return this.dead; }
+
+  // ---------------------------------------------------------------------------------------------
+  // Build
+  private add(e: Entry): Entry { this.entries.push(e); this.byId.set(e.it.id, e); return e; }
+
+  private item(id: string, kind: Interactable['kind'], ref: string, label: string, verb: string, prop: string, at: LocId | null): Interactable {
+    const l = at ? worldLoc(at) : undefined;
+    return { id, kind, ref, pos: { x: 0, y: 0, z: 0 }, realm: l?.realm ?? 'forest', label, verb, active: false, spent: false, mark: '', prop };
+  }
+
+  private buildNpcs(): void {
+    const byLoc = new Map<string, NpcDef[]>();
+    for (const n of Object.values(NPCS)) { const l = byLoc.get(n.loc) ?? []; l.push(n); byLoc.set(n.loc, l); }
+    for (const [locId, list] of byLoc) {
+      const yaw = worldLoc(locId)?.yaw ?? 0;
+      const step = 0.75, rad = 4;
+      list.forEach((n, k) => {
+        const a = yaw + (k - (list.length - 1) / 2) * step;
+        const r = list.length > 1 ? rad : 0;
+        const e = this.add({
+          it: this.item('npc:' + n.id, 'npc', n.id, n.name, 'Talk to ' + n.name.split(' ')[n.name.startsWith('Old ') ? 1 : 0], n.look, locId),
+          loc: locId, dx: Math.sin(a) * r, dz: Math.cos(a) * r, placed: false, npc: n,
+        });
+        e.it.active = true;
+        this.npcs.set(n.id, e); this.npcList.push(e);
+        this.offers.set(n.id, Object.values(QUESTS).filter((d) => d.giver === n.id && d.kind === 'side').map((d) => d.id));
+        if (n.id === 'huntmaster') {
+          const rb = r + 2.6, ab = list.length > 1 ? a : yaw + Math.PI / 2;
+          this.board = this.add({
+            it: this.item('board:hunt', 'board', 'hunt', 'Hunting Board', 'Read the hunting board', 'board', locId),
+            loc: locId, dx: Math.sin(ab) * rb, dz: Math.cos(ab) * rb, placed: false,
+          });
+          this.board.it.active = true;
+        }
+      });
+    }
+  }
+
+  private buildTargets(): void {
+    const need = new Map<string, number>();
+    const owners = new Map<string, Owner[]>();
+    for (const q of Object.values(QUESTS)) {
+      q.steps.forEach((st, ix) => st.objectives.forEach((o, obj) => {
+        if (o.kind !== 'interact') return;
+        need.set(o.target, Math.max(need.get(o.target) ?? 0, needOf(o)));
+        const l = owners.get(o.target) ?? [];
+        l.push({ quest: q.id, ix, obj });
+        owners.set(o.target, l);
+      }));
+    }
+    for (const [id, n] of need) {
+      const def = TARGETS[id];
+      if (!def || !def.at.length) continue; // validate() reports it
+      const g: TargetGroup = { id, def, owners: owners.get(id) ?? [], insts: [], used: [], current: false };
+      for (let k = 0; k < n; k++) {
+        const [l, dx, dz] = def.at[k % def.at.length];
+        const e = this.add({
+          it: this.item(`${id}#${k + 1}`, 'target', id, def.label, def.verb, def.prop, l),
+          loc: l, dx, dz, placed: false, group: g, k,
+        });
+        g.insts.push(e); g.used.push(false);
+      }
+      this.groups.set(id, g); this.groupList.push(g);
+    }
+  }
+
+  private buildRides(): void {
+    for (const def of RIDES) {
+      const slot: RideSlot = { def, unlock: stepRef(def.unlock), path: null, custom: false, entry: null as unknown as Entry };
+      slot.entry = this.add({ it: this.item('ride:' + def.id, 'ride', def.id, def.name, def.verb, def.kind, def.from), loc: null, dx: 0, dz: 0, placed: false, ride: slot });
+      this.rides.set(def.id, slot); this.rideList.push(slot);
+    }
+  }
+
+  private buildCollectibles(): void {
+    for (const c of COLLECTIBLES) {
+      const a = hash(c.id) * Math.PI * 2, r = 4 + hash(c.id + '/r') * 6;
+      const e = this.add({
+        it: this.item('col:' + c.id, 'collectible', c.id, c.name, 'Pick up ' + c.name, COLLECT_PROP[c.set] ?? 'scroll', c.loc),
+        loc: c.loc, dx: Math.sin(a) * r, dz: Math.cos(a) * r, placed: false, col: c.id,
+      });
+      this.cols.set(c.id, e); this.colList.push(e);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Positions
+  private locOf(id: LocId): Vec3 | undefined { return this.world.loc(id) ?? worldLoc(id)?.pos; }
+
+  /** Floor under (x,z) near the location's height; the location's own height when there is none. */
+  private floorNear(x: number, baseY: number, z: number, realm: Realm): number {
+    const enclosed = realm === 'mines' || realm === 'heartwood';
+    const y = this.world.floorY(x, baseY + (enclosed ? 0.5 : 4), z) ?? (enclosed ? null : this.world.floorY(x, baseY - 2, z));
+    return y === null || Math.abs(y - baseY) > 6 ? baseY : y;
+  }
+
+  private spot(e: Entry): void {
+    if (e.placed || !e.loc) return;
+    const base = this.locOf(e.loc);
+    if (!base) return;
+    let dx = e.dx, dz = e.dz;
+    if (onTrunk(e.loc)) {
+      const r = Math.hypot(dx, dz);
+      if (r < TRUNK_CLEAR) {
+        const a = r > 1e-3 ? Math.atan2(dx, dz) : hash(e.it.id) * Math.PI * 2;
+        dx = Math.sin(a) * TRUNK_CLEAR; dz = Math.cos(a) * TRUNK_CLEAR;
+      }
+    }
+    const p = e.it.pos;
+    p.x = base.x + dx; p.z = base.z + dz;
+    p.y = this.floorNear(p.x, base.y, p.z, e.it.realm);
+  }
+
+  private warmUp(): void {
+    this.warm = true;
+    this.locPos = this.locIds.map((id) => this.locOf(id));
+    for (const e of this.entries) this.spot(e);
+    for (const s of this.rides.values()) if (!s.def.reverseOf) this.buildPath(s);
+    for (const s of this.rides.values()) if (s.def.reverseOf) this.buildPath(s);
+  }
+
+  /** The renderer knows better: move an interactable (instance id) to (x,y,z). */
+  place(instanceId: string, x: number, y: number, z: number): void {
+    const e = this.byId.get(instanceId);
+    if (!e) return;
+    e.placed = true;
+    e.it.pos.x = x; e.it.pos.y = y; e.it.pos.z = z;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Rides
+  private endpoint(id: LocId, off: [number, number, number] | undefined, along: number, hx: number, hz: number, out: Vec3): boolean {
+    const b = this.locOf(id);
+    if (!b) return false;
+    out.x = b.x + (off?.[0] ?? 0) + hx * along;
+    out.z = b.z + (off?.[2] ?? 0) + hz * along;
+    out.y = this.floorNear(out.x, b.y, out.z, worldLoc(id)?.realm ?? 'forest') + (off?.[1] ?? 0);
+    return true;
+  }
+
+  private buildPath(s: RideSlot): void {
+    if (s.custom) return;
+    const def = s.def;
+    if (def.reverseOf) {
+      const fwd = this.rides.get(def.reverseOf)?.path;
+      if (!fwd) return;
+      const n = fwd.n, pts = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) pts[i * 3 + c] = fwd.pts[(n - 1 - i) * 3 + c];
+      this.setPath(s, pts, n);
+      return;
+    }
+    const fa = this.locOf(def.from), fb = this.locOf(def.to);
+    if (!fa || !fb) return;
+    let hx = fb.x - fa.x, hz = fb.z - fa.z;
+    const hl = Math.hypot(hx, hz);
+    if (hl > 1e-3) { hx /= hl; hz /= hl; } else { hx = 0; hz = 0; }
+    const A = { x: 0, y: 0, z: 0 }, B = { x: 0, y: 0, z: 0 };
+    this.endpoint(def.from, def.fromOff, def.fromAlong ?? 0, hx, hz, A);
+    this.endpoint(def.to, def.toOff, -(def.toBack ?? 0), hx, hz, B);
+    const out: number[] = [];
+    if (def.kind === 'canoe') {
+      const river = resample(RIVER_LOWER, 1.5);
+      const near = (p: Vec3): number => { let bi = 0, bd = Infinity; river.forEach((r, i) => { const d = Math.hypot(r[0] - p.x, r[1] - p.z); if (d < bd) { bd = d; bi = i; } }); return bi; };
+      const i0 = near(fa), i1 = near(fb), dir = i1 >= i0 ? 1 : -1;
+      for (let i = i0; ; i += dir) {
+        const r = river[i];
+        out.push(r[0], r[2], r[1]);
+        if (i === i1) break;
+      }
+      if (out.length < 6) out.push(out[0] + 1, out[1], out[2]);
+    } else {
+      const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z;
+      const L = Math.hypot(dx, dy, dz);
+      const n = Math.max(24, Math.ceil(L / 1.0));
+      const amp = def.kind === 'cart' ? Math.min(12, Math.hypot(dx, dz) * 0.07) : 0;
+      const sag = def.kind === 'zip' ? L * 0.04 : 0;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n;
+        let x: number, y: number, z: number;
+        if (def.kind === 'lift') {
+          const h = u * u * (3 - 2 * u);
+          x = A.x + dx * h; z = A.z + dz * h; y = A.y + dy * u;
+        } else {
+          x = A.x + dx * u; y = A.y + dy * u; z = A.z + dz * u;
+          if (amp) { const w = Math.sin(u * Math.PI * 2) * amp * Math.sin(u * Math.PI); x += hz * w; z -= hx * w; }
+          if (sag) y -= sag * 4 * u * (1 - u);
+        }
+        out.push(x, y, z);
+      }
+    }
+    this.setPath(s, new Float32Array(out), out.length / 3);
+  }
+
+  private setPath(s: RideSlot, pts: Float32Array, n: number): void {
+    const cum = new Float32Array(n);
+    for (let i = 1; i < n; i++) {
+      const a = (i - 1) * 3, b = i * 3;
+      cum[i] = cum[i - 1] + Math.hypot(pts[b] - pts[a], pts[b + 1] - pts[a + 1], pts[b + 2] - pts[a + 2]);
+    }
+    const len = Math.max(1e-3, cum[n - 1]);
+    let v = s.def.speed, ta = Math.min(s.def.ease, len / v), dur = len / v + ta;
+    if (s.dur && s.dur > 0) { dur = s.dur; ta = Math.min(s.def.ease, dur / 2); v = len / Math.max(1e-3, dur - ta); }
+    s.path = { pts, cum, n, len, v, ta, dur };
+    const e = s.entry;
+    if (!e.placed) { e.it.pos.x = pts[0]; e.it.pos.y = pts[1]; e.it.pos.z = pts[2]; }
+  }
+
+  /** Override a ride's path (and duration). The reverse ride follows unless it got its own path. */
+  setRidePath(ride: string, pts: Vec3[], dur?: number): void {
+    const s = this.rides.get(ride);
+    if (!s || pts.length < 2) return;
+    s.custom = true;
+    s.dur = dur;
+    const f = new Float32Array(pts.length * 3);
+    pts.forEach((p, i) => { f[i * 3] = p.x; f[i * 3 + 1] = p.y; f[i * 3 + 2] = p.z; });
+    this.setPath(s, f, pts.length);
+    for (const r of this.rides.values()) if (r.def.reverseOf === ride && !r.custom) this.buildPath(r);
+  }
+
+  private sampleRide(s: RideSlot, t: number): void {
+    const p = s.path!, rs = this.rs;
+    const { v, ta, dur, len } = p;
+    let d: number;
+    if (ta <= 1e-6) d = v * t;
+    else if (t < ta) d = 0.5 * v / ta * t * t;
+    else if (t < dur - ta) d = 0.5 * v * ta + v * (t - ta);
+    else { const r = Math.max(0, dur - t); d = len - 0.5 * v / ta * r * r; }
+    d = Math.max(0, Math.min(len, d));
+    let lo = 0, hi = p.n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (p.cum[mid] <= d) lo = mid; else hi = mid; }
+    const seg = p.cum[hi] - p.cum[lo], f = seg > 1e-6 ? (d - p.cum[lo]) / seg : 0;
+    const a = lo * 3, b = hi * 3, P = p.pts;
+    rs.pos.x = P[a] + (P[b] - P[a]) * f; rs.pos.y = P[a + 1] + (P[b + 1] - P[a + 1]) * f; rs.pos.z = P[a + 2] + (P[b + 2] - P[a + 2]) * f;
+    const tx = P[b] - P[a], ty = P[b + 1] - P[a + 1], tz = P[b + 2] - P[a + 2], tl = Math.hypot(tx, ty, tz);
+    if (tl > 1e-6) { rs.dir.x = tx / tl; rs.dir.y = ty / tl; rs.dir.z = tz / tl; }
+    const h = Math.hypot(rs.dir.x, rs.dir.z);
+    if (h > 0.05) rs.yaw = Math.atan2(-rs.dir.x, -rs.dir.z);
+    rs.pitch = s.def.kind === 'lift' ? 0 : Math.asin(Math.max(-1, Math.min(1, rs.dir.y)));
+    rs.t = t; rs.dur = dur;
+  }
+
+  private startRide(s: RideSlot): boolean {
+    if (!s.path) this.buildPath(s);
+    if (!s.path) return false;
+    const rs = this.rs;
+    rs.id = s.def.id; rs.kind = s.def.kind;
+    const P = s.path.pts, k = Math.min(s.path.n - 1, 4) * 3;
+    const hx = P[k] - P[0], hz = P[k + 2] - P[2];
+    if (Math.hypot(hx, hz) > 0.05) rs.yaw = Math.atan2(-hx, -hz);
+    this.riding = s;
+    this.focusE = null;
+    this.sampleRide(s, 0);
+    this.game.bus.emit('rideStart', { ride: s.def.id });
+    return true;
+  }
+
+  private tickRide(dt: number): void {
+    const s = this.riding!;
+    const t = this.rs.t + dt;
+    this.sampleRide(s, Math.min(t, s.path!.dur));
+    if (t < s.path!.dur) return;
+    this.riding = null;
+    const def = s.def;
+    if (def.safeEnd) this.game.setSafe(def.to);
+    this.onRideEnd?.(def.id, this.rs.pos);
+    this.game.quests.rideDone(def.id); // emits rideEnd
+    this.dirty = true;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Quest state -> interactables
+  private reached(ref: string): boolean {
+    const r = stepRef(ref);
+    if (r.ix < 0) return false;
+    const q = this.game.quests;
+    return q.isDone(r.quest) || q.stepIndex(r.quest) >= r.ix;
+  }
+
+  /** NPC has an open talk objective or a side quest to offer. */
+  private business(npc: string): boolean {
+    const e = this.npcs.get(npc);
+    return !!e && e.it.mark !== '';
+  }
+
+  private refresh(): void {
+    const q = this.game.quests;
+    const npcs = this.npcList, rides = this.rideList, groups = this.groupList, cols = this.colList;
+    for (let i = 0; i < npcs.length; i++) npcs[i].it.mark = '';
+    for (let i = 0; i < rides.length; i++) rides[i].entry.it.mark = '';
+    for (let n = 0; n < this.questIds.length; n++) {
+      const id = this.questIds[n];
+      const si = q.stepIndex(id);
+      if (si < 0) continue;
+      const objs = QUESTS[id].steps[si].objectives;
+      for (let i = 0; i < objs.length; i++) {
+        const o = objs[i];
+        if (!q.objectiveOpen(id, i)) continue;
+        if (o.kind === 'talk') { const e = this.npcs.get(o.npc); if (e) e.it.mark = '?'; }
+        else if (o.kind === 'ride') { const s = this.rides.get(o.ride); if (s) s.entry.it.mark = '?'; }
+      }
+    }
+    for (let n = 0; n < npcs.length; n++) {
+      const e = npcs[n];
+      if (e.it.mark) continue;
+      const list = this.offers.get(e.npc!.id)!;
+      for (let i = 0; i < list.length; i++) if (q.status(list[i]) === 'available') { e.it.mark = '!'; break; }
+    }
+    if (this.board) {
+      this.board.it.mark = '';
+      for (let i = 0; i < HUNT_BOARD.length; i++) if (q.status(HUNT_BOARD[i]) === 'available') { this.board.it.mark = '!'; break; }
+    }
+    for (let i = 0; i < groups.length; i++) this.refreshGroup(groups[i]);
+    for (let i = 0; i < rides.length; i++) { const s = rides[i]; s.entry.it.active = this.reached(s.def.unlock) && !!s.path; }
+    for (let i = 0; i < cols.length; i++) { const e = cols[i], has = this.game.collected.has(e.col!); e.it.spent = has; e.it.active = !has; }
+    this.dirty = false;
+  }
+
+  private refreshGroup(g: TargetGroup): void {
+    const q = this.game.quests;
+    let current: Owner | null = null, open = false, passed = g.owners.length > 0;
+    for (let i = 0; i < g.owners.length; i++) {
+      const o = g.owners[i];
+      const si = q.stepIndex(o.quest);
+      if (si === o.ix) { current = o; if (q.objectiveOpen(o.quest, o.obj)) open = true; }
+      if (!(q.status(o.quest) === 'done' || si > o.ix)) passed = false;
+    }
+    if (!current) {
+      for (let k = 0; k < g.used.length; k++) g.used[k] = false;
+    } else if (!g.current) {
+      // the step just became current (or a save was loaded mid-step): mark instances already counted
+      const have = q.objectiveText(current.quest)[current.obj]?.have ?? 0;
+      for (let k = 0; k < g.used.length; k++) g.used[k] = k < have;
+    }
+    g.current = !!current;
+    for (let k = 0; k < g.insts.length; k++) {
+      const it = g.insts[k].it;
+      it.active = open && !g.used[k];
+      it.spent = g.used[k] || passed;
+      it.mark = it.active ? '?' : '';
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Per frame
+  update(dt: number, playerPos: Vec3, playerRealmHint?: Realm): void {
+    if (!this.warm) this.warmUp();
+    const p = this.pp;
+    p.x = playerPos.x; p.y = playerPos.y; p.z = playerPos.z;
+    const g = this.game;
+
+    if (this.dead > 0) {
+      this.dead -= dt;
+      if (this.dead <= 0) {
+        this.dead = 0;
+        if (g.player.dead) g.respawn();
+        this.onRespawn?.(this.respawnPoint());
+      }
+    } else if (g.player.dead) {
+      this.dead = RESPAWN_DELAY; // died before we were listening (e.g. loaded dead)
+    }
+
+    if (this.riding) this.tickRide(dt);
+
+    if ((this.refreshT -= dt) <= 0 || this.dirty) { this.refreshT = 0.25; this.refresh(); }
+    if ((this.placeT -= dt) <= 0) { this.placeT = 0.2; this.scanPlace(playerRealmHint); }
+
+    const busy = g.player.dead || this.riding !== null;
+    if ((this.colT -= dt) <= 0 && !busy) {
+      this.colT = 0.1;
+      const r2 = AUTO_COLLECT * AUTO_COLLECT;
+      for (let i = 0; i < this.colList.length; i++) { const e = this.colList[i]; if (e.it.active && this.d2(e.it.pos) <= r2) this.collect(e); }
+    }
+
+    let best: Entry | null = null, bd = Infinity;
+    if (!busy) {
+      for (let i = 0; i < this.entries.length; i++) {
+        const e = this.entries[i], it = e.it;
+        if (!it.active) continue;
+        const d = this.d2(it.pos), r = REACH[it.kind];
+        if (d <= r * r && d < bd) { bd = d; best = e; }
+      }
+    }
+    this.focusE = best;
+  }
+
+  private d2(a: Vec3): number { const p = this.pp, dx = a.x - p.x, dy = a.y - p.y, dz = a.z - p.z; return dx * dx + dy * dy + dz * dz; }
+
+  private scanPlace(hint?: Realm): void {
+    const p = this.pp, ar = this.area;
+    const realm = hint ?? realmAt(p.x, p.y, p.z);
+    let zone: ZoneId;
+    if (realm === 'mines') zone = p.y < DEEP_MINE_Y ? 'hush' : 'brakkenhold';
+    else if (realm === 'canopy') zone = 'silverbough';
+    else if (realm === 'heartwood') zone = 'hush';
+    else {
+      zone = 'stillwater';
+      let bd = Infinity;
+      for (let n = 0; n < this.forestIx.length; n++) {
+        const i = this.forestIx[n], l = this.locPos[i];
+        if (!l) continue;
+        const d = (l.x - p.x) * (l.x - p.x) + (l.z - p.z) * (l.z - p.z);
+        if (d < bd) { bd = d; zone = FOREST_ZONES[this.locIds[i]]; }
+      }
+    }
+    let name = '', bd = PLACE_RADIUS * PLACE_RADIUS, disc = -1;
+    const dr2 = DISCOVER_RADIUS * DISCOVER_RADIUS, known = this.game.player.discovered;
+    for (let i = 0; i < this.locIds.length; i++) {
+      if (this.locRealm[i] !== realm) continue;
+      const l = this.locPos[i];
+      if (!l) continue;
+      const d = this.d2(l);
+      if (d < bd) { const nm = placeName(this.locIds[i]); if (nm) { bd = d; name = nm; } }
+      if (disc < 0 && d <= dr2 && !known.has(this.locIds[i])) disc = i;
+    }
+    ar.name = name || ZONES[zone].name; ar.zone = zone; ar.realm = realm;
+    const bus = this.game.bus;
+    if (realm !== this.realmSeen) { this.realmSeen = realm; bus.emit('realmChanged', { realm }); }
+    if (zone !== this.zoneSeen) { this.zoneSeen = zone; bus.emit('zoneEntered', { zone }); }
+    if (disc >= 0 && !this.game.player.dead) {
+      const id = this.locIds[disc], nm = placeName(id);
+      if (nm) bus.emit('discover', { loc: id, name: nm });
+      else known.add(id);
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Commands
+  /** The player pressed interact on the current focus. */
+  use(): UseResult | null {
+    const g = this.game, e = this.focusE;
+    if (!e || g.player.dead || this.riding) return null;
+    const it = e.it;
+    if (this.dirty) this.refresh();
+    this.dirty = true;
+    switch (it.kind) {
+      case 'npc': case 'vendor': {
+        const npc = e.npc!;
+        if (npc.vendor?.length && !this.business(npc.id)) { g.setSafe(npc.loc); return { kind: 'vendor', npc: npc.id }; }
+        return { kind: 'talk', npc: npc.id, lines: g.talk(npc.id) };
+      }
+      case 'board': return { kind: 'board' };
+      case 'target': {
+        const grp = e.group!, k = e.k!;
+        if (!it.active) return { kind: 'target', target: grp.id, done: false };
+        const q = g.quests;
+        let owner: Owner | null = null;
+        for (const o of grp.owners) if (q.stepIndex(o.quest) === o.ix && q.objectiveOpen(o.quest, o.obj)) { owner = o; break; }
+        grp.used[k] = true; it.active = false; it.spent = true; it.mark = '';
+        this.focusE = null;
+        q.interact(grp.id);
+        const done = !!owner && !(q.stepIndex(owner.quest) === owner.ix && q.objectiveOpen(owner.quest, owner.obj));
+        return { kind: 'target', target: grp.id, done };
+      }
+      case 'ride': {
+        const s = e.ride!;
+        if (!it.active || !this.startRide(s)) return null;
+        return { kind: 'ride', ride: s.def.id };
+      }
+      case 'collectible': {
+        if (!it.active) return null;
+        this.collect(e);
+        return { kind: 'collectible', id: e.col! };
+      }
+    }
+    return null;
+  }
+
+  private collect(e: Entry): void {
+    e.it.active = false; e.it.spent = true;
+    if (this.focusE === e) this.focusE = null;
+    if (!this.game.collected.has(e.col!)) this.game.bus.emit('collectible', { id: e.col! });
+  }
+
+  /**
+   * World position for a quest marker id: NPC id, ride id, interact target id (its next unused
+   * instance), collectible id, interactable instance id or location id. Returns a live object.
+   */
+  resolve(id: string): Vec3 | undefined {
+    if (!this.warm) this.warmUp();
+    const n = this.npcs.get(id);
+    if (n) return n.it.pos;
+    const r = this.rides.get(id);
+    if (r) return r.entry.it.pos;
+    const g = this.groups.get(id);
+    if (g) {
+      for (let k = 0; k < g.insts.length; k++) if (g.insts[k].it.active) return g.insts[k].it.pos;
+      for (let k = 0; k < g.insts.length; k++) if (!g.used[k]) return g.insts[k].it.pos;
+      return g.insts[0].it.pos;
+    }
+    const c = this.cols.get(id);
+    if (c) return c.it.pos;
+    const e = this.byId.get(id);
+    if (e) return e.it.pos;
+    if (id === 'board' || id === 'hunt') return this.board?.it.pos;
+    return this.locOf(id);
+  }
+
+  /** Where the player reappears after death: the last safe location (a reused object; copy it). */
+  respawnPoint(): Vec3 {
+    const id = this.game.player.safeLoc;
+    const l = worldLoc(id) ?? worldLoc('start')!;
+    const b = this.locOf(l.id) ?? l.pos, o = this.respawnP;
+    o.x = b.x; o.z = b.z; o.y = this.floorNear(b.x, b.y, b.z, l.realm);
+    return o;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Happenings host
+  private spawnWave(locId: LocId, def: string, count: number, level: number): number[] {
+    const c = this.locOf(locId);
+    if (!c) return [];
+    const realm = worldLoc(locId)?.realm ?? 'forest';
+    const enclosed = realm === 'mines' || realm === 'heartwood';
+    const r0 = enclosed ? 6 : 12, r1 = enclosed ? 12 : 20;
+    const ids: number[] = [];
+    const a0 = this.rng() * Math.PI * 2;
+    for (let i = 0; i < count; i++) {
+      const a = a0 + (i / Math.max(1, count)) * Math.PI * 2 + (this.rng() - 0.5) * 0.5;
+      const r = r0 + this.rng() * (r1 - r0);
+      const p = this.spawnP;
+      p.x = c.x + Math.sin(a) * r; p.z = c.z + Math.cos(a) * r;
+      p.y = this.floorNear(p.x, c.y, p.z, realm);
+      ids.push(this.sim.spawn(def, p, level, { aggro: true }).id);
+    }
+    return ids;
+  }
+
+  private alive(ids: number[]): number {
+    const list = this.sim.enemies;
+    let n = 0;
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = 0; j < list.length; j++) {
+        const e = list[j];
+        if (e.id === ids[i]) { if (e.hp > 0 && e.state !== 'dying' && e.state !== 'dead') n++; break; }
+      }
+    }
+    return n;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  /** Data + placement problems (dev). Empty when every quest reference has a place in the world. */
+  validate(): string[] {
+    const out = validateDirectorData((id) => this.locOf(id));
+    for (const q of Object.values(QUESTS)) {
+      for (const st of q.steps) {
+        if (st.marker && !this.resolve(st.marker)) out.push(`quest ${q.id}:${st.id}: marker '${st.marker}' does not resolve`);
+        for (const o of st.objectives) {
+          const ref = o.kind === 'talk' ? o.npc : o.kind === 'interact' ? o.target : o.kind === 'ride' ? o.ride
+            : o.kind === 'reach' || o.kind === 'defend' ? o.loc : o.kind === 'boss' ? BOSSES[o.boss]?.arena : undefined;
+          if (ref !== undefined && !this.resolve(ref)) out.push(`quest ${q.id}:${st.id}: '${ref}' does not resolve`);
+        }
+      }
+    }
+    for (const s of this.rides.values()) if (!s.path) out.push(`ride ${s.def.id}: no path`);
+    return out;
+  }
+}
+
+/** Static checks of the director tables against the quest data and the location registry. */
+export function validateDirectorData(look: (id: LocId) => Vec3 | undefined = (id) => worldLoc(id)?.pos): string[] {
+  const P: string[] = [];
+  const locOk = (where: string, id: string | undefined): void => { if (!id || !look(id)) P.push(`${where}: no location '${id}'`); };
+  const usedTargets = new Set<string>();
+  for (const q of Object.values(QUESTS)) {
+    q.steps.forEach((st, si) => {
+      const at = `quest ${q.id}:${st.id}`;
+      for (const o of st.objectives) {
+        switch (o.kind) {
+          case 'interact': {
+            usedTargets.add(o.target);
+            const t = TARGETS[o.target];
+            if (!t) { P.push(`${at}: interact target '${o.target}' has no TARGETS entry`); break; }
+            if (t.at.length < needOf(o)) P.push(`${at}: target '${o.target}' needs ${needOf(o)} spots, has ${t.at.length}`);
+            for (const [l] of t.at) locOk(`target ${o.target}`, l);
+            break;
+          }
+          case 'ride': {
+            const r = RIDE_BY_ID[o.ride];
+            if (!r) { P.push(`${at}: ride '${o.ride}' has no RIDES entry`); break; }
+            if (r.reverseOf) P.push(`${at}: ride '${o.ride}' is a reverse ride`);
+            const u = stepRef(r.unlock);
+            if (u.quest === q.id && u.ix > si) P.push(`${at}: ride '${o.ride}' unlocks only at ${r.unlock}, after this step`);
+            break;
+          }
+          case 'talk':
+            if (!NPCS[o.npc]) P.push(`${at}: unknown npc ${o.npc}`);
+            else locOk(`npc ${o.npc}`, NPCS[o.npc].loc);
+            break;
+          case 'reach': case 'defend': locOk(at, o.loc); break;
+          case 'boss': locOk(at, BOSSES[o.boss]?.arena); break;
+          case 'kill': for (const e of typeof o.enemy === 'string' ? [o.enemy] : o.enemy) if (ELITES[e]) locOk(`${at} elite ${e}`, ELITES[e].loc); break;
+          case 'collect': break;
+        }
+      }
+      if (st.marker) locOk(`${at} marker`, st.marker);
+    });
+  }
+  for (const id in TARGETS) if (!usedTargets.has(id)) P.push(`TARGETS.${id}: no quest uses it`);
+  for (const r of RIDES) {
+    locOk(`ride ${r.id} from`, r.from); locOk(`ride ${r.id} to`, r.to);
+    if (stepRef(r.unlock).ix < 0) P.push(`ride ${r.id}: unlock '${r.unlock}' is not questId:stepId`);
+    if (r.reverseOf) {
+      const f = RIDE_BY_ID[r.reverseOf];
+      if (!f) P.push(`ride ${r.id}: reverseOf unknown ${r.reverseOf}`);
+      else if (f.from !== r.to || f.to !== r.from) P.push(`ride ${r.id}: endpoints do not mirror ${f.id}`);
+    }
+  }
+  for (const c of COLLECTIBLES) { locOk(`collectible ${c.id}`, c.loc); if (!COLLECT_PROP[c.set]) P.push(`collectible ${c.id}: no prop for set ${c.set}`); }
+  for (const n of Object.values(NPCS)) locOk(`npc ${n.id}`, n.loc);
+  for (const h of HAPPENINGS) locOk(`happening ${h.id}`, h.loc);
+  const ids = new Set<string>();
+  for (const l of allLocs()) {
+    ids.add(l.id);
+    if (!placeName(l.id)) P.push(`loc ${l.id}: no place name`);
+    if (l.realm === 'forest' && !FOREST_ZONES[l.id]) P.push(`loc ${l.id}: forest location without a zone`);
+  }
+  for (const id in PLACE_NAMES) if (!ids.has(id)) P.push(`PLACE_NAMES.${id}: not a location`);
+  for (const id in FOREST_ZONES) if (!ids.has(id)) P.push(`FOREST_ZONES.${id}: not a location`);
+  return P;
+}
