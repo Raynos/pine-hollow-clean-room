@@ -1,0 +1,353 @@
+// Pine Hollow — the zone plan. Pure math (no three.js) so tools and game logic can share it.
+// Coordinates: x east, z south, y up. The zone cube spans [-250, 250] on every axis.
+// Forest floor sits around y = 0..40 (the crag rises to ~90), the elven realm lives at
+// y = 95..160 in the giant firs, the dwarven realm runs from y = -15 down to y = -245.
+import { fbm2, noise2, ridged2, smoothstep, clamp, lerp, mulberry32 } from '../core/noise';
+
+export const WORLD_HALF = 250;
+export const GRID_HALF = 330; // baked terrain extends past the playable cube so the forest never ends in a void
+export const GRID_N = GRID_HALF * 2 + 1;
+
+export const MANA = { x: 0, z: 0, trunkR: 21, rootR: 50, top: 250 };
+export const CRAG = { x: -152, z: -146, h: 76, topR: 15 };
+export const POND = { x: -88, z: 168, r: 34 };
+
+export interface PathDef { id: string; pts: [number, number][]; w: number; closed?: boolean; kind: 'track' | 'trail' }
+export interface Poi { id: string; name: string; x: number; z: number; r: number; flatten?: boolean; clear?: boolean }
+
+const ring: [number, number][] = [];
+for (let i = 0; i < 40; i++) {
+  const a = (i / 40) * Math.PI * 2;
+  const r = 78 + 5 * Math.sin(a * 3 + 1) + 3 * Math.sin(a * 7);
+  ring.push([Math.sin(a) * r, Math.cos(a) * r]);
+}
+
+export const PATHS: PathDef[] = [
+  { id: 'south', kind: 'track', w: 2.6, pts: [[0, 330], [1, 262], [2, 236], [-3, 205], [4, 182], [2, 160], [-2, 136], [3, 110], [0, 84]] },
+  { id: 'north', kind: 'track', w: 2.6, pts: [[0, -330], [0, -262], [-4, -225], [5, -190], [-3, -150], [2, -112], [0, -82]] },
+  { id: 'east', kind: 'track', w: 2.6, pts: [[330, 0], [262, 2], [225, -4], [190, 3], [158, -1], [125, 4], [98, -2], [80, 0]] },
+  { id: 'west', kind: 'track', w: 2.6, pts: [[-330, 0], [-262, 0], [-228, 5], [-195, -3], [-160, 4], [-125, -2], [-98, 2], [-80, 0]] },
+  { id: 'ring', kind: 'track', w: 2.4, pts: ring, closed: true },
+  { id: 'lodge', kind: 'trail', w: 1.5, pts: [[-2, 136], [-22, 131], [-42, 124], [-54, 121]] },
+  { id: 'dock', kind: 'trail', w: 1.1, pts: [[-54, 124], [-60, 134], [-64, 141]] },
+  { id: 'camp1', kind: 'trail', w: 1.0, pts: [[4, 182], [30, 196], [52, 203], [72, 198]] },
+  { id: 'cabin', kind: 'trail', w: 1.0, pts: [[3, 110], [28, 104], [48, 96], [62, 92]] },
+  { id: 'sawmill', kind: 'trail', w: 1.8, pts: [[-160, 4], [-166, 18], [-174, 32]] },
+  { id: 'mill', kind: 'trail', w: 1.4, pts: [[125, 4], [130, 12], [133, 22]] },
+  { id: 'falls', kind: 'trail', w: 1.0, pts: [[142, 2], [138, -40], [132, -88], [136, -128], [142, -148]] },
+  { id: 'cragfoot', kind: 'trail', w: 1.2, pts: [[-125, -2], [-120, -36], [-112, -66], [-104, -98]] },
+  // Spiral ramp up the crag to the lookout.
+  { id: 'crag', kind: 'trail', w: 1.5, pts: cragSpiral() },
+  { id: 'maw', kind: 'trail', w: 1.0, pts: [[-3, -150], [-22, -164], [-44, -176]] },
+  { id: 'greywood', kind: 'trail', w: 1.0, pts: [[5, -190], [40, -200], [78, -206], [104, -196]] },
+  { id: 'gate', kind: 'trail', w: 1.4, pts: [[98, -2], [104, -38], [112, -76], [118, -104]] },
+];
+
+function cragSpiral(): [number, number][] {
+  const pts: [number, number][] = [[-104, -98]];
+  // one and a quarter turns, radius shrinking as it climbs
+  for (let i = 0; i <= 22; i++) {
+    const t = i / 22;
+    const a = 0.75 + t * Math.PI * 2.55; // start on the south-east flank
+    const r = lerp(54, 12, Math.pow(t, 0.85));
+    pts.push([CRAG.x + Math.sin(a) * r, CRAG.z + Math.cos(a) * r]);
+  }
+  return pts;
+}
+
+// River: [x, z, waterY, halfWidth]
+export const RIVER_UPPER: [number, number, number, number][] = [
+  [226, -330, 31.4, 3.5], [216, -262, 31.2, 3.5], [198, -214, 31.0, 3.5], [181, -188, 30.8, 3.8], [170, -175, 30.6, 4.2],
+];
+export const RIVER_LOWER: [number, number, number, number][] = [
+  [160, -164, 6.6, 10], [152, -148, 6.5, 8], [149, -120, 6.1, 4.5], [166, -72, 5.3, 4.5], [162, -22, 4.5, 4.8],
+  [150, 16, 4.0, 5.2], [128, 62, 3.1, 5.2], [92, 108, 2.3, 5.5], [46, 142, 1.5, 5.5], [5, 160, 1.0, 6],
+  [-28, 166, 0.5, 7], [-58, 168, 0.0, 22], [-88, 168, 0.0, 34], [-116, 180, 0.0, 16], [-150, 197, -0.5, 6],
+  [-195, 216, -1.1, 6], [-262, 236, -1.8, 6], [-330, 250, -2.2, 6],
+];
+export const WATERFALL = { top: [170, -175, 30.6] as const, bottom: [161, -165, 6.6] as const, width: 8 };
+
+export const POIS: Poi[] = [
+  { id: 'start', name: 'South Track', x: 2, z: 236, r: 6 },
+  { id: 'lodge', name: 'Hollow Lodge', x: -58, z: 116, r: 21, flatten: true, clear: true },
+  { id: 'dock', name: 'Stillwater Dock', x: -65, z: 142, r: 5, clear: true },
+  { id: 'camp1', name: "Tanner's Camp", x: 74, z: 198, r: 10, flatten: true, clear: true },
+  { id: 'cabin', name: "Ranger's Cabin", x: 66, z: 90, r: 10, flatten: true, clear: true },
+  { id: 'mill', name: 'Alder Watermill', x: 134, z: 26, r: 13, flatten: true, clear: true },
+  { id: 'sawmill', name: 'Barrow Sawmill', x: -178, z: 40, r: 24, flatten: true, clear: true },
+  { id: 'poachers', name: 'Ashcloak Camp', x: -112, z: -62, r: 13, flatten: true, clear: true },
+  { id: 'lookout', name: 'Cinder Lookout', x: CRAG.x, z: CRAG.z, r: 13, clear: true },
+  { id: 'falls', name: 'Mossfall', x: 150, z: -150, r: 10, clear: true },
+  { id: 'gate', name: 'Brakkenhold Gate', x: 121, z: -110, r: 9, flatten: true, clear: true },
+  { id: 'maw', name: 'The Maw', x: -48, z: -180, r: 12, clear: true },
+  { id: 'stones', name: 'The Listening Stones', x: 106, z: -196, r: 11, flatten: true, clear: true },
+  { id: 'mana', name: 'The Heartpine', x: 0, z: 0, r: 46, clear: true },
+  { id: 'camp2', name: 'Elk Meadow', x: -60, z: 40, r: 16, clear: true },
+  { id: 'liftbase', name: 'The Whisper Lift', x: 62, z: -48, r: 9, flatten: true, clear: true },
+];
+export const poi = (id: string): Poi => { const p = POIS.find((q) => q.id === id); if (!p) throw new Error('poi ' + id); return p; };
+
+/** Catmull-Rom resample of a polyline with extra per-point channels. Returns flat arrays per sample. */
+export function resample(pts: number[][], step: number, closed = false): number[][] {
+  const out: number[][] = [];
+  const n = pts.length;
+  const get = (i: number) => (closed ? pts[((i % n) + n) % n] : pts[clamp(i, 0, n - 1)]);
+  const segs = closed ? n : n - 1;
+  for (let s = 0; s < segs; s++) {
+    const p0 = get(s - 1), p1 = get(s), p2 = get(s + 1), p3 = get(s + 2);
+    const len = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const k = Math.max(1, Math.ceil(len / step));
+    for (let i = 0; i < k; i++) {
+      const t = i / k, t2 = t * t, t3 = t2 * t;
+      const o: number[] = [];
+      for (let c = 0; c < p1.length; c++) {
+        o.push(c < 2
+          ? 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3)
+          : lerp(p1[c], p2[c], t));
+      }
+      out.push(o);
+    }
+  }
+  if (!closed) out.push(pts[n - 1].slice());
+  return out;
+}
+
+/** Natural terrain before rivers, paths and clearings are cut in. */
+export function rawHeight(x: number, z: number): number {
+  let h = 7 + fbm2(x * 0.0075 + 3.1, z * 0.0075 - 1.7, 4) * 11 + fbm2(x * 0.035, z * 0.035, 3) * 1.6;
+  // The high crag (north-west): granite dome with broken terraces.
+  {
+    const dx = x - CRAG.x, dz = z - CRAG.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 130) {
+      const ang = Math.atan2(dx, dz);
+      const wob = 1 + 0.16 * Math.sin(ang * 3 + 0.6) + 0.08 * Math.sin(ang * 7 + 2.0);
+      const r = d / wob;
+      let c = Math.pow(1 - smoothstep(CRAG.topR, 112, r), 1.55) * CRAG.h;
+      const rough = ridged2(x * 0.02 + 9, z * 0.02 + 4, 3);
+      c *= 0.86 + 0.2 * rough;
+      // terraces
+      const step = 13;
+      const k = c / step, f = k - Math.floor(k);
+      const terr = (Math.floor(k) + smoothstep(0.32, 0.68, f)) * step;
+      const tm = smoothstep(-0.2, 0.35, noise2(x * 0.018 - 4, z * 0.018 + 8));
+      c = lerp(c, terr, 0.75 * tm);
+      c = lerp(c, CRAG.h, smoothstep(CRAG.topR + 9, CRAG.topR - 1, d));
+      h += c;
+    }
+  }
+  // North-east highland with a cliff edge facing south-west (the falls drop over it).
+  {
+    const d = (x - z) * 0.7071 - 236 + noise2(x * 0.02, z * 0.02) * 16 + noise2(x * 0.07, z * 0.07) * 3;
+    const m = smoothstep(-9, 6, d);
+    h = lerp(h, 32 + fbm2(x * 0.02, z * 0.02, 3) * 3.5 + smoothstep(0, 120, d) * 14, m);
+  }
+  // Heartpine root mound.
+  {
+    const d = Math.hypot(x - MANA.x, z - MANA.z);
+    h += 5.5 * smoothstep(74, 24, d);
+  }
+  // Border ridges so the world closes in beyond the playable cube.
+  {
+    const e = Math.max(Math.abs(x), Math.abs(z));
+    h += smoothstep(255, 330, e) * (16 + 14 * fbm2(x * 0.02, z * 0.02, 2));
+  }
+  return h;
+}
+
+export interface Heightfield {
+  n: number; half: number;
+  h: Float32Array;        // final ground height
+  pathDist: Float32Array; // metres to the nearest path edge (<= 0 on the path)
+  riverDist: Float32Array;// metres to the river bank (<= 0 in water)
+  waterY: Float32Array;   // water surface height of the nearest river sample
+  clear: Float32Array;    // 0..1 — 1 = inside a clearing (no trees)
+}
+
+let HF: Heightfield | null = null;
+export function heightfield(): Heightfield { return HF ?? (HF = bake()); }
+
+function bake(): Heightfield {
+  const n = GRID_N, half = GRID_HALF;
+  const h = new Float32Array(n * n), pathDist = new Float32Array(n * n).fill(1e3), riverDist = new Float32Array(n * n).fill(1e3);
+  const waterY = new Float32Array(n * n).fill(-1e3), clear = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = rawHeight(i - half, j - half);
+
+  const stamp = (x: number, z: number, rad: number, fn: (idx: number, d: number) => void) => {
+    const i0 = Math.max(0, Math.floor(x - rad + half)), i1 = Math.min(n - 1, Math.ceil(x + rad + half));
+    const j0 = Math.max(0, Math.floor(z - rad + half)), j1 = Math.min(n - 1, Math.ceil(z + rad + half));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const d = Math.hypot(i - half - x, j - half - z);
+      if (d <= rad) fn(j * n + i, d);
+    }
+  };
+
+  // Rivers: carve a bed and pull the banks toward the water line.
+  for (const river of [RIVER_UPPER, RIVER_LOWER]) {
+    const s = resample(river, 1.0);
+    for (const [x, z, wy, w] of s) {
+      stamp(x, z, w + 46, (idx, d) => {
+        const dd = d - w;
+        if (dd < riverDist[idx]) { riverDist[idx] = dd; waterY[idx] = wy; }
+      });
+    }
+  }
+  for (let idx = 0; idx < n * n; idx++) {
+    const d = riverDist[idx];
+    if (d > 500) continue;
+    const wy = waterY[idx];
+    const x = (idx % n) - half, z = Math.floor(idx / n) - half;
+    const bedNoise = noise2(x * 0.3, z * 0.3) * 0.25;
+    const natural = Math.max(h[idx], wy + 0.9 + Math.min(d, 30) * 0.16);
+    const bank = wy + 0.25 + Math.max(0, d) * 0.42 + noise2(x * 0.15, z * 0.15) * 0.5 * smoothstep(0, 6, d);
+    let v = lerp(Math.min(bank, natural + 2), natural, smoothstep(2, 30, d));
+    const bed = wy - 0.45 - 1.5 * smoothstep(0, -5, d) + bedNoise;
+    v = lerp(v, bed, smoothstep(1.4, -0.6, d));
+    h[idx] = v;
+  }
+
+  // Clearings.
+  for (const p of POIS) {
+    const cx = Math.round(p.x + half), cz = Math.round(p.z + half);
+    const ch = h[cz * n + cx];
+    stamp(p.x, p.z, p.r + 9, (idx, d) => {
+      const m = smoothstep(p.r + 8, p.r - 2, d);
+      if (p.clear) clear[idx] = Math.max(clear[idx], smoothstep(p.r + 3, p.r - 1, d));
+      if (p.flatten) h[idx] = lerp(h[idx], ch, m);
+    });
+  }
+
+  // Paths: graded cut-and-fill so trails stay walkable on steep ground.
+  for (const p of PATHS) {
+    const s = resample(p.pts, 1.2, p.closed);
+    const hs = s.map(([x, z]) => {
+      const i = clamp(Math.round(x + half), 0, n - 1), j = clamp(Math.round(z + half), 0, n - 1);
+      return h[j * n + i];
+    });
+    // smooth along the arc
+    const win = p.id === 'crag' ? 9 : 7;
+    let sm = hs.slice();
+    for (let pass = 0; pass < 3; pass++) {
+      const next = sm.slice();
+      for (let i = 0; i < sm.length; i++) {
+        let a = 0, c = 0;
+        for (let k = -win; k <= win; k++) {
+          const q = p.closed ? ((i + k) % sm.length + sm.length) % sm.length : clamp(i + k, 0, sm.length - 1);
+          a += sm[q]; c++;
+        }
+        next[i] = a / c;
+      }
+      sm = next;
+    }
+    s.forEach(([x, z], i) => {
+      const ph = sm[i];
+      stamp(x, z, p.w + 7, (idx, d) => {
+        const dd = d - p.w;
+        if (dd < pathDist[idx]) pathDist[idx] = dd;
+        if (riverDist[idx] < 2.5) return; // bridges span the water; leave the bed alone
+        const m = smoothstep(5.5, 0.2, dd);
+        h[idx] = lerp(h[idx], ph - 0.06 * smoothstep(1, -0.5, dd), m * m);
+      });
+    });
+  }
+  return { n, half, h, pathDist, riverDist, waterY, clear };
+}
+
+function sample(a: Float32Array, x: number, z: number, hf: Heightfield): number {
+  const fx = clamp(x + hf.half, 0, hf.n - 1.001), fz = clamp(z + hf.half, 0, hf.n - 1.001);
+  const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+  const k = j * hf.n + i;
+  return (a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + hf.n] * (1 - u) + a[k + hf.n + 1] * u) * v;
+}
+export function groundHeight(x: number, z: number): number { const hf = heightfield(); return sample(hf.h, x, z, hf); }
+export function pathDistance(x: number, z: number): number { const hf = heightfield(); return sample(hf.pathDist, x, z, hf); }
+export function riverDistance(x: number, z: number): number { const hf = heightfield(); return sample(hf.riverDist, x, z, hf); }
+export function clearingAt(x: number, z: number): number { const hf = heightfield(); return sample(hf.clear, x, z, hf); }
+/** Water surface height at a point, or -Infinity when the point is on dry land. */
+export function waterLevel(x: number, z: number): number {
+  const hf = heightfield();
+  if (sample(hf.riverDist, x, z, hf) > 0.6) return -Infinity;
+  const i = clamp(Math.round(x + hf.half), 0, hf.n - 1), j = clamp(Math.round(z + hf.half), 0, hf.n - 1);
+  return hf.waterY[j * hf.n + i];
+}
+export function groundNormal(x: number, z: number, out: { x: number; y: number; z: number }): void {
+  const e = 0.75;
+  const dx = groundHeight(x + e, z) - groundHeight(x - e, z), dz = groundHeight(x, z + e) - groundHeight(x, z - e);
+  const l = Math.hypot(dx, 2 * e, dz);
+  out.x = -dx / l; out.y = (2 * e) / l; out.z = -dz / l;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Forest population
+export const enum Species { Pine = 0, Spruce = 1, Birch = 2, Giant = 3 }
+export interface TreeInst { x: number; y: number; z: number; s: number; rot: number; sp: Species; r: number; variant: number }
+
+/** The giant firs that carry the elven realm. Hand-placed ring around the Heartpine. */
+export const GIANTS: { x: number; z: number; h: number; r: number }[] = (() => {
+  const out: { x: number; z: number; h: number; r: number }[] = [];
+  const rnd = mulberry32(77);
+  const rings = [[118, 9, 0.2], [176, 13, 0.0], [226, 15, 0.3]];
+  for (const [rad, cnt, off] of rings) {
+    for (let i = 0; i < cnt; i++) {
+      const a = ((i + off) / cnt) * Math.PI * 2 + (rnd() - 0.5) * 0.22;
+      const rr = rad + (rnd() - 0.5) * 22;
+      const x = Math.sin(a) * rr, z = Math.cos(a) * rr;
+      out.push({ x, z, h: 150 + rnd() * 34, r: 3.6 + rnd() * 1.7 });
+    }
+  }
+  return out;
+})();
+
+let TREES: TreeInst[] | null = null;
+export function trees(): TreeInst[] { return TREES ?? (TREES = populate()); }
+
+function populate(): TreeInst[] {
+  const hf = heightfield();
+  const rnd = mulberry32(2026);
+  const out: TreeInst[] = [];
+  const keepGiants: typeof GIANTS = [];
+  for (const g of GIANTS) {
+    // nudge giants off paths, water and the crag summit
+    let { x, z } = g;
+    for (let k = 0; k < 24; k++) {
+      const bad = pathDistance(x, z) < g.r + 3 || riverDistance(x, z) < g.r + 4 || clearingAt(x, z) > 0.05 || Math.hypot(x - CRAG.x, z - CRAG.z) < 60;
+      if (!bad) break;
+      x += (rnd() - 0.5) * 14; z += (rnd() - 0.5) * 14;
+    }
+    g.x = x; g.z = z;
+    keepGiants.push(g);
+    out.push({ x, y: groundHeight(x, z) - 1.2, z, s: g.h, rot: rnd() * 6.28, sp: Species.Giant, r: g.r, variant: (rnd() * 3) | 0 });
+  }
+  const cell = 5.2;
+  const ext = GRID_HALF - 6;
+  for (let gz = -ext; gz < ext; gz += cell) for (let gx = -ext; gx < ext; gx += cell) {
+    const x = gx + rnd() * cell, z = gz + rnd() * cell;
+    const dens = 0.62 + 0.3 * noise2(x * 0.012 + 40, z * 0.012 - 13) + 0.18 * noise2(x * 0.06, z * 0.06);
+    if (rnd() > dens) continue;
+    const pd = sample(hf.pathDist, x, z, hf), rd = sample(hf.riverDist, x, z, hf);
+    if (pd < 1.6 || rd < 1.8) continue;
+    if (sample(hf.clear, x, z, hf) > 0.25 + rnd() * 0.3) continue;
+    const dm = Math.hypot(x - MANA.x, z - MANA.z);
+    if (dm < MANA.rootR + rnd() * 10) continue;
+    let near = false;
+    for (const g of keepGiants) if (Math.hypot(x - g.x, z - g.z) < g.r + 2.5) { near = true; break; }
+    if (near) continue;
+    const y = sample(hf.h, x, z, hf);
+    const e = 1.5;
+    const slope = Math.hypot(sample(hf.h, x + e, z, hf) - sample(hf.h, x - e, z, hf), sample(hf.h, x, z + e, hf) - sample(hf.h, x, z - e, hf)) / (2 * e);
+    if (slope > 1.15) continue;
+    // species by habitat
+    const moist = smoothstep(26, 3, rd) * 0.8 + 0.35 * noise2(x * 0.02 - 7, z * 0.02 + 21);
+    const dry = smoothstep(14, 40, y) * 0.6 + slope * 0.5 + 0.4 * noise2(x * 0.016 + 90, z * 0.016 + 3);
+    const edge = smoothstep(9, 2, pd) * 0.35 + smoothstep(8, 1, rd) * 0.3;
+    let sp: Species;
+    const u = rnd();
+    if (u < 0.1 + edge + Math.max(0, moist) * 0.18) sp = Species.Birch;
+    else if (u < 0.5 + dry * 0.55 - moist * 0.25) sp = Species.Pine;
+    else sp = Species.Spruce;
+    const big = rnd();
+    const s = (sp === Species.Birch ? 15 : sp === Species.Pine ? 27 : 30) * (0.72 + big * big * 0.6 + rnd() * 0.12);
+    out.push({ x, y: y - 0.25, z, s, rot: rnd() * 6.283, sp, r: sp === Species.Birch ? 0.16 * (s / 15) : 0.42 * (s / 28), variant: (rnd() * 3) | 0 });
+  }
+  return out;
+}
