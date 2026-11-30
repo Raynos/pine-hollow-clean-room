@@ -14,11 +14,14 @@ import { Game } from './game';
 import { MAX_LEVEL, xpToNext, type Rng } from './combat';
 import type { HappeningHost } from './happenings';
 import { needOf } from './quests';
+import { directorSelftest } from './director.selftest';
+
+export { directorSelftest };
 
 /** Enemies a player kills between objectives of one main quest (travel, detours). */
 export const TRAVEL_KILLS = 8;
 
-export interface SelftestOptions { locExists?: (id: LocId) => boolean; seed?: number; log?: boolean }
+export interface SelftestOptions { locExists?: (id: LocId) => boolean; seed?: number; log?: boolean; /** false = skip the director walk (4. below) */ director?: boolean }
 
 export function mulberry32(seed: number): Rng {
   let a = seed >>> 0;
@@ -44,6 +47,12 @@ export function selftest(o: SelftestOptions = {}): string[] {
   integrity(problems, o.locExists);
   completable(problems);
   playthrough(problems, info, o.seed ?? 1337);
+  // 4. Director: every quest completable through director.resolve()/use(), rides and kills; validate() clean.
+  if (o.director !== false) {
+    for (const l of directorSelftest({ log: false })) {
+      if (l.startsWith('PROBLEM ')) problems.push(`director: ${l.slice(8)}`); else info.push(`director: ${l.slice(5)}`);
+    }
+  }
   const out = [...problems.map((p) => `PROBLEM ${p}`), ...info.map((i) => `info ${i}`)];
   if (o.log !== false && typeof console !== 'undefined') {
     console.log(`[selftest] ${problems.length} problem(s)\n${out.join('\n')}`);

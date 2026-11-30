@@ -85,6 +85,8 @@ interface Entry {
   /** default spot: loc + offset; null when it has no default (ride: path start) */
   loc: LocId | null; dx: number; dz: number;
   placed: boolean;
+  /** reach squared */
+  r2?: number;
   group?: TargetGroup; k?: number;
   npc?: NpcDef; ride?: RideSlot; col?: string;
 }
@@ -212,7 +214,7 @@ export class Director {
 
   // ---------------------------------------------------------------------------------------------
   // Build
-  private add(e: Entry): Entry { this.entries.push(e); this.byId.set(e.it.id, e); return e; }
+  private add(e: Entry): Entry { e.r2 = REACH[e.it.kind] * REACH[e.it.kind]; this.entries.push(e); this.byId.set(e.it.id, e); return e; }
 
   private item(id: string, kind: Interactable['kind'], ref: string, label: string, verb: string, prop: string, at: LocId | null): Interactable {
     const l = at ? worldLoc(at) : undefined;
@@ -442,10 +444,9 @@ export class Director {
     const seg = p.cum[hi] - p.cum[lo], f = seg > 1e-6 ? (d - p.cum[lo]) / seg : 0;
     const a = lo * 3, b = hi * 3, P = p.pts;
     rs.pos.x = P[a] + (P[b] - P[a]) * f; rs.pos.y = P[a + 1] + (P[b + 1] - P[a + 1]) * f; rs.pos.z = P[a + 2] + (P[b + 2] - P[a + 2]) * f;
-    const tx = P[b] - P[a], ty = P[b + 1] - P[a + 1], tz = P[b + 2] - P[a + 2], tl = Math.hypot(tx, ty, tz);
+    const tx = P[b] - P[a], ty = P[b + 1] - P[a + 1], tz = P[b + 2] - P[a + 2], tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
     if (tl > 1e-6) { rs.dir.x = tx / tl; rs.dir.y = ty / tl; rs.dir.z = tz / tl; }
-    const h = Math.hypot(rs.dir.x, rs.dir.z);
-    if (h > 0.05) rs.yaw = Math.atan2(-rs.dir.x, -rs.dir.z);
+    if (rs.dir.x * rs.dir.x + rs.dir.z * rs.dir.z > 0.0025) rs.yaw = Math.atan2(-rs.dir.x, -rs.dir.z);
     rs.pitch = s.def.kind === 'lift' ? 0 : Math.asin(Math.max(-1, Math.min(1, rs.dir.y)));
     rs.t = t; rs.dur = dur;
   }
@@ -587,8 +588,8 @@ export class Director {
       for (let i = 0; i < this.entries.length; i++) {
         const e = this.entries[i], it = e.it;
         if (!it.active) continue;
-        const d = this.d2(it.pos), r = REACH[it.kind];
-        if (d <= r * r && d < bd) { bd = d; best = e; }
+        const d = this.d2(it.pos);
+        if (d <= e.r2! && d < bd) { bd = d; best = e; }
       }
     }
     this.focusE = best;
@@ -708,10 +709,30 @@ export class Director {
 
   /** Where the player reappears after death: the last safe location (a reused object; copy it). */
   respawnPoint(): Vec3 {
+    if (!this.warm) this.warmUp();
     const id = this.game.player.safeLoc;
     const l = worldLoc(id) ?? worldLoc('start')!;
     const b = this.locOf(l.id) ?? l.pos, o = this.respawnP;
+    // beside the hub's NPC, else at a ride landing there, else the location itself
+    for (let i = 0; i < this.npcList.length; i++) {
+      const e = this.npcList[i];
+      if (e.loc !== l.id) continue;
+      const p = e.it.pos;
+      let dx = p.x - b.x, dz = p.z - b.z;
+      const r = Math.hypot(dx, dz);
+      if (r > 0.5) { dx /= r; dz /= r; } else { dx = 0; dz = 1; }
+      o.x = p.x + dx * 2; o.z = p.z + dz * 2; o.y = this.floorNear(o.x, p.y, o.z, l.realm);
+      return o;
+    }
+    for (let i = 0; i < this.rideList.length; i++) {
+      const s = this.rideList[i];
+      if (s.def.from !== l.id || !s.path) continue;
+      const P = s.path.pts;
+      o.x = P[0]; o.y = P[1]; o.z = P[2];
+      return o;
+    }
     o.x = b.x; o.z = b.z; o.y = this.floorNear(b.x, b.y, b.z, l.realm);
+    if (onTrunk(l.id)) o.z += TRUNK_CLEAR;
     return o;
   }
 
