@@ -1738,6 +1738,12 @@ export class EnemySim {
     }
     if (!m.flies) {
       if (Math.abs(fy - m.pos.y) > SIM.maxStep) return false;
+      // a boss keeps to its arena: it never takes the stair down out of it or steps past its rim (unless that brings it back)
+      if (m.boss) {
+        const hd = hypot(x - m.home.x, z - m.home.z);
+        if (Math.abs(fy - m.home.y) > 2.5 && Math.abs(fy - m.home.y) >= Math.abs(m.pos.y - m.home.y)) return false;
+        if (hd > m.boss.arenaRadius && hd >= hypot(m.pos.x - m.home.x, m.pos.z - m.home.z)) return false;
+      }
       const wy = this.world.waterY(x, z);
       if (wy - fy > SIM.deepWater) {
         // only allowed when already in deep water and not getting deeper
