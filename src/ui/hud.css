@@ -151,7 +151,7 @@
 #ui[data-layout="portrait"] .ph-btn.aim { right: calc(116px + var(--sr)); bottom: calc(92px + var(--sb)); width: 58px; height: 58px; }
 #ui[data-layout="portrait"] .ph-btn.jump { right: calc(20px + var(--sr)); bottom: calc(204px + var(--sb)); width: 54px; height: 54px; }
 #ui[data-layout="portrait"] .ph-btn.reload { right: calc(92px + var(--sr)); bottom: calc(168px + var(--sb)); width: 48px; height: 48px; }
-#ui[data-layout="portrait"] .ph-btn.crouch { right: calc(150px + var(--sr)); bottom: calc(32px + var(--sb)); width: 46px; height: 46px; }
+#ui[data-layout="portrait"] .ph-btn.crouch { right: calc(26px + var(--sr)); bottom: calc(38px + var(--sb)); width: 46px; height: 46px; }
 #ui[data-layout="portrait"] .ph-btn.swap { right: calc(84px + var(--sr)); bottom: calc(228px + var(--sb)); width: 46px; height: 46px; }
 #ui[data-layout="portrait"] .ph-btn.draw { right: calc(22px + var(--sr)); bottom: calc(272px + var(--sb)); width: 46px; height: 46px; }
 #ui[data-layout="portrait"] .ph-btn.tonic { left: calc(24px + var(--sl)); bottom: calc(196px + var(--sb)); width: 46px; height: 46px; }
