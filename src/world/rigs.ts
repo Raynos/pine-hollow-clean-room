@@ -134,7 +134,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin2-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin3-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
     fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
@@ -147,8 +147,8 @@ ${skin === 'fur' ? `
         float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.42 + phN( vRest * 90.0 ) * 0.28 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.3;
         float mott = phN( vRest * 4.0 + 5.0 );
         vec3 fur = diffuseColor.rgb * ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott );
-        phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.22 );
-        vec3 bark = vec3( 0.055, 0.045, 0.036 ) * ( 0.5 + 1.2 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) );
+        phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 );
+        vec3 bark = vec3( 0.15, 0.115, 0.085 ) * ( 0.3 + 1.25 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) ) * ( 0.55 + 0.75 * phN( vec3( vRest.x * 120.0, vRest.y * 14.0, vRest.z * 120.0 ) ) );
         diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
     fragmentEnd: /* glsl */ `
@@ -160,7 +160,7 @@ ${skin === 'fur' ? `
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + vGlow * 3.0 * uGlowAmt + edge * 9.0 );
         float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-        outgoingLight += rim * vec3( 0.32, 0.38, 0.42 ) * ${skin === 'fur' ? '0.9' : '0.5'};
+        outgoingLight += rim * vec3( 0.3, 0.34, 0.36 ) * ${skin === 'fur' ? '( 0.34 - 0.2 * phBark )' : '0.22'};   // a breath of sky on the fuzz, never a plastic sheen
         outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;
       }`,
   });
