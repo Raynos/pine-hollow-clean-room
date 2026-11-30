@@ -1,0 +1,28 @@
+{
+  "about": "The media library's floors and formats, read by check.mjs. Copy to tools/media/floors.json. A floor is the least a section holds; lower one in docs/media/README.md under 'Below the floor', with a reason, never here. Sizes are WxH in pixels.",
+  "sections": {
+    "zone": { "kind": "stills", "min": 30 },
+    "golden": { "kind": "stills", "min": 15 },
+    "hud": { "kind": "stills", "min": 40, "views": { "p": 15, "l": 8, "d": 8 } },
+    "combat": { "kind": "stills", "min": 20 },
+    "features": { "kind": "stills", "min": 20 },
+    "clips": { "kind": "clips", "min": 15 },
+    "trailer": { "kind": "trailers", "min": 4 }
+  },
+  "stills": {
+    "sizes": { "p": "402x874", "l": "874x402", "d": "1440x900" },
+    "also": ["804x1748", "960x600"]
+  },
+  "clips": {
+    "codec": "h264", "fps": 30, "maxSecs": 10, "maxMB": 3.5, "audio": false,
+    "sizes": ["540x1174", "1174x540", "960x600"]
+  },
+  "trailers": {
+    "codec": "h264", "fps": 30, "audio": true, "maxMB": 15, "tolerance": 0.25,
+    "lengths": [30, 15], "sizes": ["1920x1080", "1080x1920"], "poster": "-poster"
+  },
+  "readme": {
+    "headings": ["How it was shot", "Re-shooting it", "Hooks added", "What is not here yet", "Below the floor"],
+    "commit": true
+  }
+}
