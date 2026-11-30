@@ -78,9 +78,9 @@ const MEDIA_CLIPS = [
     A._t0 = window.__media.frame;
   }, async (M, A) => {
     const t0 = window.__media.frame, gy = A.ground(-96, 128) + 1.5, ty = A.ground(-62, 160) + 3;
-    M.cam({ pos: (f) => [-96 + (f - t0) * 0.012, gy, 128 - (f - t0) * 0.006], at: [-62, ty, 160] });
+    M.cam({ pos: (f) => [-96, gy + (f - t0) * 0.0012, 128], at: [-62, ty, 160] });
     await M.secs(8);
-  }, ['A slow drift along Amber Shore in a passing shower, rain streaking down over the water.', 'Amber Shore on the Stillwater, from (-96, 128).', 'Rain is the game\'s weather (src/main.ts).']),
+  }, ["Amber Shore in a passing shower, the lens rising slowly over the grey water, the far shore and its giant pine lost in the wet. Weak: the rain streaks are faint at phone size; it reads mostly as flat grey light.", "Amber Shore on the Stillwater, from (-96, 128).", "Rain is the game's weather (src/main.ts)."]),
   CL('the-carbine-in-glimmerdeep', "The Surveyor's Carbine in Glimmerdeep", 6, {}, async (M, A) => {
     await stage(M, A, SPOT.glimmer, { realm: 'mines' });
     A._foes = foes(A, [['bk_crawler', 10, -2], ['bk_crawler', 11, 2], ['bk_crawler', 13, 0], ['bk_crawler', 14, -3]]);
@@ -90,24 +90,24 @@ const MEDIA_CLIPS = [
   }, ['The Surveyor\'s Carbine on full auto into a swarm of Cave Crawlers among the crystals.', 'Glimmerdeep, Brakkenhold. Staged.', 'The automatic weapon is for swarms (WEAPONS.ar15).']),
   CL('the-thunderbore', 'The Thunderbore', 6, {}, async (M, A) => {
     await stage(M, A, SPOT.foundry, { realm: 'mines' });
-    A._foes = foes(A, [['bk_auto', 13, 0]]);
+    A._foes = foes(A, [['bk_auto', 13, 0], ['bk_auto', 16, 3], ['bk_auto', 15, -3]]);
     A.draw('thunderbore'); await M.secs(0.5); nextFoe(A, 0.62); A.stick({ aim: true });
   }, async (M, A) => {
     for (let i = 0; i < 3; i++) { nextFoe(A, 0.62); await shoot(M, A, 1.1); await M.secs(0.7); }
-  }, ['The Thunderbore charged and fired three times into a Rogue Automaton in the Foundry.', 'The Foundry, Brakkenhold. Staged.', 'Hold to charge, release for one huge shot (WEAPONS.thunderbore).']),
+  }, ['The Thunderbore charged and fired three times into Rogue Automata in the Foundry, one shot each.', 'The Foundry, Brakkenhold. Staged.', 'Hold to charge, release for one huge shot (WEAPONS.thunderbore).']),
   CL('the-starstring', 'The Starstring', 6, {}, async (M, A) => {
-    await stage(M, A, SPOT.plaza, { realm: 'canopy' });
-    A._foes = foes(A, [['sb_gloom', 16, 0], ['sb_gloom', 18, 3]]);
+    await stage(M, A, SPOT.aerie, { realm: 'canopy' });
+    A._foes = foes(A, [['sb_gloom', 14, 0], ['sb_gloom', 16, 3]]);
     A.draw('starstring'); await M.secs(0.5); nextFoe(A, 0.5); A.stick({ aim: true });
   }, async (M, A) => {
     for (let i = 0; i < 4; i++) { nextFoe(A, 0.5); await shoot(M, A, 0.9); await M.secs(0.4); }
-  }, ['The elven Starstring drawn and loosed at Gloomwings diving over Silverbough.', 'Silverbough Plaza. Staged.', 'WEAPONS.starstring in src/game/data/weapons.ts.']),
+  }, ["The elven Starstring drawn and loosed at two Gloomwings diving at the Aerie, 319 per arrow. Weak: the owls are small and fast; mostly the bow and the numbers read.", "The Aerie, Silverbough (y 149). Staged.", "WEAPONS.starstring in src/game/data/weapons.ts."]),
   CL('a-treant-walks', 'A treant walks', 7, {}, async (M, A) => {
     await stage(M, A, SPOT.hushward, { realm: 'heart' });
-    A._foes = foes(A, [['hu_treant', 18, 0]]);
+    A._foes = foes(A, [['hu_treant', 12, 0]]);
     M.cam({ yaw: A.g.rig.yaw + 0.4, pitch: 0.18, dist: 1.4 });
   }, async (M, A) => { await M.secs(7); },
-  ['A Greywood Treant striding down the Hushward Track at the hunter and swinging.', 'The Hushward Track. Staged: spawned, the hunter cannot die.', 'hu_treant in src/game/data/enemies.ts.']),
+  ["A Greywood Treant striding down the Hushward Track toward the hunter, its amber heartknot glowing, until it is close enough to swing.", "The Hushward Track (-3, -231). Staged: spawned, the hunter cannot die.", "The forest itself turned on the hunter (hu_treant in src/game/data/enemies.ts)."]),
   CL('the-hollow-king', 'The Hollow King', 9, {}, async (M, A) => {
     await stage(M, A, { near: 'crown', dir: [0, 1], d: 14 }, { realm: 'heart' });
     const p = A.at('crown');
@@ -115,7 +115,7 @@ const MEDIA_CLIPS = [
     A.draw('starstring'); await M.secs(0.5); nextFoe(A, 0.5); A.stick({ aim: true });
   }, async (M, A) => {
     for (let i = 0; i < 6; i++) { nextFoe(A, 0.45); await shoot(M, A, 0.9); await M.secs(0.5); }
-  }, ['The Hollow King on the crown of the Heartpine, in first person with the Starstring.', 'Crown of the Heartpine. Staged.', 'The last boss (bs_king).']),
+  }, ["The Hollow King on the crown of the Heartpine in first person with the Starstring: his glowing antlers fill the frame, 420 per arrow, his line \"The crown is mine to keep. Go down, little hunter.\"", "Crown of the Heartpine (0, 222, 0). Staged: spawned, the hunter cannot die.", "The last boss (bs_king in src/game/data/enemies.ts)."]),
   CL('a-word-with-maren', 'A word with Maren', 8, { keep: true }, async (M, A) => {
     await stage(M, A, SPOT.lodge, {});
     const it = A.g.director.interactables.find((i) => i.id === 'npc:warden');
@@ -129,12 +129,12 @@ const MEDIA_CLIPS = [
     await M.secs(0.8);
   }, ['Talking to Maren Holt on the lodge porch: her lines one after another in the dialogue box, tapped on.', 'Hollow Lodge, at "Smoke over Barrow".', 'Quests are handed over in person (talk in src/game/game.ts).']),
   CL('the-howl-at-the-dock', 'A happening: the howl at the dock', 9, { natural: true, keep: true }, async (M, A) => {
-    await stage(M, A, SPOT.lodge, {});
+    await stage(M, A, { at: [-58, 126], look: [-65, 142] }, {});
     A.hideClutter();
   }, async (M, A) => {
     A.g.game.happenings.begin(0); // hp_dock_howl
     await M.secs(9);
-  }, ['A happening starts by the lodge: the announcement, then the wolves coming for the dock.', 'Hollow Lodge and Stillwater Dock.', 'Timed events with waves (HAPPENINGS in src/game/data/quests.ts).']),
+  }, ["A happening starts by the lodge: \"Howl over Stillwater, Something is happening nearby\" across the screen, the quest line on the left, and in the last seconds the hollowed wolves come running in from the right.", "Between Hollow Lodge and Stillwater Dock (-58, 126), by the hunting board. Staged: started by script.", "Timed events with waves (HAPPENINGS in src/game/data/quests.ts; src/game/happenings.ts)."]),
   CL('round-the-heartpine', 'Round the Heartpine', 10, { hud: false }, async (M, A) => {
     A.progress('mq3_barrow', 4);
     A.clear();
@@ -143,12 +143,15 @@ const MEDIA_CLIPS = [
     A.trailer.hud(false);
   }, async (M, A) => {
     const t0 = window.__media.frame;
-    M.cam({ pos: (f) => { const t = (f - t0) / 60, a = -1.06 + t * 0.03, r = 62; const x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, A.ground(x, z) + 1.6 + t * 0.4, z]; }, at: (f) => [0, A.ground(0, 0) + 30 + (f - t0) * 0.05, 0] });
+    M.cam({ pos: (f) => { const t = (f - t0) / 60, a = -1.06 + t * 0.012, r = 62; const x = Math.sin(a) * r, z = Math.cos(a) * r; return [x, A.ground(x, z) + 1.6 + t * 0.4, z]; }, at: (f) => [0, A.ground(0, 0) + 30 + (f - t0) * 0.05, 0] });
     await M.secs(10);
   }, ['A slow arc across Elk Meadow round the Heartpine\'s foot, the lens rising and tilting up the trunk, HUD off.', 'Round the Heartpine at about 62 m, from Elk Meadow (-54, 36).', 'The landmark the whole zone is built round (src/world/layout.ts).']),
   CL('across-dawnward-bridge', 'Across Dawnward Bridge', 7, {}, async (M, A) => {
     await stage(M, A, { near: 'bridge_e', dir: [1, 0.15], d: 9 }, { realm: 'canopy' });
+    // the bridge runs east from the landing: turn round and run along it
+    A.unface(); A.g.rig.yaw += Math.PI;
     M.cam({ yaw: A.g.rig.yaw, pitch: 0.02, dist: 1.2 });
+    await M.secs(0.3);
   }, async (M, A) => { A.stick({ my: 1, sprint: true }); await M.secs(7); A.stick(null); },
-  ['Running across Dawnward Bridge between two giant trunks, the forest floor in haze far below.', 'Dawnward Bridge, Silverbough.', 'The city is walked on bridges (src/world/locs.ts).']),
+  ["Running east across Dawnward Bridge from its landing to the next deck, spiral stairs climbing a giant trunk ahead, the forest floor far below.", "Dawnward Bridge, Silverbough (y 131).", "The city is walked on bridges between the giants (src/world/locs.ts)."]),
 ];
