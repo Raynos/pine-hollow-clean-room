@@ -244,7 +244,10 @@ function buildCrossbow(): ViewModel {
   b.ring(M.steel, 0.035, 0.005, 0, 0.0, -0.39).rotation.x = Math.PI / 2;
   const s1 = b.mesh(new THREE.CylinderGeometry(0.002, 0.002, 1, 4), M.string), s2 = b.mesh(new THREE.CylinderGeometry(0.002, 0.002, 1, 4), M.string);
   const bolt = b.add(arrowMesh(M, 0.34, false)); bolt.position.set(0, 0.06, 0.02);
-  b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.1, -0.02, 16); b.cyl(M.dark, 0.02, 0.016, 0.04, 0, 0.1, -0.13, 16); b.cyl(M.dark, 0.016, 0.019, 0.03, 0, 0.1, 0.09, 16);
+  // the glass is a hollow tube: aimed, the hunter looks through it, never at a black cap
+  { const tm = M.dark.clone(); tm.side = THREE.DoubleSide; const tube = (r0: number, r1: number, len: number, z: number): void => { b.mesh(new THREE.CylinderGeometry(r1, r0, len, 18, 1, true).rotateX(-Math.PI / 2), tm, 0, 0.1, z); };
+    tube(0.015, 0.015, 0.2, -0.02); tube(0.02, 0.016, 0.04, -0.13); tube(0.016, 0.019, 0.03, 0.09);
+    for (const z of [-0.15, 0.105]) b.ring(M.dark, z < 0 ? 0.02 : 0.019, 0.0022, 0, 0.1, z); }
   b.box(M.steel, 0.012, 0.03, 0.02, 0, 0.076, -0.07); b.box(M.steel, 0.012, 0.03, 0.02, 0, 0.076, 0.04);
   b.box(M.dark, 0.006, 0.024, 0.006, 0, -0.022, 0.03, 0.3);
   const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.3, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.05, 0.08); hide.push(right);
