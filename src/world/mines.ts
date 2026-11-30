@@ -19,7 +19,7 @@ import { patchMaterial, texPair } from '../core/gfx';
 import { Kit, type MatId } from './kit';
 import type { Lamps } from './lamps';
 import { SdfScene, heightUnder, type SdfField, type V3 } from './sdf';
-import { meshField, chunkGeometry, lastMeshStats } from './cavemesh';
+import { meshField, chunkGeometry, lastMeshStats, type CaveChunk } from './cavemesh';
 import { setLoc } from './locs';
 import { groundHeight } from './layout';
 import { PLACE_NAMES } from '../game/data/places';
@@ -132,7 +132,7 @@ class Plan {
   readonly s = new SdfScene();
   readonly routes: Route[] = [];
   readonly shapes: Shape[] = [];
-  readonly labels: { name: string; x: number; z: number; size: number }[] = [];
+  readonly labels: { name: string; x: number; z: number; size: number; deep: boolean }[] = [];
 
   room(x: number, fy: number, z: number, sx: number, h: number, sz: number, o: { mat?: number; yaw?: number; round?: number; noise?: number; blend?: number; kind?: Kind | null } = {}): void {
     this.s.room(x, fy + h / 2, z, sx, h, sz, { mat: o.mat ?? M_MASON, yaw: o.yaw, round: o.round ?? 0.3, noise: o.noise ?? 0, blend: o.blend ?? 0.5 });
@@ -155,7 +155,7 @@ class Plan {
     const r = this.routes.find((q) => q.id === id);
     if (r) r.pts.push(...pts.map((p) => [...p] as P3)); else this.routes.push({ id, pts: pts.map((p) => [...p] as P3) });
   }
-  label(name: string, x: number, z: number, size = 1): void { this.labels.push({ name, x, z, size }); }
+  label(name: string, x: number, z: number, size = 1, deep = false): void { this.labels.push({ name, x, z, size, deep }); }
 }
 
 let PLAN: Plan | null = null;
@@ -335,9 +335,9 @@ function plan(): Plan {
   P.label('The Long Drop', -30, -22, 0.8);
   P.label(nm('batroost', 'Dripwing Roost'), -158, -18, 1.0);
   P.label(nm('undertarn', 'The Undertarn'), -128, 124, 1.1);
-  P.label(nm('deep_l1', 'The First Gallery'), 18, 34, 0.8);
-  P.label(nm('deep_l2', 'The Pump Halls'), 60, -8, 0.9);
-  P.label(nm('deep_arena', 'The Taproot Engine'), 0, 2, 0.9);
+  P.label(nm('deep_l1', 'The First Gallery'), 18, 34, 0.8, true);
+  P.label(nm('deep_l2', 'The Pump Halls'), 66, 8, 0.9, true);
+  P.label(nm('deep_arena', 'The Taproot Engine'), 0, 2, 0.9, true);
   return P;
 }
 
@@ -392,6 +392,16 @@ export function minesMap(): HTMLCanvasElement {
     ctx.fillStyle = ctx.strokeStyle = 'rgba(12,10,8,0.85)'; draw(sh, 2.2);
     ctx.fillStyle = ctx.strokeStyle = col(sh.kind, shapeY(sh)); draw(sh, 0);
   }
+  // the lost deep mine lies under everything: show its outline dashed over the levels above
+  ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(214,190,150,0.6)'; ctx.lineWidth = 1.3;
+  for (const sh of P.shapes) {
+    if (shapeY(sh) > -150) continue;
+    ctx.beginPath();
+    if (sh.t === 'rect') { ctx.save(); ctx.translate(X(sh.x), Z(sh.z)); ctx.rotate(sh.yaw); ctx.strokeRect((-sh.sx / 2) * k, (-sh.sz / 2) * k, sh.sx * k, sh.sz * k); ctx.restore(); }
+    else if (sh.t === 'ell') { ctx.ellipse(X(sh.x), Z(sh.z), sh.rx * k, sh.rz * k, 0, 0, Math.PI * 2); ctx.stroke(); }
+    else { sh.pts.forEach((p, i) => (i ? ctx.lineTo(X(p[0]), Z(p[2])) : ctx.moveTo(X(p[0]), Z(p[2])))); ctx.stroke(); }
+  }
+  ctx.setLineDash([]);
   // masonry joints on the halls
   ctx.strokeStyle = 'rgba(60,52,40,0.25)'; ctx.lineWidth = 1;
   for (const sh of P.shapes) if (sh.t === 'rect' && sh.kind === 'hall') { ctx.save(); ctx.translate(X(sh.x), Z(sh.z)); ctx.rotate(sh.yaw); for (let x = -sh.sx / 2 + 3; x < sh.sx / 2; x += 3) { ctx.beginPath(); ctx.moveTo(x * k, (-sh.sz / 2) * k); ctx.lineTo(x * k, (sh.sz / 2) * k); ctx.stroke(); } ctx.restore(); }
@@ -412,9 +422,9 @@ export function minesMap(): HTMLCanvasElement {
   // names
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const l of P.labels) {
-    ctx.font = `600 ${Math.round(13 * l.size)}px Georgia, 'Times New Roman', serif`;
+    ctx.font = `${l.deep ? 'italic ' : ''}600 ${Math.round(13 * l.size)}px Georgia, 'Times New Roman', serif`;
     ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(14,12,10,0.85)'; ctx.strokeText(l.name, X(l.x), Z(l.z));
-    ctx.fillStyle = '#eadcbc'; ctx.fillText(l.name, X(l.x), Z(l.z));
+    ctx.fillStyle = l.deep ? '#cbb48a' : '#eadcbc'; ctx.fillText(l.name, X(l.x), Z(l.z));
   }
   ctx.font = `italic 600 22px Georgia, serif`; ctx.fillStyle = 'rgba(234,220,188,0.75)'; ctx.fillText('Brakkenhold', X(60), Z(-150));
   return c;
@@ -436,13 +446,16 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     // per-material albedo tints: natural rock, masonry, worked ore rock, crystal-lit rock
     uCvTint0: { value: new THREE.Color(0.78, 0.72, 0.64) }, uCvTint1: { value: new THREE.Color(0.95, 0.86, 0.72) },
     uCvTint2: { value: new THREE.Color(0.62, 0.52, 0.44) }, uCvTint3: { value: new THREE.Color(0.52, 0.56, 0.68) },
-    uCvVein: { value: new THREE.Color(0.85, 0.55, 0.26) },
+    uCvBake: { value: 0.55 },
+    uCvVein: { value: new THREE.Color(0.5, 0.3, 0.14) },
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
     key: 'minescave', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
+      attribute vec3 aCvLit;
+      varying vec3 vCvLit;  // baked lamp irradiance
       varying vec4 vCvW;   // one-hot material weights (rock, masonry, ore, crystal)
       varying float vCvAO;
       varying vec3 vCvN;   // world normal`,
@@ -451,6 +464,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float cvM = floor( aCave.x + 0.5 );
         vCvW = vec4( cvM < 0.5 ? 1.0 : 0.0, abs( cvM - 1.0 ) < 0.5 ? 1.0 : 0.0, abs( cvM - 2.0 ) < 0.5 ? 1.0 : 0.0, cvM > 2.5 ? 1.0 : 0.0 );
         vCvAO = aCave.y;
+        vCvLit = aCvLit;
         vCvN = normalize( mat3( modelMatrix ) * objectNormal );
       }`,
     fragmentPars: /* glsl */ `
@@ -458,7 +472,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
       uniform sampler2D tCvFlrA; uniform sampler2D tCvFlrN; uniform sampler2D tCvPebA; uniform sampler2D tCvPebN;
       uniform vec3 uCvTint0; uniform vec3 uCvTint1; uniform vec3 uCvTint2; uniform vec3 uCvTint3;
       uniform vec3 uCvVein; uniform vec3 uCvGlowA; uniform vec3 uCvGlowB;
-      varying vec4 vCvW; varying float vCvAO; varying vec3 vCvN;
+      varying vec4 vCvW; varying float vCvAO; varying vec3 vCvN; varying vec3 vCvLit; uniform float uCvBake;
       vec3 cvNrm; float cvRough; float cvMetal; vec3 cvEmit;
       float cvHash( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       float cvNoise( vec3 x ) {
@@ -490,8 +504,8 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float rockW = mR + mO + mC;
         vec3 alb = vec3( 0.0 ), dn = vec3( 0.0 ); vec2 ra = vec2( 0.0 );
         // rock face everywhere on natural / ore / crystal rock, gravel on natural floors
-        cvTri( tCvRockA, tCvRockN, p, w, 0.19, rockW - up * mR, alb, dn, ra );
-        cvTop( tCvPebA, tCvPebN, p, 0.32, up * mR, alb, dn, ra );
+        cvTri( tCvRockA, tCvRockN, p, w, 0.19, rockW - up * mR * 0.55, alb, dn, ra );
+        cvTop( tCvPebA, tCvPebN, p, 0.32, up * mR * 0.55, alb, dn, ra );   // gravel worked into the rock floor
         // masonry: dressed blocks on walls and vaults, slate flags on floors
         cvTri( tCvBlkA, tCvBlkN, p, w, 0.27, mM * ( 1.0 - up ), alb, dn, ra );
         cvTop( tCvFlrA, tCvFlrN, p, 0.3, mM * up, alb, dn, ra );
@@ -504,17 +518,19 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
         // worked ore rock: thin copper-gold veins
-        float vn = cvNoise( p * vec3( 0.21, 0.55, 0.21 ) + vec3( 3.1 ) );
-        float vein = ( 1.0 - smoothstep( 0.0, 0.03, abs( vn - 0.5 ) ) ) * mO;
-        alb = mix( alb, uCvVein, vein * 0.85 ); cvMetal += vein * 0.85; cvRough = mix( cvRough, 0.32, vein );
-        cvEmit += uCvVein * vein * 0.05;
+        // (thin seams, only in patches, broken up by the rock's own detail)
+        float vn = cvNoise( p * vec3( 0.35, 0.9, 0.35 ) + vec3( 3.1 ) );
+        float vein = ( 1.0 - smoothstep( 0.0, 0.011, abs( vn - 0.5 ) ) ) * mO * smoothstep( 0.55, 0.7, cvNoise( p * 0.06 + vec3( 9.0 ) ) ) * smoothstep( 0.25, 0.6, ra.y );
+        alb = mix( alb, uCvVein, vein * 0.8 ); cvMetal += vein * 0.6; cvRough = mix( cvRough, 0.45, vein );
+        cvEmit += uCvVein * vein * 0.015;
         // crystal-lit rock: glowing seams, cyan to violet
         float cn = cvNoise( p * 0.27 + vec3( 7.0 ) );
-        float seam = ( 1.0 - smoothstep( 0.0, 0.022, abs( cn - 0.5 ) ) ) * mC;
-        cvEmit += mix( uCvGlowA, uCvGlowB, cvNoise( p * 0.05 ) ) * seam * 1.6;
+        float seam = ( 1.0 - smoothstep( 0.0, 0.012, abs( cn - 0.5 ) ) ) * mC * smoothstep( 0.58, 0.72, cvNoise( p * 0.045 + vec3( 2.0 ) ) );
+        cvEmit += mix( uCvGlowA, uCvGlowB, cvNoise( p * 0.05 ) ) * seam * 0.9;
         alb = mix( alb, vec3( 0.25, 0.4, 0.5 ), seam * 0.6 );
         float ao = mix( 0.2, 1.0, vCvAO ) * mix( 1.0, ra.y, 0.7 );
         diffuseColor.rgb = alb * ao;
+        cvEmit += diffuseColor.rgb * vCvLit * uCvBake;   // baked lamp light
         cvNrm = normalize( n + dn * 0.85 );
       }`,
     fragmentNormal: /* glsl */ `
@@ -564,9 +580,9 @@ class Glow {
     _v.crossVectors(_u, _t).normalize(); _w.crossVectors(_u, _v);
   }
   /** hexagonal crystal growing from `b` along `dir` */
-  crystal(b: THREE.Vector3, dir: THREE.Vector3, len: number, r: number, col: THREE.Color, R: () => number): void {
+  crystal(b: THREE.Vector3, dir: THREE.Vector3, len: number, r: number, col: THREE.Color, R: () => number, n = 5): void {
     this.frame(dir);
-    const rot = R() * 6.283, n = 6;
+    const rot = R() * 6.283;
     const ring = (h: number, rr: number): THREE.Vector3[] => { const out: THREE.Vector3[] = []; for (let i = 0; i < n; i++) { const a = rot + (i / n) * 6.283; out.push(b.clone().addScaledVector(_u, h).addScaledVector(_v, Math.cos(a) * rr).addScaledVector(_w, Math.sin(a) * rr)); } return out; };
     const r0 = ring(-r * 0.8, r), r1 = ring(len * 0.74, r * 0.9);
     const tip = b.clone().addScaledVector(_u, len);
@@ -578,6 +594,8 @@ class Glow {
     }
   }
   cluster(b: THREE.Vector3, nrm: THREE.Vector3, count: number, size: number, a: THREE.Color, c2: THREE.Color, R: () => number): void {
+    const lc = a.clone().lerp(c2, 0.5); lc.multiplyScalar(1 / Math.max(lc.r, lc.g, lc.b, 1e-3));
+    bakeLight(b.x + nrm.x * (0.6 + size * 0.5), b.y + nrm.y * (0.6 + size * 0.5), b.z + nrm.z * (0.6 + size * 0.5), lc.getHex(), Math.min(60, 3 + size * size * 2.2), 5 + size * 3.5);
     for (let i = 0; i < count; i++) {
       const d = nrm.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(i === 0 ? 0.3 : 1.3)).normalize();
       const s = size * (i === 0 ? 1 : 0.35 + R() * 0.55);
@@ -587,8 +605,9 @@ class Glow {
   }
   /** glowing mushroom: stem plus umbrella cap */
   shroom(b: THREE.Vector3, h: number, r: number, col: THREE.Color, R: () => number): void {
-    this.crystal(b, new THREE.Vector3((R() - 0.5) * 0.3, 1, (R() - 0.5) * 0.3), h, r * 0.16, col.clone().multiplyScalar(0.35), R);
-    const top = b.clone().add(new THREE.Vector3(0, h, 0)), n = 8, ring: THREE.Vector3[] = [];
+    if (r > 0.25) { const lc = col.clone().multiplyScalar(1 / Math.max(col.r, col.g, col.b)); bakeLight(b.x, b.y + h + 0.4, b.z, lc.getHex(), 1.5 + r * 4, 4 + r * 6); }
+    this.crystal(b, new THREE.Vector3((R() - 0.5) * 0.3, 1, (R() - 0.5) * 0.3), h, r * 0.16, col.clone().multiplyScalar(0.35), R, 3);
+    const top = b.clone().add(new THREE.Vector3(0, h, 0)), n = 6, ring: THREE.Vector3[] = [];
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283; ring.push(top.clone().add(new THREE.Vector3(Math.cos(a) * r, -r * 0.35, Math.sin(a) * r))); }
     const apex = top.clone().add(new THREE.Vector3(0, r * 0.3, 0));
     for (let i = 0; i < n; i++) { const j = (i + 1) % n; this.v(ring[i], col, 1.6); this.v(apex, col, 0.7); this.v(ring[j], col, 1.6); this.v(ring[i], col, 0.5); this.v(ring[j], col, 0.5); this.v(top, col, 2.4); }
@@ -681,30 +700,36 @@ const LANTERN = 0xffa048, BRAZIER = 0xff7a30, COLD = 0x9fd8ff;
 function ax3(x: number, z: number, yaw: number, lz: number, y: number): [number, number, number] { const [px, pz] = at(x, z, yaw, 0, lz); return [px, y, pz]; }
 function at(x: number, z: number, yaw: number, lx: number, lz: number): [number, number] { const c = Math.cos(yaw), s = Math.sin(yaw); return [x + lx * c + lz * s, z - lx * s + lz * c]; }
 
+/** lantern: glowing glass under an iron cap (two boxes; Kit.lantern spends three) */
+function lantern(k: Kit, x: number, y: number, z: number, o: { color?: number; intensity?: number; dist?: number; size?: number } = {}): void {
+  const sz = o.size ?? 0.2;
+  k.box('glow', x, y, z, sz, sz * 1.3, sz, { solid: false });
+  k.box('black', x, y + sz * 0.75, z, sz * 1.3, sz * 0.25, sz * 1.3, { solid: false });
+  k.lamp(x, y, z, o.color ?? 0xffa040, o.intensity ?? 9, o.dist ?? 13, 0.12);
+}
 /** wall lantern on an iron bracket; (x, z) at the wall, (nx, nz) out of it */
 function sconce(k: Kit, x: number, y: number, z: number, nx: number, nz: number, o: { i?: number; d?: number; color?: number } = {}): void {
   const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
-  k.box('rust', x + nx * 0.05, y, z + nz * 0.05, 0.22, 0.5, 0.22, { yaw: Math.atan2(nx, nz), solid: false });
   k.beam('rust', x + nx * 0.05, y + 0.12, z + nz * 0.05, x + nx * 0.62, y + 0.2, z + nz * 0.62, 0.05);
-  k.lantern(x + nx * 0.62, y - 0.18, z + nz * 0.62, { size: 0.24, intensity: o.i ?? 16, dist: o.d ?? 18, color: o.color ?? LANTERN });
+  lantern(k, x + nx * 0.62, y - 0.18, z + nz * 0.62, { size: 0.24, intensity: o.i ?? 16, dist: o.d ?? 18, color: o.color ?? LANTERN });
 }
 /** lantern on a timber post with an arm */
 function postLamp(k: Kit, x: number, y: number, z: number, yaw = 0, h = 3, o: { i?: number; d?: number } = {}): void {
   const [ax, az] = at(x, z, yaw, 0, 0.62);
   k.log('dark', x, y - 0.3, z, x, y + h, z, 0.1, { seg: 6, solid: true });
   k.beam('dark', x, y + h - 0.2, z, ax, y + h - 0.1, az, 0.08);
-  k.log('rust', ax, y + h - 0.12, az, ax, y + h - 0.4, az, 0.015, { seg: 4 });
-  k.lantern(ax, y + h - 0.58, az, { size: 0.24, intensity: o.i ?? 14, dist: o.d ?? 16 });
+  k.log('rust', ax, y + h - 0.12, az, ax, y + h - 0.4, az, 0.015, { seg: 3 });
+  lantern(k, ax, y + h - 0.58, az, { size: 0.24, intensity: o.i ?? 14, dist: o.d ?? 16 });
 }
 /** lantern hanging on a chain from the ceiling */
 function hangLamp(k: Kit, x: number, y: number, z: number, top: number, o: { i?: number; d?: number; size?: number } = {}): void {
-  k.log('rust', x, top + 0.3, z, x, y + 0.3, z, 0.025, { seg: 4 });
-  k.lantern(x, y, z, { size: o.size ?? 0.32, intensity: o.i ?? 18, dist: o.d ?? 22 });
+  k.log('rust', x, top + 0.3, z, x, y + 0.3, z, 0.025, { seg: 3 });
+  lantern(k, x, y, z, { size: o.size ?? 0.32, intensity: o.i ?? 18, dist: o.d ?? 22 });
 }
 function brazier(k: Kit, x: number, y: number, z: number, s = 1, lit = true): void {
-  k.log('bronze', x, y, z, x, y + 0.18 * s, z, 0.5 * s, { seg: 10, r2: 0.42 * s });
-  k.log('bronze', x, y + 0.18 * s, z, x, y + 1.05 * s, z, 0.12 * s, { seg: 8, solid: true });
-  k.log('bronze', x, y + 1.05 * s, z, x, y + 1.5 * s, z, 0.32 * s, { seg: 12, r2: 0.68 * s });
+  k.log('bronze', x, y, z, x, y + 0.18 * s, z, 0.5 * s, { seg: 8, r2: 0.42 * s });
+  k.log('bronze', x, y + 0.18 * s, z, x, y + 1.05 * s, z, 0.12 * s, { seg: 6, solid: true });
+  k.log('bronze', x, y + 1.05 * s, z, x, y + 1.5 * s, z, 0.32 * s, { seg: 10, r2: 0.68 * s });
   if (!lit) { k.box('black', x, y + 1.44 * s, z, 0.9 * s, 0.06, 0.9 * s, { solid: false, yaw: 0.4 }); return; }
   k.box('ember', x, y + 1.46 * s, z, 0.85 * s, 0.08, 0.85 * s, { solid: false, yaw: 0.4 });
   k.fires.push({ x, y: y + 1.6 * s, z, size: 0.8 * s });
@@ -715,8 +740,8 @@ function crate(k: Kit, x: number, y: number, z: number, s: number, yaw = 0): voi
   for (const e of [-1, 1]) k.box('dark', x, y + s / 2 + e * (s / 2 - 0.05), z, s + 0.04, 0.08, s + 0.04, { yaw, solid: false });
 }
 function barrel(k: Kit, x: number, y: number, z: number, s = 1): void {
-  k.log('planks', x, y, z, x, y + 0.95 * s, z, 0.34 * s, { seg: 10, solid: true });
-  for (const h of [0.12, 0.47, 0.82]) k.log('rust', x, y + h * s, z, x, y + (h + 0.05) * s, z, 0.355 * s, { seg: 10 });
+  k.log('planks', x, y, z, x, y + 0.95 * s, z, 0.34 * s, { seg: 8, solid: true });
+  for (const h of [0.14, 0.78]) k.log('rust', x, y + h * s, z, x, y + (h + 0.05) * s, z, 0.355 * s, { seg: 8 });
 }
 function sack(k: Kit, x: number, y: number, z: number, yaw: number): void {
   k.box('canvas', x, y + 0.28, z, 0.6, 0.56, 0.42, { yaw, solid: false });
@@ -730,6 +755,7 @@ function clutter(k: Kit, x: number, y: number, z: number, n = 4): void {
 }
 /** loose fallen stones */
 function rubble(k: Kit, x: number, y: number, z: number, n: number, s = 1, mat: MatId = 'blocks'): void {
+  n = Math.ceil(n * 0.6);
   for (let i = 0; i < n; i++) {
     const a = R() * 6.283, r = R() * 2.2 * s, sz = (0.25 + R() * 0.6) * s;
     k.box(mat, x + Math.cos(a) * r, y + sz * 0.35, z + Math.sin(a) * r, sz * 1.4, sz, sz, { yaw: R() * 3, pitch: (R() - 0.5) * 0.5, roll: (R() - 0.5) * 0.5, solid: false });
@@ -742,7 +768,7 @@ function mineCart(k: Kit, x: number, y: number, z: number, yaw: number, load = f
   for (const [lx, ly, lz, sx, sy, sz] of parts) { const [px, pz] = P(lx, lz); k.box('rust', px, y + ly, pz, sx, sy, sz, { yaw, solid: false }); }
   for (const lz of [-0.86, 0.86]) { const [px, pz] = P(0, lz); k.box('dark', px, y + 1.22, pz, 1.18, 0.08, 0.12, { yaw, solid: false }); }
   for (const lx of [-0.52, 0.52]) { const [px, pz] = P(lx, 0); k.box('dark', px, y + 1.22, pz, 0.12, 0.08, 1.8, { yaw, solid: false }); }
-  for (const lz of [-0.55, 0.55]) { const [ax, az] = P(-0.62, lz), [bx, bz] = P(0.62, lz); k.log('black', ax, y + 0.24, az, bx, y + 0.24, bz, 0.05, { seg: 5 }); for (const s of [-0.58, 0.58]) { const [wx, wz] = P(s, lz), [vx, vz] = P(s * 1.12, lz); k.log('rust', wx, y + 0.24, wz, vx, y + 0.24, vz, 0.22, { seg: 10 }); } }
+  for (const lz of [-0.55, 0.55]) { const [ax, az] = P(-0.62, lz), [bx, bz] = P(0.62, lz); k.log('black', ax, y + 0.24, az, bx, y + 0.24, bz, 0.05, { seg: 5 }); for (const s of [-0.58, 0.58]) { const [wx, wz] = P(s, lz), [vx, vz] = P(s * 1.12, lz); k.log('rust', wx, y + 0.24, wz, vx, y + 0.24, vz, 0.22, { seg: 7 }); } }
   if (load) for (let i = 0; i < 6; i++) { const [px, pz] = P((R() - 0.5) * 0.7, (R() - 0.5) * 1.2); k.box('black', px, y + 1.2, pz, 0.35 + R() * 0.2, 0.3, 0.35, { yaw: R() * 3, roll: R() - 0.5, solid: false }); }
   k.collider(x, y + 0.7, z, 1.15, 1.4, 1.8, 'metal', yaw);
 }
@@ -762,7 +788,7 @@ function railing(k: Kit, pts: P3[], h = 1.05): void {
   for (let i = 0; i + 1 < pts.length; i++) {
     const a = pts[i], b = pts[i + 1];
     k.log('rust', a[0], a[1] - 0.1, a[2], a[0], a[1] + h, a[2], 0.045, { seg: 5 });
-    for (const f of [0.5, 1]) k.beam('rust', a[0], a[1] + h * f, a[2], b[0], b[1] + h * f, b[2], 0.05, 0.06);
+    k.beam('rust', a[0], a[1] + h, a[2], b[0], b[1] + h, b[2], 0.06, 0.07); k.beam('rust', a[0], a[1] + h * 0.5, a[2], b[0], b[1] + h * 0.5, b[2], 0.035, 0.035);
     const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
     k.collider((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + h / 2, (a[2] + b[2]) / 2, 0.12, h, Math.hypot(len, b[1] - a[1]) + 0.05, 'metal', Math.atan2(b[0] - a[0], b[2] - a[2]), -Math.atan2(b[1] - a[1], len));
   }
@@ -810,7 +836,7 @@ function track(k: Kit, pts: P3[], o: { gauge?: number; bank?: boolean } = {}): v
       k.beam('rust', a[0] + sx * oa, ya - 0.05, a[2] + sz * oa, b[0] + sx * oa, yb - 0.05, b[2] + sz * oa, 0.08, 0.11);
     }
     const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, h);
-    while (acc < len) { const t = acc / len; const r = bk[i] + (bk[i + 1] - bk[i]) * t; k.box('dark', a[0] + dx * t, a[1] + dy * t - 0.17, a[2] + dz * t, 1.75, 0.11, 0.24, { yaw, pitch, roll: r, solid: false }); acc += 1.0; }
+    while (acc < len) { const t = acc / len; const r = bk[i] + (bk[i + 1] - bk[i]) * t; k.box('dark', a[0] + dx * t, a[1] + dy * t - 0.17, a[2] + dz * t, 1.75, 0.11, 0.24, { yaw, pitch, roll: r, solid: false }); acc += 1.4; }
     acc -= len;
   }
 }
@@ -842,7 +868,7 @@ function stall(k: Kit, x: number, y: number, z: number, yaw: number, w = 3.2, d 
   // goods
   for (let i = 0; i < 5; i++) { const g = P(-w / 2 + 0.4 + i * (w - 0.8) / 4, 1.13 + R() * 0.05, d / 2 - 0.35 + (R() - 0.5) * 0.3); const m: MatId = R() < 0.3 ? 'bronze' : R() < 0.5 ? 'rust' : R() < 0.7 ? 'canvas' : 'planks'; k.box(m, g[0], g[1], g[2], 0.22 + R() * 0.2, 0.16 + R() * 0.18, 0.2 + R() * 0.15, { yaw: yaw + R(), solid: false }); }
   for (let i = 0; i < 4; i++) { const g = P(-w / 2 + 0.5 + i * (w - 1) / 3, 1.5, -d / 2 + 0.25); k.box(R() < 0.5 ? 'bronze' : 'rust', g[0], g[1], g[2], 0.2, 0.28, 0.2, { yaw, solid: false }); }
-  const l = P(w / 2 - 0.2, 2.0, d / 2 + 0.55); k.log('rust', l[0], l[1] + 0.35, l[2], l[0], l[1] + 0.15, l[2], 0.012, { seg: 4 }); k.lantern(l[0], l[1], l[2], { size: 0.17, intensity: 6, dist: 9 });
+  const l = P(w / 2 - 0.2, 2.0, d / 2 + 0.55); k.log('rust', l[0], l[1] + 0.35, l[2], l[0], l[1] + 0.15, l[2], 0.012, { seg: 3 }); lantern(k, l[0], l[1], l[2], { size: 0.17, intensity: 6, dist: 9 });
 }
 function webQuad(W: Webs, x: number, y: number, z: number, size: number): void {
   // a web stretched across a corner: face it away from the nearest rock
@@ -917,14 +943,14 @@ function gatehall(k: Kit): void {
   for (const e of [-1, 1]) { statue(k, 112 + e * 6.8, Y, -117.5, Math.PI, 1.0); brazier(k, 112 + e * 3.6, Y, -119.8, 1.0); }
   k.collider(112, Y + 7, -127.2, 12, 14, 1.2, 'metal');
   // the hall is a camp: barricades of crates, an overturned cart, fallen masonry, a web or two
-  for (const [x, z] of [[93, -110], [131, -104], [96, -78], [129, -72], [93, -62], [131, -58]]) clutter(k, x, Y, z, 5);
+  for (const [x, z] of [[93, -110], [131, -104], [96, -78], [129, -72], [93, -62], [131, -58]]) clutter(k, x, Y, z, 4);
   for (const [x, z] of [[100, -96], [124, -64], [92, -86], [133, -90]]) rubble(k, x, Y, z, 7, 1.2);
   mineCart(k, 98.5, Y, -70, 0.4, true);
   // aisle chandeliers
   for (const z of [-104, -86, -68]) for (const x of [96, 128]) hangLamp(k, x, Y + 7.2, z, Y + 11, { i: 14, d: 18 });
   // nave chandeliers: bronze rings of lanterns
   for (const z of [-108, -86, -64]) {
-    k.log('rust', 112, Y + 18, z, 112, Y + 12.4, z, 0.05, { seg: 4 });
+    k.log('rust', 112, Y + 18, z, 112, Y + 12.4, z, 0.05, { seg: 3 });
     for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283, b = ((i + 1) / 8) * 6.283; k.beam('bronze', 112 + Math.cos(a) * 2.2, Y + 12.2, z + Math.sin(a) * 2.2, 112 + Math.cos(b) * 2.2, Y + 12.2, z + Math.sin(b) * 2.2, 0.12, 0.12); if (i % 2 === 0) k.box('glow', 112 + Math.cos(a) * 2.2, Y + 12.45, z + Math.sin(a) * 2.2, 0.2, 0.32, 0.2, { solid: false }); }
     k.lamp(112, Y + 11.6, z, LANTERN, 26, 30, 0.05);
   }
@@ -935,7 +961,7 @@ function stairAndCourt(k: Kit): void {
   for (let z = -46; z <= -10; z += 9) { const y = Y_GATE + ((Y_MKT - Y_GATE) * (z + 50)) / 44; sconce(k, 104.1, y + 3.4, z, 1, 0); sconce(k, 119.9, y + 3.4, z, -1, 0); }
   for (const z of [-40, -18]) {
     const top = -16, y = Y_GATE + ((Y_MKT - Y_GATE) * (z + 50)) / 44 + 8;
-    k.log('rust', 112, top, z, 112, y + 0.4, z, 0.06, { seg: 4 });
+    k.log('rust', 112, top, z, 112, y + 0.4, z, 0.06, { seg: 3 });
     for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.283, b = ((i + 1) / 10) * 6.283; k.beam('bronze', 112 + Math.cos(a) * 3, y, z + Math.sin(a) * 3, 112 + Math.cos(b) * 3, y, z + Math.sin(b) * 3, 0.14, 0.14); if (i % 2 === 0) k.box('glow', 112 + Math.cos(a) * 3, y + 0.25, z + Math.sin(a) * 3, 0.22, 0.34, 0.22, { solid: false }); }
     k.lamp(112, y - 0.5, z, LANTERN, 30, 34, 0.05);
   }
@@ -988,7 +1014,7 @@ function market(k: Kit, G: Glow): void {
   sconce(k, 40.5, Y + 4, 2.75, 0, 1);
   // fungus glow in the cavern's far corners, a little life
   const green = new THREE.Color(0.35, 1.4, 0.8), teal = new THREE.Color(0.25, 1.0, 1.4);
-  for (let i = 0; i < 26; i++) { const a = R() * 6.283, x = 58 + Math.cos(a) * 31 * (0.85 + R() * 0.1), z = -22 + Math.sin(a) * 26 * (0.85 + R() * 0.1); if (routeDist(x, Y, z) < 3) continue; const y = floorAt(x, Y, z); G.shroom(new THREE.Vector3(x, y, z), 0.25 + R() * 0.4, 0.15 + R() * 0.25, R() < 0.5 ? green : teal, R); }
+  for (let i = 0; i < 16; i++) { const a = R() * 6.283, x = 58 + Math.cos(a) * 31 * (0.85 + R() * 0.1), z = -22 + Math.sin(a) * 26 * (0.85 + R() * 0.1); if (routeDist(x, Y, z) < 3) continue; const y = floorAt(x, Y, z); G.shroom(new THREE.Vector3(x, y, z), 0.25 + R() * 0.4, 0.15 + R() * 0.25, R() < 0.5 ? green : teal, R); }
 }
 
 function station(k: Kit): void {
@@ -1034,7 +1060,7 @@ function switchback(k: Kit): void {
   for (let x = 24; x <= 48; x += 6) { const yA = Ym + ((Yt - Ym) * (x - 21)) / 24, yB = Ym + ((Y_LOW - Ym) * (x - 21)) / 24; sconce(k, x, yA + 3.2, 20.15, 0, 1); sconce(k, x, Math.max(yB, Y_LOW) + 3.2, 39.85, 0, -1); }
   // a great chandelier in the void
   const cx = 33, cz = 30, top = -52, y = -66;
-  k.log('rust', cx, top, cz, cx, y + 0.5, cz, 0.06, { seg: 4 });
+  k.log('rust', cx, top, cz, cx, y + 0.5, cz, 0.06, { seg: 3 });
   for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283, b = ((i + 1) / 12) * 6.283; k.beam('bronze', cx + Math.cos(a) * 3.2, y, cz + Math.sin(a) * 3.2, cx + Math.cos(b) * 3.2, y, cz + Math.sin(b) * 3.2, 0.15, 0.15); if (i % 2 === 0) { k.box('glow', cx + Math.cos(a) * 3.2, y + 0.26, cz + Math.sin(a) * 3.2, 0.24, 0.38, 0.24, { solid: false }); k.beam('rust', cx, y + 4, cz, cx + Math.cos(a) * 3.2, y, cz + Math.sin(a) * 3.2, 0.04, 0.04); } }
   k.lamp(cx, y - 0.6, cz, LANTERN, 40, 36, 0.05);
   // relief on the end wall: a great bronze ring
@@ -1054,11 +1080,11 @@ function liftHead(k: Kit, G: Glow): void {
   // guide rails down the shaft at the platform corners, and hoist cables
   for (const [dx, dz] of [[-1.85, -1.85], [1.85, -1.85], [-1.85, 1.85], [1.85, 1.85]]) k.beam('rust', cx + dx, Y_L1, cz + dz, cx + dx, apex - 0.6, cz + dz, 0.16, 0.16);
   for (let y = Y_L1 + 6; y < Y; y += 10) for (const s of [-1, 1]) k.beam('rust', cx - 1.85, y, cz + s * 1.85, cx + 1.85, y, cz + s * 1.85, 0.1, 0.1);
-  for (const dx of [-0.3, 0.3]) k.log('black', cx + dx, apex + 0.6, cz - 1.9, cx + dx, Y + 3, cz - 1.9, 0.03, { seg: 4 });
+  for (const dx of [-0.3, 0.3]) k.log('black', cx + dx, apex + 0.6, cz - 1.9, cx + dx, Y + 3, cz - 1.9, 0.03, { seg: 3 });
   // the lift gate on the north rim, and the rim railing (open to the west for the stair)
   for (const e of [-1, 1]) k.log('bronze', cx + e * 2.2, Y, cz - 8.7, cx + e * 2.2, Y + 2.8, cz - 8.7, 0.12, { seg: 8 });
   k.beam('bronze', cx - 2.3, Y + 2.8, cz - 8.7, cx + 2.3, Y + 2.8, cz - 8.7, 0.18, 0.24);
-  k.lantern(cx - 2.2, Y + 3.1, cz - 8.7, { size: 0.24, intensity: 14, dist: 16 }); k.lantern(cx + 2.2, Y + 3.1, cz - 8.7, { size: 0.24, intensity: 14, dist: 16 });
+  lantern(k, cx - 2.2, Y + 3.1, cz - 8.7, { size: 0.24, intensity: 14, dist: 16 }); lantern(k, cx + 2.2, Y + 3.1, cz - 8.7, { size: 0.24, intensity: 14, dist: 16 });
   const rim: P3[] = [];
   for (let a = 196; a <= 252; a += 7) { const r = (a * Math.PI) / 180; rim.push([cx + Math.cos(r) * 8.9, Y, cz + Math.sin(r) * 8.9]); }
   railing(k, rim);
@@ -1071,7 +1097,7 @@ function liftHead(k: Kit, G: Glow): void {
   // the well walkway: inner railing all the way down, lanterns on the shaft wall
   const pitch = (Y_LOW - Y_L1) / WELL.turns, end = WELL.turns * 360;
   const inner: P3[] = [];
-  for (let a = end - 4; a >= 24; a -= 30) { const r = (a * Math.PI) / 180; inner.push([cx + Math.cos(r) * (WELL.rin + 0.3), Y_L1 + (pitch * a) / 360, cz + Math.sin(r) * (WELL.rin + 0.3)]); }
+  for (let a = end - 4; a >= 24; a -= 40) { const r = (a * Math.PI) / 180; inner.push([cx + Math.cos(r) * (WELL.rin + 0.3), Y_L1 + (pitch * a) / 360, cz + Math.sin(r) * (WELL.rin + 0.3)]); }
   railing(k, inner);
   for (let a = end - 30; a > 20; a -= 50) {
     const r = (a * Math.PI) / 180, y = Y_L1 + (pitch * a) / 360 + 2.6;
@@ -1133,16 +1159,16 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   k.box('dark', BX, Y + 1.2, BZ, 2.2, 0.16, 4.2, { pitch: 0.18, solid: false }); k.box('dark', BX, Y + 0.45, BZ, 2.2, 0.16, 4.2, { solid: false });
   k.box('canvas', BX, Y + 0.8, BZ, 2.0, 0.65, 3.8, { solid: false }); k.log('rust', BX, Y + 0.8, BZ + 2.2, BX + 0.6, Y + 1.2, FZ - 3.5, 0.18, { seg: 8 });
   k.box('dark', BX, Y + 0.2, BZ, 2.6, 0.4, 4.6);
-  k.log('rust', -29, Y + 24, 55, -29, Y + 1.6, 55, 0.04, { seg: 4 }); k.box('bronze', -29, Y + 1.5, 55, 0.3, 0.2, 0.3, { solid: false });
+  k.log('rust', -29, Y + 24, 55, -29, Y + 1.6, 55, 0.04, { seg: 3 }); k.box('bronze', -29, Y + 1.5, 55, 0.3, 0.2, 0.3, { solid: false });
   k.beam('rust', -29, Y + 6, 55, BX, Y + 1.3, BZ - 1.5, 0.04, 0.04);
   // anvils, quench trough, tool racks, coal
   for (const [x, z, yaw] of [[-21.5, 45.5, 0.3], [-38, 46, -0.2]]) { k.log('dark', x, Y, z, x, Y + 0.6, z, 0.45, { seg: 9, solid: true }); k.box('rust', x, Y + 0.78, z, 0.5, 0.36, 1.1, { yaw }); const [hx, hz] = at(x, z, yaw, 0, 0.75); k.box('rust', hx, Y + 0.86, hz, 0.3, 0.2, 0.5, { yaw }); }
   k.box('blocks', -12, Y + 0.45, 60, 1.6, 0.9, 5); k.box('black', -12, Y + 0.86, 60, 1.2, 0.04, 4.6, { solid: false });
-  for (const [x, z] of [[-50.5, 44], [-50.5, 64]]) { k.box('dark', x, Y + 1.5, z, 0.3, 3, 5); for (let i = 0; i < 6; i++) k.log(R() < 0.5 ? 'rust' : 'dark', x + 0.3, Y + 0.4, z - 2 + i * 0.8, x + 0.4, Y + 2.4, z - 2 + i * 0.8, 0.04, { seg: 4 }); }
+  for (const [x, z] of [[-50.5, 44], [-50.5, 64]]) { k.box('dark', x, Y + 1.5, z, 0.3, 3, 5); for (let i = 0; i < 6; i++) k.log(R() < 0.5 ? 'rust' : 'dark', x + 0.3, Y + 0.4, z - 2 + i * 0.8, x + 0.4, Y + 2.4, z - 2 + i * 0.8, 0.04, { seg: 3 }); }
   for (const [x, z] of [[-46, 68], [-14, 68]]) for (let i = 0; i < 10; i++) k.box('black', x + (R() - 0.5) * 3, Y + 0.2 + R() * 0.3, z + (R() - 0.5) * 1.6, 0.6 + R() * 0.5, 0.4 + R() * 0.3, 0.6, { yaw: R() * 3, solid: false });
   clutter(k, -48, Y, 66, 4); clutter(k, -12, Y, 38, 4);
   // chains with hooks from the vault
-  for (const [x, z] of [[-38, 50], [-22, 58], [-14, 46], [-40, 60]]) { const len = 8 + R() * 8; k.log('rust', x, Y + 24, z, x, Y + 24 - len, z, 0.05, { seg: 4 }); k.box('rust', x, Y + 23.7 - len, z, 0.2, 0.5, 0.06, { solid: false }); }
+  for (const [x, z] of [[-38, 50], [-22, 58], [-14, 46], [-40, 60]]) { const len = 8 + R() * 8; k.log('rust', x, Y + 24, z, x, Y + 24 - len, z, 0.05, { seg: 3 }); k.box('rust', x, Y + 23.7 - len, z, 0.2, 0.5, 0.06, { solid: false }); }
   k.anchor('npc:smith', -20, 47.2, Y);
   for (const [x, z, nx, nz] of [[-51.8, 50, 1, 0], [-51.8, 62, 1, 0], [-8.2, 40, -1, 0], [-8.2, 62, -1, 0], [-40, 34.2, 0, 1], [-20, 34.2, 0, 1]]) sconce(k, x, Y + 4.5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[-30, 44], [-30, 60]]) hangLamp(k, x, Y + 9, z, Y + 24, { i: 22, d: 28, size: 0.38 });
@@ -1184,7 +1210,7 @@ function foundry(k: Kit): void {
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const x = 8 + i * 6, z = 126 + j * 4.2; k.box('rust', x, Y + 0.15, z, 3.2, 0.3, 2.4, { solid: false }); k.box('black', x, Y + 0.31, z, 2.6, 0.03, 1.8, { solid: false }); }
   for (const z of [123.5, 137]) { k.beam('rust', -4, Y + 10, z, 40, Y + 10, z, 0.4, 0.5); for (const x of [6, 30]) k.log('rust', x, Y, z, x, Y + 10, z, 0.22, { seg: 8, solid: true }); }
   k.beam('rust', 22, Y + 10.3, 123.5, 22, Y + 10.3, 137, 0.5, 0.6);
-  k.log('rust', 22, Y + 10, 130, 22, Y + 5, 130, 0.05, { seg: 4 });
+  k.log('rust', 22, Y + 10, 130, 22, Y + 5, 130, 0.05, { seg: 3 });
   k.log('bronze', 22, Y + 3.6, 130, 22, Y + 5, 130, 0.7, { r2: 1.1, seg: 14 });
   k.box('black', 22, Y + 4.95, 130, 1.6, 0.05, 1.6, { solid: false });
   // haulers' bays and clutter
@@ -1197,9 +1223,9 @@ function foundry(k: Kit): void {
 function deepGallery(k: Kit): void {
   const Y = Y_L1;
   // timber sets along the galleries
-  for (let x = 6; x <= 30; x += 4) timberSet(k, x, Y, 55, Math.PI / 2, 5.0, 4.4, x === 10);
+  for (let x = 6; x <= 30; x += 5) timberSet(k, x, Y, 55, Math.PI / 2, 5.0, 4.4, x === 11);
   for (let z = 26; z <= 34; z += 4) timberSet(k, 24, Y, z, 0, 5.0, 4.4);
-  for (let x = 28; x <= 46; x += 4) timberSet(k, x, Y, 27, Math.PI / 2, 5.0, 4.4, x === 40);
+  for (let x = 28; x <= 46; x += 5) timberSet(k, x, Y, 27, Math.PI / 2, 5.0, 4.4, false);
   for (let x = 2; x <= 14; x += 4) timberSet(k, x, Y, 40, Math.PI / 2, 5.0, 4.4, x === 2);
   // rails in the galleries, abandoned carts
   track(k, [[4, Y + 0.2, 55], [33, Y + 0.2, 55]]);
@@ -1240,7 +1266,7 @@ function pumpHalls(k: Kit, G: Glow): void {
   }
   // the hoist over the pit and the pump works on the floor
   for (const a of [90, 210, 330]) { const r = (a * Math.PI) / 180; k.log('dark', cx + Math.cos(r) * 9, Y - 0.2, cz + Math.sin(r) * 9, cx, Y + 14, cz, 0.24, { seg: 8, solid: true }); }
-  k.log('rust', cx, Y + 14, cz, cx, Y + 4, cz, 0.05, { seg: 4 }); k.box('rust', cx, Y + 3.6, cz, 1.2, 0.8, 1.2, { solid: false });
+  k.log('rust', cx, Y + 14, cz, cx, Y + 4, cz, 0.05, { seg: 3 }); k.box('rust', cx, Y + 3.6, cz, 1.2, 0.8, 1.2, { solid: false });
   for (const [x, z] of [[cx - 6, cz + 5], [cx + 6, cz - 6]]) { k.log('rust', x, Y, z, x, Y + 3.2, z, 0.9, { seg: 12, solid: true }); k.log('bronze', x, Y + 3.2, z, x, Y + 3.5, z, 1.05, { seg: 12 }); k.log('rust', x, Y + 2.5, z, cx + (x - cx) * 2.4, Y + 2.5, cz + (z - cz) * 2.4, 0.35, { seg: 10 }); }
   mineCart(k, cx + 4, Y, cz + 9, 1.2, true); clutter(k, cx - 8, Y, cz - 7, 4);
   for (let i = 0; i < 8; i++) k.box('black', cx + 10 + R() * 3, Y + 0.25, cz - 2 + R() * 4, 0.7, 0.5, 0.7, { yaw: R() * 3, solid: false });
@@ -1272,7 +1298,7 @@ function engineHall(k: Kit): void {
   for (const e of [-1, 1]) { k.box('blocks', e * 2.3, Y + 3.0, VZ - 0.6, 0.9, 6.0, 0.6, { solid: false }); brazier(k, e * 4.6, Y + 0.6, VZ - 0.2, 0.9); }
   // braziers round the rim, chains from the dome, the entry arch
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) * Math.PI) / 4; brazier(k, Math.cos(a) * 25, Y, Math.sin(a) * 25, 1.2); }
-  for (let i = 0; i < 7; i++) { const a = R() * 6.283, r = 6 + R() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r; const top = ceilAt(x, Y + 3, z); k.log('rust', x, top, z, x, Y + 9 + R() * 8, z, 0.08, { seg: 4 }); }
+  for (let i = 0; i < 7; i++) { const a = R() * 6.283, r = 6 + R() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r; const top = ceilAt(x, Y + 3, z); k.log('rust', x, top, z, x, Y + 9 + R() * 8, z, 0.08, { seg: 3 }); }
   k.box('blocks', -9.2, Y - 0.4, 25.6, 6.4, 0.8, 6, { yaw: 0.36 });
   for (const e of [-1, 1]) k.box('blocks', -10 + e * 3.4, Y + 3.5, 27, 1.4, 7, 1.4, { yaw: 0.36 });
   k.box('blocks', -10, Y + 7.4, 27, 8.4, 1.2, 1.6, { yaw: 0.36, solid: false });
@@ -1285,7 +1311,7 @@ function rootwayAndNest(k: Kit, G: Glow, W: Webs): void {
   lightRoad(k, crawl.slice(2), 16, 2.3, { i: 12, d: 16 });
   // Mossdeep: glowing fungus, hanging roots
   const green = new THREE.Color(0.4, 1.6, 0.7), teal = new THREE.Color(0.3, 1.2, 1.5), pale = new THREE.Color(1.1, 1.4, 0.9);
-  for (let i = 0; i < 70; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 13, x = 6 + Math.cos(a) * r * 1.1, z = -108 + Math.sin(a) * r * 0.95; if (routeDist(x, Y_MOSS, z) < 2.2) continue; const y = floorAt(x, Y_MOSS, z); if (Math.abs(y - Y_MOSS) > 1.5) continue; G.shroom(new THREE.Vector3(x, y, z), 0.2 + R() * 0.7, 0.12 + R() * 0.35, R() < 0.45 ? green : R() < 0.7 ? teal : pale, R); }
+  for (let i = 0; i < 46; i++) { const a = R() * 6.283, r = Math.sqrt(R()) * 13, x = 6 + Math.cos(a) * r * 1.1, z = -108 + Math.sin(a) * r * 0.95; if (routeDist(x, Y_MOSS, z) < 2.2) continue; const y = floorAt(x, Y_MOSS, z); if (Math.abs(y - Y_MOSS) > 1.5) continue; G.shroom(new THREE.Vector3(x, y, z), 0.2 + R() * 0.7, 0.12 + R() * 0.35, R() < 0.45 ? green : R() < 0.7 ? teal : pale, R); }
   roots(k, 6, Y_MOSS, -108, 13, 16);
   // the Crawl Nest: webs, roots, bones, egg sacks
   const pinkish = new THREE.Color(1.2, 1.4, 0.8);
@@ -1303,7 +1329,7 @@ function rootwayAndNest(k: Kit, G: Glow, W: Webs): void {
   G.disc(MAW.x, top - 0.3, MAW.z, 3.2, new THREE.Color(2.6, 2.9, 3.2));
   k.lamp(MAW.x, Y_NEST + 10, MAW.z, 0xbfd8ff, 22, 26, 0);
   const lx = -46.6, lz = -177.9;
-  for (const e of [-0.32, 0.32]) k.log('dark', lx + e, top, lz, lx + e, Y_NEST, lz, 0.03, { seg: 4 });
+  for (const e of [-0.32, 0.32]) k.log('dark', lx + e, top, lz, lx + e, Y_NEST, lz, 0.03, { seg: 3 });
   for (let y = Y_NEST + 0.35; y < top; y += 0.42) k.box('planks', lx, y, lz, 0.72, 0.05, 0.09, { solid: false });
   k.box('dark', lx, Y_NEST + 0.15, lz + 0.6, 1.6, 0.3, 0.9, { solid: false });
   postLamp(k, -43.5, Y_NEST, -179.5, 0.6, 2.6, { i: 12, d: 16 });
@@ -1314,11 +1340,11 @@ function roots(k: Kit, x: number, y: number, z: number, r: number, n: number): v
     const a = R() * 6.283, rr = Math.sqrt(R()) * r, px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr;
     let top = ceilAt(px, y + 2, pz, 30); if (top - y < 4) continue;
     let len = 1.5 + R() * Math.min(5, top - y - 3), rad = 0.09 + R() * 0.12, cx = px, cz = pz;
-    for (let s = 0; s < 4 && len > 0.3; s++) { const nx = cx + (R() - 0.5) * 0.5, nz = cz + (R() - 0.5) * 0.5, seg = len / (4 - s); k.log('bark', cx, top + 0.3, cz, nx, top - seg, nz, rad, { seg: 5, r2: rad * 0.75 }); cx = nx; cz = nz; top -= seg; len -= seg; rad *= 0.72; }
+    for (let s = 0; s < 3 && len > 0.3; s++) { const nx = cx + (R() - 0.5) * 0.6, nz = cz + (R() - 0.5) * 0.6, seg = len / (3 - s); k.log('bark', cx, top + 0.3, cz, nx, top - seg, nz, rad, { seg: 4, r2: rad * 0.7 }); cx = nx; cz = nz; top -= seg; len -= seg; rad *= 0.72; }
   }
 }
 function bones(k: Kit, x: number, y: number, z: number): void {
-  for (let i = 0; i < 4; i++) { const a = R() * 3, l = 0.4 + R() * 0.5; k.log('canvas', x + (R() - 0.5), y + 0.05, z + (R() - 0.5), x + (R() - 0.5) + Math.cos(a) * l, y + 0.05, z + (R() - 0.5) + Math.sin(a) * l, 0.035, { seg: 4 }); }
+  for (let i = 0; i < 4; i++) { const a = R() * 3, l = 0.4 + R() * 0.5; k.log('canvas', x + (R() - 0.5), y + 0.05, z + (R() - 0.5), x + (R() - 0.5) + Math.cos(a) * l, y + 0.05, z + (R() - 0.5) + Math.sin(a) * l, 0.035, { seg: 3 }); }
   k.box('canvas', x, y + 0.12, z, 0.22, 0.2, 0.28, { yaw: R() * 3, solid: false });
 }
 
@@ -1326,11 +1352,11 @@ function glimmerdeep(k: Kit, G: Glow): void {
   const cyan = new THREE.Color(0.25, 1.7, 2.4), violet = new THREE.Color(1.5, 0.5, 2.6), ice = new THREE.Color(0.9, 1.8, 2.4);
   const cy = Y_GLIM + 14;
   // big clusters on floor, walls and vault
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 85; i++) {
     const d = new THREE.Vector3(R() * 2 - 1, R() * 1.6 - 0.75, R() * 2 - 1).normalize();
     const p = hitSurface(GLIM.x + (R() - 0.5) * 20, cy + (R() - 0.5) * 8, GLIM.z + (R() - 0.5) * 20, d, 50);
     if (!p) continue;
-    if (p.y < Y_GLIM + 2.5 && routeDist(p.x, p.y, p.z) < 4) continue;
+    if (routeDist(p.x, p.y, p.z) < 4.5) continue;
     if (cartDist(p.x, p.y, p.z) < 3) continue;
     const n = airNormal(p.x, p.y, p.z);
     const big = R() < 0.25;
@@ -1363,18 +1389,21 @@ function roostAndTarn(k: Kit, G: Glow): void {
   for (const [ox, oz] of [[8, 0], [0, 8], [-8, 0], [0, -8]]) {
     const x = tx + ox, z = tz + oz;
     k.box('blocks', x, T + 0.45, z, 1.3, 0.9, 1.3); k.box('blocks', x, T + 1.2, z, 0.9, 0.7, 0.9, { solid: false }); k.box('bronze', x, T + 1.58, z, 1.1, 0.08, 1.1, { solid: false });
-    for (const [dx, dz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) k.log('rust', x + dx, T + 1.6, z + dz, x + dx * 0.6, T + 2.5, z + dz * 0.6, 0.03, { seg: 4 });
+    for (const [dx, dz] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) k.log('rust', x + dx, T + 1.6, z + dz, x + dx * 0.6, T + 2.5, z + dz * 0.6, 0.03, { seg: 3 });
     k.box('black', x, T + 2.0, z, 0.36, 0.6, 0.36, { solid: false }); k.box('rust', x, T + 2.55, z, 0.5, 0.06, 0.5, { solid: false });
   }
   k.box('bronze', tx, T + 0.02, tz, 4, 0.04, 0.3, { solid: false }); k.box('bronze', tx, T + 0.02, tz, 0.3, 0.04, 4, { solid: false });
   for (const a of [(-3 * Math.PI) / 4, -Math.PI / 4]) for (const r of [11, 19]) for (const e of [-1, 1]) { const x = tx + Math.cos(a) * r + Math.cos(a + Math.PI / 2) * e * 1.9, z = tz + Math.sin(a) * r + Math.sin(a + Math.PI / 2) * e * 1.9; if (r === 11 && e < 0) postLamp(k, x, T, z, a + Math.PI, 2.6, { i: 14, d: 18 }); else { k.box('blocks', x, T + 0.5, z, 0.5, 1.0, 0.5); } }
+  const shore = new THREE.Color(0.35, 1.1, 1.5);
+  for (let i = 0; i < 40; i++) { const a = R() * 6.283, r = 20 + R() * 9, x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r * 0.95; const y = floorAt(x, T + 1, z); if (routeDist(x, y, z) < 2.4 || y < T - 1 || y > T + 4) continue; G.shroom(new THREE.Vector3(x, y, z), 0.2 + R() * 0.5, 0.15 + R() * 0.3, shore, R); }
+  for (let i = 0; i < 12; i++) { const a = R() * 6.283; const p = hitSurface(tx + Math.cos(a) * 16, T + 4 + R() * 8, tz + Math.sin(a) * 16, new THREE.Vector3(Math.cos(a), 0.2, Math.sin(a)), 30); if (p) G.cluster(p, airNormal(p.x, p.y, p.z), 3, 0.8 + R() * 0.8, shore, new THREE.Color(0.6, 0.9, 1.6), R); }
   for (const [x, z] of [[-150, 90], [-108, 108], [-140, 120], [-112, 74]]) { const y = floorAt(x, T, z); if (routeDist(x, y, z) > 2.2 && Math.abs(y - T) < 1.5) postLamp(k, x, y, z, R() * 6, 2.8, { i: 12, d: 18 }); }
 }
 
 function rideProps(k: Kit, G: Glow): void {
   // rails the whole way, banked, at rail-top = cart floor - 0.45
   const rail = CART_PATH.map((p) => [p[0], p[1] - 0.45, p[2]] as P3);
-  track(k, rail.filter((_, i) => i % 2 === 0 || i === rail.length - 1), { bank: true });
+  track(k, rail.filter((_, i) => i % 3 === 0 || i === rail.length - 1), { bank: true });
   // trestles wherever the line runs high over the ground
   let last = -1e9, acc = 0;
   for (let i = 1; i < rail.length; i++) {
@@ -1389,9 +1418,9 @@ function rideProps(k: Kit, G: Glow): void {
     k.beam('dark', p[0] - sx * 1.4, p[1] - 0.32, p[2] - sz * 1.4, p[0] + sx * 1.4, p[1] - 0.32, p[2] + sz * 1.4, 0.26, 0.3);
     const spread = 1.3 + H * 0.07;
     for (const e of [-1, 1]) { const gx = p[0] + sx * e * spread, gz = p[2] + sz * e * spread; const gy = heightUnder(F, gx, p[1] - 0.4, gz, 90) ?? g; k.log('dark', p[0] + sx * e * 1.2, p[1] - 0.3, p[2] + sz * e * 1.2, gx, gy - 0.3, gz, 0.16, { seg: 6, solid: true }); }
-    for (let y = 3.5; y < H - 0.5; y += 4) { const s0 = 1.2 + (spread - 1.2) * (y / H), s1 = 1.2 + (spread - 1.2) * (Math.min(H, y + 4) / H); k.beam('dark', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s0, p[1] - 0.3 - y, p[2] + sz * s0, 0.12, 0.16); if (y + 4 < H) k.beam('dark', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s1, p[1] - 0.3 - y - 4, p[2] + sz * s1, 0.08, 0.1); }
+    for (let y = 3.5; y < H - 0.5; y += 6) { const s0 = 1.2 + (spread - 1.2) * (y / H), s1 = 1.2 + (spread - 1.2) * (Math.min(H, y + 6) / H); k.beam('dark', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s0, p[1] - 0.3 - y, p[2] + sz * s0, 0.12, 0.16); if (y + 6 < H) k.beam('dark', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s1, p[1] - 0.3 - y - 6, p[2] + sz * s1, 0.08, 0.1); }
     void yaw;
-    if ((i % 5) === 0 && H > 6) k.lantern(p[0] + sx * 1.5, p[1] - 0.8, p[2] + sz * 1.5, { size: 0.22, intensity: 10, dist: 14 });
+    if ((i % 5) === 0 && H > 6) lantern(k, p[0] + sx * 1.5, p[1] - 0.8, p[2] + sz * 1.5, { size: 0.22, intensity: 10, dist: 14 });
   }
   // stringers under the ties on the trestle sections are implied by the cap beams; lanterns in the tunnels
   for (let i = 18; i < CART_PATH.length - 6; i += 14) {
@@ -1405,6 +1434,8 @@ function rideProps(k: Kit, G: Glow): void {
   const cyan = new THREE.Color(0.25, 1.6, 2.2), violet = new THREE.Color(1.3, 0.5, 2.4);
   for (let i = 0; i < 14; i++) { const x = -30 + (R() - 0.5) * 22, z = -20 + (R() - 0.5) * 18; const y = heightUnder(F, x, -95, z, 40); if (y === null) continue; G.cluster(new THREE.Vector3(x, y, z), airNormal(x, y + 0.3, z), 4, 1.5 + R() * 2.5, cyan, violet, R); }
   k.lamp(-30, -112, -20, 0x7fd8ff, 40, 40, 0.05);
+  // crystal seams down the walls of the Long Drop, so the chasm reads from the trestle
+  for (let i = 0; i < 30; i++) { const d = new THREE.Vector3(R() * 2 - 1, (R() - 0.6) * 0.9, R() * 2 - 1).normalize(); const p = hitSurface(-30, -80 - R() * 34, -20, d, 40); if (!p || cartDist(p.x, p.y, p.z) < 4) continue; G.cluster(p, airNormal(p.x, p.y, p.z), 3 + ((R() * 3) | 0), 0.9 + R() * 1.6, R() < 0.6 ? cyan : violet, violet, R); }
 }
 function cartDist(x: number, y: number, z: number): number {
   let best = 1e9;
@@ -1417,8 +1448,55 @@ function cartDist(x: number, y: number, z: number): number {
 
 function yieldMain(): Promise<void> { return new Promise((res) => { const ch = new MessageChannel(); ch.port1.onmessage = (): void => { ch.port1.close(); res(); }; ch.port2.postMessage(0); }); }
 
-export interface MinesStats { triangles: number; chunks: number; propTriangles: number; materials: number; meshMs: number; totalMs: number; cartLength: number; liftLength: number }
+export interface MinesStats { triangles: number; chunks: number; propTriangles: number; materials: number; meshMs: number; bakeMs: number; lights: number; totalMs: number; cartLength: number; liftLength: number }
 export let minesStats: MinesStats | null = null;
+
+/** a light that only exists in the baked cave lighting (crystal glow, daylight down the Maw...) */
+interface BakeLight { x: number; y: number; z: number; color: number; intensity: number; dist: number }
+let BAKE: BakeLight[] = [];
+function bakeLight(x: number, y: number, z: number, color: number, intensity: number, dist: number): void { BAKE.push({ x, y, z, color, intensity, dist }); }
+
+/** Lamp light baked into the cave mesh vertices (`aCvLit`), so every lantern lights the rock round it
+ *  even though only a handful of point lights are live at once. Lambert with a soft range window and
+ *  a three-sample SDF occlusion test along the ray, so light does not pass through rock. */
+async function bakeCave(chunks: CaveChunk[], lights: BakeLight[], onProgress?: (f: number) => void): Promise<Float32Array[]> {
+  const out = chunks.map((c) => new Float32Array(c.positions.length));
+  const col = new THREE.Color();
+  let slice = performance.now();
+  for (let li = 0; li < lights.length; li++) {
+    const L = lights[li], Rr = L.dist * 1.5, R2 = Rr * Rr;
+    col.setHex(L.color);
+    const cr = col.r * L.intensity, cg = col.g * L.intensity, cb = col.b * L.intensity;
+    for (let ci = 0; ci < chunks.length; ci++) {
+      const c = chunks[ci], b = c.bounds;
+      const dx0 = Math.max(b.min[0] - L.x, 0, L.x - b.max[0]), dy0 = Math.max(b.min[1] - L.y, 0, L.y - b.max[1]), dz0 = Math.max(b.min[2] - L.z, 0, L.z - b.max[2]);
+      if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > R2) continue;
+      const p = c.positions, n = c.normals, o = out[ci];
+      for (let v = 0; v < p.length; v += 3) {
+        const lx = L.x - p[v], ly = L.y - p[v + 1], lz = L.z - p[v + 2];
+        const d2 = lx * lx + ly * ly + lz * lz;
+        if (d2 > R2) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        const ndl = (n[v] * lx + n[v + 1] * ly + n[v + 2] * lz) / d;
+        if (ndl <= 0.02) continue;
+        let vis = 1;
+        if (d > 2.5) {
+          // rock between the lamp and the surface? (skip the last metre so the surface itself does not count)
+          for (const t of [0.3, 0.55, 0.8]) {
+            const s = t * (d - 1.0) / d;
+            if (F.eval(p[v] + lx * s + n[v] * 0.6, p[v + 1] + ly * s + n[v + 1] * 0.6, p[v + 2] + lz * s + n[v + 2] * 0.6) > 0.25) vis -= 0.4;
+          }
+          if (vis <= 0) continue;
+        }
+        const w = 1 - d2 / R2, win = w * w;
+        const k = (ndl * 0.8 + 0.2) * vis * win / (1 + d2 * 0.35);
+        o[v] += cr * k; o[v + 1] += cg * k; o[v + 2] += cb * k;
+      }
+    }
+    if (performance.now() - slice > 10) { onProgress?.(li / lights.length); await yieldMain(); slice = performance.now(); }
+  }
+  return out;
+}
 
 /** Build Brakkenhold: cave meshes + colliders, props, lamps. Meshing runs on the worker pool. */
 export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f: number) => void): Promise<THREE.Group> {
@@ -1428,23 +1506,11 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   ROUTES = P.routes;
   F = P.s.build();
   R = rng(1234);
+  BAKE = [];
   onProgress?.(0.02);
-  const chunks = await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.78 * d) / Math.max(1, t)) });
+  const chunks = await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
   const meshMs = performance.now() - t0;
   const group = new THREE.Group(); group.name = 'mines';
-  const cave = new THREE.Group(); cave.name = 'mines:cave';
-  const mat = caveMaterial();
-  let slice = performance.now(), tris = 0;
-  for (let i = 0; i < chunks.length; i++) {
-    const c = chunks[i];
-    const m = new THREE.Mesh(chunkGeometry(c), mat);
-    m.name = 'mines:chunk:' + c.key; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false;
-    cave.add(m);
-    physics.addTrimesh(c.positions, c.indices, 'stone');
-    tris += c.indices.length / 3;
-    if (performance.now() - slice > 8) { onProgress?.(0.8 + (0.1 * i) / chunks.length); await yieldMain(); slice = performance.now(); }
-  }
-  group.add(cave);
   // props, one Kit per area so each area culls on its own
   const areas: [string, (k: Kit, g: Glow, w: Webs) => void][] = [
     ['gatehall', (k) => gatehall(k)], ['stair', (k) => stairAndCourt(k)], ['market', (k, g) => market(k, g)], ['station', (k) => station(k)],
@@ -1453,7 +1519,7 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
     ['nest', (k, g, w) => rootwayAndNest(k, g, w)], ['glimmer', (k, g) => glimmerdeep(k, g)], ['roost', (k, g) => roostAndTarn(k, g)], ['ride', (k, g) => rideProps(k, g)],
   ];
   const kits: Kit[] = [];
-  const glowAll = new Glow(), webs = new Webs();
+  const webs = new Webs();
   for (const [name, fn] of areas) {
     const k = new Kit(0, 0, 0); const g = new Glow();
     fn(k, g, webs);
@@ -1472,14 +1538,33 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
     group.add(fg);
   }
   const wm = webs.mesh('mines:webs'); if (wm) group.add(wm);
-  void glowAll;
   group.add(waterDisc(TARN.x, TARN.water, TARN.z, TARN.lake + 2.5));
   for (const k of kits) lamps.add(k.lamps, k.fires, k.smokes);
+  onProgress?.(0.7);
+  // bake every lamp (and the bake-only glows) into the rock, then build the chunk meshes
+  const tb = performance.now();
+  const lit = await bakeCave(chunks, [...kits.flatMap((k) => k.lamps), ...BAKE], (f) => onProgress?.(0.7 + 0.2 * f));
+  const bakeMs = performance.now() - tb;
+  const cave = new THREE.Group(); cave.name = 'mines:cave';
+  const mat = caveMaterial();
+  let slice = performance.now(), tris = 0;
+  for (let i = 0; i < chunks.length; i++) {
+    const c = chunks[i];
+    const g = chunkGeometry(c);
+    g.setAttribute('aCvLit', new THREE.BufferAttribute(lit[i], 3));
+    const m = new THREE.Mesh(g, mat);
+    m.name = 'mines:chunk:' + c.key; m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = false;
+    cave.add(m);
+    physics.addTrimesh(c.positions, c.indices, 'stone');
+    tris += c.indices.length / 3;
+    if (performance.now() - slice > 8) { onProgress?.(0.9 + (0.1 * i) / chunks.length); await yieldMain(); slice = performance.now(); }
+  }
+  group.add(cave);
   onProgress?.(1);
   // stats
   let propTris = 0; const mats = new Set<THREE.Material>();
   group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; mats.add(m.material as THREE.Material); if (o.parent !== cave) { const g = m.geometry; propTris += (g.index ? g.index.count : g.getAttribute('position').count) / 3; } });
-  minesStats = { triangles: tris, chunks: chunks.length, propTriangles: propTris, materials: mats.size, meshMs, totalMs: performance.now() - t0, cartLength: polyLen(CART_PATH), liftLength: polyLen(DEEP_LIFT_PATH) };
+  minesStats = { triangles: tris, chunks: chunks.length, propTriangles: propTris, materials: mats.size, meshMs, bakeMs, lights: kits.reduce((a, k) => a + k.lamps.length, 0) + BAKE.length, totalMs: performance.now() - t0, cartLength: polyLen(CART_PATH), liftLength: polyLen(DEEP_LIFT_PATH) };
   (window as unknown as Record<string, unknown>).__mines = {
     stats: minesStats, mesh: lastMeshStats, routes: mineRoutes(), locs: LOC_POS, doors: MINE_DOORS, cart: CART_PATH, lift: DEEP_LIFT_PATH, map: minesMap, field: F,
   };
