@@ -380,6 +380,7 @@ MEDIA_SHOTS.push(
 /** spots the zone pass found open, with room behind the hunter for the camera */
 const SPOT = {
   den: { near: 'wolfden', d: 9 },
+  track: { at: [2, 236], look: [0, 200] },
   /** Elk Meadow, the cleared ring west of the Heartpine (camp2 in src/world/layout.ts): open ground for fights */
   field: { at: [-74, 47], look: [-60, 40] },
   birch: { at: [3, 196], look: [14, 176] },
@@ -686,66 +687,64 @@ async function riding(M, A, id, at, o = {}) {
 
 MEDIA_SHOTS.push(
   // ---------------------------------------------------------------- weather and light
-  FT('dawn-mist', 'The dawn mist', SPOT.lodge, { weather: 'mist', views: ['p', 'l'] }, null,
-    ['Hollow Lodge in the dawn mist every session opens in: the far pines go to grey shapes, the near ones stay sharp.', 'Hollow Lodge (-40, 125), the first two and a half minutes of any session.', 'The forest wakes: the mist burns off over the first minutes of play (the dawn mist in src/main.ts).']),
-  FT('clear-morning', 'The same view, the mist burnt off', SPOT.lodge, { views: ['p', 'l'] }, null,
-    ['The same view of Hollow Lodge once the mist has burnt off: long low sun through the trunks.', 'Hollow Lodge (-40, 125).', 'One fixed low morning sun all day (SUN_DIR in src/core/gfx.ts).']),
-  FT('rain', 'A passing shower', SPOT.lodge, { weather: 'rain', views: ['p', 'l'] }, null,
-    ['The same view in the rain: streaks falling past the lodge, the light gone grey and the far trees lost.', 'Hollow Lodge (-40, 125); showers pass over now and then.', 'Rain is the game\'s weather; it comes and goes on its own (src/main.ts; ?rain starts it at once).']),
-  FT('rain-in-the-crowns', 'Rain in the crowns', SPOT.bridge, { realm: 'canopy', weather: 'rain' }, null,
-    ['Rain over Silverbough from Dawnward Bridge, the giant trunks fading into it.', 'Dawnward Bridge, Silverbough.', 'Weather reaches every open realm; the mines and the Heartwood stay dry (src/main.ts).']),
+  FT('dawn-mist', 'The dawn mist', SPOT.track, { weather: 'mist', views: ['p', 'l'] }, null,
+    ["The South Track at the start of a session in the dawn mist: the far trunks fade to grey and the light comes through in soft shafts.", "The South Track (2, 236), looking north; the mist burns off over the first two and a half minutes of any session.", "The forest wakes as the hunter walks in (the dawn mist in src/main.ts)."]),
+  FT('clear-morning', 'The same view, the mist burnt off', SPOT.track, { views: ['p', 'l'] }, null,
+    ["The same view once the mist has burnt off: the far trunks sharp, low sun shafts through the canopy and on the track.", "The South Track (2, 236).", "There is no day cycle: one low morning sun stands all day (SUN_DIR in src/core/gfx.ts), so mist and rain are what change the light."]),
+  FT('rain', 'A passing shower', SPOT.track, { weather: 'rain', views: ['p', 'l'] }, null,
+    ["The same view in a passing shower: the light goes flat and grey, the sun shafts are gone and the far trees fade. Weak: the rain streaks themselves barely show at phone size.", "The South Track (2, 236); showers pass over now and then.", "Rain is the game's weather; it comes and goes on its own (src/main.ts; ?rain starts it at once)."]),
   // ---------------------------------------------------------------- rides between the realms
   FT('the-whisper-lift', 'The Whisper Lift', { at: [66.5, -48], look: [64.7, -50.2] }, { realm: 'canopy' }, async (M, A) => { await riding(M, A, 'whisper_lift', 0.8, { turn: 2.6, pitch: -0.25, dist: 1.4 }); },
-    ['Near the top of the Whisper Lift, looking down past the cage at the forest floor far below.', 'The Whisper Lift, from the forest floor (62, -48) to Whisper Landing.', 'The way up to the elven city (whisper_lift in src/game/data/rides.ts).']),
+    ["The hunter in the Whisper Lift's open cage near the top, lanterns at its corners, the trunks of the giants around it.", "The Whisper Lift, from the forest floor (62, -48) up to Whisper Landing.", "The way up to the elven city: the realms are joined by rides, not loading screens (whisper_lift in src/game/data/rides.ts)."]),
   FT('the-glimmerdeep-line', 'The Glimmerdeep Line', SPOT.station, { realm: 'mines' }, async (M, A) => { await riding(M, A, 'cart_glimmer', 0.45, { turn: 0, pitch: 0.05 }); },
-    ['In a mine cart rattling down the Glimmerdeep Line through the dark.', 'From Cobbleworth Station to Glimmerdeep, Brakkenhold.', 'The cart line joins the hold to the crystal cavern (cart_glimmer).']),
+    ["The hunter in a rusty mine cart in the dark of the Glimmerdeep Line. Weak: the tunnel is near black and only the cart reads.", "From Cobbleworth Station to Glimmerdeep, Brakkenhold.", "The cart line joins the hold to the crystal cavern (cart_glimmer in src/game/data/rides.ts)."]),
   FT('the-alder-canoe', 'The Alder Canoe', SPOT.lodge, {}, async (M, A) => { await riding(M, A, 'canoe_run', 0.35, { turn: 0.5, pitch: 0.02 }); },
-    ['Paddling the Alder Canoe down the river.', 'From Alder Watermill to the Old Bridge.', 'The river is a road (canoe_run).']),
+    ["The hunter paddling the Alder Canoe down the river between wooded banks.", "The canoe run from Alder Watermill to the Old Bridge.", "Rivers are a way across (canoe_run in src/game/data/rides.ts)."]),
   FT('the-fire-line', 'The Fire-Line zipline', { near: 'lookout_top', dir: [1, 1], d: 4 }, { level: 6 }, async (M, A) => { await riding(M, A, 'zip_crag', 0.3, { turn: 0.3, pitch: -0.2, dist: 1.3 }); },
-    ['Sliding down the Fire-Line from Cinder Lookout toward Barrow Sawmill.', 'From the lookout\'s top landing to the sawmill.', 'The fast way down after the climb (zip_crag).']),
+    ["The hunter hanging from the Fire-Line zipline, sliding down from Cinder Lookout through the pines.", "From the lookout's top landing down to Barrow Sawmill.", "The fast way down after the climb (zip_crag in src/game/data/rides.ts)."]),
   FT('the-deep-lift', 'The Deep Lift', SPOT.foundry, { realm: 'deep' }, async (M, A) => { await riding(M, A, 'deep_lift', 0.5, { turn: 2.6, pitch: -0.1 }); },
-    ['In the Deep Lift dropping into the lost mine under Brakkenhold.', 'From the Deep Lift Head to the lost deep mine.', 'The lost mine is below the hold (deep_lift).']),
+    ["The Deep Lift's cage dropping through the First Gallery's timber shaft, lamps on the stone.", "From the Deep Lift Head down to the lost deep mine.", "The lost mine is below the hold (deep_lift in src/game/data/rides.ts)."]),
   // ---------------------------------------------------------------- doors, targets and things to find
   FT('the-crown-gate', 'The Crown Gate', { near: 'crowngate', dir: [0.5, 1], d: 3 }, { realm: 'canopy' }, null,
-    ['The Crown Gate into the Heartpine with its prompt "Enter the Heartpine".', 'The Crown Gate on the Heartpine\'s trunk, Silverbough (y 166).', 'Doors join the realms; the Heartwood opens only late in the story (src/world/doors.ts).']),
-  FT('a-quest-target', 'A quest target: the glowing root', { near: 'pond_n', dir: [1, 1], d: 7 }, { level: 1, realm: 'forest' }, async (M, A) => {
-    A.progress('mq1_tracks', 1);
-    await M.secs(0.3);
-    const it = A.g.director.interactables.find((i) => i.id.includes('amber_root'));
-    if (it) await beside(M, A, it.id, { dx: 1.6, dz: 1.6, turn: 0.5 });
-  }, ['A glowing amber root by the pond, the target of the first quest, with its prompt "Cut a root sample".', 'By the pond north of the Stillwater, main quest "Amber in the Tracks".', 'Quest targets glow and carry a marker until used (TARGETS in src/game/data/targets.ts).']),
+    ["The Crown Gate: a carved arch in the Heartpine's trunk with a ring of light in its door, and the prompt \"Enter the Heartpine\".", "The Crown Gate on the Heartpine, Silverbough (y 166).", "Doors join the realms; the Heartwood opens late in the story (src/world/doors.ts)."]),
   FT('a-journal-page', 'A collectible: a journal page', SPOT.lodge, {}, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.kind === 'collectible' && i.id.includes('jn_2'));
     if (it) await beside(M, A, it.id, { dx: 1.8, dz: 1.2, turn: 0.4 });
-  }, ['A page of Ranger Hesketh\'s journal on Stillwater Dock, glowing, its name floating over it.', 'Stillwater Dock; eight pages across the forest.', 'Three sets of eight, one per realm, each with a charm for finishing it (COLLECTIBLES in src/game/data/collectibles.ts).']),
+  }, ["On Stillwater Dock, the prompt \"Pick up Journal, page 2\" by the boardwalk.", "Stillwater Dock; eight journal pages across the forest floor.", "Three sets of eight, one per realm, each with a charm for finishing it (COLLECTIBLES in src/game/data/collectibles.ts)."]),
   FT('a-rune-stone', 'A collectible: a rune-stone', SPOT.market, { realm: 'mines' }, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.kind === 'collectible' && i.id.includes('rn_2'));
     if (it) await beside(M, A, it.id, { dx: 1.8, dz: 1.2, turn: 0.4 });
-  }, ['The Rune-Stone of the Market in Brakkenhold\'s Market Hall.', 'The Market Hall, Brakkenhold; eight stones in the hold.', 'The hold\'s founding records (COLLECTIBLES, set runes).']),
+  }, ["In the Market Hall, the Rune-Stone of the Market's name and the prompt \"Pick up Rune-Stone of the Market\".", "The Market Hall, Brakkenhold; eight stones in the hold.", "The hold's founding records (COLLECTIBLES, set runes)."]),
   FT('a-songleaf', 'A collectible: a songleaf', SPOT.bridge, { realm: 'canopy' }, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.kind === 'collectible' && /sl_|song/.test(i.id) && Math.hypot(i.pos.x - 66, i.pos.z - 10) < 20);
     if (it) await beside(M, A, it.id, { dx: 1.8, dz: 1.2, turn: 0.4 });
-  }, ['The Songleaf of Crossing on Dawnward Bridge.', 'Dawnward Bridge, Silverbough; eight songleaves in the city.', 'The elves\' songs, one leaf at a time (COLLECTIBLES, set songleaves).']),
+  }, ["On Dawnward Bridge, the Songleaf of Crossing and the prompt \"Pick up Songleaf of Crossing\".", "Dawnward Bridge, Silverbough; eight songleaves in the city.", "The elves' songs, one leaf at a time (COLLECTIBLES, set songleaves)."]),
   // ---------------------------------------------------------------- happenings, swimming, levels, death
   FT('a-happening', 'A happening: the howl at the dock', SPOT.lodge, { natural: true, keep: true }, async (M, A) => {
     A.hideClutter();
     A._hap = A.g.game.happenings.begin(0); // hp_dock_howl, the first in HAPPENINGS (src/game/data/quests.ts)
     await M.secs(2.5);
-  }, ['A happening breaking out by the lodge: its announcement across the screen and the wolves coming for the dock.', 'Stillwater Dock; happenings start on their own near the hunter.', 'The forest does not wait for the hunter: timed events with waves and rewards (HAPPENINGS in src/game/happenings.ts).']),
-  FT('swimming', 'Swimming the Stillwater', { at: [-80, 160], look: [-72, 150] }, {}, async (M, A) => { await M.secs(2); M.cam({ yaw: A.g.rig.yaw + 0.3, pitch: 0.05, dist: 1.2 }); await M.secs(0.5); },
-    ['The hunter swimming in the Stillwater, head and shoulders above the water, the dock ahead.', 'The Stillwater (-80, 160).', 'Water is crossable: swim it or paddle it (the swim in src/game/controller.ts).']),
+  }, ["A happening breaks out at the lodge: \"Howl over Stillwater, Quest accepted\" across the screen and the line \"Howling on the pond! A hollowed pack is closing on the dock.\"", "Hollow Lodge; happenings start on their own near the hunter. Staged: started by script.", "The forest does not wait for the hunter: timed events with waves and rewards (src/game/happenings.ts; HAPPENINGS in src/game/data/quests.ts)."]),
   FT('death', 'Falling', SPOT.meadow, { god: false, keep: true }, async (M, A) => {
     const [b] = foes(A, [['ar_bear', 3, 0]]);
     await M.secs(0.3);
     A.g.game.player.damage(99999, b.pos, 'ar_bear'); await M.secs(1.4);
-  }, ['The hunter felled by a bear: the screen fades and the world goes still before the respawn.', 'Anywhere; here Elk Meadow. Staged: the blow dealt by script.', 'Death is short: the hunter wakes at the last safe place a few seconds later (RESPAWN_DELAY in src/game/director.ts).']),
+  }, ["The hunter felled by an Ashridge Bear: health at 0, the world darkened, the bear a shadow over him, before the respawn.", "Elk Meadow. Staged: the bear spawned and the blow dealt by script.", "Death is short: the hunter wakes at the last safe place 3.5 s later (RESPAWN_DELAY in src/game/director.ts)."]),
   FT('the-mines-map', 'The map of the mines', SPOT.market, { realm: 'mines', views: ['d'] }, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
-    ['The map opened in Brakkenhold: the mines tab with the halls, the station and the rail line.', 'The map button, in the mines.', 'Each realm has its own map; the tab follows the hunter (MapPane in src/ui/panels.ts).']),
+    ["The mines map: Brakkenhold's halls, Glimmerdeep, the Undertarn, the Foundry, the Deep Lift Head and the tunnels between them, the hunter in the Market Hall.", "The map button, in Brakkenhold.", "Each realm has its own map; the tab follows the hunter (MapPane in src/ui/panels.ts)."]),
   FT('the-canopy-map', 'The map of Silverbough', SPOT.plaza, { realm: 'canopy', views: ['d'] }, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
-    ['The canopy map: Silverbough\'s decks and bridges around the Heartpine.', 'The map button, in the crowns.', 'MapPane in src/ui/panels.ts.']),
+    ["The canopy map: Silverbough's ring of decks and bridges round the Heartpine, the plaza, the Moonwell, the Leaf Archive and the lift top.", "The map button, in the crowns.", "MapPane in src/ui/panels.ts."]),
   FT('loadout', 'The loadout', SPOT.lodge, { realm: 'canopy', views: ['d'] }, async (M, A) => { A.openPanel('bag'); A.g.panels.bagView = 'loadout'; A.openPanel('bag'); await M.secs(0.6); },
-    ['The loadout: the weapons the hunter owns at level 12 and the four quick slots, and the charm slots.', 'The bag, Loadout tab.', 'Four weapons ride in the quick bar; charms add small edges (src/ui/panels.ts).']),
+    ["The loadout at level 12: the four quick slots, three empty charm slots and the arsenal of seven weapons from the Ashwood Hunting Bow to the Thunderbore, coloured by rarity.", "The bag, Loadout tab.", "Four weapons ride in the quick bar; charms add small edges (src/ui/panels.ts)."]),
+  FT('the-ending', 'The ending', { near: 'crown', dir: [0, 1], d: 8 }, { realm: 'heart', keep: true }, async (M, A) => {
+    A.finish('mq9_king');
+    // main.ts waits 5.2 s of wall clock after the Hollow King falls, then the ending fades in over about 6 s of CSS transitions
+    await new Promise((r) => setTimeout(r, 5600));
+    await M.until(() => document.querySelector('.ph-end.on'), 600);
+    await new Promise((r) => setTimeout(r, 7500));
+    await M.secs(0.2);
+  }, ['The ending card over the crown: "The Hollow King is fallen", "The Heartpine Wakes", the forest\'s fate in two lines, the hunter\'s level, tales finished and legends still roaming, and "Keep wandering".', 'Crown of the Heartpine, the moment main quest "The Hollow King" completes. Staged: the quest finished by script.', 'The story ends but the zone is handed back to keep wandering (src/ui/ending.ts; the 5.2 s breath in src/main.ts).']),
   FT('a-new-weapon', 'A new weapon', SPOT.lodge, { keep: true, level: 6 }, async (M, A) => {
     A.hideClutter(); A.g.game.player.unlockWeapon('crossbow'); A.draw('crossbow'); await M.secs(0.9);
-  }, ['Vane\'s Windlass Crossbow just won: the "New weapon" line and the crossbow raised in first person.', 'After beating Garrick Vane.', 'Weapons are story rewards, one per chapter (WEAPONS in src/game/data/weapons.ts).']),
+  }, ["Vane's Windlass Crossbow just won: the \"New weapon\" line on the left and the crossbow raised in first person by the lodge.", "After beating Garrick Vane.", "Weapons are story rewards, one per chapter (WEAPONS in src/game/data/weapons.ts)."]),
 );
