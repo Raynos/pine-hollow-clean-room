@@ -7,5 +7,6 @@
   ["metal_plate", "Textures", "metal_plate", "", 1024],
   ["wood_pale", "Textures", "hinoki_planks", "", 1024],
   ["wood_moss", "Textures", "moss_wood", "", 1024],
-  ["pebbles", "Textures", "ganges_river_pebbles", "", 1024]
+  ["pebbles", "Textures", "ganges_river_pebbles", "", 1024],
+  ["wood_rough", "Textures", "rough_wood", "", 1024]
 ]
