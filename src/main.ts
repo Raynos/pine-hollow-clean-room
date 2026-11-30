@@ -282,7 +282,7 @@ async function boot(): Promise<void> {
     probe.alive = !game.player.dead && !attract && !ending; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
-    for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const min = 1.25 + e.def.radius * e.scale; const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; (e.pos as { x: number }).x += dx * k; (e.pos as { z: number }).z += dz * k; } }
+    for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const min = 1.25 + e.def.radius * e.scale / (e.def.scale ?? 1); const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
     game.update(dt, feet, locPos);
     director.update(dt, feet);
     const ride = director.ride;

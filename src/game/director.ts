@@ -177,6 +177,7 @@ export class Director {
   private readonly pp: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly spawnP: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly respawnP: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly fellAt: Vec3 = { x: 0, y: 0, z: 0 };
   private zoneSeen: ZoneId | null = null;
   private realmSeen: Realm | null = null;
   private readonly offs: (() => void)[] = [];
@@ -205,7 +206,9 @@ export class Director {
     this.offs.push(
       b.on('questStarted', dirty), b.on('questStep', dirty), b.on('questDone', dirty), b.on('questProgress', dirty),
       b.on('collectible', dirty), b.on('interact', dirty), b.on('playerRespawn', dirty),
-      b.on('playerDied', () => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; }),
+      b.on('playerDied', () => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; this.fellAt.x = this.pp.x; this.fellAt.y = this.pp.y; this.fellAt.z = this.pp.z; }),
+      // a boss fight is its own checkpoint: fall to one and you get up at the edge of its arena, not back at the last hub
+      b.on('bossStart', (e) => { const a = BOSSES[e.boss]?.arena; if (a && worldLoc(a)) g.setSafe(a); }),
     );
   }
 
@@ -753,6 +756,19 @@ export class Director {
       return o;
     }
     o.x = b.x; o.z = b.z; o.y = this.floorNear(b.x, b.y, b.z, l.realm);
+    // a boss arena: stand up near its rim, on the side you fell on, wherever there is floor at the arena's level
+    for (const id in BOSSES) {
+      const B = BOSSES[id];
+      if (B.arena !== l.id) continue;
+      const R = Math.max(4, B.arenaRadius - 5), f = this.fellAt;
+      const a0 = Math.atan2(f.x - b.x, f.z - b.z);
+      for (let k = 0; k < 8; k++) {
+        const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.785, x = b.x + Math.sin(a) * R, z = b.z + Math.cos(a) * R;
+        const y = this.world.floorY(x, b.y + 1.5, z);
+        if (y !== null && Math.abs(y - b.y) < 2.5) { o.x = x; o.y = y; o.z = z; return o; }
+      }
+      return o;
+    }
     if (onTrunk(l.id)) o.z += TRUNK_CLEAR;
     return o;
   }

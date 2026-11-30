@@ -57,7 +57,7 @@ class Mob implements Enemy {
   // ---- internal (not part of the renderer contract)
   beh: Beh; motion: Motion; copts: EnemyOpts;
   r = 0.5; h = 1.5; hitK = 1; flies = false; hover = 0;
-  cd: Float64Array; home = v3(); leashC = v3(); leashR = 40; leashBase = 0;
+  cd: Float64Array; home = v3(); leashC = v3(); leashR = 40; leashBase = 0; /** fraction of full health a return heals back to (a boss keeps some of its wounds when the hunter falls) */ healTo = 1; /** times the hunter has fallen to this boss since it last healed in full */ wipes = 0;
   group: Group | null = null; slot: Slot | null = null; master: Mob | null = null; adds = 0;
   atkIdx = -1; intent = -1; commitT = 0; token = 0; tokenRest = 0; gapT = 0;
   tele: TeleImpl | null = null; hitDone = false; shotsLeft = 0; shotT = 0; shotI = 0; sweepSign = 1;
@@ -606,6 +606,9 @@ export class EnemySim {
     this.cancelAttack(m);
     m.aggro = false; m.alertT = -1; m.retT = 0; m.intent = -1; m.mode = M_NONE;
     this.setState(m, 'return', 0);
+    // a fallen hunter does not undo the hunt: the boss closes only some of its wounds; walk away and it heals in full
+    // each fall it closes fewer of them (30%, 20%, 10%, then none), so persistence always wins in the end
+    if (m.boss && m.bossActive && !this.alive) { m.healTo = Math.min(1, m.hp / m.maxHp + Math.max(0, 0.3 - 0.1 * m.wipes)); m.wipes++; } else { m.healTo = 1; m.wipes = 0; }
     if (m.boss && m.bossActive) this.bossReset(m);
   }
 
@@ -625,7 +628,7 @@ export class EnemySim {
 
   private returning(m: Mob, dt: number): void {
     m.retT += dt;
-    m.hp = Math.min(m.maxHp, m.hp + m.maxHp * SIM.returnHeal * dt);
+    m.hp = Math.min(m.maxHp * m.healTo, m.hp + m.maxHp * SIM.returnHeal * dt);
     const dx = m.home.x - m.pos.x, dz = m.home.z - m.pos.z;
     const d = Math.sqrt(dx * dx + dz * dz);
     if (d < 1.2 || m.retT > 20 || d > 250) {
@@ -635,7 +638,7 @@ export class EnemySim {
         m.vel.x = m.vel.z = 0;
       }
       if (m.leashBase > 0) m.leashR = m.leashBase;
-      m.hp = m.maxHp; m.stag = 0; m.enraged = false; m.rushT = 0; m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
+      m.hp = m.maxHp * m.healTo; m.healTo = 1; m.stag = 0; m.enraged = false; m.rushT = 0; m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
       for (let i = 0; i < m.cd.length; i++) m.cd[i] = 0;
       m.seeAge = 99; m.canSee = false;
       this.setState(m, 'idle', 1 + this.rng() * 3);
@@ -1706,6 +1709,13 @@ export class EnemySim {
   }
 
   /** floor test for a step; result floor in this.standY */
+  /** The hunter walked into an enemy: it steps aside to (x, z) if there is ground for it there, else it holds. */
+  shove(e: Enemy, x: number, z: number): void {
+    const m = e as Mob;
+    if (m.state === 'dying' || m.flies) return;
+    if (this.canStand(m, x, z)) this.commit(m, x, z);
+  }
+
   private canStand(m: Mob, x: number, z: number): boolean {
     const hint = m.flies ? m.pos.y - 0.3 : m.pos.y;
     const fy = this.world.floorY(x, hint, z);
