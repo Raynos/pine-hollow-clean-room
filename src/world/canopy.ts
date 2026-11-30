@@ -340,7 +340,7 @@ function hang(k: Kit, x: number, y: number, z: number, drop: number, cool = true
   k.log('rope', x, y, z, x, y - drop, z, 0.01, { seg: 3 });
   lantern(k, x, y - drop - 0.2, z, cool, 1, lit);
 }
-const bead = (k: Kit, x: number, y: number, z: number, cool = true, s = 0.07): void => { k.box(cool ? 'moon' : 'glow', x, y, z, s, s, s, { solid: false }); };
+const bead = (k: Kit, x: number, y: number, z: number, cool = true, s = 0.07): void => { k.log(cool ? 'moon' : 'glow', x, y - s * 0.75, z, x, y + s * 0.75, z, s * 0.52, { seg: 6, r2: s * 0.16, solid: false }); };   // a teardrop of glass, never a cube
 
 /** Slender post-and-rail balustrade along a polyline at walking height; solid. */
 function rail(k: Kit, pts: V3[], h = 1.05): void {

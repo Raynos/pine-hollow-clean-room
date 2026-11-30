@@ -19,6 +19,7 @@
     let e = nearest(pred);
     if (!e) { target = null; if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 14) tp(home.x, home.y, home.z); return; }
     const f = feet(); const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z);
+    if (home && Math.abs(f.y - home.y) > 7 && Math.hypot(home.x - f.x, home.z - f.z) < 40) { tp(home.x, home.y, home.z); return; }   // strayed onto a ledge or a roof: back to the floor of the fight
     if (e.def.flies) { if (home && Math.hypot(home.x - f.x, home.z - f.z, home.y - f.y) > 30) tp(home.x, home.y, home.z); else if (!p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + 0.5, e.pos.z) && ++blind > 40) { blind = 0; const fy = p.world.floorY(e.pos.x, e.pos.y, e.pos.z); if (fy !== null && fy > e.pos.y - 12) tp(e.pos.x + 2, fy, e.pos.z + 2); } }
     else if (d > 26 || !p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + 1, e.pos.z)) stand(e.pos, e.pos.y > p.groundHeight(e.pos.x, e.pos.z) + 2 || e.pos.y < -15 ? 3.5 : 13);
     target = e;
@@ -48,13 +49,13 @@
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
       case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id) && (!o.camp || e.camp === o.camp), home); break; }
-      case 'boss': fight((e) => e.boss && e.boss.id === o.boss, home); if (!target) fight(() => true, home); break;
+      case 'boss': if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 20) { tp(home.x, home.y, home.z); break; } fight((e) => e.boss && e.boss.id === o.boss, home); if (!target) fight(() => true, home); break;
       default: { const l = o.loc ? D.resolve(o.loc) : home; if (l && Math.hypot(l.x - feet().x, l.z - feet().z) > 40) tp(l.x + 2, l.y, l.z + 2); fight((e) => !l || (Math.hypot(e.pos.x - l.x, e.pos.z - l.z) < 48 && Math.abs(e.pos.y - l.y) < 14), l); break; }
     }
   }, 200);
   const b = setInterval(() => {
     const e = target; if (!e || !live(e)) return;
-    const c = p.gfx.camera.position; const dx = e.pos.x - c.x, dy = e.pos.y + (e.def.height || 1.2) * 0.55 * (e.scale || 1) - c.y, dz = e.pos.z - c.z;
+    const c = p.gfx.camera.position; const dx = e.pos.x - c.x, dy = e.pos.y + (e.def.height || 1.2) * 0.55 * ((e.scale || 1) / (e.def.scale || 1)) - c.y, dz = e.pos.z - c.z;
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.01;
   }, 30);
   let on = false, ft = 0; const c = setInterval(() => { ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target); p.dbg.fire = on; }, 30);

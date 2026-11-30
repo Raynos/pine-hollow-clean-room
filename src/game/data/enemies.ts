@@ -299,7 +299,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   b_king: {
     id: 'b_king', name: 'The Hollow King', rareName: 'The Hollow King', archetype: 'king', behavior: 'boss',
     zone: 'hush', levels: [15, 15], hp: 46000, speed: 3, runSpeed: 9, aggro: 60, leash: 50,
-    radius: 1.6, height: 4.5, weakPoint: { name: 'amber heart', mult: 2.5, height: 2.6, radius: 0.5 },
+    radius: 1.6, height: 5.8, weakPoint: { name: 'amber heart', mult: 2.5, height: 2.6, radius: 0.55 },
     attacks: [
       atk('king_antlers', 'melee', 34, [0, 4], 0.6, 0.3, 0.9, 2.2, { sfx: 'boss_roar' }),
       atk('king_charge', 'charge', 60, [8, 40], 1.1, 1.4, 1.6, 8, { telegraph: 'line', radius: 2, sfx: 'boar_charge' }),
@@ -308,7 +308,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       atk('king_light', 'beam', 45, [6, 60], 1.2, 2.5, 1.2, 12, { telegraph: 'line', sfx: 'elven_charge' }),
       atk('king_bloom', 'nova', 60, [0, 12], 1.2, 0.6, 1.4, 16, { telegraph: 'glow', radius: 12, sfx: 'boss_phase' }),
     ],
-    xp: 4000, scale: 1, tint: 0x6a5a44, loot: 'lt_b_king',
+    xp: 4000, scale: 2.2, tint: 0x6a5a44, loot: 'lt_b_king',
     sfx: { alert: 'boss_roar', attack: 'boss_slam', hurt: 'boss_roar', death: 'boss_phase' },
     lore: 'The antlered warden who has walked the Heartpine\'s crown since the first seed. The leak has hollowed him too.',
   },

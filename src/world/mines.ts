@@ -421,10 +421,16 @@ export function minesMap(): HTMLCanvasElement {
   for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 24; ctx.fillRect(X(GLIM.x + Math.cos(a) * r * 1.05), Z(GLIM.z + Math.sin(a) * r), 2, 2); }
   // names
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const placed: number[][] = [];
   for (const l of P.labels) {
     ctx.font = `${l.deep ? 'italic ' : ''}600 ${Math.round(13 * l.size)}px Georgia, 'Times New Roman', serif`;
-    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(14,12,10,0.85)'; ctx.strokeText(l.name, X(l.x), Z(l.z));
-    ctx.fillStyle = l.deep ? '#cbb48a' : '#eadcbc'; ctx.fillText(l.name, X(l.x), Z(l.z));
+    // halls stacked over one another share a spot on the plan: step a name clear of those already set
+    const px = Math.round(13 * l.size), w = ctx.measureText(l.name).width + 8, lx = X(l.x); let ly = Z(l.z);
+    const hit = (y: number): boolean => placed.some((b) => Math.abs(b[0] - lx) < (b[2] + w) / 2 && Math.abs(b[1] - y) < (b[3] + px) / 2 + 2);
+    for (let n = 1; n < 8 && hit(ly); n++) ly = Z(l.z) + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * (px + 4);
+    placed.push([lx, ly, w, px]);
+    ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgba(14,12,10,0.85)'; ctx.strokeText(l.name, lx, ly);
+    ctx.fillStyle = l.deep ? '#cbb48a' : '#eadcbc'; ctx.fillText(l.name, lx, ly);
   }
   ctx.font = `italic 600 22px Georgia, serif`; ctx.fillStyle = 'rgba(234,220,188,0.75)'; ctx.fillText('Brakkenhold', X(60), Z(-150));
   return c;

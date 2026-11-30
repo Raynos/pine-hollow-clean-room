@@ -56,7 +56,7 @@ const REGION_LABELS: Record<Realm, { text: string; x: number; z: number }[]> = {
     { text: ZONES.stillwater.name, x: 30, z: 168 }, { text: ZONES.ashridge.name, x: -168, z: -18 },
     { text: 'The Greywood', x: 10, z: -214 }, { text: 'Eastern Woods', x: 176, z: -12 },
   ],
-  mines: [{ text: ZONES.brakkenhold.name, x: 30, z: -20 }],
+  mines: [],   // the plan itself carries the hold's name
   canopy: [{ text: ZONES.silverbough.name, x: 0, z: 40 }],
   heartwood: [{ text: ZONES.hush.name, x: 0, z: 0 }],
 };

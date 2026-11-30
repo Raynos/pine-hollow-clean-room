@@ -1713,6 +1713,8 @@ export class EnemySim {
     if (m.flies) {
       // wings stay out of trunks and rock, and do not hop up onto boughs
       if (Math.abs(fy - m.floorRef) > 5) return false;
+      // ...nor ratchet up a ramp or a stack of roots, storey by storey, out of the fight they belong to
+      if (Math.abs(fy - m.home.y) > 8) return false;
       const ddx = x - m.pos.x, ddz = z - m.pos.z, dl = hypot(ddx, ddz) || 1, pad = (m.r + 0.6) / dl;
       if (!this.world.los(m.pos.x, m.pos.y + 0.3, m.pos.z, x + ddx * pad, m.pos.y + 0.3, z + ddz * pad)) return false;
     }
