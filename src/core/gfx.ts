@@ -26,7 +26,8 @@ const FOG_COMMON = /* glsl */ `
     float hc = exp( - max( cameraPosition.y - 4.0, 0.0 ) * 0.02 );
     float hf = exp( - max( wp.y - 4.0, 0.0 ) * 0.02 );
     float dens = fogFar * mix( 0.14, 1.0, 0.5 * ( hc + hf ) );
-    float f = 1.0 - exp( - dist * dens );
+    float far = dist * fogFar * 0.5;   // aerial perspective: the far distance hazes over whatever its height
+    float f = 1.0 - exp( - dist * dens - far * far );
     float s = max( dot( rd, PH_SUN_DIR ), 0.0 );
     float s2 = s * s; float s8 = s2 * s2 * s2 * s2;
     vec3 c = fogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.5 + s8 * s8 * s8 * s8 * 0.8 ) * fogNear;
@@ -125,7 +126,8 @@ float phCanopyShade() {
   vec3 mapN = vec3( phNRA.xy * 2.0 - 1.0, 0.0 );
   mapN.xy *= normalScale;
   mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );
-  normal = normalize( tbn * mapN );
+  vec3 phNm = tbn * mapN;   // a face with no uv gradient has no tangent frame: keep its own normal
+  if ( dot( phNm, phNm ) > 1e-8 ) normal = normalize( phNm );
 #endif`)
         .replace('#include <aomap_fragment>', `float ambientOcclusion = phNRA.a;
 reflectedLight.indirectDiffuse *= ambientOcclusion;

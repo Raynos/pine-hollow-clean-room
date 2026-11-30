@@ -144,7 +144,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
       float phBark = 1.0;
 ${skin === 'fur' ? `
       {
-        float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.6 + phN( vRest * 90.0 ) * 0.4;
+        float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.42 + phN( vRest * 90.0 ) * 0.28 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.3;
         float mott = phN( vRest * 4.0 + 5.0 );
         vec3 fur = diffuseColor.rgb * ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott );
         phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.22 );

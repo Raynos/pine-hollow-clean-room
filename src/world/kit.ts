@@ -150,8 +150,10 @@ export class Kit {
   quad(mat: MatId, p: number[][], twoSided = false): this {
     const a = this.a(mat); const k = 1 / SPECS[mat].uv;
     const pts = p.map((q) => this.world(q[0], q[1], q[2]));
-    const e1 = pts[1].clone().sub(pts[0]), e2 = pts[3].clone().sub(pts[0]); const n = e1.clone().cross(e2).normalize();
-    const w = e1.length(), h = e2.length(); const uvs = [[0, 0], [w * k, 0], [w * k, h * k], [0, h * k]];
+    const e1 = pts[1].clone().sub(pts[0]), e2 = pts[3].clone().sub(pts[0]);
+    // normal from the diagonals: a quad pinched to a point at one edge (a disc sector) still has one
+    const n = pts[2].clone().sub(pts[0]).cross(pts[3].clone().sub(pts[1])).normalize();
+    const w = Math.max(e1.length(), pts[2].distanceTo(pts[3])), h = e2.length(); const uvs = [[0, 0], [w * k, 0], [w * k, h * k], [0, h * k]];
     const emit = (flip: boolean) => { const b = a.pos.length / 3; pts.forEach((q, i) => { a.pos.push(q.x, q.y, q.z); a.nor.push(flip ? -n.x : n.x, flip ? -n.y : n.y, flip ? -n.z : n.z); a.uv.push(uvs[i][0], uvs[i][1]); }); if (flip) a.idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else a.idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
     emit(false); if (twoSided) emit(true);
     return this;

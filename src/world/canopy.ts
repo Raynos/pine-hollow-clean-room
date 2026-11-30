@@ -459,7 +459,7 @@ function deck(k: Kit, d: Deck, P: Plan): void {
       const r0 = lerp(ri, d.rOut, b / m), r1 = lerp(ri, d.rOut, (b + 1) / m);
       k.quad('silver', [dpt(d, a0, r1), dpt(d, a1, r1), dpt(d, a1, r0), dpt(d, a0, r0)]);
     }
-    k.quad('dark', [dpt(d, a0, ri, -T), dpt(d, a1, ri, -T), dpt(d, a1, d.rOut, -T), dpt(d, a0, d.rOut, -T)]);
+    k.quad('silver', [dpt(d, a0, ri, -T), dpt(d, a1, ri, -T), dpt(d, a1, d.rOut, -T), dpt(d, a0, d.rOut, -T)]);
     // fascia, bronze trim, joist
     const o0 = dpt(d, a0, d.rOut, -0.17), o1 = dpt(d, a1, d.rOut, -0.17);
     k.beam('silver', o0[0], o0[1], o0[2], o1[0], o1[1], o1[2], 0.16, 0.36);
