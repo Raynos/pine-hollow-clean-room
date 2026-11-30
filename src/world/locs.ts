@@ -19,11 +19,11 @@ export function nearestGiant(x: number, z: number, list = GIANTS): { x: number; 
 
 function build(): void {
   // ---- forest floor
-  g('start', 2, 226);
+  g('start', 2, 226); g('track_s', 14, 176);
   for (const id of ['lodge', 'dock', 'camp1', 'cabin', 'mill', 'sawmill', 'poachers', 'falls', 'gate', 'maw', 'stones', 'camp2', 'liftbase']) { const p = poi(id); g(id, p.x, p.z); }
-  g('pond_n', -92, 128); g('wolfden', 38, 150); g('boarwallow', -146, 142); g('beaverdam', 112, 84); g('bearcave', -206, -64);
+  g('pond_n', -92, 128); g('wolfden', -34, 216); g('boarwallow', -146, 142); g('beaverdam', 112, 84); g('bearcave', -206, -64);
   g('blind', 124, 152); g('track_e', 222, -3); g('track_w', -224, 4); g('track_n', -3, -222);
-  g('greywood_w', -112, -208); g('greywood_n', 34, -226); g('greywood_e', 62, -166); g('river_bend', 164, -46); g('old_bridge', 40, 144);
+  g('greywood_w', -112, -208); g('greywood_n', 34, -226); g('greywood_e', 62, -166); g('river_bend', 164, -46); g('old_bridge', -150, 197);
   g('cragfoot', -104, -98); g('rootdoor', 0, 30, Math.PI);
   const top = groundHeight(CRAG.x, CRAG.z);
   add('lookout_l1', 'forest', CRAG.x, top + 5.2, CRAG.z); add('lookout_l2', 'forest', CRAG.x, top + 10.4, CRAG.z);

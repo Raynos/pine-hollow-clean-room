@@ -495,7 +495,7 @@ function camp(
 
 export const CAMPS: CampDef[] = [
   // Stillwater 1-3
-  camp('c_sw_start', 'start', 'stillwater', 14, [1, 1], [['sw_wolf', 2]], 90, 0.04),
+  camp('c_sw_start', 'track_s', 'stillwater', 10, [1, 1], [['sw_wolf', 2]], 90, 0.04),
   camp('c_sw_dock', 'dock', 'stillwater', 16, [1, 2], [['sw_wolf', 3]], 90),
   camp('c_sw_pond_n', 'pond_n', 'stillwater', 18, [1, 2], [['sw_wolf', 3]], 90),
   camp('c_sw_camp1', 'camp1', 'stillwater', 18, [2, 2], [['sw_boar', 3]], 100),

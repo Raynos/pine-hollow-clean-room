@@ -1,0 +1,172 @@
+// Presents the enemy simulation: one skinned rig per live enemy, attack telegraphs, enemy shots,
+// and the combat feedback (sparks, dissolve, sounds) driven by bus events.
+import * as THREE from 'three';
+import { shared } from '../core/gfx';
+import type { EnemySim } from '../game/ai/sim';
+import type { Enemy } from '../game/ai/types';
+import { bus } from '../game/events';
+import type { Fx } from '../fx/fx';
+import { audio } from '../audio/audio';
+import type { SfxId } from '../audio/types';
+import { buildRig, type Pose, type RigInst } from './rigs';
+
+interface View { rig: RigInst; pose: Pose; key: string; enemy: Enemy | null; seen: number; glow: THREE.Color; tint: [number, number, number] }
+
+const ZONE_GLOW: Record<string, number> = { stillwater: 0xff9a2a, ashridge: 0xff7a22, brakkenhold: 0xff5a18, silverbough: 0x58e8d0, hush: 0xc8ff5a };
+const _v = new THREE.Vector3(), _c = new THREE.Color();
+
+export class Creatures {
+  readonly group = new THREE.Group();
+  private readonly views = new Map<number, View>();
+  private readonly pool = new Map<string, View[]>();
+  private frame = 0;
+  private readonly tele: THREE.Mesh[] = [];
+  private readonly teleMat: THREE.ShaderMaterial;
+  private readonly shotMeshes: THREE.Mesh[] = [];
+  private readonly shotGeo = new THREE.SphereGeometry(1, 10, 8);
+  private readonly discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
+  private readonly lineGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+
+  constructor(private readonly sim: EnemySim, private readonly fx: Fx) {
+    this.teleMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uTime: shared.uTime, uT: { value: 0 }, uLine: { value: 0 }, uAspect: { value: 1 } },
+      vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: /* glsl */ `uniform float uT; uniform float uLine; uniform float uAspect; uniform float uTime; varying vec2 vP;
+        void main() {
+          float a;
+          if ( uLine > 0.5 ) {
+            float e = 1.0 - abs( vP.x ) * 2.0; float edge = smoothstep( 0.0, 0.12, e ) * ( 1.0 - smoothstep( 0.12, 0.3, e ) );
+            float fill = step( vP.y, uT ) * 0.32 * smoothstep( 0.0, 0.1, e );
+            float chev = smoothstep( 0.4, 0.5, fract( vP.y * uAspect * 0.8 - uTime * 2.0 + abs( vP.x ) * 1.5 ) ) * 0.14 * smoothstep( 0.0, 0.2, e );
+            a = edge * 0.7 + fill + chev;
+          } else {
+            float r = length( vP );
+            float ring = smoothstep( 0.9, 0.96, r ) * ( 1.0 - smoothstep( 0.97, 1.0, r ) );
+            float fill = ( 1.0 - smoothstep( uT - 0.03, uT, r ) ) * 0.34;
+            float front = smoothstep( uT - 0.08, uT, r ) * ( 1.0 - smoothstep( uT, uT + 0.01, r ) ) * 0.5;
+            a = ring * 0.8 + fill + front;
+          }
+          a *= 0.75 + 0.25 * sin( uTime * 14.0 );
+          gl_FragColor = vec4( vec3( 1.0, 0.28, 0.1 ) * a * ( 1.0 + uT ), 0.0 );
+        }`,
+    });
+    bus.on('enemyHit', ({ enemyId, info }) => {
+      const v = this.views.get(enemyId);
+      _v.set(info.pos.x, info.pos.y, info.pos.z);
+      this.fx.hit(_v, _v.clone().set(info.dir.x, info.dir.y, info.dir.z), info.crit, v ? [v.glow.r, v.glow.g, v.glow.b] : undefined);
+      const metal = v?.enemy?.def.archetype === 'automaton' || v?.enemy?.def.archetype === 'engine';
+      audio.play(metal ? 'bullet_hit_metal' : info.weapon === 'bow' || info.weapon === 'crossbow' || info.weapon === 'starstring' ? 'arrow_hit_flesh' : 'bullet_hit_flesh', { pos: info.pos, volume: 0.7 });
+      if (v?.enemy?.def.sfx.hurt && Math.random() < 0.3) audio.play(v.enemy.def.sfx.hurt as SfxId, { pos: info.pos, volume: 0.5, pitch: 0.95 + Math.random() * 0.15 });
+    });
+    bus.on('enemyKilled', ({ enemyId, pos }) => {
+      const v = this.views.get(enemyId);
+      const r = v ? v.rig.radius * (v.enemy?.scale ?? 1) : 0.6, h = v ? v.rig.height * (v.enemy?.scale ?? 1) : 1;
+      this.fx.dissolve(_v.set(pos.x, pos.y, pos.z), r, h, v ? [v.glow.r, v.glow.g, v.glow.b] : undefined);
+      audio.play((v?.enemy?.def.sfx.death ?? 'enemy_death_dissolve') as SfxId, { pos, volume: 0.9 });
+    });
+    bus.on('enemyAlert', ({ enemyId, pos }) => { const s = this.views.get(enemyId)?.enemy?.def.sfx.alert; if (s) audio.play(s as SfxId, { pos, volume: 0.8, pitch: 0.92 + Math.random() * 0.16 }); });
+    bus.on('enemyAttack', ({ enemyId, attack, pos }) => {
+      const e = this.views.get(enemyId)?.enemy; if (!e) return;
+      const a = e.def.attacks.find((x) => x.id === attack);
+      const s = a?.sfx ?? e.def.sfx.attack; if (s) audio.play(s as SfxId, { pos, volume: 0.85, pitch: 0.94 + Math.random() * 0.12 });
+      if (a && (a.kind === 'slam' || a.kind === 'nova')) {
+        _v.set(e.attackTarget.x, e.attackTarget.y, e.attackTarget.z);
+        this.fx.dust(_v, 4 + (a.radius ?? 3)); this.fx.burst(_v, 22, 7, 0.5, 0.1, [3, 1.2, 0.4], 2.5, 9); this.fx.glow(_v, 1, (a.radius ?? 3) * 2.2, 0.25, [1.6, 0.6, 0.2]);
+        this.onSlam?.(_v, a.radius ?? 3);
+      }
+    });
+  }
+  /** camera shake hook for nearby slams */
+  onSlam?: (pos: THREE.Vector3, radius: number) => void;
+
+  private acquire(e: Enemy): View {
+    const tint = e.rare ? (e.def.rareTint ?? e.def.tint ?? 0x6b6052) : (e.def.tint ?? 0x6b6052);
+    const key = `${e.def.archetype}:${tint}:${e.boss ? 1 : 0}`;
+    const free = this.pool.get(key);
+    let v = free && free.length ? free.pop()! : null;
+    if (!v) {
+      const rig = buildRig(e.def.archetype, e.rare ? (e.def.tint ?? tint) : tint, !!e.boss);
+      v = { rig, key, enemy: null, seen: 0, glow: new THREE.Color(), tint: [1, 1, 1], pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 0, atk: '', time: Math.random() * 10, hit: 0, phase: 0, aggro: false, dying: 0 } };
+    }
+    v.enemy = e;
+    v.glow.setHex(e.rare && e.def.rareTint ? e.def.rareTint : ZONE_GLOW[e.def.zone] ?? 0xff9a2a);
+    if (e.def.archetype === 'wisp') v.glow.setHex(tint);
+    v.rig.u.uGlow.value.copy(v.glow); v.rig.u.uGlowAmt.value = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
+    v.rig.u.uDissolve.value = 0; v.rig.u.uFlash.value = 0;
+    v.rig.mesh.castShadow = e.def.archetype !== 'wisp';
+    v.pose.gait = Math.random() * 6; v.pose.dying = 0;
+    this.group.add(v.rig.mesh);
+    return v;
+  }
+  private release(id: number, v: View): void {
+    this.group.remove(v.rig.mesh); v.enemy = null;
+    let list = this.pool.get(v.key); if (!list) { list = []; this.pool.set(v.key, list); }
+    if (list.length < 6) list.push(v); else { v.rig.mesh.geometry.dispose(); (v.rig.mesh.material as THREE.Material).dispose(); }
+    this.views.delete(id);
+  }
+
+  /** world position above an enemy's head (for name plates) */
+  headPos(e: Enemy, out: THREE.Vector3): THREE.Vector3 {
+    const v = this.views.get(e.id);
+    return out.set(e.pos.x, e.pos.y + (v ? v.rig.height * e.scale : e.def.height) + 0.25, e.pos.z);
+  }
+
+  update(dt: number): void {
+    this.frame++;
+    for (const e of this.sim.enemies) {
+      let v = this.views.get(e.id);
+      if (!v) { v = this.acquire(e); this.views.set(e.id, v); }
+      v.seen = this.frame;
+      const m = v.rig.mesh, p = v.pose;
+      m.position.set(e.pos.x, e.pos.y, e.pos.z); m.rotation.y = e.yaw; m.scale.setScalar(e.scale);
+      const stride = v.rig.kind === 'quad' ? v.rig.height * e.scale * 1.15 : v.rig.kind === 'biped' ? v.rig.height * e.scale * 0.5 : 0.5 * e.scale;
+      p.gait += (e.moveSpeed * dt * Math.PI) / Math.max(0.2, stride);
+      p.pace = e.moveSpeed / Math.max(1, e.def.runSpeed);
+      p.state = e.state; p.t = e.stateTime; p.dur = e.stateDur; p.atk = e.attack?.kind ?? ''; p.time += dt; p.hit = e.hitFlash; p.phase = e.phase; p.aggro = e.aggro;
+      p.dying = e.state === 'dying' ? (e.stateDur > 0 ? e.stateTime / e.stateDur : 1) : 0;
+      v.rig.pose(p);
+      v.rig.u.uFlash.value = e.hitFlash;
+      v.rig.u.uDissolve.value = p.dying > 0 ? Math.min(1, p.dying * 1.05) : 0;
+      if (p.dying > 0.1) m.castShadow = false;
+      // windup glow: creatures brighten as they commit to an attack
+      const base = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
+      v.rig.u.uGlowAmt.value = base * (e.state === 'windup' ? 1 + 1.6 * Math.min(1, e.stateTime / Math.max(0.1, e.stateDur)) : e.aggro ? 1.15 : 0.8);
+    }
+    for (const [id, v] of this.views) if (v.seen !== this.frame) this.release(id, v);
+
+    // ---- telegraphs
+    const T = this.sim.telegraphs;
+    for (let i = 0; i < T.length; i++) {
+      let mesh = this.tele[i];
+      if (!mesh) { mesh = new THREE.Mesh(this.discGeo, this.teleMat.clone()); mesh.renderOrder = 3; mesh.frustumCulled = false; this.tele[i] = mesh; this.group.add(mesh); }
+      const t = T[i]; const mat = mesh.material as THREE.ShaderMaterial;
+      mesh.visible = true;
+      mat.uniforms.uTime = shared.uTime; mat.uniforms.uT.value = Math.min(1, t.t / Math.max(0.05, t.dur));
+      if (t.shape === 'line') {
+        mesh.geometry = this.lineGeo; mat.uniforms.uLine.value = 1; mat.uniforms.uAspect.value = t.length / Math.max(0.2, t.radius * 2);
+        mesh.position.set(t.pos.x, t.pos.y + 0.14, t.pos.z); mesh.rotation.set(0, Math.atan2(t.dir.x, t.dir.z), 0); mesh.scale.set(t.radius * 2, 1, t.length);
+      } else {
+        mesh.geometry = this.discGeo; mat.uniforms.uLine.value = 0;
+        mesh.position.set(t.pos.x, t.pos.y + 0.14, t.pos.z); mesh.rotation.set(0, 0, 0); mesh.scale.set(t.radius, 1, t.radius);
+      }
+    }
+    for (let i = T.length; i < this.tele.length; i++) this.tele[i].visible = false;
+
+    // ---- enemy shots
+    const S = this.sim.shots;
+    for (let i = 0; i < S.length; i++) {
+      let mesh = this.shotMeshes[i];
+      if (!mesh) { mesh = new THREE.Mesh(this.shotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff })); mesh.frustumCulled = false; this.shotMeshes[i] = mesh; this.group.add(mesh); }
+      const s = S[i]; const owner = this.views.get(s.owner);
+      _c.copy(owner ? owner.glow : _c.setHex(0xff8a30));
+      const lob = s.kind === 'lob' || s.splash > 0;
+      (mesh.material as THREE.MeshBasicMaterial).color.setRGB(2 + _c.r * 5, 2 + _c.g * 5, 2 + _c.b * 5);
+      mesh.visible = s.alive; mesh.position.set(s.pos.x, s.pos.y, s.pos.z); mesh.scale.setScalar(Math.max(0.06, s.radius * (lob ? 0.9 : 0.55)));
+      _v.set(s.pos.x, s.pos.y, s.pos.z);
+      if (s.alive) this.fx.glow(_v, s.radius * (lob ? 3.2 : 2.2), 0.02, lob ? 0.3 : 0.16, [_c.r * 2.2, _c.g * 2.2, _c.b * 2.2]);
+      else { this.fx.burst(_v, lob ? 18 : 6, lob ? 6 : 3, 0.35, 0.08, [_c.r * 3, _c.g * 3, _c.b * 3]); if (lob) this.fx.glow(_v, 0.6, s.splash * 2.4, 0.22, [_c.r * 2, _c.g * 2, _c.b * 2]); }
+    }
+    for (let i = S.length; i < this.shotMeshes.length; i++) this.shotMeshes[i].visible = false;
+  }
+}

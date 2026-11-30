@@ -12,7 +12,17 @@ import { audio } from './audio/audio';
 import { Fx } from './fx/fx';
 import { Arsenal } from './game/arsenal';
 import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
-import type { WeaponId } from './game/types';
+import type { WeaponId, Archetype } from './game/types';
+import { Game } from './game/game';
+import { EnemySim } from './game/ai/sim';
+import type { Enemy } from './game/ai/types';
+import { Creatures } from './world/creatures';
+import { weaponDamage } from './game/combat';
+import { bus } from './game/events';
+import { locPos } from './world/locs';
+import { buildRig, type RigInst, type Pose } from './world/rigs';
+import { Hud, type Layout, type Marker } from './ui/hud';
+import { NPCS, ZONES } from './game/data';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -39,14 +49,68 @@ async function boot(): Promise<void> {
   const fx = new Fx();
   gfx.scene.add(fx.group);
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
-  for (const w of WEAPON_ORDER) arsenal.give(w);
+  const game = new Game({});
+  if (q.has('new') || !game.continueGame()) game.newGame();
+  if (q.has('all')) for (const w of WEAPON_ORDER) game.player.unlockWeapon(w);
+  if (q.has('lvl')) while (game.player.level < Number(q.get('lvl'))) game.player.addXp(game.player.xpNext, 'debug');
+  for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
+  bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
   arsenal.warm();
+  const sim = new EnemySim(world);
+  const creatures = new Creatures(sim, fx);
+  gfx.scene.add(creatures.group);
+  const pt = { x: 0, y: 0, z: 0 };
+  arsenal.targets = {
+    raycast: (ox, oy, oz, dx, dy, dz, max, r) => sim.raycast(ox, oy, oz, dx, dy, dz, max, r),
+    damage: (enemy, def, dist, part, point, dir, mult) => {
+      const e = enemy as Enemy; const crit = part === 'weak';
+      const amount = weaponDamage(def, game.player.level, dist, crit, game.player.bonuses) * mult * (crit ? e.def.weakPoint.mult / def.critMult : 1);
+      sim.damage(e, amount, { weapon: def.id, crit, part, point, dir, stagger: def.stagger });
+      return e.hp <= 0;
+    },
+    splash: (x, y, z, radius, def, mult, dir) => {
+      const list = sim.query(x, y, z, radius, []);
+      for (const e of list) { pt.x = e.pos.x; pt.y = e.pos.y + e.def.height * 0.5; pt.z = e.pos.z; const d = Math.hypot(e.pos.x - x, e.pos.z - z); sim.damage(e, weaponDamage(def, game.player.level, 0, false, game.player.bonuses) * mult * (1 - 0.5 * Math.min(1, d / radius)), { weapon: def.id, crit: false, part: 'body', point: pt, dir, stagger: 1 }); }
+      return list.length;
+    },
+  };
+  let hurtFx = 0, deadT = 0;
+  sim.onPlayerHit = (amount, from, source) => {
+    const dealt = game.player.damage(amount, from, source);
+    if (dealt > 0) { hurtFx = Math.min(1, hurtFx + 0.35 + dealt / game.player.maxHp * 2); rig.shake(0.35 + dealt / game.player.maxHp * 1.5); audio.play('hurt', { volume: 0.8 }); }
+  };
+  creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
+  bus.on('playerDied', () => { deadT = 3; audio.play('death'); arsenal.equip(null); });
+  bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
+  const probe = { pos: player.body.position, vel: player.velocity, alive: true, radius: 0.35, height: 1.8, level: 1, crouching: false, sinceShot: 99 };
   if (q.has('w')) arsenal.equip(q.get('w') as WeaponId);
+  // ---- HUD
+  const resolve = (id: string) => locPos(NPCS[id] ? NPCS[id].loc : id);
+  const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
+  const npcMarkers: Marker[] = Object.values(NPCS).map((n) => ({ id: n.id, pos: locPos(n.loc) ?? { x: 0, y: 0, z: 0 }, name: n.name, title: n.title, kind: 'npc' as const, mark: '' as const }));
+  hud.markers = npcMarkers;
+  let nearNpc: Marker | null = null, markT = 0;
+  hud.onUse = () => { if (nearNpc && !hud.talking) { arsenal.equip(null); const lines = game.talk(nearNpc.id); if (lines.length) hud.say(lines, true); } };
+  hud.setPlace(ZONES.stillwater.name, 'Levels 1 – 3');
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, THREE };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
+  // debug: ?zoo=state[,attack] lines every creature rig up along the track
+  const zoo: { rig: RigInst; pose: Pose }[] = [];
+  if (q.has('zoo')) {
+    const [state, atk] = q.get('zoo')!.split(',');
+    const kinds: [Archetype, number][] = [['wolf', 0x6b6052], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x4a4038], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc]];
+    const off = Number(q.get('zi') ?? 0);
+    kinds.slice(off).forEach(([a, tint], i) => {
+      const rig = buildRig(a, tint, false);
+      const x = at[0] - 3 + (i % 4) * 2.2, z = at[1] - 5 - Math.floor(i / 4) * 3.2;
+      rig.mesh.position.set(x, groundHeight(x, z) + (a === 'bat' || a === 'owl' || a === 'wisp' ? 1.4 : 0), z); rig.mesh.rotation.y = 0.6;
+      gfx.scene.add(rig.mesh);
+      zoo.push({ rig, pose: { gait: 0, pace: state === 'run' ? 1 : state === 'walk' ? 0.3 : 0, state: state || 'idle', t: 0, dur: 1, atk: atk || 'melee', time: i, hit: 0, phase: 0, aggro: state !== 'idle', dying: 0 } });
+    });
+  }
 
   const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
   const up = new THREE.Vector3(0, 1, 0);
@@ -62,7 +126,8 @@ async function boot(): Promise<void> {
     if (input.pressed('holster')) arsenal.toggleHolster(lastWeapon);
     if (input.pressed('weaponNext')) arsenal.cycleWeapon(1);
     if (input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
-    for (let k = 0; k < 4; k++) if (input.pressed(('slot' + (k + 1)) as 'slot1') && arsenal.owned[k]) arsenal.equip(arsenal.owned[k]);
+    for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
+    if (input.pressed('skill1')) hud.useTonic();
     if (arsenal.current) lastWeapon = arsenal.current;
     if (input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
@@ -70,6 +135,7 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
+    player.frozen = game.player.dead;
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
@@ -90,7 +156,17 @@ async function boot(): Promise<void> {
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.update(dt, feet, rig.yaw, { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    // ---- simulation
+    probe.alive = !game.player.dead; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
+    sim.update(dt, probe);
+    game.update(dt, feet, locPos);
+    creatures.update(dt);
+    hurtFx = Math.max(0, hurtFx - dt * 1.6);
+    const low = 1 - game.player.hp / game.player.maxHp;
+    gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
+    if (game.player.dead) { deadT -= dt; gfx.fx.fade = Math.min(1, (3 - deadT) / 2); gfx.fx.saturation = 0.3; if (deadT <= 0) { game.player.respawn(); const l = loc(game.player.safeLoc) ?? start; player.teleport(l.pos.x, l.pos.y + 0.2, l.pos.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); } } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(dt, gfx.fog.far);
+    for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
     avatar.setHidden(rig.fp > 0.55);
     if (free) {
       const c = gfx.camera;
@@ -98,7 +174,20 @@ async function boot(): Promise<void> {
       c.rotation.set(free[4], free[3], 0, 'YXZ');
       if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
     }
+    // ---- npcs in reach, quest glyphs
+    markT -= dt;
+    if (markT <= 0) {
+      markT = 0.25; nearNpc = null; let best = 3.4;
+      const tracked = game.quests.active().map((id) => game.quests.currentMarker(id));
+      for (const m of npcMarkers) {
+        const d = Math.hypot(m.pos.x - feet.x, m.pos.y - feet.y, m.pos.z - feet.z);
+        if (d < best) { best = d; nearNpc = m; }
+        m.mark = tracked.includes(m.id) ? '?' : game.quests.available(m.id).length ? '!' : '';
+      }
+      hud.prompt = nearNpc ? 'Talk to ' + nearNpc.name.split(' ')[0] : null;
+    }
     world.update(gfx.camera, dt);
+    hud.update(dt, feet, rig.yaw);
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);
     gfx.render(dt);
