@@ -27,6 +27,8 @@ import { Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, door, type Door } from './world/doors';
+import { RealmEnv } from './world/realmenv';
+import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
 
 async function boot(): Promise<void> {
@@ -91,6 +93,11 @@ async function boot(): Promise<void> {
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
+  const env = new RealmEnv(gfx);
+  env.surface = [world.terrain.group, world.forest.group, world.scatter.group, world.atmos.group, world.sky.mesh, ...gfx.scene.children.filter((c) => /^(sites|water)/.test(c.name))];
+  const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);
+  env.only = { mines: named('mines'), heartwood: named('heartwood') };
+  let musicT = 0, music = '', calm = 9;
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
@@ -200,6 +207,17 @@ async function boot(): Promise<void> {
     director.update(dt, feet);
     const ride = director.ride;
     if (ride) { player.teleport(ride.pos.x, ride.pos.y, ride.pos.z); if (ride.kind !== 'lift') { let dy = ride.yaw - rig.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); rig.yaw += dy * Math.min(1, dt * 0.9); } }
+    env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
+    // music follows danger: boss > combat > the realm's own theme
+    musicT -= dt;
+    if (musicT <= 0) {
+      musicT = 0.5; let hot = 0, boss = false;
+      for (const e of sim.enemies) { if (e.state === 'idle' || e.state === 'wander' || e.state === 'return' || e.state === 'dying' || e.state === 'dead') continue; hot++; if (e.boss) boss = true; }
+      calm = hot ? 0 : calm + 0.5;
+      const want = game.player.dead ? 'none' : boss ? 'boss' : hot ? 'combat' : calm < 4 ? music : env.id === 'mines' ? 'dwarven' : env.id === 'canopy' || env.id === 'crown' ? 'elven' : env.id === 'heartwood' ? 'tension' : 'explore';
+      if (want !== music) { music = want; audio.music(want as Parameters<typeof audio.music>[0]); }
+      audio.setAmbienceParams({ water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
+    }
     actors.update(dt, gfx.camera.position, feet);
     panels.update(dt);
     creatures.update(dt);

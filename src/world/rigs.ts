@@ -499,7 +499,7 @@ function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
     case 'bear': return buildQuad(QUADS.bear, f, 'fur');
     case 'stag': return buildQuad(QUADS.stag, f, 'fur');
     case 'king': return buildQuad(QUADS.king, c, 'pale');
-    case 'human': return buildBiped(BIPEDS.human, hex(tint, 1.5), 'cloth');
+    case 'human': return buildBiped(BIPEDS.human, hex(tint, 0.8), 'cloth');
     case 'automaton': return buildBiped(BIPEDS.automaton, hex(tint, 1.6), 'bronze');
     case 'engine': return buildBiped(BIPEDS.engine, hex(tint, 1.6), 'bronze');
     case 'sentinel': return buildBiped(BIPEDS.sentinel, c, 'pale');

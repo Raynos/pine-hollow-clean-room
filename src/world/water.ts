@@ -79,6 +79,7 @@ export class Water {
     const mesh = new THREE.Mesh(g, mat); mesh.renderOrder = 2; mesh.receiveShadow = true; mesh.name = 'water';
     this.group.add(mesh);
     this.group.add(this.fall());
+    this.group.name = 'water';
   }
 
   /** Mossfall: a curved sheet from the upper river to the plunge pool, scrolling streaks, additive mist cards. */

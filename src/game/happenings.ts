@@ -36,6 +36,7 @@ const NONE: number[] = [];
 
 export class Happenings {
   host: HappeningHost | null = null;
+  private away = 0;
   readonly defense: DefenseStatus = { running: false, quest: '', wave: 0, waves: 0, alive: 0 };
 
   private cooldowns = new Float64Array(HAPPENINGS.length);
@@ -174,6 +175,18 @@ export class Happenings {
     if (this.player.dead || !this.quests.objectiveOpen(s.quest, this.dObj)) {
       this.stopDefense();
       return;
+    }
+    // Walking away gives the fight up: a happening fails, a story defence re-arms for the return.
+    const lp = look(this.dLoc);
+    if (lp) {
+      const dx = lp.x - pos.x, dz = lp.z - pos.z;
+      if (dx * dx + dz * dz > 75 * 75) {
+        if ((this.away += dt) > 6) {
+          this.away = 0;
+          if (this.cur >= 0 && HAPPENINGS[this.cur].quest === s.quest) { this.quests.abandon(s.quest); this.end(false); } else this.stopDefense();
+          return;
+        }
+      } else this.away = 0;
     }
     if (this.ids.length) {
       s.alive = host.alive(this.ids);

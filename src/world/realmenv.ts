@@ -1,0 +1,52 @@
+// Atmosphere per realm: the forest's low sun and blue haze, the canopy's gold air, lamp-lit dark in
+// the mines, amber gloom inside the Heartpine. Values ease across in about a second on a change.
+import * as THREE from 'three';
+import type { Gfx } from '../core/gfx';
+import { audio } from '../audio/audio';
+
+export type EnvId = 'forest' | 'canopy' | 'mines' | 'heartwood' | 'crown';
+interface Env { sun: number; fill: number; hemi: number; sky: [number, number, number]; ground: [number, number, number]; fog: [number, number, number]; scatter: number; density: number; exposure: number; rays: number; bloom: number; surface: boolean }
+const ENVS: Record<EnvId, Env> = {
+  forest: { sun: 5.2, fill: 1, hemi: 1.25, sky: [0.52, 0.66, 0.86], ground: [0.2, 0.17, 0.11], fog: [0.47, 0.56, 0.62], scatter: 1, density: 0.0044, exposure: 1.3, rays: 1, bloom: 1, surface: true },
+  canopy: { sun: 5.6, fill: 1.1, hemi: 1.45, sky: [0.6, 0.7, 0.86], ground: [0.26, 0.24, 0.13], fog: [0.6, 0.66, 0.62], scatter: 1.25, density: 0.0034, exposure: 1.3, rays: 1.15, bloom: 1.1, surface: true },
+  crown: { sun: 5.8, fill: 1.1, hemi: 1.3, sky: [0.62, 0.66, 0.8], ground: [0.3, 0.2, 0.1], fog: [0.66, 0.62, 0.52], scatter: 1.4, density: 0.003, exposure: 1.3, rays: 1.2, bloom: 1.15, surface: true },
+  mines: { sun: 0, fill: 0, hemi: 0.42, sky: [0.34, 0.42, 0.56], ground: [0.26, 0.18, 0.1], fog: [0.016, 0.024, 0.036], scatter: 0, density: 0.012, exposure: 1.55, rays: 0, bloom: 1.5, surface: false },
+  heartwood: { sun: 0, fill: 0, hemi: 0.5, sky: [0.7, 0.46, 0.22], ground: [0.3, 0.16, 0.07], fog: [0.07, 0.038, 0.014], scatter: 0, density: 0.009, exposure: 1.5, rays: 0, bloom: 1.6, surface: false },
+};
+const NUM: (keyof Env)[] = ['sun', 'fill', 'hemi', 'scatter', 'density', 'exposure', 'rays', 'bloom'];
+
+export class RealmEnv {
+  id: EnvId = 'forest';
+  private readonly cur: Env = JSON.parse(JSON.stringify(ENVS.forest));
+  private readonly fill: THREE.DirectionalLight | null;
+  private readonly fill0: number;
+  /** shown only under open sky (terrain, trees, sky dome...) */
+  surface: THREE.Object3D[] = [];
+  /** shown only in their realm */
+  only: Partial<Record<'mines' | 'heartwood', THREE.Object3D[]>> = {};
+  private first = true;
+
+  constructor(private readonly gfx: Gfx) {
+    this.fill = (gfx.scene.children.find((c) => (c as THREE.DirectionalLight).isDirectionalLight && c !== (gfx.sun as unknown as THREE.Object3D)) as THREE.DirectionalLight) ?? null;
+    this.fill0 = this.fill?.intensity ?? 0;
+  }
+
+  static pick(realm: string, y: number): EnvId { return realm === 'heartwood' ? (y > 204 ? 'crown' : 'heartwood') : (realm as EnvId); }
+
+  update(dt: number, id: EnvId): void {
+    const changed = id !== this.id || this.first; this.id = id; const t = ENVS[id], c = this.cur; const k = this.first ? 1 : Math.min(1, dt * 2.6); this.first = false;
+    for (const key of NUM) (c[key] as number) += ((t[key] as number) - (c[key] as number)) * k;
+    for (let i = 0; i < 3; i++) { c.sky[i] += (t.sky[i] - c.sky[i]) * k; c.ground[i] += (t.ground[i] - c.ground[i]) * k; c.fog[i] += (t.fog[i] - c.fog[i]) * k; }
+    const g = this.gfx;
+    (g.sun as unknown as THREE.Light).intensity = c.sun; if (this.fill) this.fill.intensity = this.fill0 * c.fill;
+    g.hemi.intensity = c.hemi; g.hemi.color.setRGB(c.sky[0], c.sky[1], c.sky[2]); g.hemi.groundColor.setRGB(c.ground[0], c.ground[1], c.ground[2]);
+    g.fog.color.setRGB(c.fog[0], c.fog[1], c.fog[2]); g.fog.near = c.scatter; g.fog.far = c.density;
+    g.exposure = c.exposure; g.fx.rays = c.rays; g.fx.bloom = c.bloom;
+    if (changed) {
+      const surf = t.surface;
+      for (const o of this.surface) o.visible = surf;
+      for (const r of ['mines', 'heartwood'] as const) for (const o of this.only[r] ?? []) o.visible = id === r || (r === 'heartwood' && id === 'crown');
+      audio.setEnvironment(id === 'mines' ? 'cave' : id === 'heartwood' ? 'interior' : id === 'forest' ? 'forest' : 'canopy');
+    }
+  }
+}
