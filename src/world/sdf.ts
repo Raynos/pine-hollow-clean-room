@@ -546,27 +546,24 @@ class CompiledField implements SdfField {
     // nearest occupied cell. Every primitive is > pad from an empty cell, and > pad + (r-1)*cs
     // from a cell whose ring distance is r.
     const ring = new Int32Array(nc).fill(-1);
-    let frontier: number[] = [];
-    for (let c = 0; c < nc; c++) if (off[c + 1] > off[c]) { ring[c] = 0; frontier.push(c); }
-    let rr = 0;
-    const NX = this.nx, NY = this.ny, NZ = this.nz;
-    while (frontier.length) {
-      rr++;
-      const next: number[] = [];
-      for (const c of frontier) {
-        const x = c % NX, y = Math.floor(c / NX) % NY, z = Math.floor(c / (NX * NY));
-        for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-          const X = x + dx, Y = y + dy, Z = z + dz;
-          if (X < 0 || Y < 0 || Z < 0 || X >= NX || Y >= NY || Z >= NZ) continue;
-          const q = X + NX * (Y + NY * Z);
-          if (ring[q] < 0) { ring[q] = rr; next.push(q); }
-        }
+    const queue = new Int32Array(nc);
+    let qh = 0, qt = 0;
+    for (let c = 0; c < nc; c++) if (off[c + 1] > off[c]) { ring[c] = 0; queue[qt++] = c; }
+    const NX = this.nx, NY = this.ny, NZ = this.nz, NXY = NX * NY;
+    while (qh < qt) {
+      const c = queue[qh++];
+      const r1 = ring[c] + 1;
+      const z = (c / NXY) | 0, rem = c - z * NXY, y = (rem / NX) | 0, x = rem - y * NX;
+      const z0 = z > 0 ? -1 : 0, z1 = z < NZ - 1 ? 1 : 0, y0 = y > 0 ? -1 : 0, y1 = y < NY - 1 ? 1 : 0, x0 = x > 0 ? -1 : 0, x1 = x < NX - 1 ? 1 : 0;
+      for (let dz = z0; dz <= z1; dz++) for (let dy = y0; dy <= y1; dy++) for (let dx = x0; dx <= x1; dx++) {
+        const q = c + dx + NX * dy + NXY * dz;
+        if (ring[q] < 0) { ring[q] = r1; queue[qt++] = q; }
       }
-      frontier = next;
     }
+    const anyOcc = qt > 0 && ring.indexOf(0) >= 0;
     this.emptyB = new Float32Array(nc);
     for (let c = 0; c < nc; c++) this.emptyB[c] = ring[c] <= 0 ? this.clampV : Math.max(this.clampV, pad - this.amp + (ring[c] - 1) * cs);
-    if (!frontier.length && rr === 0) this.emptyB.fill(BIG);
+    if (!anyOcc) this.emptyB.fill(BIG);
   }
 
   toJSON(): SdfSceneJSON { return this.json; }

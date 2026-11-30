@@ -160,13 +160,14 @@ async function main(): Promise<void> {
   log(`bounds ${b.min.map((v) => v.toFixed(0)).join(',')} .. ${b.max.map((v) => v.toFixed(0)).join(',')}`);
 
   // main-thread responsiveness probe: longest gap between message-loop turns while meshing
-  let maxGap = 0, probing = true, last = performance.now();
+  let maxGap = 0, maxGapAt = 0, probing = true, last = performance.now();
+  const probeStart = last;
   const ch = new MessageChannel();
   ch.port1.onmessage = (): void => {
     const now = performance.now();
-    maxGap = Math.max(maxGap, now - last);
+    if (now - last > maxGap) { maxGap = now - last; maxGapAt = now - probeStart; }
     last = now;
-    if (probing) setTimeout(() => ch.port2.postMessage(0), 0);
+    if (probing) ch.port2.postMessage(0);
   };
   ch.port2.postMessage(0);
 
@@ -185,7 +186,7 @@ async function main(): Promise<void> {
   const st = lastMeshStats;
   log(`<b>mesh</b> cell ${cell} m: ${tMesh.toFixed(0)} ms on ${st.workers ? st.workers + ' workers' : 'main thread (time-sliced)'}; ` +
     `${st.chunks}/${st.candidates} candidate chunks had surface`);
-  log(`main thread longest block while meshing: <span class="${maxGap < 16 ? 'ok' : 'bad'}">${maxGap.toFixed(1)} ms</span>`);
+  log(`main thread longest block while meshing: <span class="${maxGap < 16 ? 'ok' : 'bad'}">${maxGap.toFixed(1)}ms</span> at +${maxGapAt.toFixed(0)} ms${st.workers ? '' : ` (longest mesher slice ${st.maxSliceMs.toFixed(1)} ms)`}`);
 
   t0 = performance.now();
   let tris = 0;
@@ -205,7 +206,7 @@ async function main(): Promise<void> {
     const r = runChecks(scene, field, chunks);
     const ok = (c: boolean): string => (c ? 'ok' : 'bad');
     log(`<b>checks</b> (${r.ms.toFixed(0)} ms)`);
-    log(` watertight: <span class="${ok(r.badEdges === 0)}">${r.badEdges} of ${fmt(r.edges)} edges not shared by exactly 2 triangles</span> (welded ${fmt(r.vertices)} -> ${fmt(r.weldedVertices)} verts)`);
+    log(` watertight: <span class="${ok(r.openEdges === 0)}">${r.openEdges} open/crack edges</span>, <span class="${ok(r.badEdges === 0)}">${r.badEdges - r.openEdges} non-manifold</span> of ${fmt(r.edges)} edges (welded ${fmt(r.vertices)} -> ${fmt(r.weldedVertices)} verts)`);
     log(` NaN: <span class="${ok(r.nan === 0)}">${r.nan}</span>   degenerate tris: <span class="${ok(r.degenerate === 0)}">${r.degenerate}</span>`);
     log(` normal orientation probe fails: <span class="${ok(r.normalProbeFail < r.vertices * 1e-3)}">${r.normalProbeFail} (${((r.normalProbeFail / r.vertices) * 100).toFixed(3)}%)</span>`);
     log(` winding vs SDF normal mismatches: <span class="${ok(r.windingMismatch < r.triangles * 1e-3)}">${r.windingMismatch} (${((r.windingMismatch / r.triangles) * 100).toFixed(3)}%)</span>`);

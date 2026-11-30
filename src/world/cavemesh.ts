@@ -27,15 +27,16 @@ export interface MeshOpts {
   /** bake SDF-probe ambient occlusion into attrs.y (default true) */
   ao?: boolean;
   onProgress?: (done: number, total: number) => void;
-  /** main-thread slice length before yielding (default 8 ms) */
+  /** main-thread slice length before yielding (default 6 ms) */
   budgetMs?: number;
   /** worker count; 0 forces main-thread meshing (default: hardwareConcurrency - 1, max 12) */
   workers?: number;
 }
 
-export interface MeshStats { candidates: number; chunks: number; triangles: number; ms: number; workers: number }
+export interface MeshStats { candidates: number; chunks: number; triangles: number; ms: number; workers: number; /** longest main-thread slice (main-thread mode) */ maxSliceMs: number }
 /** stats of the most recent meshField() call */
-export let lastMeshStats: MeshStats = { candidates: 0, chunks: 0, triangles: 0, ms: 0, workers: 0 };
+export let lastMeshStats: MeshStats = { candidates: 0, chunks: 0, triangles: 0, ms: 0, workers: 0, maxSliceMs: 0 };
+let maxSlice = 0;
 
 export async function meshField(field: SdfField, o: MeshOpts = {}): Promise<CaveChunk[]> {
   const t0 = performance.now();
@@ -47,16 +48,17 @@ export async function meshField(field: SdfField, o: MeshOpts = {}): Promise<Cave
   const nw = Math.min(o.workers ?? Math.min(12, Math.max(1, hc - 1)), Math.ceil(total / 4));
   let out: CaveChunk[] | null = null;
   let used = 0;
+  maxSlice = 0;
   if (nw > 0 && typeof Worker !== 'undefined') {
     try { out = await meshInWorkers(field, L, cand, nw, o.onProgress); used = nw; }
     catch (e) { console.warn('cavemesh: worker meshing failed, falling back to main thread', e); out = null; }
   }
-  if (!out) out = await meshOnMainThread(field, L, cand, o.budgetMs ?? 8, o.onProgress);
+  if (!out) out = await meshOnMainThread(field, L, cand, o.budgetMs ?? 6, o.onProgress);
   // deterministic order regardless of worker scheduling
   out.sort((a, b) => keyOrder(a.key, b.key));
   let tris = 0;
   for (const c of out) tris += c.indices.length / 3;
-  lastMeshStats = { candidates: total, chunks: out.length, triangles: tris, ms: performance.now() - t0, workers: used };
+  lastMeshStats = { candidates: total, chunks: out.length, triangles: tris, ms: performance.now() - t0, workers: used, maxSliceMs: maxSlice };
   return out;
 }
 
@@ -81,13 +83,20 @@ async function meshOnMainThread(field: SdfField, L: Lattice, cand: Int32Array, b
   const total = cand.length / 3;
   let slice = performance.now();
   for (let q = 0; q < cand.length; q += 3) {
-    const c = m.mesh(cand[q], cand[q + 1], cand[q + 2]);
-    if (c) out.push(c);
-    if (performance.now() - slice > budget) {
-      onProgress?.(q / 3 + 1, total);
-      await yieldMain();
-      slice = performance.now();
+    // step the chunk's resumable mesher so no single task exceeds the budget
+    const g = m.steps(cand[q], cand[q + 1], cand[q + 2]);
+    let r = g.next();
+    while (!r.done) {
+      const el = performance.now() - slice;
+      if (el > budget) {
+        if (el > maxSlice) maxSlice = el;
+        onProgress?.(q / 3, total);
+        await yieldMain();
+        slice = performance.now();
+      }
+      r = g.next();
     }
+    if (r.value) out.push(r.value);
   }
   onProgress?.(total, total);
   return out;

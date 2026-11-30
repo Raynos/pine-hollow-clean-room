@@ -9,6 +9,8 @@ export interface CheckResult {
   edges: number;
   /** edges not shared by exactly two triangles (after welding identical positions) */
   badEdges: number;
+  /** of those: boundary / odd-count edges, i.e. actual holes or cracks */
+  openEdges: number;
   nan: number;
   degenerate: number;
   /** triangles whose face normal opposes the sum of their SDF vertex normals */
@@ -78,8 +80,8 @@ export function runChecks(scene: SdfScene, field: SdfField, chunks: CaveChunk[])
       addEdge(ia, ib); addEdge(ib, id); addEdge(id, ia);
     }
   }
-  let badEdges = 0;
-  for (const n of edges.values()) if (n !== 2) badEdges++;
+  let badEdges = 0, openEdges = 0;
+  for (const n of edges.values()) if (n !== 2) { badEdges++; if (n & 1) openEdges++; }
 
   // ---- floor flatness ----
   // Every up-facing vertex well inside a declared flat floor (room / cavern floor / tunnel floor /
@@ -122,7 +124,7 @@ export function runChecks(scene: SdfScene, field: SdfField, chunks: CaveChunk[])
     }
   }
   return {
-    triangles: tris, vertices: verts, weldedVertices: nw, edges: edges.size, badEdges, nan, degenerate,
+    triangles: tris, vertices: verts, weldedVertices: nw, edges: edges.size, badEdges, openEdges, nan, degenerate,
     windingMismatch, normalProbeFail, floorChecked, floorMaxDev, floorMaxDevByKind: byKind, ms: performance.now() - t0,
   };
 }

@@ -148,12 +148,27 @@ export class ChunkMesher {
 
   /** mesh one chunk; null if it contains no surface */
   mesh(cx: number, cy: number, cz: number): CaveChunk | null {
+    const g = this.steps(cx, cy, cz);
+    let r = g.next();
+    while (!r.done) r = g.next();
+    return r.value;
+  }
+
+  /** resumable form of mesh(): yields every slice of work (well under a millisecond) so a
+   *  main-thread driver can keep each task short */
+  *steps(cx: number, cy: number, cz: number): Generator<void, CaveChunk | null, void> {
     const L = this.L, N = L.chunk, NP = this.NP, cell = L.cell;
     const gi = cx * N, gj = cy * N, gk = cz * N;
     this.bx = gi; this.by = gj; this.bz = gk;
     this.evals = 0;
     // 1) sample the lattice, culling blocks that are certainly one sign
-    const any = this.fill(0, 0, 0, NP, NP, NP);
+    if (this.uniform(0, 0, 0, NP, NP, NP)) return null;
+    const cut = [0, Math.floor(NP / 3), Math.floor((2 * NP) / 3), NP];
+    let any = 0;
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) for (let c = 0; c < 3; c++) {
+      any |= this.fill(cut[c], cut[b], cut[a], cut[c + 1], cut[b + 1], cut[a + 1]);
+      yield;
+    }
     if (any !== 3) return null;
     const S = this.samples;
     const NP2 = NP * NP;
@@ -161,7 +176,8 @@ export class ChunkMesher {
     this.vid.fill(-1);
     this.pos.n = 0; this.nrm.n = 0; this.att.n = 0; this.ni = 0;
     const N1 = N + 1;
-    for (let k = 0; k <= N; k++)
+    for (let k = 0; k <= N; k++) {
+      if (k > 0) yield;
       for (let j = 0; j <= N; j++)
         for (let i = 0; i <= N; i++) {
           const p = i + j * NP + k * NP2;
@@ -182,6 +198,7 @@ export class ChunkMesher {
             this.quad(c - 1 - N1, c - N1, c, c - 1, s0, s0 ? ZS : ZE);
           }
         }
+    }
     if (this.ni === 0) return null;
     const nv = this.pos.n / 3;
     const positions = this.pos.f32.slice(0, nv * 3);
@@ -203,28 +220,35 @@ export class ChunkMesher {
     };
   }
 
+  /** if the SDF proves the block (and one cell around it) single-signed, fill it and return 1
+   *  (rock) or 2 (air); else 0 */
+  private uniform(i0: number, j0: number, k0: number, i1: number, j1: number, k1: number): number {
+    const L = this.L, cell = L.cell, NP = this.NP, S = this.samples, f = this.field;
+    const ni = i1 - i0, nj = j1 - j0, nk = k1 - k0;
+    const ci = (i0 + i1 - 1) / 2, cj = (j0 + j1 - 1) / 2, ck = (k0 + k1 - 1) / 2;
+    const v = f.eval(L.min[0] + (this.bx + ci) * cell, L.min[1] + (this.by + cj) * cell, L.min[2] + (this.bz + ck) * cell);
+    this.evals++;
+    const hx = (ni - 1) * 0.5 * cell, hy = (nj - 1) * 0.5 * cell, hz = (nk - 1) * 0.5 * cell;
+    // radius covering the block and one cell around it (so no sign-changing edge touches it)
+    const R = Math.sqrt(hx * hx + hy * hy + hz * hz) + cell;
+    const need = Math.min(R * this.skipR, R + 2 * f.noiseAmp) * 1.2;
+    if (v <= need && v >= -need) return 0;
+    const fillV = v > 0 ? 1e9 : -1e9;
+    for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) {
+      const base = j * NP + k * NP * NP;
+      S.fill(fillV, base + i0, base + i1);
+    }
+    return v > 0 ? 1 : 2;
+  }
+
   /** fill samples in [i0,i1)x[j0,j1)x[k0,k1); returns bitmask 1 = has rock, 2 = has air */
   private fill(i0: number, j0: number, k0: number, i1: number, j1: number, k1: number): number {
     const L = this.L, cell = L.cell, NP = this.NP, S = this.samples, f = this.field;
     const ni = i1 - i0, nj = j1 - j0, nk = k1 - k0;
     const n = ni * nj * nk;
     if (n > 8) {
-      const ci = (i0 + i1 - 1) / 2, cj = (j0 + j1 - 1) / 2, ck = (k0 + k1 - 1) / 2;
-      const x = L.min[0] + (this.bx + ci) * cell, y = L.min[1] + (this.by + cj) * cell, z = L.min[2] + (this.bz + ck) * cell;
-      const v = f.eval(x, y, z);
-      this.evals++;
-      const hx = (ni - 1) * 0.5 * cell, hy = (nj - 1) * 0.5 * cell, hz = (nk - 1) * 0.5 * cell;
-      // radius covering the block and one cell around it (so no sign-changing edge touches it)
-      const R = Math.sqrt(hx * hx + hy * hy + hz * hz) + cell;
-      const need = Math.min(R * this.skipR, R + 2 * f.noiseAmp) * 1.2;
-      if (v > need || v < -need) {
-        const fillV = v > 0 ? 1e9 : -1e9;
-        for (let k = k0; k < k1; k++) for (let j = j0; j < j1; j++) {
-          const base = j * NP + k * NP * NP;
-          S.fill(fillV, base + i0, base + i1);
-        }
-        return v > 0 ? 1 : 2;
-      }
+      const u = this.uniform(i0, j0, k0, i1, j1, k1);
+      if (u) return u;
       const mi = i0 + (ni >> 1), mj = j0 + (nj >> 1), mk = k0 + (nk >> 1);
       let m = 0;
       // split each axis with size > 1
