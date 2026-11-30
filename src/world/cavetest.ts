@@ -118,6 +118,7 @@ const views: Record<string, View> = {
   shaft: { pos: [96, -10, -44], target: [101, -48, -38] },
   trunk: { pos: [-140, -34, 62], target: [-128, 60, 74] },
   tunnel: { pos: [50.5, 2.4, 16], target: [60, -2.5, 36] },
+  hallb: { pos: [37, 2.2, 1], target: [52, 2.5, 14] },
 };
 function setView(name: string): void {
   const v = views[name] ?? views.overview;
@@ -130,7 +131,7 @@ const keys = new Set<string>();
 addEventListener('keydown', (e) => {
   keys.add(e.code);
   const names = Object.keys(views);
-  if (/^Digit[1-7]$/.test(e.code)) setView(names[Number(e.code.slice(5)) - 1]);
+  if (/^Digit[1-8]$/.test(e.code)) setView(names[Number(e.code.slice(5)) - 1]);
   if (e.code === 'KeyL') lightFollows = !lightFollows;
   if (e.code === 'KeyF') wireGroup.visible = !wireGroup.visible;
   if (e.code === 'KeyN') uniforms.uMode.value = uniforms.uMode.value === 1 ? 0 : 1;
