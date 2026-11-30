@@ -426,6 +426,17 @@ export class Director {
   }
 
   /** Override a ride's path (and duration). The reverse ride follows unless it got its own path. */
+  /** Every ride as a link from its boarding spot to where it lets off (live positions). */
+  rideLinks(): { from: Vec3; to: Vec3 }[] {
+    if (!this.warm) this.warmUp();
+    const o: { from: Vec3; to: Vec3 }[] = [];
+    for (const s of this.rides.values()) { const b = this.locOf(s.def.to); if (b) o.push({ from: s.entry.it.pos, to: b }); }
+    return o;
+  }
+
+  /** Where a ride lets its passenger off (the destination location). */
+  rideDest(ride: string): Vec3 | undefined { const s = this.rides.get(ride); return s ? this.locOf(s.def.to) ?? undefined : undefined; }
+
   setRidePath(ride: string, pts: Vec3[], dur?: number): void {
     const s = this.rides.get(ride);
     if (!s || pts.length < 2) return;

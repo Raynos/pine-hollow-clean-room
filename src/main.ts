@@ -24,7 +24,7 @@ import { buildRig, type RigInst, type Pose } from './world/rigs';
 import { Hud, type Layout, type Marker } from './ui/hud';
 import { ELITES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
-import { Director, RESPAWN_DELAY } from './game/director';
+import { realmAt, Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
@@ -98,14 +98,17 @@ async function boot(): Promise<void> {
   const director = new Director({ game, sim, world });
   director.onPlayerHit = (dealt) => { if (dealt > 0) { hurtFx = Math.min(1, hurtFx + 0.35 + dealt / game.player.maxHp * 2); rig.shake(0.35 + dealt / game.player.maxHp * 1.5); audio.play('hurt', { volume: 0.8 }); } };
   director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
-  director.onRideEnd = (id, p) => { player.teleport(p.x, p.y + 0.1, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
+  director.onRideEnd = (id, p0) => {
+    // step off onto solid ground: the car itself is not a floor
+    let p = p0; const fy = world.floorY(p.x, p.y + 0.6, p.z); if (fy === null || p.y - fy > 1.2) p = director.rideDest(id) ?? p0;
+    player.teleport(p.x, p.y + 0.1, p.z); rig.snap(player.body.position); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
   // the far side of every threshold, and the rides and maps of the other realms
   const INSIDE: Record<string, [string, string]> = {
     gate_inside: ['gate_outside', 'Leave by Brakkenhold Gate'], maw_inside: ['maw_outside', 'Climb out of the Maw'], root_inside: ['root_outside', 'Leave the Heartpine'],
-    crown_inside: ['crowngate_outside', 'Step out onto the Crown Gate'], sapA_low: ['sapA_high', 'Ride the sap up'], sapA_high: ['sapA_low', 'Ride the sap down'], sapB_low: ['sapB_high', 'Ride the sap to the crown'], sapB_high: ['sapB_low', 'Ride the sap down'],
+    crown_inside: ['crowngate_outside', 'Step out onto the Crown Gate'], sapA_low: ['sapA_high', 'Ride the sap up'], sapA_high: ['sapA_low', 'Ride the sap down'], chamber_up: ['crown_inside', 'Ride the waking sap up to the Upper Rings'], sapB_low: ['sapB_high', 'Ride the sap to the crown'], sapB_high: ['sapB_low', 'Ride the sap down'],
   };
-  for (const d of [...MINE_DOORS, ...HEART_DOORS]) { const m = INSIDE[d.id]; if (m) addDoor({ id: d.id, x: d.pos[0], y: d.pos[1], z: d.pos[2], yaw: d.yaw, r: 3.2, label: m[1], to: m[0] }); }
+  for (const d of [...MINE_DOORS, ...HEART_DOORS]) { const m = INSIDE[d.id]; if (m) addDoor({ id: d.id, x: d.pos[0], y: d.pos[1], z: d.pos[2], yaw: d.yaw, r: 3.2, label: m[1], to: m[0], ...(d.id === 'chamber_up' ? { lock: 'heart_cradle', lockedLabel: 'The sap here is still. Plant the heart-seed first' } : {}) }); }
   { const g = director.resolve('crowngate'); if (g && !door('crowngate_outside')) addDoor({ id: 'crowngate_outside', x: g.x, y: g.y, z: g.z, yaw: Math.atan2(g.x, g.z), r: 3.4, label: 'Enter the Heartpine', to: 'crown_inside' }); }
   RIDE_PATHS.cart_glimmer = CART_PATH; RIDE_PATHS.deep_lift = DEEP_LIFT_PATH; if (LIFT_PATH.length > 1) RIDE_PATHS.whisper_lift = LIFT_PATH;
   for (const z of CANOPY_ZIPS) RIDE_PATHS[z.id] = z.pts;
@@ -137,7 +140,33 @@ async function boot(): Promise<void> {
   const probe = { pos: player.body.position, vel: player.velocity, alive: true, radius: 0.35, height: 1.8, level: 1, crouching: false, sinceShot: 99 };
   if (q.has('w')) arsenal.equip(q.get('w') as WeaponId);
   // ---- HUD
-  const resolve = (id: string) => director.resolve(id);
+  // Waypoints lead to the next threshold when the goal is on another level (a door, a lift, a cart): the
+  // cheapest chain of walks and links, where walking counts height dearly and never crosses realms.
+  type P3 = { x: number; y: number; z: number };
+  let links: { from: P3; to: P3 }[] | null = null;
+  const hops = new Map<string, { at: number; p: P3 | null }>();
+  const walk = (a: P3, b: P3): number => realmAt(a.x, a.y + 1, a.z) !== realmAt(b.x, b.y + 1, b.z) ? Infinity : Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y) * 4;
+  const firstHop = (f: P3, t: P3): P3 | null => {
+    if (!links) { links = director.rideLinks(); for (const d of DOORS) { const o = door(d.to); if (o) links.push({ from: d, to: o }); } }
+    const n = links.length, cost = new Float64Array(n).fill(Infinity), first = new Int16Array(n).fill(-1), done = new Uint8Array(n);
+    let best = walk(f, t), hop = -1;
+    for (let k = 0; k < n; k++) { cost[k] = walk(f, links[k].from) + 12; first[k] = k; }
+    for (;;) {
+      let u = -1; for (let k = 0; k < n; k++) if (!done[k] && (u < 0 || cost[k] < cost[u])) u = k;
+      if (u < 0 || cost[u] >= best) break;
+      done[u] = 1;
+      const end = cost[u] + walk(links[u].to, t); if (end < best) { best = end; hop = first[u]; }
+      for (let k = 0; k < n; k++) { if (done[k]) continue; const c = cost[u] + walk(links[u].to, links[k].from) + 12; if (c < cost[k]) { cost[k] = c; first[k] = first[u]; } }
+    }
+    return hop < 0 ? null : links[hop].from;
+  };
+  const resolve = (id: string) => {
+    const t = director.resolve(id); if (!t) return t;
+    const f = player.body.position, now = performance.now();
+    let h = hops.get(id);
+    if (!h || now - h.at > 500) { h = { at: now, p: firstHop(f, t) }; hops.set(id, h); }
+    return h.p ?? t;
+  };
   const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
   const markerOf = new Map<string, Marker>();
   for (const it of director.interactables) markerOf.set(it.id, { id: it.id, pos: it.pos, name: it.label, title: it.kind === 'npc' ? NPCS[it.ref]?.title : undefined, kind: it.kind === 'npc' || it.kind === 'vendor' ? 'npc' : 'thing', mark: '' });
@@ -181,7 +210,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   // debug: ?zoo=state[,attack] lines every creature rig up along the track
@@ -243,7 +272,7 @@ async function boot(): Promise<void> {
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
-    avatar.update(dt, feet, rig.yaw, { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0 } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);

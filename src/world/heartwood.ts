@@ -92,10 +92,11 @@ function plan() {
   const crownIn = pol(ax(A0), 4.0, 90 * DEG, A0);
   const sapAlow = pol(hall.c, 8.2, doorTh + 130 * DEG, F0);
   const sapAhigh = pol(chamber.c, 10, 180 * DEG, Fc);
+  const sapUp = pol(chamber.c, 10, 60 * DEG, Fc); // wakes when the seed is planted: straight up to the rings
   const sapBlow = pol(ax(A0), 4.2, 165 * DEG, A0);
   const sapBhigh = pol(arena.c, 23, 60 * DEG, Fa);
   const cradle = pol(chamber.c, 3, 0, Fc); // east of the centre
-  return { roots: roots.length > 0, gy, ax, outer, F0, hall, doorTh, sap, Fc, chamber, A0, tower, Fa, arena, rootIn, seal, crownIn, sapAlow, sapAhigh, sapBlow, sapBhigh, cradle };
+  return { roots: roots.length > 0, gy, ax, outer, F0, hall, doorTh, sap, Fc, chamber, A0, tower, Fa, arena, rootIn, seal, crownIn, sapAlow, sapAhigh, sapUp, sapBlow, sapBhigh, cradle };
 }
 type Plan = ReturnType<typeof plan>;
 let PLAN: Plan | null = null;
@@ -121,6 +122,7 @@ function fillDoors(p: Plan): void {
     { id: 'crown_inside', pos: p.crownIn, yaw: 0 },
     { id: 'sapA_low', pos: p.sapAlow, yaw: yawTo(p.sapAlow, h) },
     { id: 'sapA_high', pos: p.sapAhigh, yaw: yawTo(p.sapAhigh, p.chamber.c) },
+    { id: 'chamber_up', pos: p.sapUp, yaw: yawTo(p.sapUp, p.chamber.c) },
     { id: 'sapB_low', pos: p.sapBlow, yaw: yawTo(p.sapBlow, p.ax(p.A0)) },
     { id: 'sapB_high', pos: p.sapBhigh, yaw: yawTo(p.sapBhigh, p.arena.c) },
   );
@@ -702,6 +704,7 @@ function buildProps(pr: Props, p: Plan, pc: Props): void {
   }
   for (let i = 0; i < 4; i++) { const th = (i / 4) * TAU + 0.6, r = 8; pr.lantern(pol(cc, r, th, Fc + 4 + 14 * Math.sqrt(1 - (r / p.chamber.r) ** 2) - 0.6), 7 + R() * 2); }
   pr.lift(p.sapAhigh);
+  pr.lift(p.sapUp);
   // --- upper rings
   const tw = p.tower, A0 = p.A0;
   climbRails(pr, tw, {}, [236 * DEG]);

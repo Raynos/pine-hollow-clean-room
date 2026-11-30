@@ -12,7 +12,7 @@ const CSS = `
 .ph-end i { display: block; width: min(62vw, 420px); height: 1px; background: linear-gradient(90deg, transparent, #e3c27a, transparent); transition-delay: 2.6s; }
 .ph-end p { max-width: 520px; margin: 18px 0 0; font-size: 15px; line-height: 1.55; color: #eadfc8; font-style: italic; transition-delay: 3.4s; }
 .ph-end p + p { transition-delay: 5.2s; }
-.ph-end .st { margin-top: 22px; font-style: normal; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: #cdb98c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; transition-delay: 6.6s; }
+.ph-end .st { margin-top: 22px; line-height: 1.9; font-style: normal; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: #cdb98c; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; transition-delay: 6.6s; }
 .ph-end button { margin-top: 30px; min-width: min(70vw, 300px); padding: 15px 22px; background: rgba(16, 14, 9, 0.7); border: 1px solid #c9a55a; color: #f1e6cc; font-family: inherit; font-size: 16px; letter-spacing: 0.16em; text-indent: 0.16em; text-transform: uppercase; touch-action: manipulation; transition-delay: 8s; }
 .ph-end button:active { background: rgba(201, 165, 90, 0.25); }
 @media (max-height: 520px) { .ph-end h1 { font-size: clamp(28px, 12vh, 52px); margin: 6px 0; } .ph-end p { font-size: 12px; margin-top: 8px; line-height: 1.35; } .ph-end .st { margin-top: 8px; } .ph-end button { margin-top: 12px; padding: 10px 18px; font-size: 13px; } }
@@ -27,7 +27,7 @@ export function showEnding(stats: EndingStats): Promise<void> {
   el.innerHTML = `<small>The Hollow King is fallen</small><h1>The Heartpine Wakes</h1><i></i>
     <p>Sap runs gold again from root to crown. The forges of Brakkenhold stay lit, and over Silverbough the gloomwings come home to roost.</p>
     <p>The forest remembers its warden.</p>
-    <div class="st">Level ${stats.level} &nbsp;·&nbsp; ${stats.quests} tales finished &nbsp;·&nbsp; ${stats.legends} legends still roam</div>
+    <div class="st">Level ${stats.level} &nbsp;·&nbsp; ${stats.quests} tales finished<br>${stats.legends} legends still roam</div>
     <button type="button">Keep wandering</button>`;
   document.body.appendChild(el);
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on')));
