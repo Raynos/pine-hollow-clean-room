@@ -354,7 +354,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float ringF = rr * 2.4 + hwN( p * 0.35 ) * 2.2 + hwN( p * 1.7 ) * 0.3;
         float late = 0.7 * smoothstep( 0.78, 0.97, fract( ringF ) ) + 0.5 * smoothstep( 0.93, 1.0, fract( ringF * 0.2 ) );
         float check = smoothstep( 0.035, 0.0, abs( hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * 9.0, rr * 0.08, 0.0 ) ) - 0.5 ) ) * smoothstep( 0.55, 0.75, hwN( p * 0.21 ) );
-        vec3 floorC = mix( vec3( 0.55, 0.30, 0.15 ), vec3( 0.25, 0.11, 0.05 ), clamp( late, 0.0, 1.0 ) ) * ( 0.8 + 0.4 * lum );
+        vec3 floorC = mix( vec3( 0.42, 0.28, 0.17 ), vec3( 0.19, 0.11, 0.065 ), clamp( late, 0.0, 1.0 ) ) * ( 0.8 + 0.4 * lum );
         floorC *= 1.0 - 0.6 * check;
         heart = mix( heart, floorC, up * ( 0.55 + 0.45 * vFloorM ) );
         vec3 col = heart * wWood;
@@ -471,7 +471,7 @@ class Props {
     q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.getAttribute('position').count * 3).fill(this.bright), 3));
     this.glow.push(q);
   }
-  lamp(x: number, y: number, z: number, intensity: number, dist: number, flicker = 0.05, color = 0xffa040): void {
+  lamp(x: number, y: number, z: number, intensity: number, dist: number, flicker = 0.05, color = 0xffc080): void {
     this.lamps.push({ x, y, z, color, intensity, dist, flicker });
   }
   /** a sap drop hanging from a root strand anchored at `top` */
@@ -755,7 +755,7 @@ function buildMotes(field: SdfField, p: Plan): THREE.Points {
   const regions: [C2, number, number, number][] = [[p.hall.c, p.F0 + 1, p.hall.top, 12], [p.sap.c, p.F0 + 20, p.Fc, 12], [p.chamber.c, p.Fc + 0.5, p.Fc + 16, 14], [p.tower.c, p.A0 + 0.5, p.A0 + 50, 15]];
   for (const [c, y0, y1, r] of regions) {
     let n = 0, tries = 0;
-    const want = Math.round((y1 - y0) * r * 3.2);
+    const want = Math.round((y1 - y0) * r * 1.1);
     while (n < want && tries++ < want * 6) {
       const a = R() * TAU, rr = Math.sqrt(R()) * r, y = y0 + R() * (y1 - y0);
       const x = c[0] + Math.cos(a) * rr, z = c[1] + Math.sin(a) * rr;
@@ -767,7 +767,7 @@ function buildMotes(field: SdfField, p: Plan): THREE.Points {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 1));
   g.boundingSphere = new THREE.Sphere(new THREE.Vector3(p.hall.c[0], (p.F0 + p.Fa) / 2, p.hall.c[1]), (p.Fa - p.F0) / 2 + 20);
-  const m = patchMaterial(new THREE.PointsMaterial({ color: new THREE.Color(3.0, 1.5, 0.45), size: 0.16, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), {
+  const m = patchMaterial(new THREE.PointsMaterial({ color: new THREE.Color(1.5, 0.8, 0.26), size: 0.075, sizeAttenuation: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), {
     key: 'heartmotes',
     vertexPars: 'attribute float aSeed; varying float vMoteA;',
     vertexMain: /* glsl */ `

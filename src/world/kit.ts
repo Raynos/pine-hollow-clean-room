@@ -10,12 +10,12 @@ const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material =>
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
 /** Silverbough's wood: the pale plank texture bleached to weathered silver-grey once it has loaded. */
 function silverWood(): THREE.Material {
-  const m = pbr('wood_pale', { color: 0xecebe6, roughness: 0.58 });
+  const m = pbr('wood_pale', { color: 0xe8e3d8, roughness: 0.66 });
   const img = new Image();
   img.onload = (): void => {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
     const d = g.getImageData(0, 0, c.width, c.height); const p = d.data;
-    for (let i = 0; i < p.length; i += 4) { const l = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; const v = Math.min(255, 52 + l * 1.05); p[i] = Math.min(255, v * 0.8 + p[i] * 0.28); p[i + 1] = Math.min(255, v * 0.82 + p[i + 1] * 0.24); p[i + 2] = Math.min(255, v * 0.86 + p[i + 2] * 0.16); }
+    for (let i = 0; i < p.length; i += 4) { const l = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; const v = Math.max(0, Math.min(255, 38 + (l - 96) * 1.28)); p[i] = Math.min(255, v * 0.8 + p[i] * 0.28); p[i + 1] = Math.min(255, v * 0.82 + p[i + 1] * 0.24); p[i + 2] = Math.min(255, v * 0.86 + p[i + 2] * 0.16); }
     g.putImageData(d, 0, 0);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = m.map?.anisotropy ?? 1; m.map = t;
   };
@@ -46,10 +46,10 @@ const SPECS: Record<MatId, MatSpec> = {
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
   glow: { make: () => emissive(5.0, 2.6, 0.8), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
-  moon: { make: () => emissive(1.2, 3.2, 3.6), uv: 1, tag: 'wood', shadow: false },
+  moon: { make: () => emissive(0.85, 2.1, 2.5), uv: 1, tag: 'wood', shadow: false },
   // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
   silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
-  silk: { make: () => { const m = basic(0xc2cbb0, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
+  silk: { make: () => { const m = basic(0x8e987c, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
   moonpool: { make: () => { const m = basic(0x0c1c22, 0.06, 0, 'mp') as THREE.MeshStandardMaterial; m.emissive.setHex(0x2a92a4); m.emissiveIntensity = 1.0; return m; }, uv: 1, tag: 'stone' },
 };
 const MATS = new Map<MatId, THREE.Material>();
@@ -208,7 +208,7 @@ export class Kit {
   /** Hanging / standing lantern: small glowing box plus a pooled light. */
   lantern(x: number, y: number, z: number, o: { color?: number; intensity?: number; dist?: number; mat?: MatId; size?: number } = {}): this {
     const sz = o.size ?? 0.16;
-    this.box(o.mat ?? 'glow', x, y, z, sz, sz * 1.3, sz, { solid: false }); this.box('black', x, y + sz * 0.8, z, sz * 1.3, 0.04, sz * 1.3, { solid: false }); this.box('black', x, y - sz * 0.75, z, sz * 1.2, 0.04, sz * 1.2, { solid: false });
+    this.box(o.mat ?? 'glow', x, y, z, sz * 0.72, sz * 1.2, sz * 0.72, { solid: false }); for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.box('black', x + ax * sz * 0.5, y, z + az * sz * 0.5, sz * 0.09, sz * 1.5, sz * 0.09, { solid: false }); this.box('black', x, y + sz * 0.8, z, sz * 1.3, 0.04, sz * 1.3, { solid: false }); this.box('black', x, y - sz * 0.75, z, sz * 1.2, 0.04, sz * 1.2, { solid: false });
     return this.lamp(x, y, z, o.color ?? 0xffa040, o.intensity ?? 9, o.dist ?? 13, 0.12);
   }
   lamp(x: number, y: number, z: number, color: number, intensity: number, dist: number, flicker = 0): this { const w = this.world(x, y, z); this.lamps.push({ x: w.x, y: w.y, z: w.z, color, intensity, dist, flicker }); return this; }
