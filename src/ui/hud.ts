@@ -67,7 +67,7 @@ export class Hud {
   private questHtml = ''; private slotKey = ''; private ammoKey = ''; private zoneKey = ''; private bossId = -1; private promptKey = '';
   private readonly cache: Record<string, number | string> = {};
   private readonly markerPos = { x: 0, y: 0, z: 0 }; private hasMarker = false;
-  private readonly seen = new Map<number, number>(); private frame = 0;
+  private readonly seen = new Map<number, number>(); private frame = 0; private plateCut = 60; private plateN = 0;
 
   constructor(d: HudDeps) {
     this.d = d; const r = this.root = d.root; r.innerHTML = '';
@@ -172,7 +172,7 @@ export class Hud {
     bus.on('playerHurt', ({ from }) => { if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
     bus.on('loot', ({ item, count, rarity }) => { const it = ITEMS[item]; if (it && it.kind !== 'currency') this.line(`${count > 1 ? count + ' × ' : ''}${it.name}`, rarity === 'common' ? '' : rarity); });
     bus.on('coins', ({ amount }) => { if (amount > 0) this.line(`+${amount} silver`, ''); });
-    bus.on('toast', ({ text, kind }) => { if (kind === 'area') this.announce(text, ''); else this.line(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : ''); });
+    bus.on('toast', ({ text, kind }) => { if (kind === 'area' && text.length <= 30) this.announce(text, ''); else this.line(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : ''); });
     bus.on('levelUp', ({ level }) => this.announce(`Level ${level}`, 'Level up'));
     bus.on('questStarted', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, q.kind === 'main' ? 'Main quest' : q.kind === 'hunt' ? 'Hunt accepted' : 'Quest accepted'); });
     bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, 'Quest complete'); });
@@ -302,6 +302,8 @@ export class Hud {
 
     // ---- world-space: plates (enemies then markers)
     let pi = 0; let boss: Enemy | null = null; this.frame++;
+    // a crowd shows only its nearest names
+    this.plateCut = this.plateN > 7 ? Math.max(8, this.plateCut * 0.94) : Math.min(60, this.plateCut * 1.03); this.plateN = 0;
     if (this.frame % 600 === 0) this.seen.clear();
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     for (const e of sim.enemies) {
@@ -310,6 +312,7 @@ export class Hud {
       const dx = e.pos.x - cx, dy = e.pos.y - cy, dz = e.pos.z - cz; const dist = Math.hypot(dx, dy, dz);
       const hurt = e.hp < e.maxHp;
       if (dist > 60 || !(e.aggro || hurt || dist < 18 || e.elite)) continue;
+      if (dist > this.plateCut && !e.elite) continue;
       if (!e.aggro && !hurt && Math.abs(dy) > 4.5) continue;
       this.d.creatures.headPos(e, _v);
       // visibility is re-tested a few enemies per frame; value = last frame seen (negative = hidden)
@@ -318,7 +321,7 @@ export class Hud {
       if (sv < 0) continue;
       if (!this.project(_v.x, _v.y, _v.z)) continue;
       if (_v.x < -60 || _v.x > this.w + 60 || _v.y < -20 || _v.y > this.h + 20) continue;
-      const pl = this.plate(pi++);
+      const pl = this.plate(pi++); this.plateN++;
       const key = 'e' + e.id;
       if (pl.key !== key) {
         pl.key = key; pl.hp = -1;
@@ -347,7 +350,7 @@ export class Hud {
 
     // ---- boss bar
     if ((boss?.id ?? -1) !== this.bossId) {
-      this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss);
+      this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss); this.d.root.toggleAttribute('data-boss', !!boss);
       if (boss) { this.bossName.textContent = boss.boss?.name ?? boss.elite?.name ?? boss.def.name; this.bossSub.textContent = boss.boss?.title ?? 'Legend of the forest'; }
     }
     if (boss && this.set('bhp', Math.round((boss.hp / boss.maxHp) * 500))) this.bossFill.style.transform = this.bossLag.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`;

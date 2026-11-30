@@ -48,7 +48,7 @@ export class Avatar {
     };
     const wool = m(0, 0.96, fabric(new THREE.Color(0x5d7048), 0.5, 7));
     wool.map!.repeat.set(3, 3); wool.side = THREE.DoubleSide;
-    const leather = m(0x6b4a30, 0.72), dark = m(0x3a332b, 0.85), cloth = m(0, 0.92, fabric(new THREE.Color(0x6d6552), 0.35, 11)), skin = m(0xb98a6a, 0.6), metal = m(0x8a8578, 0.4);
+    const leather = m(0x4a3222, 0.72), dark = m(0x241f1a, 0.85), cloth = m(0, 0.92, fabric(new THREE.Color(0x3d3b32), 0.35, 11)), skin = m(0xa87858, 0.6), metal = m(0x8a8578, 0.4);
     metal.metalness = 0.8;
     const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, z); mesh.castShadow = true; parent.add(mesh); return mesh;
@@ -65,7 +65,7 @@ export class Avatar {
       add(thigh, limb(0.092, 0.07, 0.42), cloth);
       const shin = new THREE.Group(); shin.position.y = -0.44; thigh.add(shin);
       add(shin, limb(0.074, 0.06, 0.4), leather);
-      add(shin, new THREE.BoxGeometry(0.1, 0.085, 0.26).translate(0, -0.455, -0.055), dark);
+      add(shin, new THREE.SphereGeometry(0.06, 10, 8).scale(0.86, 0.72, 2.25).translate(0, -0.452, -0.06), dark);
       add(shin, new THREE.CylinderGeometry(0.08, 0.074, 0.05, 10).translate(0, -0.02, 0), dark);
       this.legs.push({ thigh, shin });
     }

@@ -452,6 +452,8 @@ export class EnemySim {
       const fy = this.world.floorY(x, c.y + 4, z);
       if (fy === null || Math.abs(fy - c.y) > 6) continue;
       if (this.world.waterY(x, z) - fy > SIM.deepWater) continue;
+      // nothing spawns inside a trunk, a wall or on a ledge the camp cannot see
+      if (rr > 1 && !this.world.los(c.x, c.y + 1.6, c.z, x, fy + 1.2, z)) continue;
       this.sp.x = x; this.sp.y = fy; this.sp.z = z;
       return;
     }
@@ -1708,6 +1710,12 @@ export class EnemySim {
     const hint = m.flies ? m.pos.y - 0.3 : m.pos.y;
     const fy = this.world.floorY(x, hint, z);
     if (fy === null) return false;
+    if (m.flies) {
+      // wings stay out of trunks and rock, and do not hop up onto boughs
+      if (Math.abs(fy - m.floorRef) > 5) return false;
+      const ddx = x - m.pos.x, ddz = z - m.pos.z, dl = hypot(ddx, ddz) || 1, pad = (m.r + 0.6) / dl;
+      if (!this.world.los(m.pos.x, m.pos.y + 0.3, m.pos.z, x + ddx * pad, m.pos.y + 0.3, z + ddz * pad)) return false;
+    }
     // leading edge of the body must have floor too, so big creatures do not half-overlap walls
     const dx = x - m.pos.x, dz = z - m.pos.z;
     const l = hypot(dx, dz);

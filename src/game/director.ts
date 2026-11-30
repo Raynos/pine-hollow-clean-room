@@ -191,7 +191,7 @@ export class Director {
     this.interactables = this.entries.map((e) => e.it);
 
     const g = this.game, q = g.quests;
-    const host: HappeningHost = { spawnWave: (l, def, n, lvl) => this.spawnWave(l, def, n, lvl), alive: (ids) => this.alive(ids) };
+    const host: HappeningHost = { spawnWave: (l, def, n, lvl) => this.spawnWave(l, def, n, lvl), alive: (ids) => this.alive(ids), despawn: (ids) => { for (const id of ids) this.sim.despawn(id); } };
     g.happenings.setHost(host);
     this.sim.onPlayerHit = (amount, from, source, knock) => {
       if (this.riding) return; // rides are safe passage
@@ -757,8 +757,14 @@ export class Director {
       const a = a0 + (i / Math.max(1, count)) * Math.PI * 2 + (this.rng() - 0.5) * 0.5;
       const r = r0 + this.rng() * (r1 - r0);
       const p = this.spawnP;
-      p.x = c.x + Math.sin(a) * r; p.z = c.z + Math.cos(a) * r;
-      p.y = this.floorNear(p.x, c.y, p.z, realm);
+      // step in toward the centre until the spot has a floor and a clear line to the defender
+      let rr = r;
+      for (let k = 0; k < 5; k++, rr *= 0.6) {
+        p.x = c.x + Math.sin(a) * rr; p.z = c.z + Math.cos(a) * rr;
+        const fy = this.world.floorY(p.x, c.y + (enclosed ? 0.5 : 4), p.z);
+        p.y = fy === null || Math.abs(fy - c.y) > 6 ? c.y : fy;
+        if ((fy !== null || !enclosed) && this.world.los(c.x, c.y + 1.5, c.z, p.x, p.y + 1.2, p.z)) break;
+      }
       ids.push(this.sim.spawn(def, p, level, { aggro: true }).id);
     }
     return ids;

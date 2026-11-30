@@ -13,6 +13,8 @@ export interface HappeningHost {
   spawnWave(loc: LocId, enemyDef: string, count: number, level: number): number[];
   /** How many of `ids` are still alive. */
   alive(ids: number[]): number;
+  /** Remove what is left of a wave (the defence was abandoned or lost). */
+  despawn?(ids: number[]): void;
 }
 
 export interface ActiveHappening { id: string; name: string; loc: LocId; timeLeft: number; duration: number; wave: number; waves: number; alive: number }
@@ -132,7 +134,7 @@ export class Happenings {
       if (!p) continue;
       const dx = p.x - pos.x, dy = p.y - pos.y, dz = p.z - pos.z, r = d.radius + SCHEDULE_RANGE;
       const d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 <= r * r && d2 < bestD) { best = i; bestD = d2; }
+      if (Math.abs(dy) < 30 && d2 <= r * r && d2 < bestD) { best = i; bestD = d2; }
     }
     if (best >= 0) this.begin(best);
   }
@@ -211,6 +213,7 @@ export class Happenings {
   private stopDefense(): void {
     const s = this.defense;
     s.running = false; s.quest = ''; s.wave = 0; s.waves = 0; s.alive = 0;
+    if (this.ids.length) this.host?.despawn?.(this.ids);
     this.ids = NONE; this.dObj = -1;
   }
 
