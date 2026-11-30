@@ -68,7 +68,7 @@ export const RIVER_LOWER: [number, number, number, number][] = [
 export const WATERFALL = { top: [170, -175, 30.6] as const, bottom: [161, -165, 6.6] as const, width: 8 };
 
 export const POIS: Poi[] = [
-  { id: 'start', name: 'South Track', x: 2, z: 236, r: 6 },
+  { id: 'start', name: 'South Track', x: 2, z: 226, r: 15, clear: true },
   { id: 'lodge', name: 'Hollow Lodge', x: -58, z: 116, r: 21, flatten: true, clear: true },
   { id: 'dock', name: 'Stillwater Dock', x: -65, z: 142, r: 5, clear: true },
   { id: 'camp1', name: "Tanner's Camp", x: 74, z: 198, r: 10, flatten: true, clear: true },
@@ -146,6 +146,11 @@ export function rawHeight(x: number, z: number): number {
   {
     const d = Math.hypot(x - MANA.x, z - MANA.z);
     h += 5.5 * smoothstep(74, 24, d);
+  }
+  // The south track enters over a low rise: the first view looks down the valley to the Heartpine.
+  {
+    const d = Math.hypot(x - 2, z - 270);
+    h += 12.5 * smoothstep(100, 28, d);
   }
   // Border ridges so the world closes in beyond the playable cube.
   {
@@ -348,6 +353,15 @@ function populate(): TreeInst[] {
     const big = rnd();
     const s = (sp === Species.Birch ? 15 : sp === Species.Pine ? 27 : 30) * (0.72 + big * big * 0.6 + rnd() * 0.12);
     out.push({ x, y: y - 0.25, z, s, rot: rnd() * 6.283, sp, r: sp === Species.Birch ? 0.16 * (s / 15) : 0.42 * (s / 28), variant: (rnd() * 3) | 0 });
+    // understory: young spruce and birch fill the eye-level gaps so the forest closes in
+    if (rnd() < 0.34) {
+      const ux = x + (rnd() - 0.5) * 5, uz = z + (rnd() - 0.5) * 5;
+      if (sample(hf.pathDist, ux, uz, hf) > 1.2 && sample(hf.riverDist, ux, uz, hf) > 1.5 && sample(hf.clear, ux, uz, hf) < 0.2) {
+        const usp = rnd() < 0.72 ? Species.Spruce : Species.Birch;
+        const us = usp === Species.Spruce ? 3.5 + rnd() * rnd() * 9 : 3 + rnd() * 4;
+        out.push({ x: ux, y: sample(hf.h, ux, uz, hf) - 0.1, z: uz, s: us, rot: rnd() * 6.283, sp: usp, r: 0.05, variant: (rnd() * 3) | 0 });
+      }
+    }
   }
   return out;
 }

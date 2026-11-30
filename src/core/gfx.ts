@@ -1,0 +1,466 @@
+// Renderer, lighting rig, atmosphere and the HDR post chain (bloom, light shafts, AgX grade).
+import * as THREE from 'three';
+import { SunLight } from 'three/addons/lights/SunLight.js';
+
+/** Direction from the world toward the sun: low morning sun in the north-east. */
+export const SUN_DIR = new THREE.Vector3(0.46, 0.56, -0.79).normalize();
+export const SUN_COLOR = new THREE.Color(1.0, 0.78, 0.52);
+
+const glv = (v: THREE.Vector3 | THREE.Color) => ('isColor' in v ? `vec3(${v.r.toFixed(4)}, ${v.g.toFixed(4)}, ${v.b.toFixed(4)})` : `vec3(${v.x.toFixed(5)}, ${v.y.toFixed(5)}, ${v.z.toFixed(5)})`);
+
+// -------------------------------------------------------------------------------------------
+// Global atmosphere: every lit material gets height fog with forward sun scattering.
+// scene.fog is a THREE.Fog whose `near` carries the sun-scatter amount and `far` the density.
+const FOG_COMMON = /* glsl */ `
+#ifdef USE_FOG
+  uniform vec3 fogColor;
+  uniform float fogNear;
+  uniform float fogFar;
+  varying float vFogDepth;
+  varying vec3 vFogWorld;
+  #define PH_SUN_DIR ${glv(SUN_DIR)}
+  vec4 phFogEval( vec3 wp ) {
+    vec3 rd = wp - cameraPosition;
+    float dist = length( rd );
+    rd /= max( dist, 1e-4 );
+    float hc = exp( - max( cameraPosition.y - 4.0, 0.0 ) * 0.02 );
+    float hf = exp( - max( wp.y - 4.0, 0.0 ) * 0.02 );
+    float dens = fogFar * mix( 0.14, 1.0, 0.5 * ( hc + hf ) );
+    float f = 1.0 - exp( - dist * dens );
+    float s = max( dot( rd, PH_SUN_DIR ), 0.0 );
+    float s2 = s * s; float s8 = s2 * s2 * s2 * s2;
+    vec3 c = fogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.9 + s8 * s8 * s8 * s8 * 2.2 ) * fogNear;
+    c += fogColor * 0.35 * ( 1.0 - hf ) * fogNear;
+    return vec4( c, f );
+  }
+#endif
+`;
+THREE.ShaderChunk.fog_pars_vertex = /* glsl */ `
+#ifdef USE_FOG
+  varying float vFogDepth;
+  varying vec3 vFogWorld;
+#endif
+`;
+THREE.ShaderChunk.fog_vertex = /* glsl */ `
+#ifdef USE_FOG
+  vFogDepth = - mvPosition.z;
+  vFogWorld = cameraPosition + ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;
+#endif
+`;
+THREE.ShaderChunk.fog_pars_fragment = FOG_COMMON;
+THREE.ShaderChunk.fog_fragment = /* glsl */ `
+#ifdef USE_FOG
+  vec4 phFog = phFogEval( vFogWorld );
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, phFog.rgb, phFog.a );
+#endif
+`;
+// Beyond the shadow cascades, direct light falls back to a baked canopy shade (see patchMaterial).
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /float shadow = 1\.0;(\s*\/\/ walk the cascades)/,
+  'float shadow = PH_FAR_SHADE;$1',
+).replace('#if NUM_SUN_LIGHT_SHADOWS > 0', '#ifndef PH_FAR_SHADE\n#define PH_FAR_SHADE 1.0\n#endif\n#if NUM_SUN_LIGHT_SHADOWS > 0');
+
+/** Uniforms shared by every patched material. */
+export const shared = {
+  uTime: { value: 0 },
+  uCanopy: { value: null as THREE.Texture | null }, // r = canopy transmittance over the world footprint
+  uCanopyScale: { value: new THREE.Vector4(1 / 660, 0.5, 0, 0) }, // uv = xz * x + y
+  uWind: { value: new THREE.Vector4(1, 0, 0.35, 0) }, // dir.xz, strength, gust
+  uWet: { value: 0 },
+};
+
+export interface PatchOpts {
+  /** normalMap holds packed normal.xy / roughness / ao */
+  nra?: boolean;
+  /** sample the baked canopy shade beyond the shadow cascades */
+  canopy?: boolean;
+  /** extra GLSL: [vertex pars, vertex main (after begin_vertex), fragment pars, fragment main (after map_fragment)] */
+  vertexPars?: string; vertexMain?: string; fragmentPars?: string; fragmentColor?: string; fragmentNormal?: string; fragmentEnd?: string;
+  /** foliage: map texture alpha straight to MSAA coverage so thin needles thin out softly instead of clumping into blobs */
+  softAlpha?: boolean;
+  uniforms?: Record<string, THREE.IUniform>;
+  key?: string;
+}
+
+/** Extends a built-in three material with Pine Hollow's shared shading features. */
+export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
+  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
+  mat.customProgramCacheKey = () => key;
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shared, o.uniforms ?? {});
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform vec4 uWind;\nvarying vec3 vPhWorld;\n${o.vertexPars ?? ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertexMain ?? ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvPhWorld = cameraPosition + ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;`);
+    let fs = sh.fragmentShader.replace(
+      '#include <common>',
+      `#include <common>
+uniform float uTime;
+uniform float uWet;
+uniform sampler2D uCanopy;
+uniform vec4 uCanopyScale;
+varying vec3 vPhWorld;
+const vec3 phSunDir = ${glv(SUN_DIR)};
+${o.canopy ? '#define PH_CANOPY\n#define PH_FAR_SHADE phCanopyShade()' : ''}
+${o.fragmentPars ?? ''}`,
+    );
+    if (o.canopy) {
+      fs = fs.replace('#include <shadowmap_pars_fragment>', `
+float phCanopyShade() {
+  vec2 uv = vPhWorld.xz * uCanopyScale.x + uCanopyScale.y;
+  return texture2D( uCanopy, uv ).r;
+}
+#include <shadowmap_pars_fragment>`);
+    }
+    if (o.nra) {
+      fs = fs
+        .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
+#ifdef USE_NORMALMAP
+  vec4 phNRA = texture2D( normalMap, vNormalMapUv );
+  roughnessFactor *= phNRA.b;
+#else
+  vec4 phNRA = vec4( 0.5, 0.5, 1.0, 1.0 );
+#endif`)
+        .replace('#include <normal_fragment_maps>', `#ifdef USE_NORMALMAP
+  vec3 mapN = vec3( phNRA.xy * 2.0 - 1.0, 0.0 );
+  mapN.xy *= normalScale;
+  mapN.z = sqrt( saturate( 1.0 - dot( mapN.xy, mapN.xy ) ) );
+  normal = normalize( tbn * mapN );
+#endif`)
+        .replace('#include <aomap_fragment>', `float ambientOcclusion = phNRA.a;
+reflectedLight.indirectDiffuse *= ambientOcclusion;
+reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
+    }
+    if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
+    if (o.fragmentNormal) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
+    if (o.softAlpha) fs = fs.replace("#include <alphatest_fragment>", "diffuseColor.a = smoothstep( 0.22, 0.5, diffuseColor.a ); if ( diffuseColor.a < 0.1 ) discard;");
+    if (o.fragmentEnd) fs = fs.replace('#include <opaque_fragment>', `${o.fragmentEnd}\n#include <opaque_fragment>`);
+    sh.fragmentShader = fs;
+  };
+  return mat;
+}
+
+// -------------------------------------------------------------------------------------------
+const FS_TRI = new THREE.BufferGeometry();
+FS_TRI.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
+const POST_VS = /* glsl */ `varying vec2 vUv; void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`;
+
+function postMat(fs: string, uniforms: Record<string, THREE.IUniform>): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({ vertexShader: POST_VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
+}
+
+export interface Quality { pixelRatioCap: number; msaa: number; shadowSize: number; shadowFar: number; bloomLevels: number; phone: boolean }
+
+export class Gfx {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 900);
+  /** Rendered after the world with a cleared depth buffer (first-person weapon). */
+  readonly viewScene = new THREE.Scene();
+  readonly viewCamera = new THREE.PerspectiveCamera(52, 1, 0.01, 10);
+  readonly sun: SunLight;
+  readonly hemi: THREE.HemisphereLight;
+  readonly fill: THREE.DirectionalLight;
+  readonly fog: THREE.Fog;
+  readonly quality: Quality;
+  width = 1; height = 1; pixelRatio = 1;
+  /** dynamic resolution multiplier (0.6..1) */
+  resScale = 1;
+  exposure = 1.3;
+  /** post tweakables driven by the game (hit flash, low health, underground...) */
+  fx = { vignette: 0.32, saturation: 1.0, damage: 0, rays: 1.0, bloom: 1.0, tint: new THREE.Color(1, 1, 1), chroma: 0, fade: 0 };
+
+  private rtScene!: THREE.WebGLRenderTarget;
+  private rtMips: THREE.WebGLRenderTarget[] = [];
+  private rtUps: THREE.WebGLRenderTarget[] = [];
+  private rtRays!: THREE.WebGLRenderTarget;
+  private quad = new THREE.Mesh(FS_TRI);
+  private postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mRays: THREE.ShaderMaterial; private mFinal: THREE.ShaderMaterial;
+  private frameMs = 16; private scaleTimer = 0;
+  private sunScreen = new THREE.Vector3();
+
+  constructor(canvas: HTMLCanvasElement) {
+    const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+    this.quality = phone
+      ? { pixelRatioCap: 2.0, msaa: 4, shadowSize: 1024, shadowFar: 70, bloomLevels: 5, phone }
+      : { pixelRatioCap: 1.5, msaa: 4, shadowSize: 2048, shadowFar: 110, bloomLevels: 6, phone };
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' }));
+    r.outputColorSpace = THREE.LinearSRGBColorSpace; // the final pass encodes
+    r.toneMapping = THREE.NoToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.autoClear = false;
+    r.info.autoReset = false;
+    this.quad.frustumCulled = false;
+
+    // Lighting rig. Intensities are photometric-ish: sun ~ 10x sky fill, exposure applied in post.
+    this.sun = new SunLight(SUN_COLOR, 5.2);
+    this.sun.position.copy(SUN_DIR);
+    this.sun.castShadow = true;
+    const sh = this.sun.shadow;
+    sh.mapSize.set(this.quality.shadowSize, this.quality.shadowSize);
+    sh.camera.near = 1; sh.camera.far = this.quality.shadowFar;
+    sh.bias = -0.0006; sh.normalBias = 0.06; sh.radius = 2.2;
+    this.scene.add(this.sun);
+    this.hemi = new THREE.HemisphereLight(new THREE.Color(0.52, 0.66, 0.86), new THREE.Color(0.2, 0.17, 0.11), 1.25);
+    this.scene.add(this.hemi);
+    // sky fill from above and behind the sun so shaded surfaces keep their relief
+    this.fill = new THREE.DirectionalLight(new THREE.Color(0.55, 0.7, 0.95), 0.75);
+    this.fill.position.set(-SUN_DIR.x * 0.6, 1, -SUN_DIR.z * 0.6);
+    this.scene.add(this.fill);
+    this.fog = new THREE.Fog(new THREE.Color(0.47, 0.56, 0.62), 1.0, 0.0044);
+    this.scene.fog = this.fog;
+    this.scene.background = null;
+
+    // The viewmodel scene shares the light rig values but has its own instances (no shadows).
+    const vs = new THREE.DirectionalLight(SUN_COLOR, 3.2); vs.position.copy(SUN_DIR); this.viewScene.add(vs);
+    this.viewScene.add(new THREE.HemisphereLight(new THREE.Color(0.6, 0.72, 0.9), new THREE.Color(0.28, 0.24, 0.18), 1.6));
+    this.viewLight = vs;
+
+    this.mDown = postMat(/* glsl */ `
+      uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst; varying vec2 vUv;
+      vec3 s( vec2 o ) { return texture2D( tSrc, vUv + o * uTexel ).rgb; }
+      float kar( vec3 c ) { return 1.0 / ( 1.0 + max( c.r, max( c.g, c.b ) ) ); }
+      void main() {
+        vec3 a = s( vec2( -1.0, -1.0 ) ), b = s( vec2( 1.0, -1.0 ) ), c = s( vec2( -1.0, 1.0 ) ), d = s( vec2( 1.0, 1.0 ) ), e = s( vec2( 0.0 ) );
+        vec3 col;
+        if ( uFirst > 0.5 ) {
+          float wa = kar( a ), wb = kar( b ), wc = kar( c ), wd = kar( d ), we = kar( e ) * 2.0;
+          col = ( a * wa + b * wb + c * wc + d * wd + e * we ) / ( wa + wb + wc + wd + we );
+          float l = max( col.r, max( col.g, col.b ) );
+          col *= smoothstep( 0.75, 2.4, l );
+        } else {
+          col = ( a + b + c + d ) * 0.2 + e * 0.2;
+        }
+        gl_FragColor = vec4( max( col, 0.0 ), 1.0 );
+      }`, { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 } });
+    this.mUp = postMat(/* glsl */ `
+      uniform sampler2D tSrc; uniform sampler2D tBase; uniform vec2 uTexel; uniform float uMix; varying vec2 vUv;
+      void main() {
+        vec3 c = texture2D( tSrc, vUv + vec2( -1.0, -1.0 ) * uTexel ).rgb + texture2D( tSrc, vUv + vec2( 1.0, -1.0 ) * uTexel ).rgb
+               + texture2D( tSrc, vUv + vec2( -1.0, 1.0 ) * uTexel ).rgb + texture2D( tSrc, vUv + vec2( 1.0, 1.0 ) * uTexel ).rgb;
+        c = c * 0.2 + texture2D( tSrc, vUv ).rgb * 0.2;
+        gl_FragColor = vec4( mix( texture2D( tBase, vUv ).rgb, c, uMix ), 1.0 );
+      }`, { tSrc: { value: null }, tBase: { value: null }, uTexel: { value: new THREE.Vector2() }, uMix: { value: 0.6 } });
+    this.mRays = postMat(/* glsl */ `
+      uniform sampler2D tSrc; uniform vec2 uSun; uniform float uAmt; uniform float uAspect; varying vec2 vUv;
+      float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+      void main() {
+        vec2 d = ( uSun - vUv );
+        float len = length( d * vec2( uAspect, 1.0 ) );
+        d *= min( 1.0, 0.85 / max( len, 1e-3 ) ) / 20.0;
+        vec2 uv = vUv + d * ign( gl_FragCoord.xy );
+        vec3 acc = vec3( 0.0 ); float w = 1.0, tw = 0.0;
+        for ( int i = 0; i < 20; i ++ ) {
+          vec3 c = texture2D( tSrc, uv ).rgb;
+          float l = max( c.r, max( c.g, c.b ) );
+          acc += c * smoothstep( 0.9, 3.0, l ) * w; tw += w; w *= 0.965; uv += d;
+        }
+        float fall = smoothstep( 1.5, 0.05, len );
+        gl_FragColor = vec4( acc / tw * fall * uAmt, 1.0 );
+      }`, { tSrc: { value: null }, uSun: { value: new THREE.Vector2() }, uAmt: { value: 0 }, uAspect: { value: 1 } });
+    this.mFinal = postMat(/* glsl */ `
+      uniform sampler2D tScene; uniform sampler2D tBloom; uniform sampler2D tRays;
+      uniform float uExposure; uniform float uBloom; uniform float uVignette; uniform float uSat; uniform float uDamage; uniform float uTime;
+      uniform vec3 uTint; uniform float uChroma; uniform float uFade; uniform vec2 uRes;
+      varying vec2 vUv;
+      vec3 agxCurve( vec3 x ) {
+        vec3 x2 = x * x; vec3 x4 = x2 * x2;
+        return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+      }
+      vec3 agx( vec3 v ) {
+        const mat3 m = mat3( 0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104 );
+        const mat3 mi = mat3( 1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116 );
+        v = m * v;
+        v = clamp( log2( max( v, 1e-10 ) ), -12.47393, 4.026069 );
+        v = ( v + 12.47393 ) / 16.5;
+        v = agxCurve( v );
+        // look: gentle filmic punch
+        float l = dot( v, vec3( 0.2126, 0.7152, 0.0722 ) );
+        v = pow( max( v, 0.0 ), vec3( 1.34 ) );
+        v = l + 1.3 * ( v - l );
+        return clamp( mi * v, 0.0, 1.0 );
+      }
+      float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+      void main() {
+        vec2 uv = vUv;
+        vec2 cc = uv - 0.5;
+        vec3 col;
+        if ( uChroma > 0.001 ) {
+          vec2 o = cc * uChroma * 0.012;
+          col = vec3( texture2D( tScene, uv + o ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - o ).b );
+        } else col = texture2D( tScene, uv ).rgb;
+        vec3 bloom = texture2D( tBloom, uv ).rgb;
+        vec3 rays = texture2D( tRays, uv ).rgb;
+        col += bloom * uBloom + rays;
+        col *= uExposure * uTint;
+        // split-tone before the curve: cool shadows, warm highlights
+        float lum = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+        col *= mix( vec3( 0.93, 1.0, 1.08 ), vec3( 1.06, 1.0, 0.93 ), smoothstep( 0.02, 0.9, lum ) );
+        col = agx( col );
+        float g = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+        col = mix( vec3( g ), col, uSat );
+        float r2 = dot( cc, cc );
+        col *= 1.0 - uVignette * smoothstep( 0.12, 0.85, r2 * 1.6 );
+        col = mix( col, vec3( 0.55, 0.04, 0.02 ) * ( 0.4 + g ), uDamage * smoothstep( 0.1, 0.62, r2 * 1.5 ) );
+        col += ( hash( gl_FragCoord.xy + fract( uTime ) * 91.7 ) - 0.5 ) * 0.022;
+        col *= 1.0 - uFade;
+        gl_FragColor = vec4( col, 1.0 );
+      }`, {
+      tScene: { value: null }, tBloom: { value: null }, tRays: { value: null }, uExposure: { value: 1 }, uBloom: { value: 0.1 }, uVignette: { value: 0.3 },
+      uSat: { value: 1 }, uDamage: { value: 0 }, uTime: shared.uTime, uTint: { value: this.fx.tint }, uChroma: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2() },
+    });
+    this.resize();
+    addEventListener('resize', () => this.resize());
+    addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
+  }
+  readonly viewLight: THREE.DirectionalLight;
+
+  get portrait(): boolean { return this.height > this.width; }
+
+  resize(): void {
+    const w = Math.max(1, Math.floor(window.innerWidth)), h = Math.max(1, Math.floor(window.innerHeight));
+    const pr = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatioCap) * this.resScale;
+    if (w === this.width && h === this.height && Math.abs(pr - this.pixelRatio) < 0.01) return;
+    this.width = w; this.height = h; this.pixelRatio = pr;
+    this.renderer.setPixelRatio(pr);
+    this.renderer.setSize(w, h, false);
+    const pw = Math.max(2, Math.floor(w * pr)), ph = Math.max(2, Math.floor(h * pr));
+    this.rtScene?.dispose();
+    this.rtScene = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.quality.msaa, depthBuffer: true, stencilBuffer: false });
+    this.rtScene.texture.minFilter = THREE.LinearFilter; this.rtScene.texture.magFilter = THREE.LinearFilter;
+    this.rtMips.forEach((t) => t.dispose()); this.rtMips = [];
+    this.rtUps.forEach((t) => t.dispose()); this.rtUps = [];
+    let mw = pw, mh = ph;
+    for (let i = 0; i < this.quality.bloomLevels; i++) {
+      mw = Math.max(2, mw >> 1); mh = Math.max(2, mh >> 1);
+      const t = new THREE.WebGLRenderTarget(mw, mh, { type: THREE.HalfFloatType, depthBuffer: false });
+      t.texture.minFilter = THREE.LinearFilter; t.texture.magFilter = THREE.LinearFilter;
+      this.rtMips.push(t);
+      if (i < this.quality.bloomLevels - 1) {
+        const u = new THREE.WebGLRenderTarget(mw, mh, { type: THREE.HalfFloatType, depthBuffer: false });
+        u.texture.minFilter = THREE.LinearFilter; u.texture.magFilter = THREE.LinearFilter;
+        this.rtUps.push(u);
+      }
+    }
+    this.rtRays?.dispose();
+    this.rtRays = new THREE.WebGLRenderTarget(Math.max(2, pw >> 2), Math.max(2, ph >> 2), { type: THREE.HalfFloatType, depthBuffer: false });
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.viewCamera.aspect = w / h; this.viewCamera.updateProjectionMatrix();
+    (this.mFinal.uniforms.uRes.value as THREE.Vector2).set(pw, ph);
+  }
+
+  private pass(mat: THREE.ShaderMaterial, target: THREE.WebGLRenderTarget | null): void {
+    this.quad.material = mat;
+    this.renderer.setRenderTarget(target);
+    this.renderer.render(this.quad, this.postCam);
+  }
+
+  render(dt: number): void {
+    const r = this.renderer;
+    r.info.reset();
+    // dynamic resolution: hold 60 fps on the phone
+    this.frameMs += (dt * 1000 - this.frameMs) * 0.05;
+    this.scaleTimer += dt;
+    if (this.scaleTimer > 1.5) {
+      this.scaleTimer = 0;
+      const prev = this.resScale;
+      if (this.frameMs > 19.5) this.resScale = Math.max(0.55, this.resScale - 0.08);
+      else if (this.frameMs < 17.2 && this.resScale < 1) this.resScale = Math.min(1, this.resScale + 0.04);
+      if (prev !== this.resScale) this.resize();
+    }
+    r.setRenderTarget(this.rtScene);
+    r.setClearColor(0x000000, 1);
+    r.clear(true, true, false);
+    r.render(this.scene, this.camera);
+    if (this.viewScene.children.length > 2 && this.viewVisible) {
+      r.clearDepth();
+      const sm = r.shadowMap.enabled; r.shadowMap.enabled = false;
+      r.render(this.viewScene, this.viewCamera);
+      r.shadowMap.enabled = sm;
+    }
+    // bloom pyramid
+    const mips = this.rtMips;
+    let src: THREE.Texture = this.rtScene.texture; let sw = this.rtScene.width, shh = this.rtScene.height;
+    for (let i = 0; i < mips.length; i++) {
+      this.mDown.uniforms.tSrc.value = src; (this.mDown.uniforms.uTexel.value as THREE.Vector2).set(1 / sw, 1 / shh);
+      this.mDown.uniforms.uFirst.value = i === 0 ? 1 : 0;
+      this.pass(this.mDown, mips[i]);
+      src = mips[i].texture; sw = mips[i].width; shh = mips[i].height;
+    }
+    // light shafts from the quarter-res scene
+    this.sunScreen.copy(this.camera.position).addScaledVector(SUN_DIR, 500).project(this.camera);
+    const fwd = this.camera.getWorldDirection(_v).dot(SUN_DIR);
+    const onScreen = fwd > 0 ? THREE.MathUtils.smoothstep(fwd, 0.05, 0.5) : 0;
+    this.mRays.uniforms.tSrc.value = this.rtScene.texture;
+    (this.mRays.uniforms.uSun.value as THREE.Vector2).set(this.sunScreen.x * 0.5 + 0.5, this.sunScreen.y * 0.5 + 0.5);
+    this.mRays.uniforms.uAmt.value = onScreen * this.fx.rays * 0.55;
+    this.mRays.uniforms.uAspect.value = this.width / this.height;
+    this.pass(this.mRays, this.rtRays);
+    // upsample chain: up[i] = mix(down[i], blur(up[i+1]))
+    const ups = this.rtUps;
+    let prev = mips[mips.length - 1];
+    for (let i = mips.length - 2; i >= 0; i--) {
+      this.mUp.uniforms.tSrc.value = prev.texture; this.mUp.uniforms.tBase.value = mips[i].texture;
+      (this.mUp.uniforms.uTexel.value as THREE.Vector2).set(1 / prev.width, 1 / prev.height);
+      this.mUp.uniforms.uMix.value = 0.62;
+      this.pass(this.mUp, ups[i]);
+      prev = ups[i];
+    }
+    const u = this.mFinal.uniforms;
+    u.tScene.value = this.rtScene.texture; u.tBloom.value = prev.texture; u.tRays.value = this.rtRays.texture;
+    u.uExposure.value = this.exposure; u.uBloom.value = 0.085 * this.fx.bloom; u.uVignette.value = this.fx.vignette; u.uSat.value = this.fx.saturation;
+    u.uDamage.value = this.fx.damage; u.uChroma.value = this.fx.chroma; u.uFade.value = this.fx.fade;
+    this.pass(this.mFinal, null);
+  }
+  viewVisible = false;
+}
+const _v = new THREE.Vector3();
+
+// -------------------------------------------------------------------------------------------
+// Texture loading helpers
+const loader = new THREE.TextureLoader();
+const texCache = new Map<string, THREE.Texture>();
+let maxAniso = 4;
+export function setMaxAnisotropy(n: number): void { maxAniso = n; }
+export const pending: Promise<unknown>[] = [];
+
+export function tex(path: string, srgb: boolean, repeat = true): THREE.Texture {
+  const k = path + (srgb ? ':s' : ':l');
+  let t = texCache.get(k);
+  if (t) return t;
+  let done!: () => void;
+  pending.push(new Promise<void>((res) => (done = res)));
+  t = loader.load(`./assets/${path}`, () => done(), undefined, () => { console.warn('texture failed', path); done(); });
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = maxAniso;
+  texCache.set(k, t);
+  return t;
+}
+/** Albedo + packed normal/roughness/ao pair. */
+export function texPair(name: string, alpha = false): { map: THREE.Texture; nra: THREE.Texture } {
+  return { map: tex(`tex/${name}_a.${alpha ? 'webp' : 'jpg'}`, true), nra: tex(`tex/${name}_n.webp`, false) };
+}
+
+/** Standard PBR material using the packed texture pair. */
+export function pbr(name: string, o: { repeat?: number; color?: number; roughness?: number; metalness?: number; canopy?: boolean; normalScale?: number; side?: THREE.Side } = {}): THREE.MeshStandardMaterial {
+  const p = texPair(name);
+  const m = new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.nra, roughness: o.roughness ?? 1, metalness: o.metalness ?? 0, color: o.color ?? 0xffffff, side: o.side ?? THREE.FrontSide });
+  if (o.normalScale) m.normalScale.setScalar(o.normalScale);
+  return patchMaterial(m, { nra: true, canopy: o.canopy ?? true, key: name });
+}
+
+/** Two-sided leaf lighting: the viewed side takes sky/ground ambient, and sun arriving on the far side glows through. */
+export const LEAF_LIGHT = /* glsl */ `
+  {
+    vec3 sunV = normalize( mat3( viewMatrix ) * phSunDir );
+    float ndl = dot( normal, sunV );
+    if ( ndl < 0.0 ) {
+      normal = normalize( normal - 2.0 * ndl * sunV );
+      diffuseColor.rgb *= vec3( 1.0, 0.96, 0.42 ) * 0.78;
+    }
+  }
+`;
