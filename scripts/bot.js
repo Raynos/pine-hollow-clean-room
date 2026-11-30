@@ -22,7 +22,7 @@
     if (e.def.flies) { if (home && Math.hypot(home.x - f.x, home.z - f.z, home.y - f.y) > 30) tp(home.x, home.y, home.z); else if (!p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + 0.5, e.pos.z) && ++blind > 40) { blind = 0; const fy = p.world.floorY(e.pos.x, e.pos.y, e.pos.z); if (fy !== null && fy > e.pos.y - 12) tp(e.pos.x + 2, fy, e.pos.z + 2); } }
     else if (d > 26 || !p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + 1, e.pos.z)) stand(e.pos, e.pos.y > p.groundHeight(e.pos.x, e.pos.z) + 2 || e.pos.y < -15 ? 3.5 : 13);
     target = e;
-    if (bot.slot === 'best') { const w = best(); if (w && p.arsenal.current !== w) { if (!P.loadout.includes(w)) P.setLoadout(0, w); p.arsenal.equip(w); bot.rate = Math.max(90, Math.min(420, 30000 / WEAPONS[w].rpm)); log.push('weapon ' + w + ' L' + P.level); } }
+    if (bot.slot === 'best') { const w = best(); if (w && p.arsenal.current !== w) { if (!P.loadout.includes(w)) P.setLoadout(0, w); p.arsenal.equip(w); bot.rate = Math.max(90, Math.min(420, 30000 / WEAPONS[w].rpm), (WEAPONS[w].drawTime || 0) * 1000 + 120); log.push('weapon ' + w + ' L' + P.level); } }
     else if (!p.arsenal.current) { const w = P.loadout.filter(Boolean); p.arsenal.equip(w[bot.slot ?? 0] ?? w[0]); }
   };
   const use = (it, d) => { if (D.focus && D.focus.id === it.id) { p.hud.onUse(); wait = 3; } else stand(it.pos, d); };

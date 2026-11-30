@@ -785,6 +785,12 @@ function buildMotes(field: SdfField, p: Plan): THREE.Points {
 // ---------------------------------------------------------------------------------------------
 // map: a cut-away elevation through the tree, looking north
 
+/** Where a world point falls on the cut-away (in the map layer's +-40 x/z frame). */
+export function heartMapProject(x: number, y: number, _z: number): [number, number] {
+  const p = P(); const y0 = p.gy - 6, y1 = p.gy + HEART.rimY + 34, k = 900 / (y1 - y0);
+  return [((430 + (x - MANA.x) * k) / 1024) * 80 - 40, ((990 - (y - y0) * k) / 1024) * 80 - 40];
+}
+
 export function heartMap(): HTMLCanvasElement {
   const p = P(), cv = document.createElement('canvas');
   cv.width = cv.height = 1024;

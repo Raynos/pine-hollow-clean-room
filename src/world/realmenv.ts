@@ -25,6 +25,8 @@ export class RealmEnv {
   /** shown only in their realm */
   only: Partial<Record<'mines' | 'heartwood', THREE.Object3D[]>> = {};
   private first = true;
+  /** weather under open sky: 0..1 soft rain, 0..1 dawn mist */
+  rain = 0; mist = 0;
 
   constructor(private readonly gfx: Gfx) {
     this.fill = (gfx.scene.children.find((c) => (c as THREE.DirectionalLight).isDirectionalLight && c !== (gfx.sun as unknown as THREE.Object3D)) as THREE.DirectionalLight) ?? null;
@@ -38,10 +40,13 @@ export class RealmEnv {
     for (const key of NUM) (c[key] as number) += ((t[key] as number) - (c[key] as number)) * k;
     for (let i = 0; i < 3; i++) { c.sky[i] += (t.sky[i] - c.sky[i]) * k; c.ground[i] += (t.ground[i] - c.ground[i]) * k; c.fog[i] += (t.fog[i] - c.fog[i]) * k; }
     const g = this.gfx;
-    (g.sun as unknown as THREE.Light).intensity = c.sun; if (this.fill) this.fill.intensity = this.fill0 * c.fill;
-    g.hemi.intensity = c.hemi; g.hemi.color.setRGB(c.sky[0], c.sky[1], c.sky[2]); g.hemi.groundColor.setRGB(c.ground[0], c.ground[1], c.ground[2]);
-    g.fog.color.setRGB(c.fog[0], c.fog[1], c.fog[2]); g.fog.near = c.scatter; g.fog.far = c.density;
-    g.exposure = c.exposure; g.fx.rays = c.rays; g.fx.bloom = c.bloom;
+    const wr = t.surface ? this.rain : 0, wm = t.surface ? this.mist : 0;
+    (g.sun as unknown as THREE.Light).intensity = c.sun * (1 - 0.6 * wr) * (1 - 0.12 * wm); if (this.fill) this.fill.intensity = this.fill0 * c.fill;
+    g.hemi.intensity = c.hemi * (1 - 0.12 * wr); g.hemi.color.setRGB(c.sky[0], c.sky[1], c.sky[2]); g.hemi.groundColor.setRGB(c.ground[0], c.ground[1], c.ground[2]);
+    const fk = wr * 0.75;
+    g.fog.color.setRGB(c.fog[0] + (0.4 - c.fog[0]) * fk, c.fog[1] + (0.45 - c.fog[1]) * fk, c.fog[2] + (0.49 - c.fog[2]) * fk);
+    g.fog.near = c.scatter * (1 - 0.55 * wr + 0.3 * wm); g.fog.far = c.density * (1 + 1.2 * wr + 0.5 * wm);
+    g.exposure = c.exposure; g.fx.rays = c.rays * (1 - 0.75 * wr + 0.6 * wm); g.fx.bloom = c.bloom;
     if (changed) {
       const surf = t.surface;
       for (const o of this.surface) o.visible = surf;

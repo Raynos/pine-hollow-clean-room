@@ -34,13 +34,14 @@ export interface PanelDeps {
 // ------------------------------------------------------------------------------------------------
 // Map layers. The forest floor is painted by mapview.ts; the other realms register theirs later.
 export interface MapBounds { minX: number; minZ: number; maxX: number; maxZ: number }
-interface MapLayer { canvas: () => HTMLCanvasElement; bounds: MapBounds }
+/** `project` turns a world point into the layer's own x/z (for a map that is not a plan view, e.g. a cut-away elevation). */
+interface MapLayer { canvas: () => HTMLCanvasElement; bounds: MapBounds; project?: (x: number, y: number, z: number) => [number, number] }
 const LAYERS = new Map<Realm, MapLayer>();
 LAYERS.set('forest', { canvas: baseMap, bounds: { minX: -WORLD_HALF, minZ: -WORLD_HALF, maxX: WORLD_HALF, maxZ: WORLD_HALF } });
 let layerVersion = 0;
 /** Add (or replace) the painted map for a realm. `bounds` are world x/z covered by the canvas (north = -z up). */
-export function registerMapLayer(realm: Realm, canvas: () => HTMLCanvasElement, bounds: MapBounds): void {
-  LAYERS.set(realm, { canvas, bounds }); layerVersion++;
+export function registerMapLayer(realm: Realm, canvas: () => HTMLCanvasElement, bounds: MapBounds, project?: MapLayer['project']): void {
+  LAYERS.set(realm, { canvas, bounds, project }); layerVersion++;
 }
 
 const REALMS: { id: Realm; name: string; short: string; blurb: string }[] = [
@@ -731,6 +732,7 @@ class MapPane {
     const L = LAYERS.get(this.realm); if (!L) return;
     const b = L.bounds;
     const X = (x: number): number => w / 2 + (x - this.cx) * s, Y = (z: number): number => h / 2 + (z - this.cz) * s;
+    const MP = (p: Vec3): [number, number] => { const q = L.project?.(p.x, p.y, p.z); return q ? [X(q[0]), Y(q[1])] : [X(p.x), Y(p.z)]; };
     const x0 = X(b.minX), y0 = Y(b.minZ), bw = (b.maxX - b.minX) * s, bh = (b.maxZ - b.minZ) * s;
     // sheet + painted terrain
     ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 30; ctx.fillStyle = '#121611'; ctx.fillRect(x0, y0, bw, bh); ctx.restore();
@@ -782,7 +784,7 @@ class MapPane {
     ctx.font = `500 10.5px ${SANS}`;
     for (const m of this.d.markers()) {
       if (m.kind !== 'npc' || realmOf(m.pos) !== this.realm) continue;
-      const x = X(m.pos.x), y = Y(m.pos.z); if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue;
+      const [x, y] = MP(m.pos); if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue;
       const shop = !!NPCS[m.id]?.vendor;
       ctx.beginPath(); ctx.arc(x, y, shop ? 4.6 : 3.6, 0, 6.283);
       ctx.fillStyle = shop ? '#2a2414' : '#bfe59a'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = shop ? '#e3c27a' : '#1b2616'; ctx.stroke();
@@ -794,7 +796,7 @@ class MapPane {
     // quest target
     const qm = this.d.questMarker();
     if (qm && realmOf(qm) === this.realm) {
-      let x = X(qm.x), y = Y(qm.z); const px = 30, top = 76, bot = 84; const off = x < px || x > w - px || y < top || y > h - bot;
+      let [x, y] = MP(qm); const px = 30, top = 76, bot = 84; const off = x < px || x > w - px || y < top || y > h - bot;
       x = Math.max(px, Math.min(w - px, x)); y = Math.max(top, Math.min(h - bot, y));
       const k = (this.t * 0.8) % 1;
       ctx.beginPath(); ctx.arc(x, y, 7 + k * 16, 0, 6.283); ctx.strokeStyle = `rgba(227,194,122,${(0.7 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.stroke();
@@ -805,7 +807,7 @@ class MapPane {
     // the player
     const pp = this.d.playerPos();
     if (realmOf(pp) === this.realm) {
-      const x = X(pp.x), y = Y(pp.z);
+      const [x, y] = MP(pp);
       ctx.save(); ctx.translate(x, y); ctx.rotate(-this.d.playerYaw());
       const cone = ctx.createRadialGradient(0, 0, 0, 0, 0, 46); cone.addColorStop(0, 'rgba(255,244,214,0.38)'); cone.addColorStop(1, 'rgba(255,244,214,0)');
       ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill();

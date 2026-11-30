@@ -48,6 +48,7 @@ export class Avatar {
     };
     const wool = m(0, 0.96, fabric(new THREE.Color(0x5d7048), 0.5, 7));
     wool.map!.repeat.set(3, 3); wool.side = THREE.DoubleSide;
+    const skirt = m(0x3f2b1e, 0.78); skirt.side = THREE.DoubleSide;
     const leather = m(0x4a3222, 0.72), dark = m(0x241f1a, 0.85), cloth = m(0, 0.92, fabric(new THREE.Color(0x3d3b32), 0.35, 11)), skin = m(0xa87858, 0.6), metal = m(0x8a8578, 0.4);
     metal.metalness = 0.8;
     const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {
@@ -59,6 +60,10 @@ export class Avatar {
     add(this.hips, new THREE.SphereGeometry(0.17, 12, 8).scale(1.05, 0.8, 0.82), cloth);
     add(this.hips, new THREE.CylinderGeometry(0.168, 0.172, 0.06, 14).scale(1.05, 1, 0.84), leather, 0, 0.07, 0);
     add(this.hips, new THREE.BoxGeometry(0.1, 0.12, 0.05), leather, 0.17, -0.02, 0.02);
+    add(this.hips, new THREE.BoxGeometry(0.05, 0.045, 0.012), metal, 0, 0.07, -0.148);
+    add(this.hips, new THREE.SphereGeometry(0.05, 8, 6).scale(1, 1.15, 0.6), leather, -0.16, -0.03, -0.05);
+    // the jerkin's skirt: split front and back so the legs swing free
+    for (const sx of [-1, 1]) add(this.hips, new THREE.LatheGeometry([[0.172, 0.05], [0.185, -0.08], [0.2, -0.22], [0.205, -0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 8, sx > 0 ? 0.12 : Math.PI + 0.12, Math.PI - 0.24).scale(1.05, 1, 0.86), skirt);
     // legs
     for (const sx of [-1, 1]) {
       const thigh = new THREE.Group(); thigh.position.set(0.095 * sx, -0.04, 0); this.hips.add(thigh);
@@ -66,7 +71,9 @@ export class Avatar {
       const shin = new THREE.Group(); shin.position.y = -0.44; thigh.add(shin);
       add(shin, limb(0.074, 0.06, 0.4), leather);
       add(shin, new THREE.SphereGeometry(0.06, 10, 8).scale(0.86, 0.72, 2.25).translate(0, -0.452, -0.06), dark);
-      add(shin, new THREE.CylinderGeometry(0.08, 0.074, 0.05, 10).translate(0, -0.02, 0), dark);
+      add(shin, new THREE.CylinderGeometry(0.084, 0.076, 0.07, 12).translate(0, -0.03, 0), dark);
+      add(shin, new THREE.SphereGeometry(0.06, 10, 8).scale(0.95, 1.1, 0.7).translate(0, 0.0, -0.045), leather);
+      for (const y of [-0.2, -0.3]) add(shin, new THREE.TorusGeometry(0.066 - (y + 0.2) * -0.03, 0.007, 5, 14).rotateX(Math.PI / 2).translate(0, y, 0), dark);
       this.legs.push({ thigh, shin });
     }
     // chest
@@ -78,9 +85,15 @@ export class Avatar {
       add(upper, new THREE.SphereGeometry(0.082, 10, 8).scale(1, 0.85, 1), leather);
       const fore = new THREE.Group(); fore.position.y = -0.29; upper.add(fore);
       add(fore, limb(0.05, 0.04, 0.24), leather);
-      add(fore, new THREE.SphereGeometry(0.046, 8, 6).translate(0, -0.29, 0), skin);
+      add(fore, new THREE.CylinderGeometry(0.054, 0.046, 0.15, 12).translate(0, -0.13, 0), dark);
+      for (const y of [-0.08, -0.13, -0.18]) add(fore, new THREE.TorusGeometry(0.052 + (y + 0.13) * 0.05, 0.005, 5, 12).rotateX(Math.PI / 2).translate(0, y, 0), leather);
+      add(fore, new THREE.SphereGeometry(0.046, 10, 8).scale(0.8, 1.25, 1.05).translate(0, -0.3, -0.006), dark);
+      add(fore, new THREE.CapsuleGeometry(0.014, 0.03, 3, 6).translate(0.034 * -sx, -0.29, -0.02), dark);
       this.arms.push({ upper, fore });
     }
+    // quiver strap across the chest, and the cloak's clasp
+    { const strap = add(this.chest, new THREE.TorusGeometry(0.2, 0.014, 5, 24).scale(0.92, 1.25, 0.74), dark, 0, 0.26, 0); strap.rotation.z = -0.62; }
+    add(this.chest, new THREE.SphereGeometry(0.022, 10, 8).scale(1, 1, 0.5), metal, 0, 0.47, -0.2);
     // head + hood
     this.chest.add(this.head); this.head.position.y = 0.56;
     add(this.head, new THREE.SphereGeometry(0.105, 12, 10).scale(0.92, 1.08, 1).translate(0, 0.1, -0.01), skin);

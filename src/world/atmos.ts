@@ -105,12 +105,52 @@ export class Atmos {
         uniform vec3 uColor; uniform float uAmt; varying float vA;
         void main() { vec2 c = gl_PointCoord - 0.5; float a = smoothstep( 0.5, 0.05, length( c ) ); gl_FragColor = vec4( uColor * a * vA * uAmt * 1.6, 1.0 ); }`,
     });
+    // --- soft rain: thin streaks falling through the same wrapping volume ------------------------
+    const RN = phone ? 900 : 1600;
+    const rp = new Float32Array(RN * 6), re = new Float32Array(RN * 2);
+    for (let i = 0; i < RN; i++) { const x = rnd(), y = rnd(), z = rnd(); rp.set([x, y, z, x, y, z], i * 6); re[i * 2 + 1] = 1; }
+    const rg = new THREE.BufferGeometry();
+    rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
+    rg.setAttribute('aEnd', new THREE.BufferAttribute(re, 1));
+    this.rainMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, fog: false,
+      uniforms: { uTime: shared.uTime, uAmt: { value: 0 }, uColor: { value: new THREE.Color(0.62, 0.7, 0.78) } },
+      vertexShader: /* glsl */ `
+        attribute float aEnd; uniform float uTime; uniform float uAmt; varying float vA;
+        void main() {
+          vec3 box = vec3( 24.0, 16.0, 24.0 );
+          float seed = fract( position.x * 7.31 + position.z * 3.17 );
+          vec3 p = position * box;
+          p.y -= uTime * ( 9.5 + seed * 4.0 );
+          p.xz += uTime * vec2( 1.1, 0.45 );
+          p = mod( p - cameraPosition, box ) - box * 0.5;
+          float near = length( p.xz );
+          p += cameraPosition;
+          p += aEnd * vec3( - 0.05, - 0.5 - seed * 0.25, - 0.02 );
+          vec4 mv = viewMatrix * vec4( p, 1.0 );
+          float d = - mv.z;
+          vA = step( seed, uAmt ) * smoothstep( 0.5, 2.5, d ) * ( 1.0 - smoothstep( 8.0, 12.0, near ) ) * ( 1.0 - aEnd * 0.7 );
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColor; uniform float uAmt; varying float vA;
+        void main() { gl_FragColor = vec4( uColor, vA * 0.34 * min( 1.0, uAmt * 2.0 ) ); }`,
+    });
+    this.rainLines = new THREE.LineSegments(rg, this.rainMat);
+    this.rainLines.frustumCulled = false; this.rainLines.renderOrder = 7; this.rainLines.visible = false;
+    this.group.add(this.rainLines);
     this.motes = new THREE.Points(mg, this.moteMat);
     this.motes.frustumCulled = false; this.motes.renderOrder = 6;
     this.group.add(this.motes);
   }
 
+  /** 0 dry .. 1 a steady soft rain */
+  rain = 0;
+  private rainMat!: THREE.ShaderMaterial; private rainLines!: THREE.LineSegments;
+
   update(pxHeight: number, amount: number): void {
+    this.rainLines.visible = this.rain > 0.01; this.rainMat.uniforms.uAmt.value = this.rain;
+    amount *= 1 - this.rain * 0.8;
     this.moteMat.uniforms.uPx.value = pxHeight * 0.022;
     this.moteMat.uniforms.uAmt.value = amount;
     this.shaftMat.uniforms.uAmt.value = amount;

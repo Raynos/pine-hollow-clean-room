@@ -24,12 +24,12 @@ interface Mats { steel: THREE.Material; dark: THREE.Material; brass: THREE.Mater
 let MATS: Mats | null = null;
 function mats(): Mats {
   if (MATS) return MATS;
-  const std = (color: number, rough: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal > 0.5 ? envMap() : null, envMapIntensity: 0.85 });
+  const std = (color: number, rough: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal > 0.5 ? envMap() : null, envMapIntensity: 0.5 });
   const wood = (name: string, color: number, rough: number) => { const m = pbr(name, { color, roughness: rough, canopy: false }); return m; };
   MATS = {
-    steel: std(0x53575c, 0.34, 0.9), dark: std(0x1c1d20, 0.42, 0.85), brass: std(0xb08a3c, 0.32, 0.95), iron: std(0x3a3632, 0.55, 0.85),
+    steel: std(0x4a4d51, 0.44, 0.9), dark: std(0x1c1d20, 0.42, 0.85), brass: std(0x94743a, 0.42, 0.95), iron: std(0x3a3632, 0.55, 0.85),
     wood: wood('wood_planks', 0xa8794c, 0.75), walnut: wood('wood_planks', 0x6e4226, 0.6), pale: wood('wood_planks', 0xe9e4d6, 0.5),
-    polymer: std(0x1a1b1c, 0.7, 0.1), leather: std(0x4a3524, 0.7, 0), sleeve: std(0x38452e, 0.95, 0), string: std(0xd8d0b8, 0.8, 0),
+    polymer: std(0x1a1b1c, 0.7, 0.1), leather: std(0x2e2219, 0.62, 0), sleeve: std(0x2c3626, 0.95, 0), string: std(0xd8d0b8, 0.8, 0),
     ember: new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: 0xff5a14, emissiveIntensity: 1.5, roughness: 0.6 }),
     moon: new THREE.MeshStandardMaterial({ color: 0x9fd8e8, emissive: 0x7fe6ff, emissiveIntensity: 2.4, roughness: 0.4 }),
     silver: std(0xc9ccd0, 0.25, 0.95), feather: std(0xd9d2c0, 0.9, 0), dot: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
@@ -46,6 +46,16 @@ class B {
   cyl(mat: THREE.Material, r0: number, r1: number, len: number, x: number, y: number, z: number, seg = 14, parent: THREE.Object3D = this.g): THREE.Mesh { return this.mesh(new THREE.CylinderGeometry(r1, r0, len, seg).rotateX(-Math.PI / 2), mat, x, y, z, parent); }
   /** cylinder along Y */
   post(mat: THREE.Material, r: number, len: number, x: number, y: number, z: number, parent: THREE.Object3D = this.g): THREE.Mesh { return this.mesh(new THREE.CylinderGeometry(r, r, len, 8), mat, x, y, z, parent); }
+  /** A side profile ([z, y] points, metres) extruded across X to `w` wide with bevelled edges: plates, stocks, grips. */
+  prof(mat: THREE.Material, pts: [number, number][], w: number, bevel = 0.004, holes?: [number, number][][], parent: THREE.Object3D = this.g): THREE.Mesh {
+    const sh = new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
+    for (const h of holes ?? []) sh.holes.push(new THREE.Path(h.map((p) => new THREE.Vector2(p[0], p[1]))));
+    const bt = Math.min(bevel, w * 0.45);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: w - 2 * bt, bevelEnabled: true, bevelThickness: bt, bevelSize: bt, bevelOffset: -bt, bevelSegments: 3, steps: 1 });
+    g.rotateY(-Math.PI / 2); g.translate(w / 2 - bt, 0, 0);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 1.6, uv.getY(i) * 1.6);
+    return this.mesh(g, mat, 0, 0, 0, parent);
+  }
   ring(mat: THREE.Material, r: number, tube: number, x: number, y: number, z: number, parent: THREE.Object3D = this.g): THREE.Mesh { return this.mesh(new THREE.TorusGeometry(r, tube, 6, 16), mat, x, y, z, parent); }
 }
 
@@ -54,13 +64,19 @@ class B {
 function arm(M: Mats, toward: THREE.Vector3, rot: [number, number, number] = [0, 0, 0]): THREE.Group {
   const g = new THREE.Group();
   const hand = new THREE.Group(); hand.rotation.set(rot[0], rot[1], rot[2]); g.add(hand);
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8).scale(0.9, 0.46, 1), M.leather); hand.add(palm);
-  const fingers = new THREE.Mesh(new THREE.CapsuleGeometry(0.019, 0.058, 3, 8).rotateZ(Math.PI / 2), M.leather); fingers.position.set(0, -0.014, -0.045); hand.add(fingers);
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.04, 3, 6).rotateX(Math.PI / 2), M.leather); thumb.position.set(-0.044, 0.01, -0.018); hand.add(thumb);
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10).scale(0.86, 0.44, 0.98), M.leather); hand.add(palm);
+  // four fingers curled over the grip: knuckle, then the tip tucked back under
+  for (let i = 0; i < 4; i++) {
+    const x = -0.033 + i * 0.022, s = i === 0 || i === 3 ? 0.9 : 1;
+    const k = new THREE.Mesh(new THREE.CapsuleGeometry(0.0108 * s, 0.03 * s, 3, 8), M.leather); k.position.set(x, -0.014, -0.046); k.rotation.x = 0.55; hand.add(k);
+    const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.0098 * s, 0.024 * s, 3, 8), M.leather); t.position.set(x, -0.038, -0.04); t.rotation.x = -0.7; hand.add(t);
+  }
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.042, 3, 8).rotateX(Math.PI / 2), M.leather); thumb.position.set(-0.044, 0.008, -0.02); thumb.rotation.y = 0.25; hand.add(thumb);
   const dir = toward.clone().normalize();
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.043, 0.42, 10).translate(0, -0.23, 0), M.sleeve); fore.quaternion.copy(q); g.add(fore);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.036, 0.05, 10).translate(0, -0.055, 0), M.leather); cuff.quaternion.copy(q); g.add(cuff);
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.046, 0.44, 14).translate(0, -0.25, 0), M.sleeve); fore.quaternion.copy(q); g.add(fore);
+  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 0.07, 14).translate(0, -0.06, 0), M.leather); cuff.quaternion.copy(q); g.add(cuff);
+  const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.0385, 0.0385, 0.012, 14).translate(0, -0.072, 0), M.dark); strap.quaternion.copy(q); g.add(strap);
   return g;
 }
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -123,18 +139,27 @@ function buildBow(id: WeaponId, elven: boolean): ViewModel {
 
 function buildRevolver(): ViewModel {
   const M = mats(), b = new B();
-  b.box(M.steel, 0.034, 0.052, 0.105, 0, 0.032, -0.025);
-  b.box(M.steel, 0.02, 0.012, 0.07, 0, 0.066, -0.03);
+  // frame: top strap, recoil shield, trigger guard and grip tang cut from one plate, the cylinder window open
+  b.prof(M.steel, [[0.03, 0.072], [-0.078, 0.072], [-0.082, 0.06], [-0.082, 0.03], [-0.062, 0.008], [-0.052, 0.008], [-0.054, -0.014], [-0.042, -0.026], [-0.008, -0.026], [0.002, -0.014], [0.008, -0.03], [0.03, -0.03], [0.036, 0], [0.05, 0.022], [0.05, 0.045], [0.038, 0.06]], 0.026, 0.004,
+    [[[-0.057, 0.0145], [-0.003, 0.0145], [-0.003, 0.0655], [-0.057, 0.0655]], [[-0.045, 0.005], [-0.045, -0.012], [-0.038, -0.019], [-0.01, -0.019], [-0.004, 0.005]]]);
   const cylG = b.add(new THREE.Group()); cylG.position.set(0, 0.04, -0.03);
-  b.cyl(M.dark, 0.0245, 0.0245, 0.05, 0, 0, 0, 16, cylG);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; b.cyl(M.steel, 0.0065, 0.0065, 0.052, Math.cos(a) * 0.0165, Math.sin(a) * 0.0165, 0, 8, cylG); b.cyl(M.dark, 0.008, 0.008, 0.03, Math.cos(a + 0.52) * 0.026, Math.sin(a + 0.52) * 0.026, -0.006, 6, cylG); }
-  b.cyl(M.steel, 0.0105, 0.0098, 0.19, 0, 0.052, -0.17, 12);
-  b.cyl(M.steel, 0.0062, 0.0062, 0.13, 0, 0.031, -0.145, 8);
-  b.box(M.steel, 0.004, 0.014, 0.014, 0, 0.068, -0.256);
-  b.box(M.walnut, 0.034, 0.105, 0.046, 0, -0.04, 0.034, 0.34);
-  b.box(M.brass, 0.012, 0.012, 0.05, 0, -0.092, 0.05, 0.34);
-  b.ring(M.steel, 0.02, 0.003, 0, -0.006, -0.012).rotation.y = Math.PI / 2;
-  const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.052, 0.03); b.box(M.dark, 0.009, 0.032, 0.012, 0, 0.012, 0.004, 0.3, hammer);
+  b.cyl(M.dark, 0.0245, 0.0245, 0.05, 0, 0, 0, 24, cylG);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * 6.283, cx = Math.cos(a) * 0.0165, cy = Math.sin(a) * 0.0165;
+    b.cyl(M.iron, 0.0064, 0.0064, 0.0505, cx, cy, 0, 10, cylG); b.cyl(M.brass, 0.0058, 0.0058, 0.002, cx, cy, 0.0256, 10, cylG);
+    b.cyl(M.iron, 0.0075, 0.0075, 0.03, Math.cos(a + 0.52) * 0.0262, Math.sin(a + 0.52) * 0.0262, -0.008, 8, cylG);
+  }
+  b.cyl(M.steel, 0.0112, 0.0098, 0.19, 0, 0.052, -0.17, 16);
+  b.cyl(M.dark, 0.0058, 0.0058, 0.004, 0, 0.052, -0.2645, 12);
+  b.box(M.steel, 0.013, 0.014, 0.115, 0, 0.037, -0.14);
+  b.cyl(M.steel, 0.0058, 0.0058, 0.13, 0, 0.03, -0.145, 10);
+  b.prof(M.steel, [[-0.262, 0.06], [-0.262, 0.066], [-0.25, 0.0765], [-0.238, 0.0765], [-0.236, 0.06]], 0.0036, 0.0008);
+  for (const sx of [-1, 1]) b.box(M.dark, 0.004, 0.005, 0.007, sx * 0.0062, 0.0735, 0.024);
+  b.prof(M.walnut, [[0.004, -0.028], [0, -0.058], [0.014, -0.108], [0.034, -0.12], [0.062, -0.11], [0.064, -0.088], [0.05, -0.048], [0.046, -0.004], [0.034, -0.004], [0.032, -0.028]], 0.035, 0.009);
+  b.box(M.brass, 0.0365, 0.008, 0.008, 0, -0.06, 0.03, 0.34);
+  b.box(M.dark, 0.006, 0.02, 0.006, 0, -0.004, -0.026, 0.35);
+  const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.052, 0.03);
+  b.prof(M.dark, [[-0.004, -0.004], [-0.002, 0.018], [0.012, 0.03], [0.016, 0.026], [0.008, 0.014], [0.008, -0.004]], 0.009, 0.002, undefined, hammer);
   const right = b.add(arm(M, new THREE.Vector3(0.35, -0.5, 1), [0.4, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.045, 0.045);
   return {
     id: 'revolver', root: b.g, bow: false, muzzle: new THREE.Vector3(0, 0.052, -0.27), sight: new THREE.Vector3(0, 0.0745, 0.02),
@@ -149,18 +174,25 @@ function buildRevolver(): ViewModel {
 
 function buildLever(): ViewModel {
   const M = mats(), b = new B();
-  b.box(M.brass, 0.036, 0.062, 0.17, 0, 0.036, -0.06);
-  b.cyl(M.steel, 0.0098, 0.0092, 0.58, 0, 0.052, -0.43, 12);
-  b.cyl(M.steel, 0.0082, 0.0082, 0.5, 0, 0.031, -0.39, 10);
-  b.box(M.walnut, 0.04, 0.044, 0.25, 0, 0.034, -0.27);
-  b.box(M.steel, 0.042, 0.012, 0.02, 0, 0.034, -0.4);
-  const hide: THREE.Object3D[] = [b.box(M.walnut, 0.036, 0.085, 0.16, 0, 0.012, 0.1, -0.2), b.box(M.walnut, 0.036, 0.11, 0.2, 0, -0.022, 0.26, -0.14), b.box(M.steel, 0.038, 0.115, 0.012, 0, -0.03, 0.365, -0.14)];
+  b.prof(M.brass, [[0.03, 0.066], [-0.145, 0.066], [-0.15, 0.05], [-0.15, 0.012], [-0.14, 0.004], [0.01, 0.004], [0.03, 0.02], [0.04, 0.04], [0.036, 0.06]], 0.036, 0.005);
+  b.box(M.dark, 0.002, 0.013, 0.032, 0.0183, 0.03, -0.055);
+  for (const z of [-0.12, 0.012]) for (const sx of [-1, 1]) b.mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.002, 8).rotateZ(Math.PI / 2), M.steel, sx * 0.0183, 0.05, z);
+  b.cyl(M.steel, 0.0102, 0.0092, 0.58, 0, 0.052, -0.43, 8);
+  b.cyl(M.dark, 0.0055, 0.0055, 0.004, 0, 0.052, -0.7195, 10);
+  b.cyl(M.steel, 0.0082, 0.0082, 0.5, 0, 0.031, -0.39, 12);
+  b.prof(M.walnut, [[-0.145, 0.058], [-0.4, 0.056], [-0.405, 0.03], [-0.39, 0.016], [-0.16, 0.01], [-0.145, 0.014]], 0.04, 0.011);
+  b.box(M.steel, 0.043, 0.05, 0.012, 0, 0.036, -0.388); b.box(M.steel, 0.026, 0.034, 0.01, 0, 0.042, -0.62);
+  const stock = b.prof(M.walnut, [[0.03, 0.05], [0.14, 0.046], [0.36, 0.03], [0.37, -0.085], [0.355, -0.09], [0.2, -0.035], [0.1, -0.012], [0.04, 0.002], [0.03, 0.02]], 0.036, 0.012);
+  const plate = b.prof(M.steel, [[0.364, 0.032], [0.376, 0.03], [0.384, -0.088], [0.372, -0.092]], 0.037, 0.003);
+  const hide: THREE.Object3D[] = [stock, plate];
   b.box(M.dark, 0.016, 0.012, 0.008, 0, 0.074, -0.2); b.box(M.dark, 0.004, 0.012, 0.008, 0.007, 0.082, -0.2); b.box(M.dark, 0.004, 0.012, 0.008, -0.007, 0.082, -0.2);
-  b.box(M.brass, 0.004, 0.016, 0.008, 0, 0.07, -0.705);
+  b.prof(M.brass, [[-0.712, 0.06], [-0.712, 0.068], [-0.704, 0.0785], [-0.698, 0.0785], [-0.696, 0.06]], 0.004, 0.0008);
   const lever = b.add(new THREE.Group()); lever.position.set(0, 0.004, -0.03);
   b.box(M.steel, 0.008, 0.008, 0.11, 0, -0.012, 0.055, 0, lever);
   const loop = b.ring(M.steel, 0.03, 0.0045, 0, -0.04, 0.11, lever); loop.rotation.y = Math.PI / 2; loop.scale.set(1.5, 1, 1);
-  const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.066, 0.03); b.box(M.dark, 0.01, 0.026, 0.012, 0, 0.008, 0.004, 0.35, hammer);
+  b.box(M.dark, 0.005, 0.02, 0.005, 0, -0.008, 0.012, 0.3);
+  const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.066, 0.03);
+  b.prof(M.dark, [[-0.004, -0.004], [-0.002, 0.014], [0.012, 0.024], [0.016, 0.02], [0.008, 0.01], [0.008, -0.004]], 0.01, 0.002, undefined, hammer);
   const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.25, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.028, 0.1); hide.push(right);
   const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.0, -0.27);
   return {
@@ -178,14 +210,20 @@ function buildLever(): ViewModel {
 function buildPistol(): ViewModel {
   const M = mats(), b = new B();
   const slide = b.add(new THREE.Group());
-  b.box(M.dark, 0.027, 0.03, 0.2, 0, 0.047, -0.06, 0, slide);
-  for (let i = 0; i < 6; i++) b.box(M.steel, 0.028, 0.02, 0.003, 0, 0.047, 0.012 + i * 0.006, 0, slide);
-  b.box(M.dark, 0.004, 0.008, 0.008, 0, 0.066, -0.15, 0, slide); b.box(M.dark, 0.018, 0.008, 0.008, 0, 0.066, 0.03, 0, slide);
-  b.cyl(M.steel, 0.0075, 0.0075, 0.2, 0, 0.047, -0.064, 10);
-  b.box(M.steel, 0.026, 0.022, 0.165, 0, 0.022, -0.05);
-  b.box(M.walnut, 0.031, 0.11, 0.05, 0, -0.04, 0.034, 0.24);
-  b.box(M.steel, 0.027, 0.115, 0.044, 0, -0.04, 0.034, 0.24);
-  b.ring(M.steel, 0.019, 0.003, 0, 0.0, -0.02).rotation.y = Math.PI / 2;
+  b.prof(M.dark, [[0.04, 0.034], [0.04, 0.058], [0.032, 0.062], [-0.15, 0.062], [-0.16, 0.056], [-0.16, 0.034]], 0.027, 0.0045, undefined, slide);
+  for (let i = 0; i < 6; i++) b.box(M.iron, 0.0276, 0.019, 0.0028, 0, 0.047, 0.01 + i * 0.0056, 0.12, slide);
+  b.box(M.steel, 0.015, 0.003, 0.034, 0.004, 0.0612, -0.048, 0, slide);
+  b.box(M.dark, 0.004, 0.008, 0.008, 0, 0.066, -0.15, 0, slide);
+  for (const sx of [-1, 1]) b.box(M.dark, 0.0055, 0.008, 0.008, sx * 0.0065, 0.066, 0.03, 0, slide);
+  b.cyl(M.steel, 0.0075, 0.0075, 0.2, 0, 0.047, -0.064, 14);
+  b.cyl(M.dark, 0.0046, 0.0046, 0.004, 0, 0.047, -0.1625, 10);
+  // frame: dust cover, trigger guard and grip in one plate
+  b.prof(M.steel, [[0.036, 0.034], [-0.125, 0.034], [-0.125, 0.017], [-0.052, 0.015], [-0.056, -0.012], [-0.046, -0.022], [-0.012, -0.022], [-0.004, -0.03], [0.022, -0.105], [0.066, -0.098], [0.05, -0.03], [0.044, 0], [0.056, 0.016], [0.052, 0.03]], 0.026, 0.004,
+    [[[-0.047, 0.008], [-0.047, -0.01], [-0.042, -0.015], [-0.012, -0.015], [-0.006, 0.008]]]);
+  b.prof(M.walnut, [[0.004, -0.03], [0.026, -0.094], [0.058, -0.089], [0.045, -0.03], [0.04, -0.006], [0.008, -0.006]], 0.0325, 0.0045);
+  b.box(M.polymer, 0.027, 0.008, 0.046, 0, -0.106, 0.045, 0.15);
+  b.box(M.dark, 0.006, 0.018, 0.006, 0, -0.003, -0.03, 0.3);
+  b.box(M.dark, 0.008, 0.012, 0.01, 0, 0.04, 0.046, -0.4);
   const right = b.add(arm(M, new THREE.Vector3(0.35, -0.5, 1), [0.35, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.045, 0.045);
   const left = b.add(arm(M, new THREE.Vector3(-0.55, -0.5, 1), [0.3, 0, -Math.PI / 2 + 0.5])); left.position.set(-0.012, -0.06, 0.03);
   return {
@@ -197,17 +235,18 @@ function buildPistol(): ViewModel {
 
 function buildCrossbow(): ViewModel {
   const M = mats(), b = new B();
-  b.box(M.walnut, 0.042, 0.05, 0.5, 0, 0.02, -0.1);
-  const hide: THREE.Object3D[] = [b.box(M.walnut, 0.04, 0.11, 0.22, 0, -0.01, 0.25, -0.12)];
+  // tiller and pistol grip from one walnut blank
+  b.prof(M.walnut, [[0.15, 0.045], [-0.35, 0.045], [-0.362, 0.03], [-0.35, 0.004], [-0.1, -0.01], [0.03, -0.01], [0.05, -0.035], [0.07, -0.095], [0.1, -0.09], [0.095, -0.03], [0.15, -0.005]], 0.042, 0.01);
+  const hide: THREE.Object3D[] = [b.prof(M.walnut, [[0.14, 0.045], [0.36, 0.035], [0.365, -0.08], [0.34, -0.085], [0.2, -0.03], [0.14, -0.008]], 0.04, 0.012)];
   b.box(M.steel, 0.02, 0.012, 0.46, 0, 0.049, -0.12);
   for (const sx of [-1, 1]) { const l = b.add(limbCurve([[0.02 * sx, 0.04, -0.34], [0.14 * sx, 0.04, -0.33], [0.27 * sx, 0.04, -0.28], [0.34 * sx, 0.04, -0.2]], 0.009, M.steel)); l.scale.set(1, 1.8, 1); l.position.y = -0.032; }
-  b.box(M.steel, 0.07, 0.04, 0.05, 0, 0.035, -0.34);
+  b.prof(M.steel, [[-0.315, 0.054], [-0.365, 0.054], [-0.37, 0.04], [-0.365, 0.016], [-0.315, 0.016]], 0.07, 0.006);
   b.ring(M.steel, 0.035, 0.005, 0, 0.0, -0.39).rotation.x = Math.PI / 2;
   const s1 = b.mesh(new THREE.CylinderGeometry(0.002, 0.002, 1, 4), M.string), s2 = b.mesh(new THREE.CylinderGeometry(0.002, 0.002, 1, 4), M.string);
   const bolt = b.add(arrowMesh(M, 0.34, false)); bolt.position.set(0, 0.06, 0.02);
-  b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.1, -0.02, 12); b.cyl(M.dark, 0.02, 0.016, 0.04, 0, 0.1, -0.13, 12); b.cyl(M.dark, 0.016, 0.019, 0.03, 0, 0.1, 0.09, 12);
+  b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.1, -0.02, 16); b.cyl(M.dark, 0.02, 0.016, 0.04, 0, 0.1, -0.13, 16); b.cyl(M.dark, 0.016, 0.019, 0.03, 0, 0.1, 0.09, 16);
   b.box(M.steel, 0.012, 0.03, 0.02, 0, 0.076, -0.07); b.box(M.steel, 0.012, 0.03, 0.02, 0, 0.076, 0.04);
-  b.box(M.walnut, 0.032, 0.09, 0.04, 0, -0.045, 0.07, 0.35);
+  b.box(M.dark, 0.006, 0.024, 0.006, 0, -0.022, 0.03, 0.3);
   const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.3, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.05, 0.08); hide.push(right);
   const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, -0.012, -0.2);
   return {
@@ -225,25 +264,30 @@ function buildCrossbow(): ViewModel {
 
 function buildAR(): ViewModel {
   const M = mats(), b = new B();
-  b.box(M.polymer, 0.04, 0.045, 0.2, 0, 0.05, -0.03);
-  b.box(M.dark, 0.036, 0.04, 0.17, 0, 0.012, -0.02);
-  b.box(M.dark, 0.026, 0.13, 0.058, 0, -0.075, -0.075, 0.16);
-  b.box(M.polymer, 0.03, 0.095, 0.042, 0, -0.05, 0.055, 0.42);
-  b.cyl(M.polymer, 0.026, 0.026, 0.31, 0, 0.05, -0.285, 8);
-  for (let i = 0; i < 6; i++) b.box(M.dark, 0.054, 0.006, 0.02, 0, 0.05, -0.17 - i * 0.045);
+  // upper and lower receiver, magazine well and trigger guard from one forging
+  b.prof(M.dark, [[0.07, 0.072], [-0.13, 0.072], [-0.13, 0.028], [-0.108, 0.028], [-0.108, -0.014], [-0.05, -0.022], [-0.048, -0.032], [-0.004, -0.032], [0.004, -0.006], [0.03, -0.006], [0.066, 0.012], [0.07, 0.03]], 0.036, 0.004,
+    [[[-0.044, -0.008], [-0.044, -0.026], [-0.008, -0.026], [-0.002, -0.008]]]);
+  b.box(M.iron, 0.002, 0.016, 0.07, 0.0185, 0.05, -0.045); b.box(M.iron, 0.0375, 0.004, 0.2, 0, 0.03, -0.02);
+  b.cyl(M.iron, 0.006, 0.006, 0.018, 0.021, 0.058, 0.04, 10);
+  const mag = b.prof(M.iron, [[-0.026, 0.06], [0.03, 0.054], [0.022, -0.07], [-0.04, -0.06]], 0.024, 0.003); mag.position.set(0, -0.075, -0.075);
+  b.prof(M.polymer, [[0.006, -0.006], [0.036, -0.006], [0.07, -0.09], [0.04, -0.098], [0.02, -0.05]], 0.03, 0.007);
+  b.box(M.steel, 0.005, 0.02, 0.005, 0, -0.016, -0.024, 0.3);
+  b.cyl(M.dark, 0.0255, 0.0245, 0.31, 0, 0.05, -0.285, 12);
+  for (let i = 0; i < 7; i++) for (const a of [0.9, 2.24, -0.9, -2.24]) b.box(M.polymer, 0.004, 0.012, 0.026, Math.sin(a) * 0.0245, 0.05 + Math.cos(a) * 0.0245, -0.16 - i * 0.04, 0).rotation.z = -a;
   b.box(M.dark, 0.022, 0.012, 0.5, 0, 0.078, -0.19);
-  b.cyl(M.steel, 0.0088, 0.0088, 0.18, 0, 0.05, -0.52, 10);
-  b.cyl(M.dark, 0.012, 0.012, 0.05, 0, 0.05, -0.615, 8);
-  const hide: THREE.Object3D[] = [b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.05, 0.16, 10), b.box(M.polymer, 0.036, 0.1, 0.13, 0, 0.022, 0.26, -0.06)];
+  for (let i = 0; i < 22; i++) b.box(M.iron, 0.0225, 0.004, 0.006, 0, 0.0845, -0.43 + i * 0.0215);
+  b.cyl(M.steel, 0.0088, 0.0088, 0.18, 0, 0.05, -0.52, 12);
+  b.cyl(M.dark, 0.012, 0.011, 0.05, 0, 0.05, -0.615, 12);
+  for (let i = 0; i < 3; i++) b.box(M.polymer, 0.026, 0.004, 0.006, 0, 0.05, -0.602 - i * 0.012);
+  const hide: THREE.Object3D[] = [b.cyl(M.dark, 0.015, 0.015, 0.2, 0, 0.05, 0.16, 12), b.prof(M.polymer, [[0.12, 0.07], [0.33, 0.07], [0.335, -0.04], [0.31, -0.045], [0.25, 0.02], [0.12, 0.03]], 0.036, 0.006)];
   // red-dot optic
-  const tube = b.mesh(new THREE.CylinderGeometry(0.0215, 0.0215, 0.06, 20, 1, true).rotateX(Math.PI / 2), M.dark, 0, 0.115, -0.03); void tube;
-  const tubeIn = b.mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.06, 20, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.6, side: THREE.BackSide }), 0, 0.115, -0.03); void tubeIn;
+  const tube = b.mesh(new THREE.CylinderGeometry(0.0215, 0.0215, 0.06, 24, 1, true).rotateX(Math.PI / 2), M.dark, 0, 0.115, -0.03); void tube;
+  const tubeIn = b.mesh(new THREE.CylinderGeometry(0.0205, 0.0205, 0.06, 24, 1, true).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.6, side: THREE.BackSide }), 0, 0.115, -0.03); void tubeIn;
   b.box(M.dark, 0.026, 0.02, 0.05, 0, 0.09, -0.03);
   b.mesh(new THREE.CircleGeometry(0.0011, 8), M.dot, 0, 0.115, -0.03);
   const bolt = b.box(M.steel, 0.006, 0.014, 0.05, 0.021, 0.052, -0.02);
   const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.4, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.05, 0.065); hide.push(right);
   const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.012, -0.3);
-  const mag = b.g.children[2];
   return {
     id: 'ar15', root: b.g, bow: false, hide, muzzle: new THREE.Vector3(0, 0.05, -0.645), sight: new THREE.Vector3(0, 0.115, 0.0),
     hip: new THREE.Vector3(0.14, -0.2, -0.36), hipRot: new THREE.Euler(0.02, 0.06, 0), adsDist: 0.2,
@@ -259,16 +303,21 @@ function buildAR(): ViewModel {
 function buildThunderbore(): ViewModel {
   const M = mats(), b = new B();
   b.cyl(M.iron, 0.03, 0.028, 0.46, 0, 0.055, -0.4, 8);
-  b.cyl(M.dark, 0.021, 0.021, 0.01, 0, 0.055, -0.632, 12);
+  b.cyl(M.dark, 0.021, 0.021, 0.01, 0, 0.055, -0.632, 16);
   b.cyl(M.brass, 0.036, 0.04, 0.05, 0, 0.055, -0.61, 8);
   for (const z of [-0.2, -0.36, -0.52]) b.cyl(M.brass, 0.033, 0.033, 0.022, 0, 0.055, z, 8);
   for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) b.box(M.ember, 0.004, 0.012, 0.09, 0.0285 * sx, 0.055, -0.28 - i * 0.16 + 0.08);
-  b.box(M.iron, 0.07, 0.085, 0.2, 0, 0.04, -0.08);
-  b.box(M.brass, 0.074, 0.014, 0.2, 0, 0.088, -0.08);
+  // the pressure chest: a riveted iron box under a brass lid
+  b.prof(M.iron, [[0.02, 0.083], [-0.18, 0.083], [-0.184, 0.07], [-0.18, -0.002], [0, -0.002], [0.02, 0.02]], 0.07, 0.008);
+  b.prof(M.brass, [[0.022, 0.081], [0.022, 0.095], [-0.182, 0.095], [-0.182, 0.081]], 0.074, 0.004);
+  for (const z of [-0.16, -0.11, -0.06, -0.01]) for (const sx of [-1, 1]) b.mesh(new THREE.SphereGeometry(0.0045, 8, 6), M.brass, sx * 0.0355, 0.066, z);
   b.mesh(new THREE.OctahedronGeometry(0.014), M.ember, 0, 0.1, -0.02);
-  const drum = b.cyl(M.iron, 0.046, 0.046, 0.075, 0, -0.022, -0.08, 12);
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.78; b.cyl(M.brass, 0.012, 0.012, 0.078, Math.cos(a) * 0.027, Math.sin(a) * 0.027, 0, 8, drum); }
-  const hide: THREE.Object3D[] = [b.box(M.walnut, 0.05, 0.1, 0.18, 0, 0.005, 0.11, -0.2), b.box(M.walnut, 0.05, 0.13, 0.2, 0, -0.03, 0.28, -0.14), b.box(M.brass, 0.052, 0.135, 0.014, 0, -0.04, 0.385, -0.14)];
+  const drum = b.cyl(M.iron, 0.046, 0.046, 0.075, 0, -0.022, -0.08, 20);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.78; b.cyl(M.brass, 0.012, 0.012, 0.078, Math.cos(a) * 0.027, Math.sin(a) * 0.027, 0, 10, drum); }
+  const hide: THREE.Object3D[] = [
+    b.prof(M.walnut, [[0.02, 0.055], [0.38, 0.04], [0.39, -0.1], [0.37, -0.105], [0.2, -0.04], [0.08, -0.02], [0.02, 0]], 0.05, 0.014),
+    b.prof(M.brass, [[0.384, 0.042], [0.396, 0.04], [0.404, -0.103], [0.392, -0.107]], 0.052, 0.003),
+  ];
   b.box(M.iron, 0.006, 0.03, 0.006, 0, 0.11, -0.6); b.ring(M.iron, 0.014, 0.003, 0, 0.112, -0.1);
   const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.25, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.03, 0.11); hide.push(right);
   const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.0, -0.3);

@@ -29,7 +29,7 @@ import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
-import { HEART_DOORS, heartMap } from './world/heartwood';
+import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
 import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
@@ -114,7 +114,7 @@ async function boot(): Promise<void> {
   for (const z of CANOPY_ZIPS) RIDE_PATHS[z.id] = z.pts;
   for (const id in RIDE_PATHS) { try { director.setRidePath(id, RIDE_PATHS[id].map(([x, y, z]) => ({ x, y, z }))); } catch { /* a cable with no ride of its own */ } }
   const full = { minX: -250, minZ: -250, maxX: 250, maxZ: 250 };
-  registerMapLayer('mines', minesMap, full); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 });
+  registerMapLayer('mines', minesMap, full); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
@@ -123,6 +123,8 @@ async function boot(): Promise<void> {
   const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);
   env.only = { mines: named('mines'), heartwood: named('heartwood').map((g) => g.getObjectByName('heartwood:inner') ?? g) };
   let musicT = 0, music = '', calm = 9;
+  // weather: dawn mist burns off over the first minutes; now and then a soft shower passes over
+  const wx = { t: 0, rain: q.has('rain') ? 1 : 0, next: 200 + Math.random() * 140, len: 0, play: 0 };
   // the ending: a breath after the Hollow King falls, then the forest's fate and the zone handed back
   let ending = false;
   bus.on('questDone', ({ quest }) => {
@@ -282,6 +284,14 @@ async function boot(): Promise<void> {
     director.update(dt, feet);
     const ride = director.ride;
     if (ride) { player.teleport(ride.pos.x, ride.pos.y, ride.pos.z); if (ride.kind !== 'lift') { let dy = ride.yaw - rig.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); rig.yaw += dy * Math.min(1, dt * 0.9); } }
+    {
+      const open = env.id === 'forest' || env.id === 'canopy';
+      if (!attract) { wx.play += dt; if (open) wx.t += dt; }
+      let want = q.has('rain') ? 1 : 0;
+      if (wx.t > wx.next) { if (!wx.len) wx.len = 80 + Math.random() * 50; want = 1; if (wx.t > wx.next + wx.len) { wx.next = wx.t + 280 + Math.random() * 260; wx.len = 0; want = 0; } }
+      wx.rain += (want - wx.rain) * Math.min(1, dt * 0.08);
+      env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open ? wx.rain : 0;
+    }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
     // music follows danger: boss > combat > the realm's own theme
     musicT -= dt;
@@ -291,7 +301,7 @@ async function boot(): Promise<void> {
       calm = hot ? 0 : calm + 0.5;
       const want = ending ? 'victory' : game.player.dead ? 'none' : boss ? 'boss' : hot ? 'combat' : calm < 4 ? music : env.id === 'mines' ? 'dwarven' : env.id === 'canopy' || env.id === 'crown' ? 'elven' : env.id === 'heartwood' ? 'tension' : 'explore';
       if (want !== music) { music = want; audio.music(want as Parameters<typeof audio.music>[0]); }
-      audio.setAmbienceParams({ water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
+      audio.setAmbienceParams({ rain: wx.rain, water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
     }
     actors.update(dt, gfx.camera.position, feet);
     panels.update(dt);
