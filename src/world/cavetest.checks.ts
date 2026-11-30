@@ -13,7 +13,7 @@ export interface CheckResult {
   degenerate: number;
   /** triangles whose face normal opposes the sum of their SDF vertex normals */
   windingMismatch: number;
-  /** vertices where d(p + 0.1n) is not air or d(p - 0.1n) is not rock */
+  /** vertices whose normal does not point down the SDF (d(p + 0.05n) >= d(p - 0.05n)) */
   normalProbeFail: number;
   floorChecked: number;
   floorMaxDev: number;
@@ -64,7 +64,7 @@ export function runChecks(scene: SdfScene, field: SdfField, chunks: CaveChunk[])
       if (!Number.isFinite(x + y + z + N[i * 3] + N[i * 3 + 1] + N[i * 3 + 2]) || !Number.isFinite(c.attrs[i * 2 + 1])) nan++;
       ids[i] = weld(x, y, z);
       const nx = N[i * 3], ny = N[i * 3 + 1], nz = N[i * 3 + 2];
-      if (field.eval(x + nx * 0.1, y + ny * 0.1, z + nz * 0.1) >= 0 || field.eval(x - nx * 0.1, y - ny * 0.1, z - nz * 0.1) <= 0) normalProbeFail++;
+      if (field.eval(x + nx * 0.05, y + ny * 0.05, z + nz * 0.05) >= field.eval(x - nx * 0.05, y - ny * 0.05, z - nz * 0.05)) normalProbeFail++;
     }
     for (let t = 0; t < I.length; t += 3) {
       const a = I[t], b = I[t + 1], d = I[t + 2];

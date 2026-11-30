@@ -28,6 +28,8 @@ export interface Displacement {
   lacunarity?: number;
   /** vertical frequency multiplier (> 1 gives flattened, strata-like lumps) */
   stretch?: number;
+  /** 0..1: how much octaves after the first use ridged noise (1 - 2|n|): sharp rock ridges and cracks */
+  ridge?: number;
 }
 
 export interface FieldBounds { min: V3; max: V3 }
@@ -146,7 +148,7 @@ export class SdfScene {
   smooth = 1.2;
   /** default blend radius when solids are added back */
   solidBlend = 0.35;
-  displacement: Displacement = { amp: 0.75, freq: 0.16, octaves: 4, gain: 0.5, lacunarity: 2.03, stretch: 1.35 };
+  displacement: Displacement = { amp: 0.8, freq: 0.14, octaves: 4, gain: 0.5, lacunarity: 2.03, stretch: 1.35, ridge: 0.6 };
   /** noise seed (offsets the noise domain) */
   seed = 1;
   /** acceleration grid cell, metres */
@@ -406,7 +408,7 @@ export class SdfScene {
     const d = this.displacement;
     const disp: Required<Displacement> = {
       amp: d.amp, freq: d.freq, octaves: Math.max(0, Math.round(d.octaves)),
-      gain: d.gain ?? 0.5, lacunarity: d.lacunarity ?? 2.03, stretch: d.stretch ?? 1,
+      gain: d.gain ?? 0.5, lacunarity: d.lacunarity ?? 2.03, stretch: d.stretch ?? 1, ridge: clamp01(d.ridge ?? 0),
     };
     // carves first, then solids; groups stay contiguous because tunnels push consecutively
     const carve = this.prims.filter((p) => p.s === 0), solid = this.prims.filter((p) => p.s === 1);
@@ -465,7 +467,7 @@ class CompiledField implements SdfField {
 
   // noise
   private readonly amp: number; private readonly freq: number; private readonly oct: number;
-  private readonly gain: number; private readonly lac: number; private readonly stretch: number;
+  private readonly gain: number; private readonly lac: number; private readonly stretch: number; private readonly ridge: number;
   private readonly norm: number;
   private readonly sox: number; private readonly soy: number; private readonly soz: number;
 
@@ -483,12 +485,12 @@ class CompiledField implements SdfField {
       for (let q = 0; q < p.p.length && q < STRIDE; q++) this.P[i * STRIDE + q] = p.p[q];
     }
     const d = j.displacement;
-    this.amp = d.octaves > 0 ? d.amp : 0; this.freq = d.freq; this.oct = d.octaves; this.gain = d.gain; this.lac = d.lacunarity; this.stretch = d.stretch;
+    this.amp = d.octaves > 0 ? d.amp : 0; this.freq = d.freq; this.oct = d.octaves; this.gain = d.gain; this.lac = d.lacunarity; this.stretch = d.stretch; this.ridge = d.ridge ?? 0;
     let norm = 0, a = 1, slope = 0, f = d.freq;
     for (let o = 0; o < d.octaves; o++) { norm += a; slope += a * f; a *= d.gain; f *= d.lacunarity; }
     this.norm = norm > 0 ? 1 / norm : 0;
     // value noise with quintic fade: |dv/dx| <= 2 * 1.875 per lattice unit
-    const noiseSlope = this.amp * this.norm * slope * 3.75 * Math.max(1, d.stretch);
+    const noiseSlope = this.amp * this.norm * slope * 3.75 * Math.max(1, d.stretch) * (1 + (d.ridge ?? 0));
     this.noiseAmp = this.amp;
     this.lipschitz = 1 + noiseSlope + (this.amp > 0 ? this.amp * 1.25 : 0) /* floor fade term */;
     const rs = (Math.imul(j.seed | 0, 0x9e3779b1) >>> 0) / 4294967296;
@@ -597,7 +599,8 @@ class CompiledField implements SdfField {
     let px = x * this.freq + this.sox, py = y * this.freq * this.stretch + this.soy, pz = z * this.freq + this.soz;
     let sum = 0, a = 1;
     for (let o = 0; o < this.oct; o++) {
-      sum += a * vnoise3(px, py, pz);
+      const n = vnoise3(px, py, pz);
+      sum += a * (o > 0 && this.ridge > 0 ? n + (1 - 2 * Math.abs(n) - n) * this.ridge : n);
       a *= this.gain;
       // rotate + scale between octaves to break lattice alignment
       const l = this.lac;

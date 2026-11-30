@@ -47,9 +47,9 @@ export function demoScene(opts: { network?: boolean } = {}): SdfScene {
     s.pillar(x, z, 22 + R() * 6, 42, 0.2, 1.6 + R() * 1.4, { noise: 0.5 });
   }
   // bridge across the cavern (level ramp) + a sloped ramp up to it
-  s.ramp([-34, 8, 96], [44, 8, 96], 4, { thick: 1.2, mat: 1 });
-  s.ramp([-12, -6, 70], [-30, 8, 92], 4, { thick: 1.2, mat: 1 });
-  s.slab(-38, 8, 96, 10, 10, 1.2, { mat: 1 });
+  s.ramp([-34, 8, 96], [44, 8, 96], 4, { thick: 2, mat: 1 });
+  s.ramp([-12, -6, 70], [-30, 8, 92], 4, { thick: 2, mat: 1 });
+  s.slab(-38, 8, 96, 10, 10, 2, { mat: 1 });
 
   // --- vertical shaft with a spiral ramp, down to a lower cavern ---
   const sh: V3 = [100, 0, -40];

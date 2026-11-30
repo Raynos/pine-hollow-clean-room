@@ -85,6 +85,10 @@ for (let m = 0; m < 256; m++) {
 const XS = [6, 4, 0, 2], XE = [7, 5, 1, 3];
 const YS = [5, 1, 0, 4], YE = [7, 3, 2, 6];
 const ZS = [3, 2, 0, 1], ZE = [7, 6, 4, 5];
+/** crossing-normal cosine below which a cell is treated as a sharp feature (QEF placement) */
+const SHARP = 0.6;
+/** QEF Tikhonov weight pulling towards the mass point */
+const QEF_REG = 0.05;
 const AO_T = [0.45, 1.1, 2.3];
 const AO_W = [0.45, 0.33, 0.22];
 
@@ -113,6 +117,21 @@ export class ChunkMesher {
   private ni = 0;
   private bx = 0; private by = 0; private bz = 0;
   private readonly cv = new Float64Array(8);
+  private readonly cp = new Float64Array(36);
+  private readonly cn = new Float64Array(36);
+  /** gradAt output: gx, gy, gz, value */
+  private readonly gv = new Float64Array(4);
+
+  /** tetrahedral gradient + value of the field at a point */
+  private gradAt(x: number, y: number, z: number): void {
+    const f = this.field, e = 0.015 * this.L.cell;
+    const v1 = f.eval(x + e, y - e, z - e), v2 = f.eval(x - e, y - e, z + e);
+    const v3 = f.eval(x - e, y + e, z - e), v4 = f.eval(x + e, y + e, z + e);
+    const k4 = 1 / (4 * e), G = this.gv;
+    G[0] = (v1 - v2 - v3 + v4) * k4; G[1] = (-v1 - v2 + v3 + v4) * k4; G[2] = (-v1 + v2 - v3 + v4) * k4;
+    G[3] = (v1 + v2 + v3 + v4) * 0.25;
+    this.evals += 4;
+  }
   private readonly skipR: number;
   /** samples evaluated in the last chunk (stats) */
   evals = 0;
@@ -268,6 +287,8 @@ export class ChunkMesher {
     const slot = c * 4 + comp;
     const v = this.vid[slot];
     if (v >= 0) return v;
+    const ox = L.min[0] + (this.bx + i) * cell, oy = L.min[1] + (this.by + j) * cell, oz = L.min[2] + (this.bz + k) * cell;
+    const CP = this.cp, CN = this.cn, G = this.gv;
     let sx = 0, sy = 0, sz = 0, cnt = 0;
     for (let e = 0; e < 24; e += 2) {
       const a = EDGES[e], b = EDGES[e + 1];
@@ -277,37 +298,77 @@ export class ChunkMesher {
       const t = da / (da - db);
       const ax = a & 1, ay = (a >> 1) & 1, az = (a >> 2) & 1;
       const bx = b & 1, by = (b >> 1) & 1, bz = (b >> 2) & 1;
-      sx += ax + (bx - ax) * t; sy += ay + (by - ay) * t; sz += az + (bz - az) * t;
+      const px = ox + (ax + (bx - ax) * t) * cell, py = oy + (ay + (by - ay) * t) * cell, pz = oz + (az + (bz - az) * t) * cell;
+      CP[cnt * 3] = px; CP[cnt * 3 + 1] = py; CP[cnt * 3 + 2] = pz;
+      sx += px; sy += py; sz += pz;
       cnt++;
     }
-    const ox = L.min[0] + (this.bx + i) * cell, oy = L.min[1] + (this.by + j) * cell, oz = L.min[2] + (this.bz + k) * cell;
-    let x = ox + (sx / cnt) * cell, y = oy + (sy / cnt) * cell, z = oz + (sz / cnt) * cell;
-    // Newton projection onto the isosurface, clamped to the (slightly inset) cell
+    let x = sx / cnt, y = sy / cnt, z = sz / cnt;
+    const mx = x, my = y, mz = z;
     const ins = cell * 1e-4;
     const lx = ox + ins, hx = ox + cell - ins, ly = oy + ins, hy = oy + cell - ins, lz = oz + ins, hz = oz + cell - ins;
-    const e = 0.015 * cell;
-    let gx = 0, gy = 1, gz = 0;
     // cells holding several sheets (sub-cell-thin features) keep their mass points so the
-    // sheets' vertices can never collapse onto each other; one pass only gives them a normal
+    // sheets' vertices can never collapse onto each other
     const multi = NCOMP[mask] > 1;
-    for (let it = 0; it < 2; it++) {
-      const v1 = f.eval(x + e, y - e, z - e), v2 = f.eval(x - e, y - e, z + e);
-      const v3 = f.eval(x - e, y + e, z - e), v4 = f.eval(x + e, y + e, z + e);
-      const k4 = 1 / (4 * e);
-      const ngx = (v1 - v2 - v3 + v4) * k4, ngy = (-v1 - v2 + v3 + v4) * k4, ngz = (-v1 + v2 - v3 + v4) * k4;
-      const g2 = ngx * ngx + ngy * ngy + ngz * ngz;
-      if (!(g2 > 1e-10)) break;
-      gx = ngx; gy = ngy; gz = ngz;
-      if (multi) break;
-      const val = (v1 + v2 + v3 + v4) * 0.25;
-      const st = val / g2;
-      x -= gx * st; y -= gy * st; z -= gz * st;
-      x = x < lx ? lx : x > hx ? hx : x;
-      y = y < ly ? ly : y > hy ? hy : y;
-      z = z < lz ? lz : z > hz ? hz : z;
+    // SDF normals at the edge crossings (dual contouring data)
+    let minDot = 1, ax = 0, ay = 0, az = 0;
+    for (let q = 0; q < cnt; q++) {
+      this.gradAt(CP[q * 3], CP[q * 3 + 1], CP[q * 3 + 2]);
+      const gl = Math.sqrt(G[0] * G[0] + G[1] * G[1] + G[2] * G[2]) || 1;
+      const nx = G[0] / gl, ny = G[1] / gl, nz = G[2] / gl;
+      CN[q * 3] = nx; CN[q * 3 + 1] = ny; CN[q * 3 + 2] = nz;
+      ax += nx; ay += ny; az += nz;
+      for (let r = 0; r < q; r++) {
+        const d = nx * CN[r * 3] + ny * CN[r * 3 + 1] + nz * CN[r * 3 + 2];
+        if (d < minDot) minDot = d;
+      }
     }
-    this.evals += 8;
-    // normal into the air
+    let gx = ax, gy = ay, gz = az;
+    let sharp = !multi && minDot < SHARP;
+    if (sharp) {
+      // sharp feature (crease / corner): minimise the QEF sum (n_i . (x - p_i))^2, regularised
+      // towards the mass point, so box edges, ledges and floor/wall creases come out crisp
+      let a00 = QEF_REG, a01 = 0, a02 = 0, a11 = QEF_REG, a12 = 0, a22 = QEF_REG, b0 = 0, b1 = 0, b2 = 0;
+      for (let q = 0; q < cnt; q++) {
+        const nx = CN[q * 3], ny = CN[q * 3 + 1], nz = CN[q * 3 + 2];
+        const d = nx * (CP[q * 3] - mx) + ny * (CP[q * 3 + 1] - my) + nz * (CP[q * 3 + 2] - mz);
+        a00 += nx * nx; a01 += nx * ny; a02 += nx * nz; a11 += ny * ny; a12 += ny * nz; a22 += nz * nz;
+        b0 += nx * d; b1 += ny * d; b2 += nz * d;
+      }
+      const c00 = a11 * a22 - a12 * a12, c01 = a02 * a12 - a01 * a22, c02 = a01 * a12 - a02 * a11;
+      const det = a00 * c00 + a01 * c01 + a02 * c02;
+      if (Math.abs(det) > 1e-12) {
+        const c11 = a00 * a22 - a02 * a02, c12 = a01 * a02 - a00 * a12, c22 = a00 * a11 - a01 * a01;
+        const id = 1 / det;
+        x = mx + (c00 * b0 + c01 * b1 + c02 * b2) * id;
+        y = my + (c01 * b0 + c11 * b1 + c12 * b2) * id;
+        z = mz + (c02 * b0 + c12 * b1 + c22 * b2) * id;
+        x = x < lx ? lx : x > hx ? hx : x;
+        y = y < ly ? ly : y > hy ? hy : y;
+        z = z < lz ? lz : z > hz ? hz : z;
+      }
+      // reject QEF solutions that left the surface (curved / noisy "creases", clamping)
+      if (Math.abs(f.eval(x, y, z)) > 0.08 * cell) { sharp = false; x = mx; y = my; z = mz; }
+      this.evals++;
+    }
+    if (!sharp && !multi) {
+      // smooth: Newton projection onto the isosurface
+      for (let it = 0; it < 2; it++) {
+        this.gradAt(x, y, z);
+        const g2 = G[0] * G[0] + G[1] * G[1] + G[2] * G[2];
+        if (!(g2 > 1e-10)) break;
+        const st = G[3] / g2;
+        x -= G[0] * st; y -= G[1] * st; z -= G[2] * st;
+        x = x < lx ? lx : x > hx ? hx : x;
+        y = y < ly ? ly : y > hy ? hy : y;
+        z = z < lz ? lz : z > hz ? hz : z;
+        if (it === 1 || cnt < 2) { gx = G[0]; gy = G[1]; gz = G[2]; }
+      }
+    }
+    x = x < lx ? lx : x > hx ? hx : x;
+    y = y < ly ? ly : y > hy ? hy : y;
+    z = z < lz ? lz : z > hz ? hz : z;
+    // normal into the air (gradient points into rock)
     const gl = Math.sqrt(gx * gx + gy * gy + gz * gz) || 1;
     const nx = -gx / gl, ny = -gy / gl, nz = -gz / gl;
     const mat = f.material(x, y, z);
