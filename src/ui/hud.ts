@@ -393,7 +393,7 @@ export class Hud {
       const hp2 = game.happenings.active;
       if (hp2) html += `<div class="ph-happen"><h4><small>Happening · ${Math.ceil(hp2.timeLeft)}s</small>${hp2.name}</h4><p>Wave ${Math.min(hp2.wave + 1, hp2.waves)} of ${hp2.waves} · ${hp2.alive} left</p></div>`;
       const df = game.happenings.defense;
-      if (df.running) html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
+      if (df.running && !hp2) html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
       if (html !== this.questHtml) { this.questHtml = html; this.quest.innerHTML = html; }
       let tonics = 0, cd = 0; for (const s of p.inventory) if (ITEMS[s.item]?.kind === 'consumable') { tonics += s.count; cd = Math.max(cd, p.cooldown(s.item)); }
       if (this.set('ton', tonics)) { this.tonicCt.textContent = String(tonics); this.btn.tonic.classList.toggle('hide', tonics === 0); }

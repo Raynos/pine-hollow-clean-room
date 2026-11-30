@@ -155,7 +155,7 @@ ${skin === 'fur' ? `
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + vGlow * 3.0 * uGlowAmt + edge * 9.0 );
         float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
         outgoingLight += rim * vec3( 0.32, 0.38, 0.42 ) * ${skin === 'fur' ? '0.9' : '0.5'};
-        outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 1.6;
+        outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;
       }`,
   });
   return { mat, u };

@@ -8,7 +8,7 @@ export AGENT_BROWSER_SCREENSHOT_FORMAT=jpeg
 export AGENT_BROWSER_SCREENSHOT_QUALITY=88
 for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
 agent-browser set viewport "$W" "$H" "$SCALE" >/dev/null
-agent-browser open "http://localhost:5199/?${QUERY}" >/dev/null
+agent-browser open "http://localhost:${PH_PORT:-5198}/?${QUERY}" >/dev/null
 agent-browser wait "$WAIT" >/dev/null
 if [ -n "$JS" ]; then agent-browser eval "$JS" || true; agent-browser wait 1200 >/dev/null; fi
 agent-browser screenshot "$OUT" >/dev/null

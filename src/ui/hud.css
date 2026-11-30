@@ -100,7 +100,7 @@
 .ph-banner::before, .ph-banner::after { content: ""; display: block; margin: 6px auto; width: 190px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 .ph-banner.go { animation: ph-banner 3.6s ease-out forwards; }
 @keyframes ph-banner { 0% { opacity: 0; transform: translateY(8px) scale(0.97); letter-spacing: 0.3em; } 12% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
-.ph-feed { position: absolute; left: calc(12px + var(--sl)); bottom: calc(210px + var(--sb)); display: flex; flex-direction: column-reverse; gap: 3px; max-width: 62vw; }
+.ph-feed { position: absolute; left: calc(12px + var(--sl)); bottom: calc(318px + var(--sb)); display: flex; flex-direction: column-reverse; gap: 3px; max-width: 62vw; }
 .ph-feed div { padding: 3px 9px 3px 7px; background: linear-gradient(90deg, var(--ink), transparent); border-left: 2px solid var(--gold-dim); font-size: 11.5px; animation: ph-feed 4.2s ease-out forwards; white-space: nowrap; }
 .ph-feed .rare { border-color: var(--rare); color: var(--rare); } .ph-feed .epic { border-color: var(--epic); color: var(--epic); } .ph-feed .legendary { border-color: var(--legend); color: var(--legend); } .ph-feed .fine { color: var(--fine); border-color: var(--fine); } .ph-feed .good { color: var(--good); } .ph-feed .warn { color: #ff9a7a; border-color: #ff9a7a; }
 @keyframes ph-feed { 0% { opacity: 0; transform: translateX(-14px); } 8% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
@@ -184,6 +184,7 @@
 #ui[data-layout="landscape"] .ph-feed { bottom: calc(150px + var(--sb)); left: calc(190px + var(--sl)); }
 #ui[data-layout="landscape"] .ph-prompt { bottom: calc(96px + var(--sb)); }
 #ui[data-layout="landscape"] .ph-banner { top: 16%; } #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
+#ui[data-layout="portrait"] .ph-boss { top: calc(214px + var(--st)); width: 78vw; }
 #ui[data-layout="landscape"] .ph-boss { top: calc(12px + var(--st)); width: min(44vw, 520px); }
 
 /* desktop */

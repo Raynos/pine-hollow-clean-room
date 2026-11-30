@@ -10,7 +10,7 @@ export AGENT_BROWSER_SCREENSHOT_QUALITY=86
 TMP="$(dirname "$OUT")/.shots-$$"; mkdir -p "$TMP"
 for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
 agent-browser set viewport "$W" "$H" "$SCALE" >/dev/null
-agent-browser open "http://localhost:5199/?${QUERY}" >/dev/null
+agent-browser open "http://localhost:${PH_PORT:-5198}/?${QUERY}" >/dev/null
 agent-browser wait "$WAIT" >/dev/null
 n=0; FILES=()
 for JS in "$@"; do
