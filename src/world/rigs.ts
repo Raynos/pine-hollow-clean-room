@@ -127,10 +127,10 @@ const GLSL_NOISE = /* glsl */ `
                 mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
 export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: SkinUniforms } {
   const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 } };
-  const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'cloth' ? null : null;
+  const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'bronze' ? texPair('metal_plate') : null;
   const mat = new THREE.MeshStandardMaterial({
     map: tp ? tp.map : null, normalMap: tp ? tp.nra : null, vertexColors: true,
-    roughness: skin === 'bronze' ? 0.42 : skin === 'cloth' ? 0.92 : 1, metalness: skin === 'bronze' ? 0.85 : 0, side: THREE.DoubleSide, envMap: skin === 'bronze' ? envMap() : null, envMapIntensity: 0.6,
+    roughness: skin === 'bronze' ? 0.62 : skin === 'cloth' ? 0.92 : 1, metalness: skin === 'bronze' ? 0.7 : 0, side: THREE.DoubleSide, envMap: skin === 'bronze' ? envMap() : null, envMapIntensity: 0.22,
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
@@ -384,6 +384,17 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): RigInst {
     for (let i = 0; i < 16; i++) { const a = rnd() * 6.28, r = 0.3 + rnd() * 0.9, y = sh + s.head * 1.6 + rnd() * 1.1; const p = V(S(a) * r * 0.6, y, C(a) * r * 0.6 - 0.1);
       R.blob('head', V(S(a) * 0.1, sh + s.head * 1.6, C(a) * 0.1), p, [[0, 0.07], [1, 0.02]], { seg: 4, c: dark });
       for (let k = 0; k < 3; k++) { const q = p.clone().add(V((rnd() - 0.5) * 0.5, rnd() * 0.3, (rnd() - 0.5) * 0.5)); R.panel([[q.clone().add(V(-0.3, 0, 0)), 'head'], [q.clone().add(V(0.3, 0, 0.1)), 'head'], [q.clone().add(V(0, 0.2, -0.45)), 'head'], [q.clone().add(V(0.1, 0.5, 0.3)), 'head']], [0.07 + rnd() * 0.04, 0.14 + rnd() * 0.06, 0.05], 0); } }
+    // the hollowing: an amber-lit cavity eaten into the chest, broken boughs on the shoulders, twig hands, root feet, moss
+    R.blob('chest', V(0, sh - s.torso * 0.45, s.torso * 0.74), V(0, sh - s.torso * 0.45, s.torso * 1.0), [[0, s.torso * 0.36], [1, s.torso * 0.2]], { seg: 8, sy: 1.6, g: 1, c: [0.12, 0.05, 0.01] });
+    for (const sx of [-1, 1]) {
+      const n = sx < 0 ? 'l' : 'r', ax = sx * (s.shoulder + 0.03), ay = sh - H * 0.44, lx = sx * s.torso * 0.55;
+      R.blob('chest', V(sx * s.shoulder * 0.85, sh + 0.05, -0.08), V(sx * s.shoulder * (1.35 + rnd() * 0.3), sh + 0.55 + rnd() * 0.4, -0.3), [[0, 0.17], [0.6, 0.1], [1, 0.06]], { seg: 6, c: dark });
+      R.blob('chest', V(sx * s.shoulder * 0.5, sh + 0.2, -0.2), V(sx * s.shoulder * 0.7, sh + 0.8 + rnd() * 0.3, -0.5), [[0, 0.12], [1, 0.03]], { seg: 5, c: dark });
+      for (let k = 0; k < 4; k++) { const f = (k - 1.5) * 0.11; R.blob('a' + n + '1', V(ax + f * 0.5, ay + 0.06, 0.02), V(ax + f * 1.6 + sx * 0.05, ay - 0.42 - rnd() * 0.18, 0.16 + rnd() * 0.12), [[0, 0.075], [0.5, 0.05], [1, 0.012]], { seg: 5, c: dark }); }
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * 3.6 - 1.8 + (rnd() - 0.5) * 0.4; R.blob('l' + n + '1', V(lx, 0.16, 0.05), V(lx + S(a) * (0.5 + rnd() * 0.25), 0.02, 0.1 + C(a) * (0.55 + rnd() * 0.25)), [[0, 0.15], [0.6, 0.09], [1, 0.03]], { seg: 5, sy: 0.7, c: dark }); }
+      for (let k = 0; k < 5; k++) { const q = V(sx * s.shoulder * (0.5 + rnd() * 0.5), sh + 0.16 + rnd() * 0.1, -0.25 + rnd() * 0.5), w = 0.2 + rnd() * 0.16;
+        R.panel([[q.clone().add(V(-w, 0, -w)), 'chest'], [q.clone().add(V(w, 0.03, -w)), 'chest'], [q.clone().add(V(-w, 0.03, w)), 'chest'], [q.clone().add(V(w, -0.05, w)), 'chest']], [0.05 + rnd() * 0.03, 0.11 + rnd() * 0.05, 0.03], 0); }
+    }
   } else if (s.style === 'sentinel') {
     R.limb(['root', 'spine', 'chest'], V(0, sh + 0.04, 0), [s.torso * 0.7, s.torso * 0.6, s.torso * 1.1, s.torso * 0.5], { sy: 0.7, seg: 8 });
     R.blob('head', V(0, sh, 0), V(0, sh + s.head * 2.6, 0.02), [[0, s.head * 0.6], [0.4, s.head], [0.8, s.head * 0.8], [1, s.head * 0.2]], { seg: 8, c: light });

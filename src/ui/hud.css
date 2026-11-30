@@ -170,7 +170,8 @@
 #ui[data-layout="landscape"] .ph-menu { top: calc(10px + var(--st)); right: calc(14px + var(--sr)); }
 #ui[data-layout="landscape"] .ph-weap { left: auto; right: calc(212px + var(--sr)); bottom: calc(8px + var(--sb)); transform: none; }
 #ui[data-layout="landscape"] .ph-slot { width: 38px; height: 38px; } #ui[data-layout="landscape"] .ph-slot svg { width: 25px; height: 25px; } #ui[data-layout="landscape"] .ph-slot kbd { display: none; }
-#ui[data-layout="landscape"] .ph-ammo { right: calc(120px + var(--sr)); bottom: calc(132px + var(--sb)); }
+#ui[data-layout="landscape"] .ph-ammo { right: auto; left: calc(50% + 104px); transform: translateX(-50%); bottom: calc(58px + var(--sb)); text-align: center; white-space: nowrap; }
+#ui[data-layout="landscape"] .ph-ammo b { font-size: 22px; } #ui[data-layout="landscape"] .ph-ammo small { font-size: 11px; display: inline; margin-right: 6px; }
 #ui[data-layout="landscape"] .ph-btn.fire { right: calc(34px + var(--sr)); bottom: calc(46px + var(--sb)); width: 82px; height: 82px; }
 #ui[data-layout="landscape"] .ph-btn.fire2 { left: calc(26px + var(--sl)); bottom: calc(196px + var(--sb)); width: 54px; height: 54px; opacity: 0.8; }
 #ui[data-layout="landscape"] .ph-btn.aim { right: calc(130px + var(--sr)); bottom: calc(28px + var(--sb)); width: 56px; height: 56px; }

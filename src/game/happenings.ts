@@ -38,7 +38,7 @@ const NONE: number[] = [];
 
 export class Happenings {
   host: HappeningHost | null = null;
-  private away = 0;
+  private away = 0; private gone = 0;
   readonly defense: DefenseStatus = { running: false, quest: '', wave: 0, waves: 0, alive: 0 };
 
   private cooldowns = new Float64Array(HAPPENINGS.length);
@@ -101,7 +101,12 @@ export class Happenings {
   /** Per frame. Allocation-free except when a wave spawns. */
   update(dt: number, pos: Vec3, look: LocLookup): void {
     for (let i = 0; i < this.cooldowns.length; i++) if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
-    if (this.cur >= 0) this.tickActive(dt);
+    if (this.cur >= 0) {
+      // left far behind (another level, the far side of the zone): the happening passes without the hunter
+      const lp = look(HAPPENINGS[this.cur].loc);
+      if (lp && (Math.abs(lp.y - pos.y) > 45 || (lp.x - pos.x) ** 2 + (lp.z - pos.z) ** 2 > 150 * 150)) { if ((this.gone += dt) > 10) { this.gone = 0; this.quests.abandon(HAPPENINGS[this.cur].quest); this.end(false); return; } } else this.gone = 0;
+      this.tickActive(dt);
+    }
     else if ((this.gap -= dt) <= 0 && (this.scan -= dt) <= 0 && !this.inBoss && !this.defense.running && !this.player.dead) {
       this.scan = 1;
       this.trySchedule(pos, look);

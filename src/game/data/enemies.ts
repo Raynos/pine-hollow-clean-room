@@ -437,7 +437,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Built by the undermasters to drink the Heartpine dry. Now the amber drives it, and it will not stop.',
   },
   bs_king: {
-    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 46000,
+    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 32000,
     arena: 'crown', arenaRadius: 26, loot: 'lt_b_king', music: 'boss',
     phases: [
       { at: 1, attacks: ['king_antlers', 'king_charge', 'king_stomp', 'king_roots'], say: 'The crown is mine to keep. Go down, little hunter.' },

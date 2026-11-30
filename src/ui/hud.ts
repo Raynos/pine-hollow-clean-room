@@ -36,6 +36,7 @@ interface Plate { el: HTMLDivElement; nm: HTMLDivElement; ttl: HTMLDivElement; h
 
 export class Hud {
   layout: Layout = 'desktop';
+  private readonly mkXY = new Float32Array(32);
   /** context action shown above the controls; tap / E runs `onUse` */
   prompt: string | null = null;
   onUse?: () => void;
@@ -335,14 +336,19 @@ export class Hud {
       pl.el.style.transform = `translate3d(${_v.x.toFixed(1)}px,${_v.y.toFixed(1)}px,0) scale(${sc.toFixed(2)})`;
       pl.el.style.opacity = dist > 45 ? ((60 - dist) / 15).toFixed(2) : '1';
     }
+    let mk = 0;
     if (!this.talking) for (const m of this.markers) {
       const dx = m.pos.x - cx, dz = m.pos.z - cz, dy = m.pos.y - cy; const dist = Math.hypot(dx, dy, dz);
       if (dist > (m.range ?? (m.mark ? 70 : 26))) continue;
       if (!this.project(m.pos.x, m.pos.y + (m.kind === 'npc' ? 2.08 : 0.9), m.pos.z)) continue;
       if (_v.x < -60 || _v.x > this.w + 60 || _v.y < -20 || _v.y > this.h + 20) continue;
       const pl = this.plate(pi++);
-      const key = 'm' + m.id + (m.mark ?? '') + (dist < 26 ? 'n' : 'f');
-      if (pl.key !== key) { pl.key = key; pl.hp = -1; pl.nm.textContent = dist < 26 ? m.name : ''; pl.ttl.textContent = dist < 26 ? m.title ?? '' : ''; pl.mark.textContent = m.mark ?? ''; pl.hb.style.display = 'none'; const cls = 'ph-plate ' + m.kind; if (pl.cls !== cls) pl.el.className = pl.cls = cls; }
+      // names only for those in plain sight, and never two on top of each other
+      let named = dist < 26 && (dist < 6 || this.d.los(cx, cy, cz, m.pos.x, m.pos.y + 1.6, m.pos.z));
+      if (named) { for (let k = 0; k < mk; k += 2) if (Math.abs(this.mkXY[k] - _v.x) < 96 && Math.abs(this.mkXY[k + 1] - _v.y) < 30) { named = false; break; } }
+      if (named && mk < 32) { this.mkXY[mk++] = _v.x; this.mkXY[mk++] = _v.y; }
+      const key = 'm' + m.id + (m.mark ?? '') + (named ? 'n' : 'f');
+      if (pl.key !== key) { pl.key = key; pl.hp = -1; pl.nm.textContent = named ? m.name : ''; pl.ttl.textContent = named ? m.title ?? '' : ''; pl.mark.textContent = m.mark ?? ''; pl.hb.style.display = 'none'; const cls = 'ph-plate ' + m.kind; if (pl.cls !== cls) pl.el.className = pl.cls = cls; }
       const sc = Math.max(0.75, Math.min(1.1, 12 / dist));
       pl.el.style.transform = `translate3d(${_v.x.toFixed(1)}px,${_v.y.toFixed(1)}px,0) scale(${sc.toFixed(2)})`; pl.el.style.opacity = '1';
     }
