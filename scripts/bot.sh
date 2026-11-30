@@ -3,14 +3,15 @@
 # Usage: scripts/bot.sh <out.jpg> <url-query> <w> <h> <scale> <shots> <delay-ms> [pre-js]
 set -euo pipefail
 OUT="$1"; QUERY="$2"; W="$3"; H="$4"; SCALE="$5"; N="$6"; DELAY="$7"; PRE="${8:-1}"
-export AGENT_BROWSER_SESSION="pine-hollow"
+: "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
+export AGENT_BROWSER_SESSION="${PH_SESSION:-pine-hollow-$PH_PORT}"
 export AGENT_BROWSER_SCREENSHOT_FORMAT=jpeg
 export AGENT_BROWSER_SCREENSHOT_QUALITY=84
 DIR="$(cd "$(dirname "$0")" && pwd)"
 TMP="$(dirname "$OUT")/.bot-$$"; mkdir -p "$TMP"
 for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
 agent-browser set viewport "$W" "$H" "$SCALE" >/dev/null
-agent-browser open "http://localhost:${PH_PORT:-5198}/?${QUERY}" >/dev/null
+agent-browser open "http://localhost:${PH_PORT}/?${QUERY}" >/dev/null
 agent-browser wait 9000 >/dev/null
 agent-browser eval "$PRE" >/dev/null 2>&1 || true
 agent-browser eval "$(cat "$DIR/bot.js")" 2>&1 | tail -1

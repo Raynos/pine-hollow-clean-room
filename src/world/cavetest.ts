@@ -1,4 +1,4 @@
-// Test page for the SDF cave mesher: http://localhost:5199/src/world/cavetest.html
+// Test page for the SDF cave mesher: /src/world/cavetest.html on the dev server
 //   ?lite        authored demo only (no benchmark cavern network)
 //   ?cell=0.75   lattice spacing          ?workers=0   force main-thread meshing
 //   ?view=hall   start view (overview, hall, gallery, cavern, shaft, trunk, tunnel)

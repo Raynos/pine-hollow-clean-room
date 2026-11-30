@@ -4,13 +4,14 @@
 # Each js runs, then the page gets 1.2 s before its screenshot.
 set -euo pipefail
 OUT="$1"; QUERY="$2"; W="$3"; H="$4"; SCALE="$5"; WAIT="$6"; shift 6
-export AGENT_BROWSER_SESSION="pine-hollow"
+: "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
+export AGENT_BROWSER_SESSION="${PH_SESSION:-pine-hollow-$PH_PORT}"
 export AGENT_BROWSER_SCREENSHOT_FORMAT=jpeg
 export AGENT_BROWSER_SCREENSHOT_QUALITY=86
 TMP="$(dirname "$OUT")/.shots-$$"; mkdir -p "$TMP"
 for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
 agent-browser set viewport "$W" "$H" "$SCALE" >/dev/null
-agent-browser open "http://localhost:${PH_PORT:-5198}/?${QUERY}" >/dev/null
+agent-browser open "http://localhost:${PH_PORT}/?${QUERY}" >/dev/null
 agent-browser wait "$WAIT" >/dev/null
 n=0; FILES=()
 for JS in "$@"; do

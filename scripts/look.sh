@@ -3,12 +3,13 @@
 # Usage: scripts/look.sh <out.jpg> [url-query] [wait-ms] [w] [h] [scale] [js-to-eval-before-shot]
 set -euo pipefail
 OUT="$1"; QUERY="${2:-}"; WAIT="${3:-6000}"; W="${4:-402}"; H="${5:-874}"; SCALE="${6:-2}"; JS="${7:-}"
-export AGENT_BROWSER_SESSION="pine-hollow"
+: "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
+export AGENT_BROWSER_SESSION="${PH_SESSION:-pine-hollow-$PH_PORT}"
 export AGENT_BROWSER_SCREENSHOT_FORMAT=jpeg
 export AGENT_BROWSER_SCREENSHOT_QUALITY=88
 for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
 agent-browser set viewport "$W" "$H" "$SCALE" >/dev/null
-agent-browser open "http://localhost:${PH_PORT:-5198}/?${QUERY}" >/dev/null
+agent-browser open "http://localhost:${PH_PORT}/?${QUERY}" >/dev/null
 agent-browser wait "$WAIT" >/dev/null
 if [ -n "$JS" ]; then agent-browser eval "$JS" || true; agent-browser wait 1200 >/dev/null; fi
 agent-browser screenshot "$OUT" >/dev/null
