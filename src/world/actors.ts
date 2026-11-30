@@ -49,7 +49,7 @@ function prop(name: string): THREE.Group {
   return k.finish(null, 'prop:' + name);
 }
 
-function vehicle(kind: string): THREE.Group {
+function vehicle(kind: string, deep = false): THREE.Group {
   const k = new Kit(0, 0, 0, 0);
   if (kind === 'cart') {
     k.box('rust', 0, -0.06, 0, 1.3, 0.1, 2.3);
@@ -58,7 +58,9 @@ function vehicle(kind: string): THREE.Group {
     k.log('rust', 0, 0.3, -1.2, 0, 1.2, -1.45, 0.035, { seg: 5 }); k.box('rust', 0, 1.22, -1.5, 0.2, 0.05, 0.2); k.box('glow', 0, 1.34, -1.5, 0.13, 0.18, 0.13);
   } else if (kind === 'lift') {
     k.box('planks', 0, -0.08, 0, 3.4, 0.14, 3.4); k.box('dark', 0, -0.22, 0, 3.6, 0.14, 0.3); k.box('dark', 0, -0.22, 1.4, 3.6, 0.14, 0.24); k.box('dark', 0, -0.22, -1.4, 3.6, 0.14, 0.24);
-    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { k.log('pale', x, 0, z, x, 2.7, z, 0.07, { seg: 6 }); k.rope(x, 2.7, z, 0, 4.4, 0, 0.05, 0.03); k.box('moon', x, 2.3, z, 0.14, 0.2, 0.14); }
+    for (const [x, z] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) { k.log('pale', x, 0, z, x, 2.7, z, 0.07, { seg: 6 }); k.rope(x, 2.7, z, 0, 4.4, 0, 0.05, 0.03);
+      // a cut crystal in a bronze collar on each post (amber glass on the dwarven lift), not a bare block of light
+      const lm = deep ? 'glow' : 'moon'; k.log('bronze', x, 2.12, z, x, 2.18, z, 0.11, { seg: 6 }); k.log(lm, x, 2.18, z, x, 2.3, z, 0.085, { seg: 6, r2: 0.13 }); k.log(lm, x, 2.3, z, x, 2.46, z, 0.13, { seg: 6, r2: 0.08 }); k.log('bronze', x, 2.46, z, x, 2.5, z, 0.1, { seg: 6 }); }
     k.fence('pale', [[-1.6, 0, 1.6], [-1.6, 0, -1.6], [1.6, 0, -1.6], [1.6, 0, 1.6]], 1.05); k.box('pale', 0, 2.7, -1.6, 3.3, 0.08, 0.1); k.box('pale', 0, 2.7, 1.6, 3.3, 0.08, 0.1); k.box('pale', -1.6, 2.7, 0, 0.1, 0.08, 3.3); k.box('pale', 1.6, 2.7, 0, 0.1, 0.08, 3.3);
     k.rope(0, 4.4, 0, 0, 60, 0, 0, 0.05);
   } else if (kind === 'canoe') {
@@ -88,7 +90,7 @@ export class Actors {
         this.group.add(rig.mesh);
         this.npcs.push({ it, rig, yaw: i * 2.4, pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 1, atk: 'melee', time: i * 3.7, hit: 0, phase: i, aggro: false, dying: 0 } });
       } else if (it.kind === 'ride') {
-        const obj = vehicle(it.prop); obj.visible = false; this.group.add(obj); this.rides.push({ it, obj });
+        const obj = vehicle(it.prop, it.id.includes('deep')); obj.visible = false; this.group.add(obj); this.rides.push({ it, obj });
       } else if (it.kind !== 'board') {
         let src = cache.get(it.prop); if (!src) { src = prop(it.prop); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);

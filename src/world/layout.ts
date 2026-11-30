@@ -366,12 +366,16 @@ function populate(): TreeInst[] {
   }
   // (the same two ends and sag as the cable in sites3)
   const za = [CRAG.x - 4.6, sample(hf.h, CRAG.x, CRAG.z, hf) + 20.8, CRAG.z + 2.0], zb = [-169, sample(hf.h, -169, 10, hf) + 0.6, 10], zdx = zb[0] - za[0], zdz = zb[2] - za[2], zl2 = zdx * zdx + zdz * zdz;
+  const lb = POIS.find((p) => p.id === 'liftbase')!, ldx = out[3].x - lb.x, ldz = out[3].z - lb.z, ll2 = ldx * ldx + ldz * ldz;
   return out.filter((t) => {
     if (t.sp === Species.Giant) return true;
     const u = ((t.x - za[0]) * zdx + (t.z - za[2]) * zdz) / zl2;
     if (u < -0.03 || u > 1.03) return true;
     const d = Math.hypot(t.x - (za[0] + zdx * u), t.z - (za[2] + zdz * u));
     const cable = za[1] + (zb[1] - za[1]) * u - Math.sin(Math.min(1, Math.max(0, u)) * Math.PI) * 4;
-    return d > 6.5 || t.y + t.s < cable - 2;
+    if (d <= 6.5 && t.y + t.s >= cable - 2) return false;
+    // the Whisper Lift climbs from its clearing to the fourth giant: nothing taller than a sapling stands in its way
+    const lu = ((t.x - lb.x) * ldx + (t.z - lb.z) * ldz) / ll2;
+    return !(t.s > 9 && lu > -0.1 && lu < 1 && Math.hypot(t.x - (lb.x + ldx * lu), t.z - (lb.z + ldz * lu)) < 8.5);
   });
 }
