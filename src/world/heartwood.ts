@@ -411,7 +411,7 @@ function glowMaterial(): THREE.MeshBasicMaterial {
   GLOW = patchMaterial(new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.0, 0.5), vertexColors: true }), {
     key: 'heartglow',
     fragmentEnd: /* glsl */ `
-      { vec3 q = vPhWorld; float pool = step( vColor.g, 0.45 );
+      { vec3 q = vPhWorld; float pool = step( vColor.g, 0.2 );
         float rip = 0.78 + 0.22 * sin( q.x * 2.3 + uTime * 0.9 + sin( q.z * 1.7 ) ) * sin( q.z * 2.1 - uTime * 0.6 + sin( q.x * 1.3 ) );
         outgoingLight *= mix( 0.75 + 0.25 * sin( uTime * 1.6 + q.y * 0.5 + q.x * 0.3 ), rip, pool ); }`,
   });
@@ -436,6 +436,16 @@ class Props {
     const v = pts.map((q, i) => new THREE.Vector3(q[0] + (i && i < pts.length - 1 ? (this.R() - 0.5) * wobble : 0), q[1] + (i && i < pts.length - 1 ? (this.R() - 0.5) * wobble : 0), q[2]));
     const rr = typeof r === 'number' ? pts.map((_, i) => r * (0.85 + 0.3 * this.R()) * (i === pts.length - 1 ? 0.7 : 1)) : r;
     tube(this.wood, v, rr, { segs: 7, uRep: 1, vScale: 0.5, cap: true });
+  }
+  /** a root that rises from the floor at radius r0 round (x, z) and curls over to meet the others above */
+  claw(x: number, z: number, top: number, r0: number, a: number, h: number, girth: number): void {
+    const pts: P3[] = [], rr: number[] = [];
+    for (let j = 0; j <= 8; j++) {
+      const u = j / 8, b = a + u * u * 1.1, r = r0 * (1 - Math.pow(u, 1.6)) + Math.sin(u * Math.PI) * 0.35 + 0.12 * (1 - u);
+      pts.push([x + Math.cos(b) * r, top - 0.15 + h * Math.sin(u * Math.PI * 0.5) * (1 - 0.15 * u * u), z + Math.sin(b) * r]);
+      rr.push(girth * (1 - 0.75 * u) + 0.04);
+    }
+    this.root(pts, rr, 0.06);
   }
   /** root railing along a walking-surface polyline (heights = floor); adds a collider ribbon */
   rail(pts: P3[], h = 1.05): void {
@@ -476,7 +486,7 @@ class Props {
   }
   /** an amber pool surface (disc slightly under the floor) */
   pool(x: number, y: number, z: number, rx: number, rz: number): void {
-    const b = this.bright; this.bright = 0.3;
+    const b = this.bright; this.bright = 0.13;
     this.glowMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), x, y, z, rx, 1, rz);
     this.bright = b;
     this.lamp(x, y + 0.8, z, 11, 13, 0.04);
@@ -485,7 +495,7 @@ class Props {
   lift(q: P3): void {
     const [x, y, z] = q;
     this.pool(x, y + 0.04, z, 1.25, 1.25);
-    this.bright = 0.55; this.glowMesh(new THREE.CylinderGeometry(0.16, 0.3, 3.2, 10, 1, true), x, y + 1.6, z); this.bright = 1;
+    this.bright = 0.35; this.glowMesh(new THREE.CylinderGeometry(0.16, 0.3, 3.2, 10, 1, true), x, y + 1.6, z); this.bright = 1;
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU;
       this.root([[x + Math.cos(a) * 1.5, y - 0.2, z + Math.sin(a) * 1.5], [x + Math.cos(a) * 1.35, y + 1.6, z + Math.sin(a) * 1.35], [x + Math.cos(a + 0.5) * 0.7, y + 3.1, z + Math.sin(a + 0.5) * 0.7], [x, y + 3.7, z]], [0.17, 0.14, 0.1, 0.06], 0.1);
@@ -643,7 +653,7 @@ function buildProps(pr: Props, p: Plan, pc: Props): void {
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pr.glowMesh(new THREE.BoxGeometry(0.06, 0.02, 0.62), x + Math.cos(a) * 1.38, top + 0.01, z + Math.sin(a) * 1.38, 1, 1, 1, -a + Math.PI / 2); }
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU + 0.3;
-      pr.root([[x + Math.cos(a) * 2.15, top - 0.1, z + Math.sin(a) * 2.15], [x + Math.cos(a + 0.3) * 1.7, top + 0.9, z + Math.sin(a + 0.3) * 1.7], [x + Math.cos(a + 0.8) * 0.7, top + 1.9, z + Math.sin(a + 0.8) * 0.7], [x, top + 2.3, z]], [0.32, 0.26, 0.18, 0.1], 0.1);
+      pr.claw(x, z, top, 2.15, a, 2.4, 0.32);
     }
     pr.bright = 1;
     pr.glowMesh(new THREE.IcosahedronGeometry(0.34, 1), x, top + 1.25, z);
@@ -679,7 +689,7 @@ function buildProps(pr: Props, p: Plan, pc: Props): void {
     pr.bright = 0.6; pr.glowMesh(new THREE.TorusGeometry(1.9, 0.06, 6, 48).rotateX(-Math.PI / 2), x, top + 0.01, z); pr.bright = 1;
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU + 0.2;
-      pr.root([[x + Math.cos(a) * 2.05, top - 0.1, z + Math.sin(a) * 2.05], [x + Math.cos(a) * 1.6, top + 1.1, z + Math.sin(a) * 1.6], [x + Math.cos(a + 0.35) * 0.95, top + 2.3, z + Math.sin(a + 0.35) * 0.95], [x + Math.cos(a + 0.8) * 0.3, top + 2.85, z + Math.sin(a + 0.8) * 0.3]], [0.34, 0.27, 0.18, 0.08], 0.08);
+      pr.claw(x, z, top, 2.05, a, 2.9, 0.34);
     }
     pr.lamp(x, top + 1.2, z, 24, 26, 0.1);
     // root tendrils from the dais out across the floor
@@ -815,7 +825,14 @@ export function heartMap(): HTMLCanvasElement {
   air([[-12.2, F0], [12.2, F0], [12.4, F0 + 20], [12.6, F0 + 24], [10.6, F0 + 80], [7, F0 + 83], [-7, F0 + 83], [-10.6, F0 + 80], [-12.6, F0 + 24], [-12.4, F0 + 20]]);
   { const pts: [number, number][] = []; for (let a = 0; a <= 180; a += 10) { const t = a * DEG; pts.push([Math.cos(t) * 14.2, Fc + 4 + Math.sin(t) * 14]); } pts[0][1] = Fc; pts[pts.length - 1][1] = Fc; air(pts); }
   { const pts: [number, number][] = []; for (let y = A0; y <= A0 + 48; y += 4) pts.push([p.tower.wall(y), y]); pts.push([10, A0 + 52], [-10, A0 + 52]); for (let y = A0 + 48; y >= A0; y -= 4) pts.push([-p.tower.wall(y), y]); air(pts); }
-  air([[-28, Fa], [28, Fa], [28, Fa + 1.6], [33, Fa + 1.6], [33, Fa + 30], [-33, Fa + 30], [-33, Fa + 1.6], [-28, Fa + 1.6]]);
+  air([[-28, Fa], [28, Fa], [28, Fa + 1.6], [33, Fa + 1.6], [33, Fa + 2.2], [-33, Fa + 2.2], [-33, Fa + 1.6], [-28, Fa + 1.6]]);
+  g.globalAlpha = 1;
+  // the crown under open sky: a halo of light over the bowl, the knots standing on it
+  const halo = g.createRadialGradient(X(0), Y(Fa), 4, X(0), Y(Fa), 34 * k);
+  halo.addColorStop(0, 'rgba(255,190,100,0.45)'); halo.addColorStop(1, 'rgba(255,190,100,0)');
+  g.fillStyle = halo; g.fillRect(X(-34), Y(Fa + 34), 68 * k, 34 * k);
+  g.fillStyle = '#4a2c18';
+  for (const [r, a, h] of KNOTS) { const x = r * Math.cos(a * DEG); g.fillRect(X(x) - 0.9 * k, Y(Fa + h), 1.8 * k, h * k); }
   g.globalAlpha = 1;
   // climbs: zig-zag ledges seen side-on
   g.strokeStyle = '#5a3018'; g.lineWidth = 4;
@@ -831,11 +848,11 @@ export function heartMap(): HTMLCanvasElement {
   // labels
   const label = (t: string, sub: string, y: number): void => {
     g.strokeStyle = 'rgba(255,225,170,0.5)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X(18), Y(y)); g.lineTo(700, Y(y)); g.stroke();
-    g.fillStyle = '#ffe2b0'; g.font = '600 30px Georgia, serif'; g.fillText(t, 712, Y(y) + 4);
+    g.fillStyle = '#ffe2b0'; g.font = '600 28px Georgia, serif'; g.fillText(t, 712, Y(y) + 4);
     g.fillStyle = 'rgba(255,226,176,0.7)'; g.font = 'italic 19px Georgia, serif'; g.fillText(sub, 712, Y(y) + 28);
   };
   label('The Crown', `arena of the Hollow King  ·  ${Math.round(Fa)} m`, Fa + 1);
-  label('The Upper Rings', `galleries above the crown gate  ·  ${Math.round(A0 + 12.5)} m`, A0 + 12.5);
+  label('The Upper Rings', `ringed galleries  ·  ${Math.round(A0 + 12.5)} m`, A0 + 12.5);
   label('The Heart Chamber', `the sealed cradle  ·  ${Math.round(Fc)} m`, Fc + 2);
   label('The Sapway', `five turns of ledge  ·  ${Math.round(F0 + 36)} m`, F0 + 45);
   label('The Root Hall', `the great seal  ·  ${Math.round(F0)} m`, F0 + 4);
