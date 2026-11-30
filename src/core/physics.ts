@@ -1,0 +1,505 @@
+// Thin wrapper over Rapier: static level geometry, movable hit volumes, scene queries and a
+// kinematic character body. v1 has no dynamic rigid bodies; stepping exists only to keep the
+// broad-phase BVH (which every scene query and the character controller go through) fresh.
+//
+// Rapier 0.21 notes (verified against the installed .d.ts / sources):
+//  - There is no QueryPipeline any more; queries run on `world.broadPhase`, whose BVH is only
+//    rebuilt/refit inside a simulation step. A freshly added or moved collider is therefore not
+//    reliably visible to queries until the next step. We track which layers changed since the
+//    last step and run one step lazily before a query whose mask touches a dirty layer.
+//  - `World.step()` also calls `mapNewSoftBodies()`, which walks *every* collider from JS and
+//    allocates an array of all of them (O(n) + garbage each step: ~2 ms at 20k colliders). We
+//    have no soft bodies, so we call `physicsPipeline.step(...)` directly and fall back to
+//    `world.step()` only if soft bodies ever exist.
+//  - A timestep of 0 breaks BVH updates (colliders vanish from queries), so refresh steps
+//    always use the fixed dt and are charged against the step accumulator.
+//  - Interaction groups: (membership << 16) | filter, both 16 bit.
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+
+/** Collision membership bits (16 available). */
+export const enum Layer { World = 1, Enemy = 2, Player = 4, Trigger = 8, Prop = 16 }
+
+/** Default mask for gameplay queries (bullets, line of sight): everything solid but the player. */
+export const DEFAULT_QUERY_MASK = Layer.World | Layer.Enemy | Layer.Prop;
+const ALL = 0xffff;
+
+/** Pack membership/filter into a Rapier InteractionGroups value (unsigned 32 bit). */
+export function groups(membership: number, filter: number = ALL): number {
+  return (((membership & 0xffff) << 16) | (filter & 0xffff)) >>> 0;
+}
+/** Groups for a query that only hits colliders whose membership intersects `mask`. */
+const queryGroups = (mask: number) => groups(ALL, mask);
+
+export interface RayHit {
+  /** Distance from the origin along `dir` (metres). */
+  dist: number;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  /** User tag given when the collider was added (undefined when none). */
+  tag: unknown;
+  /** Collider handle. */
+  collider: number;
+}
+
+export interface Quat { x: number; y: number; z: number; w: number }
+
+const FIXED_DT = 1 / 60;
+const MAX_SUBSTEPS = 3;
+const IDENTITY: Quat = { x: 0, y: 0, z: 0, w: 1 };
+
+export class Physics {
+  readonly world: RAPIER.World;
+
+  private readonly tags = new Map<number, unknown>();
+  private acc = 0;
+  /** Layers whose colliders were added/moved/toggled since the last step. */
+  private dirtyLayers = 0;
+
+  // Scratch objects reused by queries (allocation-free hot paths).
+  private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 });
+  private readonly rayTarget = new RAPIER.RayColliderIntersection(
+    undefined as unknown as RAPIER.Collider, 0, { x: 0, y: 0, z: 0 });
+  private readonly castTarget = new RAPIER.ColliderShapeCastHit(
+    undefined as unknown as RAPIER.Collider, 0,
+    { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 });
+  private readonly ball = new RAPIER.Ball(0.5);
+  private readonly v0 = { x: 0, y: 0, z: 0 };
+  private readonly v1 = { x: 0, y: 0, z: 0 };
+  private readonly rayHit: RayHit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), tag: undefined, collider: -1 };
+  private readonly sweepHit: RayHit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), tag: undefined, collider: -1 };
+  private overlapCb: ((tag: unknown, handle: number) => void) | null = null;
+  private readonly overlapVisit = (handle: number): boolean => {
+    this.overlapCb!(this.tags.get(handle), handle);
+    return true;
+  };
+
+  private constructor() {
+    this.world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+    this.world.timestep = FIXED_DT;
+  }
+
+  static async create(): Promise<Physics> {
+    await RAPIER.init();
+    return new Physics();
+  }
+
+  // ---------------------------------------------------------------- colliders
+
+  private add(desc: RAPIER.ColliderDesc, tag: unknown, layer: Layer): number {
+    desc.setCollisionGroups(groups(layer)).setSolverGroups(groups(layer));
+    if (layer === Layer.Trigger) desc.setSensor(true);
+    const c = this.world.createCollider(desc);
+    if (tag !== undefined) this.tags.set(c.handle, tag);
+    this.dirtyLayers |= layer;
+    return c.handle;
+  }
+
+  /** Static triangle mesh (terrain, buildings). Vertices are world-space xyz triples. */
+  addTrimesh(vertices: Float32Array, indices: Uint32Array, tag?: unknown, layer: Layer = Layer.World): number {
+    return this.add(RAPIER.ColliderDesc.trimesh(vertices, indices), tag, layer);
+  }
+
+  addBox(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number,
+    quat?: Quat, tag?: unknown, layer: Layer = Layer.World): number {
+    const d = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(cx, cy, cz);
+    if (quat) d.setRotation(quat);
+    return this.add(d, tag, layer);
+  }
+
+  /** Y-axis cylinder centred at (cx, cy, cz). */
+  addCylinder(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
+    tag?: unknown, layer: Layer = Layer.World): number {
+    return this.add(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(cx, cy, cz), tag, layer);
+  }
+
+  addBall(cx: number, cy: number, cz: number, radius: number, tag?: unknown, layer: Layer = Layer.World): number {
+    return this.add(RAPIER.ColliderDesc.ball(radius).setTranslation(cx, cy, cz), tag, layer);
+  }
+
+  /** Y-axis capsule centred at (cx, cy, cz); total height = 2 * (halfHeight + radius).
+   *  Intended as a movable hit volume (enemies): move it with `moveCollider`. */
+  addCapsule(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
+    tag?: unknown, layer: Layer = Layer.Enemy): number {
+    return this.add(RAPIER.ColliderDesc.capsule(halfHeight, radius).setTranslation(cx, cy, cz), tag, layer);
+  }
+
+  private markDirty(c: RAPIER.Collider): void {
+    this.dirtyLayers |= c.collisionGroups() >>> 16;
+  }
+
+  /** Teleport a collider (any shape). Queries see the new pose immediately (lazy refresh). */
+  moveCollider(handle: number, x: number, y: number, z: number, quat?: Quat): void {
+    const c = this.world.getCollider(handle);
+    if (!c) return;
+    const v = this.v0; v.x = x; v.y = y; v.z = z;
+    c.setTranslation(v);
+    if (quat) c.setRotation(quat);
+    this.markDirty(c);
+  }
+
+  setEnabled(handle: number, enabled: boolean): void {
+    const c = this.world.getCollider(handle);
+    if (!c || c.isEnabled() === enabled) return;
+    c.setEnabled(enabled);
+    this.markDirty(c);
+  }
+
+  remove(handle: number): void {
+    const c = this.world.getCollider(handle);
+    if (!c) return;
+    this.markDirty(c);
+    this.world.removeCollider(c, false);
+    this.tags.delete(handle);
+  }
+
+  tagOf(handle: number): unknown {
+    return this.tags.get(handle);
+  }
+
+  // ---------------------------------------------------------------- stepping
+
+  private pipelineStep(): void {
+    const w = this.world;
+    if (w.softBodies.len() > 0) { w.step(); }
+    else {
+      w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase,
+        w.bodies, w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver);
+    }
+    this.dirtyLayers = 0;
+  }
+
+  /** Run a step now if any layer in `mask` changed since the last one (keeps the BVH fresh).
+   *  Called automatically by every query; exposed for callers that query Rapier directly. */
+  refresh(mask: number = ALL): void {
+    if ((this.dirtyLayers & mask) === 0) return;
+    this.pipelineStep();
+    // Charge the refresh against the accumulator so simulated time stays ~real time.
+    this.acc = Math.max(this.acc - FIXED_DT, -FIXED_DT);
+  }
+
+  /** Advance with a fixed 1/60 s step (accumulator, at most 3 substeps per call). */
+  step(dt: number): void {
+    this.acc += Math.min(Math.max(dt, 0), 0.25);
+    let n = 0;
+    while (this.acc >= FIXED_DT && n < MAX_SUBSTEPS) {
+      // Nothing to simulate (no rigid bodies) and nothing changed: skip the solver entirely.
+      if (this.dirtyLayers !== 0 || this.world.bodies.len() > 0) this.pipelineStep();
+      this.acc -= FIXED_DT;
+      n++;
+    }
+    if (n === MAX_SUBSTEPS && this.acc >= FIXED_DT) this.acc = 0; // spiral-of-death guard
+  }
+
+  // ---------------------------------------------------------------- queries
+
+  /**
+   * Closest hit along a ray. `dir` must be normalized. `mask` = Layer bits to hit
+   * (default World|Enemy|Prop). `exclude` = a collider handle to ignore.
+   * Shapes are solid: an origin inside a shape hits at dist 0.
+   * NOTE: returns a shared RayHit object, overwritten by the next `raycast` call — copy what
+   * you need to keep. (`sphereCast` uses a separate shared object.)
+   */
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number,
+    mask: number = DEFAULT_QUERY_MASK, exclude?: number): RayHit | null {
+    this.refresh(mask);
+    const w = this.world, r = this.ray;
+    r.origin.x = origin.x; r.origin.y = origin.y; r.origin.z = origin.z;
+    r.dir.x = dir.x; r.dir.y = dir.y; r.dir.z = dir.z;
+    const res = w.broadPhase.castRayAndGetNormal(w.narrowPhase, w.bodies, w.colliders, r, maxDist, true,
+      undefined, queryGroups(mask), exclude, undefined, undefined, this.rayTarget);
+    if (!res) return null;
+    const h = this.rayHit, t = res.timeOfImpact;
+    h.dist = t;
+    h.point.set(origin.x + dir.x * t, origin.y + dir.y * t, origin.z + dir.z * t);
+    h.normal.set(res.normal.x, res.normal.y, res.normal.z);
+    h.collider = res.collider.handle;
+    h.tag = this.tags.get(h.collider);
+    return h;
+  }
+
+  /**
+   * Sweep a sphere of `radius` from `origin` along normalized `dir` up to `maxDist`.
+   * `point`/`normal` are the contact on the hit collider (world space); `dist` is how far the
+   * sphere centre travelled. Returns a shared object (see `raycast`).
+   * Extra optional `exclude` handle (not in the original spec).
+   */
+  sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number,
+    mask: number = DEFAULT_QUERY_MASK, exclude?: number): RayHit | null {
+    this.refresh(mask);
+    const w = this.world;
+    const p = this.v0; p.x = origin.x; p.y = origin.y; p.z = origin.z;
+    const v = this.v1; v.x = dir.x; v.y = dir.y; v.z = dir.z;
+    this.ball.radius = radius;
+    const res = w.broadPhase.castShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, v, this.ball,
+      0, maxDist, true, undefined, queryGroups(mask), exclude, undefined, undefined, this.castTarget);
+    if (!res) return null;
+    const h = this.sweepHit;
+    h.dist = res.time_of_impact;
+    h.point.set(res.witness1.x, res.witness1.y, res.witness1.z);
+    h.normal.set(res.normal1.x, res.normal1.y, res.normal1.z);
+    h.collider = res.collider.handle;
+    h.tag = this.tags.get(h.collider);
+    return h;
+  }
+
+  /** Calls `cb(tag, handle)` for every collider in `mask` overlapping the sphere. */
+  overlapSphere(center: THREE.Vector3, radius: number, mask: number,
+    cb: (tag: unknown, handle: number) => void): void {
+    this.refresh(mask);
+    const w = this.world;
+    const p = this.v0; p.x = center.x; p.y = center.y; p.z = center.z;
+    this.ball.radius = radius;
+    const prev = this.overlapCb; // re-entrancy safe
+    this.overlapCb = cb;
+    try {
+      w.broadPhase.intersectionsWithShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, this.ball,
+        this.overlapVisit, undefined, queryGroups(mask));
+    } finally {
+      this.overlapCb = prev;
+    }
+  }
+
+  createCharacter(radius: number, height: number): CharacterBody {
+    return new CharacterBody(this, radius, height);
+  }
+
+  /** @internal used by CharacterBody */
+  _touch(layer: Layer): void { this.dirtyLayers |= layer; }
+}
+
+// ------------------------------------------------------------------ character
+
+const DEG = Math.PI / 180;
+/** Character tuning (read at CharacterBody construction / every move). */
+export const CHARACTER = {
+  skin: 0.02,
+  /** Obstacles up to this height are stepped onto. */
+  stepHeight: 0.45,
+  /** Steeper ground than this can't be walked up (the controller slows uphill to 0 here). */
+  maxSlope: 46 * DEG,
+  /** Ground steeper than this isn't standable: the body reports `sliding`. */
+  minSlide: 50 * DEG,
+  /** Stay glued to ground up to this far below the feet while grounded. */
+  snap: 0.35,
+  /** Ground probe sphere radius as a fraction of the capsule radius. */
+  probeRadiusFrac: 0.85,
+};
+
+/**
+ * Kinematic character driven by Rapier's KinematicCharacterController.
+ *
+ * Implementation note (deviation, see test results in the commit): Rapier 0.21's built-in
+ * autostep fails for 0.3–0.45 m steps at walking speeds and when gravity is part of the
+ * desired translation. So this is a "floating capsule": the Rapier capsule spans from
+ * feet + stepHeight to feet + height and handles walls/ceilings/slope-contacts via the KCC
+ * (slide on, skin 0.02), while the feet are placed by a downward sphere/ray ground probe that
+ * implements step-up (≤ 0.45 m), snap-to-ground (0.35 m), landing, and slope limits
+ * (standable ≤ 50°, `sliding` beyond). This also avoids snagging on internal trimesh edges.
+ *
+ * `position` is the feet. Collides with World|Prop only; the capsule is a member of
+ * Layer.Player so enemy queries can hit it.
+ */
+export class CharacterBody {
+  /** Feet position (bottom of the character). Treat as read-only; use `teleport`. */
+  readonly position = new THREE.Vector3();
+  /** Standing on standable ground (≤ minSlide) after the last move. */
+  grounded = false;
+  /** Ground hit on steep (> minSlide) ground: not grounded, slide down along `groundNormal`. */
+  sliding = false;
+  /** Normal of the ground under the feet (up when airborne). */
+  readonly groundNormal = new THREE.Vector3(0, 1, 0);
+  /** Collider handle under the feet (grounded or sliding), else -1. (addition) */
+  groundCollider = -1;
+  /** Height snapped up by a step this move (> 0 on step-up) — lets the camera smooth it. (addition) */
+  stepUp = 0;
+  /** The capsule's collider handle — useful as `exclude` in queries. (addition) */
+  readonly collider: number;
+  readonly radius: number;
+  readonly height: number;
+
+  private readonly physics: Physics;
+  private readonly col: RAPIER.Collider;
+  private readonly kcc: RAPIER.KinematicCharacterController;
+  /** feet → capsule centre */
+  private readonly centerOff: number;
+  private readonly stepH: number;
+  private readonly probeR: number;
+  private readonly filter = groups(Layer.Player, Layer.World | Layer.Prop);
+  private readonly flags = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS;
+  private enabled = true;
+  private snapOn = true;
+  private readonly dv = { x: 0, y: 0, z: 0 };
+  private readonly computed = { x: 0, y: 0, z: 0 };
+  private readonly t = { x: 0, y: 0, z: 0 };
+  private readonly actual = new THREE.Vector3();
+  private readonly probeO = new THREE.Vector3();
+  private readonly probeO2 = new THREE.Vector3();
+  private readonly down = new THREE.Vector3(0, -1, 0);
+
+  constructor(physics: Physics, radius: number, height: number) {
+    this.physics = physics;
+    this.radius = radius;
+    // The capsule must be at least a sphere tall above the step band.
+    this.stepH = Math.min(CHARACTER.stepHeight, Math.max(0, height - radius * 2 - 0.05));
+    this.height = Math.max(height, this.stepH + radius * 2 + 0.01);
+    const capLen = this.height - this.stepH;
+    this.centerOff = this.stepH + capLen * 0.5;
+    this.probeR = radius * CHARACTER.probeRadiusFrac;
+    const w = physics.world;
+    this.col = w.createCollider(RAPIER.ColliderDesc.capsule(capLen * 0.5 - radius, radius)
+      .setTranslation(0, this.centerOff, 0)
+      .setCollisionGroups(groups(Layer.Player))
+      .setSolverGroups(groups(Layer.Player)));
+    this.collider = this.col.handle;
+    physics._touch(Layer.Player);
+
+    const k = w.createCharacterController(CHARACTER.skin);
+    k.setSlideEnabled(true);
+    k.disableAutostep();        // done by the ground probe
+    k.disableSnapToGround();    // done by the ground probe
+    k.setMaxSlopeClimbAngle(CHARACTER.maxSlope);
+    k.setMinSlopeSlideAngle(CHARACTER.minSlide);
+    k.setApplyImpulsesToDynamicBodies(false);
+    this.kcc = k;
+  }
+
+  /** Enable/disable snap-to-ground (the controller turns it off while swimming). */
+  setSnap(on: boolean): void { this.snapOn = on; }
+
+  /** Collide-and-slide the capsule by (x, y, z); returns the applied displacement in `computed`. */
+  private sweep(x: number, y: number, z: number): { x: number; y: number; z: number } {
+    const d = this.dv; d.x = x; d.y = y; d.z = z;
+    this.kcc.computeColliderMovement(this.col, d, this.flags, this.filter);
+    const m = this.kcc.computedMovement(this.computed);
+    this.setFeet(this.position.x + m.x, this.position.y + m.y, this.position.z + m.z);
+    return m;
+  }
+
+  /**
+   * Try to move by `desired` (displacement this frame, including gravity). Returns the actual
+   * displacement (a shared vector, overwritten by the next call).
+   */
+  move(desired: THREE.Vector3): THREE.Vector3 {
+    const a = this.actual;
+    const p = this.position;
+    const x0 = p.x, y0 = p.y, z0 = p.z;
+    const wasGrounded = this.grounded;
+    this.stepUp = 0;
+    if (!this.enabled) {
+      this.setFeet(x0 + desired.x, y0 + desired.y, z0 + desired.z);
+      this.grounded = this.sliding = false;
+      this.groundCollider = -1;
+      this.groundNormal.set(0, 1, 0);
+      return a.copy(desired);
+    }
+    this.physics.refresh(Layer.World | Layer.Prop);
+    this.resolve(desired.x, desired.y, desired.z, wasGrounded);
+
+    // Too steep to walk up (> maxSlope) and we went uphill: drop the uphill part and redo.
+    const n = this.groundNormal;
+    if (this.groundCollider >= 0 && n.y < Math.cos(CHARACTER.maxSlope) && p.y > y0 + 1e-3) {
+      const hl = Math.hypot(n.x, n.z);
+      if (hl > 1e-4) {
+        const ux = -n.x / hl, uz = -n.z / hl; // horizontal uphill direction
+        const up = desired.x * ux + desired.z * uz;
+        if (up > 0) {
+          this.setFeet(x0, y0, z0);
+          this.resolve(desired.x - ux * up, desired.y, desired.z - uz * up, wasGrounded);
+        }
+      }
+    }
+    a.set(p.x - x0, p.y - y0, p.z - z0);
+    return a;
+  }
+
+  private resolve(dx: number, dy: number, dz: number, wasGrounded: boolean): void {
+    const p = this.position;
+    this.stepUp = 0;
+    // 1) horizontal collide-and-slide (the capsule may also ride over edges / sloped contacts).
+    if (dx !== 0 || dz !== 0) this.sweep(dx, 0, dz);
+
+    // 2) vertical.
+    this.grounded = this.sliding = false;
+    this.groundCollider = -1;
+    this.groundNormal.set(0, 1, 0);
+    if (dy > 0) {
+      this.sweep(0, dy, 0); // rising: ceilings stop us
+    } else {
+      // Probe from the bottom of the step band down past this frame's fall (+ snap if grounded).
+      const r = this.probeR, sh = this.stepH;
+      const snap = wasGrounded && this.snapOn ? CHARACTER.snap : 0;
+      const reach = sh - dy + snap + 0.01;
+      const o = this.probeO.set(p.x, p.y + sh + r, p.z);
+      let groundY = -Infinity, ny = 1, handle = -1;
+      let pr = r;
+      let sh1 = this.physics.sphereCast(o, this.down, pr, reach, Layer.World | Layer.Prop, this.collider);
+      if (sh1 && sh1.dist <= 1e-4) {
+        // Probe starts in contact (embedded / wedged): retry thinner from the same origin.
+        pr = r * 0.5;
+        sh1 = this.physics.sphereCast(o, this.down, pr, reach + r - pr, Layer.World | Layer.Prop, this.collider);
+      }
+      if (sh1 && sh1.dist <= 1e-4 && wasGrounded) {
+        groundY = p.y; handle = sh1.collider; // still wedged: hold position
+      } else if (sh1) {
+        groundY = o.y - sh1.dist - pr;
+        ny = sh1.normal.y;
+        handle = sh1.collider;
+        this.groundNormal.copy(sh1.normal);
+        // A sphere resting on an edge reports a fake steep normal: sample the real surface
+        // just inside the contact point.
+        const nx = sh1.normal.x, nz = sh1.normal.z, hl = Math.hypot(nx, nz);
+        if (hl > 0.05) {
+          const wy = sh1.point.y;
+          const ro = this.probeO2.set(sh1.point.x - (nx / hl) * 0.03, o.y, sh1.point.z - (nz / hl) * 0.03);
+          const eh = this.physics.raycast(ro, this.down, o.y - wy + 0.1, Layer.World | Layer.Prop, this.collider);
+          if (eh && Math.abs(eh.point.y - wy) < 0.06 && eh.normal.y > ny) {
+            ny = eh.normal.y; this.groundNormal.copy(eh.normal); handle = eh.collider;
+          }
+        }
+        // Refine height with a centre ray (exact on slopes; ignored when it falls off an edge).
+        const rh = this.physics.raycast(o, this.down, reach + r + 0.05, Layer.World | Layer.Prop, this.collider);
+        if (rh && Math.abs((o.y - rh.dist) - groundY) < 0.15) {
+          groundY = o.y - rh.dist;
+          if (rh.normal.y > ny) { ny = rh.normal.y; this.groundNormal.copy(rh.normal); handle = rh.collider; }
+        }
+      }
+      const target = p.y + dy;
+      if (groundY > -Infinity && groundY >= target - snap) {
+        const standable = ny >= Math.cos(CHARACTER.minSlide);
+        // Move feet onto the ground through the KCC (respects ceilings on step-up).
+        const want = groundY - p.y;
+        const m = this.sweep(0, want, 0);
+        if (want > 0.02 && m.y > 0) this.stepUp = m.y;
+        this.groundCollider = handle;
+        if (standable) this.grounded = true;
+        else this.sliding = true;
+      } else {
+        this.sweep(0, dy, 0);
+      }
+    }
+  }
+
+  teleport(x: number, y: number, z: number): void {
+    this.setFeet(x, y, z);
+    this.grounded = this.sliding = false;
+    this.groundCollider = -1;
+  }
+
+  /** Disable collisions (riding a vehicle/lift); `move` then translates freely. */
+  setEnabled(b: boolean): void {
+    if (b === this.enabled) return;
+    this.enabled = b;
+    this.col.setEnabled(b);
+    this.physics._touch(Layer.Player);
+    if (!b) { this.grounded = this.sliding = false; this.groundCollider = -1; }
+  }
+
+  private setFeet(x: number, y: number, z: number): void {
+    this.position.set(x, y, z);
+    const t = this.t; t.x = x; t.y = y + this.centerOff; t.z = z;
+    this.col.setTranslation(t);
+    this.physics._touch(Layer.Player);
+  }
+}
+
