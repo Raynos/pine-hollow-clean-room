@@ -167,7 +167,7 @@
 #ui[data-layout="landscape"] .ph-bar { width: 200px; } #ui[data-layout="landscape"] .ph-bar.xp { width: 184px; }
 #ui[data-layout="landscape"] .ph-mini { left: calc(14px + var(--sl)); right: auto; top: calc(10px + var(--st)); width: 92px; height: 92px; }
 #ui[data-layout="landscape"] .ph-zone { left: calc(112px + var(--sl)); right: auto; top: calc(12px + var(--st)); text-align: left; width: 180px; }
-#ui[data-layout="landscape"] .ph-quest { left: calc(114px + var(--sl)); top: calc(44px + var(--st)); width: 230px; }
+#ui[data-layout="landscape"] .ph-quest { left: calc(114px + var(--sl)); top: calc(54px + var(--st)); width: 230px; }
 #ui[data-layout="landscape"] .ph-menu { top: calc(10px + var(--st)); right: calc(14px + var(--sr)); }
 #ui[data-layout="landscape"] .ph-weap { left: auto; right: calc(212px + var(--sr)); bottom: calc(8px + var(--sb)); transform: none; }
 #ui[data-layout="landscape"] .ph-slot { width: 38px; height: 38px; } #ui[data-layout="landscape"] .ph-slot svg { width: 25px; height: 25px; } #ui[data-layout="landscape"] .ph-slot kbd { display: none; }

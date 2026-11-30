@@ -79,13 +79,15 @@ export interface PatchOpts {
   vertexPars?: string; vertexMain?: string; fragmentPars?: string; fragmentColor?: string; fragmentNormal?: string; fragmentEnd?: string;
   /** foliage: map texture alpha straight to MSAA coverage so thin needles thin out softly instead of clumping into blobs */
   softAlpha?: boolean;
+  /** foliage thins out (screen-door) within arm's reach of the lens, so a crown the camera backs into never blacks out the view */
+  nearFade?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
   key?: string;
 }
 
 /** Extends a built-in three material with Pine Hollow's shared shading features. */
 export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
-  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
+  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? 1 : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, o.uniforms ?? {});
@@ -135,6 +137,7 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     }
     if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
     if (o.fragmentNormal) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
+    if (o.nearFade) fs = fs.replace("#include <alphatest_fragment>", "#include <alphatest_fragment>\n{ float phNd = length( vViewPosition ); if ( phNd < 3.0 ) { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( phIg > smoothstep( 0.6, 3.0, phNd ) ) discard; } }");
     if (o.softAlpha) fs = fs.replace("#include <alphatest_fragment>", "diffuseColor.a = clamp( ( diffuseColor.a - 0.34 ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 ); if ( diffuseColor.a < 0.02 ) discard;");
     if (o.fragmentEnd) fs = fs.replace('#include <opaque_fragment>', `${o.fragmentEnd}\n#include <opaque_fragment>`);
     // lamp light baked per vertex (underground halls): many lanterns, few live lights. Unset = none.

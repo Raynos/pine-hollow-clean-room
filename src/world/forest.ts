@@ -98,7 +98,7 @@ export class Forest {
     const leafMat = (h: number) => {
       const m = new THREE.MeshStandardMaterial({ map: boughs, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0 });
       m.alphaToCoverage = true;
-      patchMaterial(m, { softAlpha: true, key: 'leaf' + h, vertexPars: WIND_PARS, vertexMain: windMain(true), fragmentNormal: LEAF_NORMAL, uniforms: { uTreeH: { value: h } } });
+      patchMaterial(m, { softAlpha: true, nearFade: true, key: 'leaf' + h, vertexPars: WIND_PARS, vertexMain: windMain(true), fragmentNormal: LEAF_NORMAL, uniforms: { uTreeH: { value: h } } });
       this.leafMats.push(m);
       return m;
     };

@@ -138,9 +138,9 @@ const MAIN: QuestDef[] = [
       step('climb', 'The Spiral Trail', [reach('lookout_l1', 'Climb the crag trail to the lookout', 12)], {
         marker: 'lookout_l1', onStart: [['You', 'Hundred-foot drop on one side, poachers on the other. Lovely.']],
       }),
-      step('l1', 'First Landing', [kill(['ar_gunner', 'ar_hound'], 5, 'Clear the first landing', { camp: 'c_ar_look1' })], { marker: 'lookout_l1' }),
-      step('l2', 'Second Landing', [kill(['ar_gunner', 'ar_skirm'], 5, 'Clear the second landing', { camp: 'c_ar_look2' })], { marker: 'lookout_l2' }),
-      step('l3', 'Third Landing', [kill(['ar_gunner', 'ar_skirm', 'ar_hound'], 6, 'Clear the third landing', { camp: 'c_ar_look3' })], {
+      step('l1', 'First Landing', [kill(['ar_gunner', 'ar_hound'], 4, 'Clear the first landing', { camp: 'c_ar_look1' })], { marker: 'lookout_l1' }),
+      step('l2', 'Second Landing', [kill(['ar_gunner', 'ar_skirm'], 4, 'Clear the second landing', { camp: 'c_ar_look2' })], { marker: 'lookout_l2' }),
+      step('l3', 'Third Landing', [kill(['ar_gunner', 'ar_skirm', 'ar_hound'], 5, 'Clear the third landing', { camp: 'c_ar_look3' })], {
         marker: 'lookout_l3', onDone: [['You', 'One more stair. I can hear him pacing up there.']],
       }),
       step('chief', 'Garrick Vane', [boss('bs_chief', 'Defeat Garrick Vane at the top of the lookout')], { marker: 'lookout_top' }),
