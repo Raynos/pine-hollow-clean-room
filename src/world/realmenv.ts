@@ -29,10 +29,14 @@ export class RealmEnv {
   rain = 0; mist = 0;
   /** colour saturation the realm wants (lamp-lit stone runs red without it) */
   sat = 1;
+  /** the hunter's belt lantern: a soft warm light carried underground, so the hunter and whatever is close never read as black cut-outs */
+  readonly lantern = new THREE.PointLight(0xffcf9a, 0, 10, 1.4);
+  private lanternK = 0;
 
   constructor(private readonly gfx: Gfx) {
     this.fill = (gfx.scene.children.find((c) => (c as THREE.DirectionalLight).isDirectionalLight && c !== (gfx.sun as unknown as THREE.Object3D)) as THREE.DirectionalLight) ?? null;
     this.fill0 = this.fill?.intensity ?? 0;
+    this.lantern.castShadow = false; gfx.scene.add(this.lantern);
   }
 
   static pick(realm: string, y: number): EnvId { return realm === 'heartwood' ? (y > 204 ? 'crown' : 'heartwood') : (realm as EnvId); }
@@ -42,6 +46,7 @@ export class RealmEnv {
     for (const key of NUM) (c[key] as number) += ((t[key] as number) - (c[key] as number)) * k;
     for (let i = 0; i < 3; i++) { c.sky[i] += (t.sky[i] - c.sky[i]) * k; c.ground[i] += (t.ground[i] - c.ground[i]) * k; c.fog[i] += (t.fog[i] - c.fog[i]) * k; }
     this.sat += ((t.sat ?? 1) - this.sat) * k;
+    this.lanternK += ((t.surface ? 0 : id === 'mines' ? 1 : 0.5) - this.lanternK) * k; this.lantern.intensity = 7.5 * this.lanternK;
     const g = this.gfx;
     const wr = t.surface ? this.rain : 0, wm = t.surface ? this.mist : 0;
     (g.sun as unknown as THREE.Light).intensity = c.sun * (1 - 0.6 * wr) * (1 - 0.12 * wm); if (this.fill) this.fill.intensity = this.fill0 * c.fill;

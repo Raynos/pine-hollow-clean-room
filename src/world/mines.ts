@@ -1013,7 +1013,7 @@ function market(k: Kit, G: Glow): void {
   // chain lanterns hanging from the vault
   for (const [x, z] of [[50, -20], [62, -12], [70, -22], [56, -42], [44, -26], [78, -14], [38, -6], [68, -38], [50, -4], [84, -26]]) {
     const top = ceilAt(x, Y + 2, z);
-    hangLamp(k, x, Math.min(top - 2, Y + 7 + R() * 2.5), z, top, { i: 20, d: 24, size: 0.36 });
+    hangLamp(k, x, Math.min(top - 2, Y + 7 + R() * 2.5), z, top, { i: 46, d: 26, size: 0.42 });
   }
   // terrace and wall sconces
   for (const x of [40, 52, 64, 76]) { const w = wallAt(x, Y + 9.5, -46, 0, -1, 12); if (w) sconce(k, w[0], Y + 9.5, w[1], 0, 1); }
@@ -1507,6 +1507,43 @@ async function bakeCave(chunks: CaveChunk[], lights: BakeLight[], onProgress?: (
   return out;
 }
 
+/** The same lamp light for the built pieces (masonry, stalls, stairs, rails): `aLampLit` per vertex. */
+function bakeProps(root: THREE.Object3D, lights: BakeLight[]): void {
+  const col = new THREE.Color();
+  root.traverse((o) => {
+    const m = o as THREE.Mesh; if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh) return;
+    const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
+    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit')) return;
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array, out = new Float32Array(P.count * 3);
+    let any = false;
+    for (const L of lights) {
+      const Rr = L.dist * 1.5, R2 = Rr * Rr;
+      const dx0 = Math.max(b.min.x - L.x, 0, L.x - b.max.x), dy0 = Math.max(b.min.y - L.y, 0, L.y - b.max.y), dz0 = Math.max(b.min.z - L.z, 0, L.z - b.max.z);
+      if (dx0 * dx0 + dy0 * dy0 + dz0 * dz0 > R2) continue;
+      col.setHex(L.color);
+      const cr = col.r * L.intensity, cg = col.g * L.intensity, cb = col.b * L.intensity;
+      for (let v = 0; v < out.length; v += 3) {
+        const lx = L.x - p[v], ly = L.y - p[v + 1], lz = L.z - p[v + 2];
+        const d2 = lx * lx + ly * ly + lz * lz;
+        if (d2 > R2) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        // built pieces are thin and many-sided: wrap the light a little so a post is not half black
+        const ndl = ((n[v] * lx + n[v + 1] * ly + n[v + 2] * lz) / d) * 0.7 + 0.3;
+        if (ndl <= 0.02) continue;
+        let vis = 1;
+        if (d > 4) {
+          for (const t of [0.35, 0.65]) { const s = t * (d - 1.0) / d; if (F.eval(p[v] + lx * s, p[v + 1] + ly * s, p[v + 2] + lz * s) > 0.25) vis -= 0.5; }
+          if (vis <= 0) continue;
+        }
+        const w = 1 - d2 / R2, k = ndl * vis * w * w / (1 + d2 * 0.35);
+        out[v] += cr * k; out[v + 1] += cg * k; out[v + 2] += cb * k; any = true;
+      }
+    }
+    if (any) g.setAttribute('aLampLit', new THREE.BufferAttribute(out, 3));
+  });
+}
+
 /** Build Brakkenhold: cave meshes + colliders, props, lamps. Meshing runs on the worker pool. */
 export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f: number) => void): Promise<THREE.Group> {
   const t0 = performance.now();
@@ -1553,6 +1590,7 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   // bake every lamp (and the bake-only glows) into the rock, then build the chunk meshes
   const tb = performance.now();
   const lit = await bakeCave(chunks, [...kits.flatMap((k) => k.lamps), ...BAKE], (f) => onProgress?.(0.7 + 0.2 * f));
+  bakeProps(group, [...kits.flatMap((k) => k.lamps), ...BAKE]);
   const bakeMs = performance.now() - tb;
   const cave = new THREE.Group(); cave.name = 'mines:cave';
   const mat = caveMaterial();

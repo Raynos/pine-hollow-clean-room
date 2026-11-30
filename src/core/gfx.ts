@@ -90,8 +90,8 @@ export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, o.uniforms ?? {});
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform vec4 uWind;\nvarying vec3 vPhWorld;\n${o.vertexPars ?? ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertexMain ?? ''}`)
+      .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform vec4 uWind;\nvarying vec3 vPhWorld;\n${o.nra ? 'attribute vec3 aLampLit;\nvarying vec3 vLampLit;\n' : ''}${o.vertexPars ?? ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.nra ? 'vLampLit = aLampLit;\n' : ''}${o.vertexMain ?? ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>\nvPhWorld = cameraPosition + ( vec4( mvPosition.xyz, 0.0 ) * viewMatrix ).xyz;`);
     let fs = sh.fragmentShader.replace(
       '#include <common>',
@@ -137,6 +137,13 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     if (o.fragmentNormal) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
     if (o.softAlpha) fs = fs.replace("#include <alphatest_fragment>", "diffuseColor.a = clamp( ( diffuseColor.a - 0.34 ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 ); if ( diffuseColor.a < 0.02 ) discard;");
     if (o.fragmentEnd) fs = fs.replace('#include <opaque_fragment>', `${o.fragmentEnd}\n#include <opaque_fragment>`);
+    // lamp light baked per vertex (underground halls): many lanterns, few live lights. Unset = none.
+    if (o.nra) fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vLampLit;').replace('#include <opaque_fragment>', `{
+  float phLl = dot( vLampLit, vec3( 0.3333 ) );
+  vec3 phLit = mix( phLl * vec3( 1.12, 0.9, 0.66 ), vLampLit, 0.3 ) / ( 1.0 + phLl * 0.5 );
+  outgoingLight += diffuseColor.rgb * phLit * 0.6;
+}
+#include <opaque_fragment>`);
     sh.fragmentShader = fs;
   };
   return mat;

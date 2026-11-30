@@ -296,6 +296,7 @@ async function boot(): Promise<void> {
       env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open ? wx.rain : 0;
     }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
+    { const c = gfx.camera.position, dx = c.x - feet.x, dz = c.z - feet.z, l = Math.hypot(dx, dz) || 1, r = Math.min(1.3, l * 0.6); env.lantern.position.set(feet.x + (dx / l) * r, feet.y + 1.9, feet.z + (dz / l) * r); }
     if (!game.player.dead) gfx.fx.saturation = env.sat;
     // music follows danger: boss > combat > the realm's own theme
     musicT -= dt;
