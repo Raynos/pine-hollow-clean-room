@@ -199,7 +199,7 @@ export class Panels {
       case 'map': title = 'Map'; sub = REALMS.find((r) => r.id === this.map.realm)?.name ?? ''; break;
       case 'gear': title = 'Settings'; sub = 'Controls · Graphics · Sound'; break;
       case 'vendor': { const n = NPCS[this.vendorNpc]; title = n?.name ?? 'Merchant'; sub = n?.title ?? ''; break; }
-      case 'hunt': title = 'Hunting Board'; sub = 'Hollow Lodge · Notices posted by Aldo Fenn'; break;
+      case 'hunt': title = 'Hunting Board'; sub = 'Hollow Lodge · Aldo Fenn'; break;
     }
     this.head.innerHTML = `<h1>${esc(title)}</h1><small>${esc(sub)}</small>`;
     this.side.innerHTML = `${id === 'map' ? '' : coin(p.coins, 'purse')}<button type="button" class="pp-x" data-act="close" aria-label="Close">${icon('close')}</button>`;
@@ -410,7 +410,7 @@ export class Panels {
     const play = Math.round(g.playTime / 60);
     return `<div class="pp-set pp-scroll" data-sk="set">`
       + `<div class="pp-card"><h4 class="pp-h">Controls</h4>${slider('s:touch', 'Touch look', s.touch, 0.2, 3, 0.05)}${slider('s:mouse', 'Mouse look', s.mouse, 0.2, 3, 0.05)}${slider('s:gamepad', 'Gamepad look', s.gamepad, 0.2, 3, 0.05)}`
-      + `<div class="pp-srow"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div></div>`
+      + `<div class="pp-srow tg"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div></div>`
       + `<div class="pp-card"><h4 class="pp-h">Graphics</h4><div class="pp-srow col"><label>Quality</label>${this.seg('quality', q, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="pp-hint">Auto matches your device. A new quality takes effect the next time the forest loads.</p></div>`
       + `<div class="pp-card"><h4 class="pp-h">Sound</h4>${slider('v:master', 'Master', v.master, 0, 1, 0.01)}${slider('v:music', 'Music', v.music, 0, 1, 0.01)}${slider('v:sfx', 'Effects', v.sfx, 0, 1, 0.01)}${slider('v:ambience', 'Ambience', v.ambience, 0, 1, 0.01)}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Journey</h4><dl class="pp-kv"><dt>Level</dt><dd>${g.player.level}</dd><dt>Time in the forest</dt><dd>${play >= 60 ? `${Math.floor(play / 60)} h ${play % 60} min` : `${play} min`}</dd><dt>Quests completed</dt><dd>${this.completedCount()}</dd></dl>`
@@ -476,7 +476,7 @@ export class Panels {
       if (!ids.length) rows = `<div class="pp-empty"><div class="pp-orn"></div><p>Your bags are empty.</p></div>`;
     }
     return this.seg('vtab', this.vendTab, [['buy', 'Buy'], ['sell', 'Sell']])
-      + `<div class="pp-vlist pp-scroll" data-sk="v${this.vendTab}">${rows}</div><div class="pp-vfoot"><span>Bag <b>${p.inventory.length}</b> / ${INVENTORY_SLOTS}</span><span>${this.vendTab === 'buy' ? 'Prices include the lodge markup' : 'Charms in use are removed when sold'}</span></div>`;
+      + `<div class="pp-vlist pp-scroll" data-sk="v${this.vendTab}">${rows}</div><div class="pp-vfoot"><span>Bag <b>${p.inventory.length}</b> / ${INVENTORY_SLOTS}</span><span>${this.vendTab === 'buy' ? 'Prices include the merchant\'s markup' : 'Charms in use are removed when sold'}</span></div>`;
   }
 
   private vendLine(d: ItemDef): string {
@@ -688,7 +688,7 @@ class MapPane {
     const p = this.d.playerPos(); const here = realmOf(p);
     if (here !== this.realm) { this.realm = here; this.refresh(); }
     const L = LAYERS.get(this.realm); if (!L) return;
-    this.s = this.clampS(Math.min(this.w, this.h) / 230);
+    this.s = this.clampS(Math.min(this.w, this.h) / (this.d.layout() === 'desktop' ? 360 : 240));
     this.cx = p.x; this.cz = p.z; this.placed = true; this.clamp(); this.dirty = true;
   }
 
@@ -778,7 +778,7 @@ class MapPane {
       ctx.fillStyle = p.home ? '#f3d999' : '#f1ecdf'; ctx.fillText(p.name, lx, ly);
     }
     // people
-    const showNames = s >= 2.4;
+    const showNames = s >= 2.2;
     ctx.font = `500 10.5px ${SANS}`;
     for (const m of this.d.markers()) {
       if (m.kind !== 'npc' || realmOf(m.pos) !== this.realm) continue;
@@ -788,7 +788,8 @@ class MapPane {
       ctx.fillStyle = shop ? '#2a2414' : '#bfe59a'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = shop ? '#e3c27a' : '#1b2616'; ctx.stroke();
       if (shop) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.283); ctx.fillStyle = '#e3c27a'; ctx.fill(); }
       if (m.mark) { ctx.font = `700 14px ${SERIF}`; ctx.fillStyle = '#ffb648'; ctx.strokeStyle = 'rgba(8,10,8,0.85)'; ctx.lineWidth = 3; ctx.strokeText(m.mark, x, y - 11); ctx.fillText(m.mark, x, y - 11); ctx.font = `500 10.5px ${SANS}`; }
-      if (showNames) { const ty = y + 12; ctx.strokeStyle = 'rgba(8,10,8,0.8)'; ctx.lineWidth = 3; ctx.strokeText(m.name, x, ty); ctx.fillStyle = shop ? '#ead8a8' : '#d6ecc0'; ctx.fillText(m.name, x, ty); }
+      const ty = y + 13; const nw = showNames ? ctx.measureText(m.name).width : 0;
+      if (showNames && free(x - nw / 2 - 2, ty - 7, nw + 4, 14)) { ctx.strokeStyle = 'rgba(8,10,8,0.8)'; ctx.lineWidth = 3; ctx.strokeText(m.name, x, ty); ctx.fillStyle = shop ? '#ead8a8' : '#d6ecc0'; ctx.fillText(m.name, x, ty); }
     }
     // quest target
     const qm = this.d.questMarker();

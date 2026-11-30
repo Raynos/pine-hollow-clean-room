@@ -21,7 +21,7 @@
 .pp-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, rgba(6, 8, 7, 0.55), rgba(2, 3, 2, 0.86)); }
 .pp-frame {
   position: absolute; inset: 0; display: grid; overflow: hidden;
-  background: radial-gradient(120% 50% at 50% 0%, rgba(227, 194, 122, 0.075), transparent 62%), linear-gradient(180deg, rgba(17, 21, 18, 0.97), rgba(8, 10, 9, 0.985));
+  background: radial-gradient(120% 50% at 50% 0%, rgba(227, 194, 122, 0.075), transparent 62%), linear-gradient(180deg, #111512, #080a09);
 }
 .pp-frame.in { animation: pp-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes pp-in { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
@@ -310,14 +310,14 @@
 .ph-panel[data-l="desktop"] .pp-sum { font-size: 16px; }
 
 /* ---------- settings ---------- */
-.pp-set { flex: 1; min-height: 0; display: grid; gap: 12px; align-content: start; padding-bottom: 6px; }
+.pp-set { flex: 1; min-height: 0; display: grid; gap: 12px; align-content: start; align-items: start; padding-bottom: 6px; }
 .pp-card { border: 1px solid var(--phair); background: var(--pcard); padding: 2px 14px 14px; }
 .pp-card .pp-h { margin-top: 12px; }
 .pp-srow { display: grid; grid-template-columns: 108px minmax(0, 1fr) 46px; align-items: center; gap: 12px; min-height: 48px; }
 .pp-srow label { color: #e6dfcc; font-size: 13px; }
 .pp-srow output { text-align: right; font-variant-numeric: tabular-nums; color: var(--gold); font-size: 12.5px; }
 .pp-srow.col { grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 4px 0 8px; }
-.pp-srow .pp-tog { grid-column: 2 / -1; justify-self: end; }
+.ph-panel .pp-srow.tg { grid-template-columns: minmax(0, 1fr) auto; }
 .pp-sl { height: 44px; display: flex; align-items: center; touch-action: none; cursor: pointer; padding: 0 9px; }
 .pp-sl .tr { position: relative; flex: 1; height: 4px; background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6); }
 .pp-sl .fi { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #7d6128, var(--gold)); }
@@ -356,8 +356,9 @@
 .pp-tag.warn { color: #ff9a7a; border-color: rgba(255, 154, 122, 0.4); }
 .pp-vfoot { flex: none; display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 10.5px; letter-spacing: 0.06em; color: var(--mute); }
 .pp-vfoot b { color: var(--ptext); }
-.ph-panel[data-l="desktop"] .pp-vlist { columns: 2; column-gap: 30px; }
-.ph-panel[data-l="desktop"] .pp-vrow { break-inside: avoid; min-height: 74px; }
+.ph-panel[data-l="desktop"] .pp-vlist, .ph-panel[data-l="landscape"] .pp-vlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-content: start; }
+.pp-vlist > .pp-empty { grid-column: 1 / -1; }
+.ph-panel[data-l="desktop"] .pp-vrow { min-height: 74px; }
 
 /* ---------- hunting board ---------- */
 .pp-board { flex: 1; min-height: 0; padding: 4px 4px 10px; }
@@ -399,9 +400,12 @@
 .ph-panel .pp-sec.pp-map { padding: 0; }
 .pp-mapcv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .pp-mapcv:active { cursor: grabbing; }
+.pp-map::after { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 84px; z-index: 1; pointer-events: none; background: linear-gradient(rgba(8, 10, 9, 0.88), rgba(8, 10, 9, 0.5) 55%, rgba(8, 10, 9, 0)); }
+.pp-map > :not(canvas) { z-index: 2; }
+.pp-map > .pp-uncharted { z-index: 0; }
 .pp-realms { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; gap: 6px; overflow-x: auto; touch-action: pan-x; scrollbar-width: none; pointer-events: none; }
 .pp-realms::-webkit-scrollbar { display: none; }
-.pp-realms button { pointer-events: auto; flex: none; position: relative; height: 40px; padding: 0 14px; border: 1px solid var(--line); background: rgba(10, 12, 10, 0.82); font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #ddd5c0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+.pp-realms button { pointer-events: auto; flex: none; position: relative; height: 40px; padding: 0 14px; border: 1px solid var(--line); background: rgba(10, 12, 10, 0.95); font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: #ddd5c0; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 .pp-realms button.dim span { opacity: 0.55; }
 .pp-realms button.on { color: #1d180e; background: linear-gradient(#efd593, #b9934f); border-color: #f6e2b0; }
 .pp-realms button.on span { opacity: 1; }
