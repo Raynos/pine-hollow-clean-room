@@ -358,6 +358,10 @@
 .pp-vfoot b { color: var(--ptext); }
 .ph-panel[data-l="desktop"] .pp-vlist, .ph-panel[data-l="landscape"] .pp-vlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-content: start; }
 .pp-vlist > .pp-empty { grid-column: 1 / -1; }
+.ph-panel[data-l="desktop"] .pp-vrow .tx b, .ph-panel[data-l="desktop"] .pp-qrow b { font-size: 16.5px; }
+.ph-panel[data-l="desktop"] .pp-vrow .tx small, .ph-panel[data-l="desktop"] .pp-qrow small { font-size: 12.5px; }
+.ph-panel[data-l="desktop"] .pp-obj li { font-size: 15px; }
+.ph-panel[data-l="desktop"] .pp-rw { font-size: 13px; min-height: 34px; }
 .ph-panel[data-l="desktop"] .pp-vrow { min-height: 74px; }
 
 /* ---------- hunting board ---------- */
