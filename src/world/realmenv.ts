@@ -5,13 +5,13 @@ import type { Gfx } from '../core/gfx';
 import { audio } from '../audio/audio';
 
 export type EnvId = 'forest' | 'canopy' | 'mines' | 'heartwood' | 'crown';
-interface Env { sun: number; fill: number; hemi: number; sky: [number, number, number]; ground: [number, number, number]; fog: [number, number, number]; scatter: number; density: number; exposure: number; rays: number; bloom: number; surface: boolean }
+interface Env { sun: number; fill: number; hemi: number; sky: [number, number, number]; ground: [number, number, number]; fog: [number, number, number]; scatter: number; density: number; exposure: number; rays: number; bloom: number; sat?: number; surface: boolean }
 const ENVS: Record<EnvId, Env> = {
   forest: { sun: 5.2, fill: 1, hemi: 1.25, sky: [0.52, 0.66, 0.86], ground: [0.2, 0.17, 0.11], fog: [0.47, 0.56, 0.62], scatter: 1, density: 0.0044, exposure: 1.3, rays: 1, bloom: 1, surface: true },
   canopy: { sun: 5.6, fill: 1.1, hemi: 1.45, sky: [0.6, 0.7, 0.86], ground: [0.26, 0.24, 0.13], fog: [0.5, 0.62, 0.74], scatter: 1.35, density: 0.0026, exposure: 1.3, rays: 1.15, bloom: 1.1, surface: true },
-  crown: { sun: 6.2, fill: 0.7, hemi: 0.85, sky: [0.6, 0.6, 0.74], ground: [0.34, 0.2, 0.08], fog: [0.78, 0.56, 0.34], scatter: 1.9, density: 0.0042, exposure: 1.12, rays: 1.35, bloom: 1.3, surface: true },
-  mines: { sun: 0, fill: 0, hemi: 0.42, sky: [0.34, 0.42, 0.56], ground: [0.26, 0.18, 0.1], fog: [0.016, 0.024, 0.036], scatter: 0, density: 0.011, exposure: 1.45, rays: 0, bloom: 1.15, surface: false },
-  heartwood: { sun: 0, fill: 0, hemi: 0.5, sky: [0.24, 0.42, 0.44], ground: [0.32, 0.17, 0.07], fog: [0.04, 0.03, 0.02], scatter: 0, density: 0.007, exposure: 1.4, rays: 0, bloom: 1.05, surface: false },
+  crown: { sun: 6.0, fill: 0.8, hemi: 1.0, sky: [0.6, 0.62, 0.76], ground: [0.34, 0.22, 0.1], fog: [0.72, 0.6, 0.45], scatter: 1.45, density: 0.0024, exposure: 1.15, rays: 1.3, bloom: 1.2, surface: true },
+  mines: { sun: 0, fill: 0, hemi: 0.52, sky: [0.36, 0.44, 0.58], ground: [0.26, 0.19, 0.12], fog: [0.026, 0.036, 0.052], scatter: 0, density: 0.0095, exposure: 1.45, rays: 0, bloom: 1.15, sat: 0.7, surface: false },
+  heartwood: { sun: 0, fill: 0, hemi: 0.5, sky: [0.24, 0.42, 0.44], ground: [0.32, 0.17, 0.07], fog: [0.04, 0.03, 0.02], scatter: 0, density: 0.007, exposure: 1.4, rays: 0, bloom: 1.05, sat: 0.86, surface: false },
 };
 const NUM: (keyof Env)[] = ['sun', 'fill', 'hemi', 'scatter', 'density', 'exposure', 'rays', 'bloom'];
 
@@ -27,6 +27,8 @@ export class RealmEnv {
   private first = true;
   /** weather under open sky: 0..1 soft rain, 0..1 dawn mist */
   rain = 0; mist = 0;
+  /** colour saturation the realm wants (lamp-lit stone runs red without it) */
+  sat = 1;
 
   constructor(private readonly gfx: Gfx) {
     this.fill = (gfx.scene.children.find((c) => (c as THREE.DirectionalLight).isDirectionalLight && c !== (gfx.sun as unknown as THREE.Object3D)) as THREE.DirectionalLight) ?? null;
@@ -39,6 +41,7 @@ export class RealmEnv {
     const changed = id !== this.id || this.first; this.id = id; const t = ENVS[id], c = this.cur; const k = this.first ? 1 : Math.min(1, dt * 2.6); this.first = false;
     for (const key of NUM) (c[key] as number) += ((t[key] as number) - (c[key] as number)) * k;
     for (let i = 0; i < 3; i++) { c.sky[i] += (t.sky[i] - c.sky[i]) * k; c.ground[i] += (t.ground[i] - c.ground[i]) * k; c.fog[i] += (t.fog[i] - c.fog[i]) * k; }
+    this.sat += ((t.sat ?? 1) - this.sat) * k;
     const g = this.gfx;
     const wr = t.surface ? this.rain : 0, wm = t.surface ? this.mist : 0;
     (g.sun as unknown as THREE.Light).intensity = c.sun * (1 - 0.6 * wr) * (1 - 0.12 * wm); if (this.fill) this.fill.intensity = this.fill0 * c.fill;

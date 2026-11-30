@@ -293,6 +293,7 @@ async function boot(): Promise<void> {
       env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open ? wx.rain : 0;
     }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
+    if (!game.player.dead) gfx.fx.saturation = env.sat;
     // music follows danger: boss > combat > the realm's own theme
     musicT -= dt;
     if (musicT <= 0) {
