@@ -1,0 +1,167 @@
+// Game: owns the simulation systems and the bus wiring between them and the save.
+// No three.js; the only DOM use is localStorage + page-lifecycle listeners inside save.ts.
+import type { DialogueLine, LocId, Vec3, WeaponId } from './types';
+import { bus as defaultBus, type EventBus } from './events';
+import { ELITES, NPCS } from './data';
+import { levelScale, type Rng } from './combat';
+import { PlayerState } from './player';
+import { QuestLog, type LocLookup } from './quests';
+import { Happenings, type HappeningHost } from './happenings';
+import { Save, type SaveData, type Settings } from './save';
+
+export interface GameOptions {
+  bus?: EventBus;
+  rng?: Rng;
+  /** false = never touch localStorage (headless sims, tests) */
+  persist?: boolean;
+  /** global xp multiplier (balancing) */
+  xpMult?: number;
+}
+
+export const STARTER_WEAPON: WeaponId = 'bow';
+export const STARTER_ITEMS: [string, number][] = [['tonic', 3]];
+/** Bosses come back after this many seconds (dungeon re-runs). */
+export const BOSS_RESPAWN = 15 * 60;
+/** XP for discovering a location / picking up a collectible, at level 1 (scales with levelScale). */
+export const DISCOVER_XP = 15;
+export const COLLECTIBLE_XP = 30;
+
+export class Game {
+  readonly bus: EventBus;
+  readonly player: PlayerState;
+  readonly quests: QuestLog;
+  readonly happenings: Happenings;
+  readonly collected = new Set<string>();
+  /** elite/boss id -> epoch ms when it is back */
+  readonly defeated = new Map<string, number>();
+  playTime = 0;
+  settings: Settings = {};
+  private readonly persist: boolean;
+  private readonly offs: (() => void)[] = [];
+
+  constructor(o: GameOptions = {}) {
+    const bus = this.bus = o.bus ?? defaultBus;
+    const rng = o.rng ?? Math.random;
+    this.persist = o.persist ?? true;
+    this.player = new PlayerState({ bus, rng, xpMult: o.xpMult });
+    this.quests = new QuestLog(this.player, { bus });
+    this.happenings = new Happenings(this.player, this.quests, { bus, rng });
+
+    const touch = (): void => this.touch();
+    this.offs.push(
+      bus.on('discover', (e) => {
+        if (this.player.discovered.has(e.loc)) return;
+        this.player.discovered.add(e.loc);
+        this.player.addXp(Math.round(DISCOVER_XP * levelScale(this.player.level)), e.name);
+        touch();
+      }),
+      bus.on('collectible', (e) => {
+        if (this.collected.has(e.id)) return;
+        this.collected.add(e.id);
+        this.player.addXp(Math.round(COLLECTIBLE_XP * levelScale(this.player.level)), 'collectible');
+        touch();
+      }),
+      bus.on('enemyKilled', (e) => {
+        if (e.elite && ELITES[e.elite]) this.defeated.set(e.elite, Date.now() + ELITES[e.elite].respawn * 1000);
+        if (e.boss) this.defeated.set(e.boss, Date.now() + BOSS_RESPAWN * 1000);
+        if (e.elite || e.boss) touch();
+      }),
+      bus.on('questStarted', touch), bus.on('questStep', touch), bus.on('questDone', touch),
+      bus.on('levelUp', touch), bus.on('loot', touch), bus.on('coins', touch), bus.on('weaponUnlocked', touch),
+      bus.on('weaponEquipped', touch), bus.on('happeningEnd', touch), bus.on('playerRespawn', touch),
+    );
+    if (this.persist) Save.attach(this);
+  }
+
+  dispose(): void {
+    for (const f of this.offs) f();
+    this.offs.length = 0;
+    this.player.dispose();
+    this.quests.dispose();
+    this.happenings.dispose();
+    if (this.persist) Save.detach();
+  }
+
+  setHost(host: HappeningHost | null): void { this.happenings.setHost(host); }
+
+  /** Fresh character: starter bow + tonics, first main quest running. Overwrites the save. */
+  newGame(): void {
+    this.player.reset();
+    this.quests.reset();
+    this.happenings.reset();
+    this.collected.clear();
+    this.defeated.clear();
+    this.playTime = 0;
+    this.player.unlockWeapon(STARTER_WEAPON);
+    for (const [id, n] of STARTER_ITEMS) this.player.addItem(id, n);
+    this.quests.autoStartMain();
+    if (this.persist) Save.save();
+  }
+
+  /** Load the save. False when there is none (or it is unreadable); start a newGame() then. */
+  continueGame(): boolean {
+    if (!this.persist || !Save.load()) return false;
+    this.quests.autoStartMain();
+    if (this.player.dead) this.player.respawn();
+    return true;
+  }
+
+  hasSave(): boolean { return this.persist && Save.exists(); }
+
+  /** Per frame. Allocation-free. */
+  update(dt: number, pos: Vec3, look: LocLookup): void {
+    this.playTime += dt;
+    this.player.update(dt);
+    this.quests.update(dt, pos, look);
+    this.happenings.update(dt, pos, look);
+  }
+
+  /** Talk to an NPC: NPC hubs are safe spots, so this also sets the respawn location. */
+  talk(npcId: string): DialogueLine[] {
+    const npc = NPCS[npcId];
+    if (npc) this.player.safeLoc = npc.loc;
+    const lines = this.quests.talk(npcId);
+    this.touch();
+    return lines;
+  }
+
+  setSafe(loc: LocId): void { this.player.safeLoc = loc; this.touch(); }
+
+  respawn(): void { this.player.respawn(); }
+
+  /** Elite/boss is dead and not back yet. */
+  isDefeated(id: string): boolean {
+    const t = this.defeated.get(id);
+    return t !== undefined && Date.now() < t;
+  }
+
+  setSetting(k: string, v: number | string | boolean): void { this.settings[k] = v; this.touch(); }
+
+  touch(): void { if (this.persist) Save.touch(); }
+
+  onSaved(): void { this.bus.emit('saved', {}); }
+
+  snapshot(): SaveData {
+    const defeated: Record<string, number> = {};
+    const now = Date.now();
+    for (const [k, t] of this.defeated) if (t > now) defeated[k] = t;
+    return {
+      v: 1, savedAt: now, playTime: Math.round(this.playTime),
+      player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
+      collected: [...this.collected], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
+    };
+  }
+
+  restore(d: SaveData): void {
+    this.player.fromJSON(d.player);
+    this.quests.fromJSON(d.quests);
+    this.happenings.fromJSON(d.happenings);
+    this.collected.clear();
+    for (const c of d.collected) this.collected.add(c);
+    this.defeated.clear();
+    for (const [k, t] of Object.entries(d.defeated)) this.defeated.set(k, t);
+    if (d.safeLoc) this.player.safeLoc = d.safeLoc;
+    this.playTime = d.playTime;
+    this.settings = { ...d.settings };
+  }
+}

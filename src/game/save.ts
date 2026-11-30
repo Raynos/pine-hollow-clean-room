@@ -1,0 +1,150 @@
+// Versioned localStorage save. Survives corrupt JSON, missing fields and storage that throws
+// (private mode, quota, sandboxed iframes): in those cases the game simply runs unsaved.
+export const SAVE_KEY = 'ph.save.v1';
+export const SAVE_VERSION = 1;
+/** Autosave writes at most this often (ms). */
+export const SAVE_INTERVAL = 5000;
+
+export type Settings = Record<string, number | string | boolean>;
+
+export interface SaveData {
+  v: typeof SAVE_VERSION;
+  savedAt: number;
+  playTime: number;
+  /** PlayerState.toJSON(); validated by PlayerState.fromJSON */
+  player: unknown;
+  /** QuestLog.toJSON() */
+  quests: unknown;
+  /** Happenings.toJSON() (cooldowns) */
+  happenings: unknown;
+  collected: string[];
+  /** elite/boss id -> epoch ms when it is back */
+  defeated: Record<string, number>;
+  safeLoc: string;
+  settings: Settings;
+}
+
+/** Whatever owns the game state (Game). */
+export interface Savable { snapshot(): SaveData; restore(d: SaveData): void; onSaved?(): void }
+
+function storage(): Storage | null {
+  try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const finite = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+/** Turn untrusted parsed JSON into SaveData, or null if it is not a v1 save at all. */
+export function parseSave(raw: unknown): SaveData | null {
+  if (!isObj(raw) || raw.v !== SAVE_VERSION) return null;
+  const collected = Array.isArray(raw.collected) ? raw.collected.filter((x): x is string => typeof x === 'string') : [];
+  const defeated: Record<string, number> = {};
+  if (isObj(raw.defeated)) for (const [k, v] of Object.entries(raw.defeated)) if (typeof v === 'number' && Number.isFinite(v)) defeated[k] = v;
+  const settings: Settings = {};
+  if (isObj(raw.settings)) {
+    for (const [k, v] of Object.entries(raw.settings)) {
+      if (typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) settings[k] = v;
+    }
+  }
+  return {
+    v: SAVE_VERSION,
+    savedAt: finite(raw.savedAt, 0),
+    playTime: Math.max(0, finite(raw.playTime, 0)),
+    player: raw.player, quests: raw.quests, happenings: raw.happenings,
+    collected, defeated,
+    safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
+    settings,
+  };
+}
+
+export class SaveManager {
+  private src: Savable | null = null;
+  private dirty = false;
+  private last = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private listening = false;
+
+  constructor(readonly key = SAVE_KEY) {}
+
+  /** Bind the state owner and hook page-lifecycle flushes (once). */
+  attach(src: Savable): void {
+    this.src = src;
+    if (this.listening || typeof window === 'undefined' || typeof document === 'undefined') return;
+    this.listening = true;
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(); });
+    window.addEventListener('pagehide', () => this.flush());
+  }
+
+  detach(): void { this.src = null; this.cancel(); }
+
+  /** Something changed: save soon (at most every SAVE_INTERVAL ms). */
+  touch(): void {
+    this.dirty = true;
+    if (this.timer !== null) return;
+    const wait = Math.max(0, this.last + SAVE_INTERVAL - Date.now());
+    this.timer = setTimeout(() => { this.timer = null; this.flush(); }, wait);
+  }
+
+  /** Write now if anything changed since the last write. */
+  flush(): void { if (this.dirty) this.save(); }
+
+  /** Write now. Returns false when there is nothing bound or storage refused. */
+  save(): boolean {
+    this.cancel();
+    const s = storage();
+    if (!this.src || !s) return false;
+    try {
+      const data = this.src.snapshot();
+      data.savedAt = Date.now();
+      s.setItem(this.key, JSON.stringify(data));
+      this.dirty = false;
+      this.last = data.savedAt;
+      this.src.onSaved?.();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Read the save without applying it. */
+  peek(): SaveData | null {
+    const s = storage();
+    if (!s) return null;
+    try {
+      const txt = s.getItem(this.key);
+      return txt ? parseSave(JSON.parse(txt)) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  exists(): boolean { return this.peek() !== null; }
+
+  /** Apply the stored save to the bound source. False if missing, corrupt or unbound. */
+  load(): boolean {
+    const d = this.peek();
+    if (!d || !this.src) return false;
+    try {
+      this.src.restore(d);
+      this.dirty = false;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Delete the save. */
+  reset(): void {
+    this.cancel();
+    this.dirty = false;
+    try { storage()?.removeItem(this.key); } catch { /* storage unavailable: nothing to delete */ }
+  }
+
+  private cancel(): void {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = null;
+  }
+}
+
+/** The game's save slot. */
+export const Save = new SaveManager();
