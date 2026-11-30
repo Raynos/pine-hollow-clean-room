@@ -321,7 +321,7 @@ async function boot(): Promise<void> {
     } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(dt, gfx.fog.far);
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
-    avatar.setHidden(rig.fp > 0.55);
+    avatar.setHidden(rig.fp > 0.55); avatar.setFill(0.2 * gfx.hemi.intensity, gfx.hemi.color);
     if (attract) {
       // title shot: a slow drift over the Stillwater toward the lodge lights
       attractT += dt; const az = -2.3 + Math.sin(attractT * 0.05) * 0.1, dist = 14.5 - Math.sin(attractT * 0.07) * 1.2; const tx = -72, tz = 150;

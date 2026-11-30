@@ -39,13 +39,14 @@ export class Avatar {
   private readonly arms: { upper: THREE.Group; fore: THREE.Group }[] = [];
   private readonly cloakU = { uLean: { value: 0 }, uSide: { value: 0 }, uAir: { value: 0 } };
   private readonly mats: THREE.MeshStandardMaterial[] = [];
+  private readonly base: THREE.Color[] = []; private fillK = -1;
   private yaw = 0; private lean = 0; private phase = 0; private air = 0; private crouch = 0; private hidden = false;
   private hang = 0; private pad = 0; private readonly paddle = new THREE.Group();
 
   constructor() {
     const m = (color: number, rough: number, map?: THREE.Texture): THREE.MeshStandardMaterial => {
       const mat = new THREE.MeshStandardMaterial({ color: map ? 0xffffff : color, roughness: rough, metalness: 0, map: map ?? null });
-      this.mats.push(mat); return mat;
+      mat.emissiveMap = map ?? null; mat.emissive.setScalar(0); this.mats.push(mat); this.base.push(map ? new THREE.Color(1, 1, 1) : new THREE.Color(color)); return mat;
     };
     const wool = m(0, 0.96, fabric(new THREE.Color(0x5d7048), 0.5, 7));
     wool.map!.repeat.set(3, 3); wool.side = THREE.DoubleSide;
@@ -129,7 +130,7 @@ export class Avatar {
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const a = j * (W + 1) + i; idx.push(a, a + W + 1, a + 1, a + 1, a + W + 1, a + W + 2); }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-      const cm = wool.clone(); cm.side = THREE.DoubleSide; this.mats.push(cm);
+      const cm = wool.clone(); cm.side = THREE.DoubleSide; this.mats.push(cm); this.base.push(new THREE.Color(1, 1, 1));
       patchMaterial(cm, {
         key: 'cloak', uniforms: this.cloakU,
         vertexPars: 'uniform float uLean; uniform float uSide; uniform float uAir;',
@@ -155,6 +156,14 @@ export class Avatar {
     const bow = new THREE.Group(); bow.position.set(-0.06, 0.22, 0.23); bow.rotation.set(0, Math.PI, 0.5); this.chest.add(bow);
     add(bow, new THREE.TubeGeometry(curve, 16, 0.014, 6), leather);
     add(bow, new THREE.CylinderGeometry(0.0025, 0.0025, 1.24, 3), metal, 0, 0, 0.06);
+  }
+
+  /** Character fill: a little of the body's own colour whatever the light, so a backlit hero is a figure and not a hole.
+   *  `k` follows the ambient level of the place (see main). */
+  setFill(k: number, tint: THREE.Color): void {
+    if (Math.abs(k - this.fillK) < 0.004) return;
+    this.fillK = k;
+    for (let i = 0; i < this.mats.length; i++) this.mats[i].emissive.copy(this.base[i]).multiply(tint).multiplyScalar(k);
   }
 
   /** In first person the body is not drawn but still casts its shadow. */
