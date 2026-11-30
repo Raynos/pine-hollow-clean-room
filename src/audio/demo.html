@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Pine Hollow · Audio Lab</title>
+    <style>
+      :root { color-scheme: dark; --bg: #0b0f0c; --panel: #131a15; --line: #24302a; --fg: #d9e4dc; --dim: #8a9a8f; --acc: #7fc29b; }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.4 system-ui, -apple-system, sans-serif; }
+      h1 { font-size: 18px; margin: 0 0 4px; }
+      p.hint { margin: 0 0 16px; color: var(--dim); }
+      section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 8px; }
+      .grid { display: flex; flex-wrap: wrap; gap: 6px; }
+      button { background: #1b241e; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; font: inherit; cursor: pointer; touch-action: manipulation; }
+      button:hover { border-color: var(--acc); }
+      button.on { background: #24402f; border-color: var(--acc); }
+      .row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+      label { display: flex; align-items: center; gap: 6px; color: var(--dim); }
+      input[type=range] { width: 120px; }
+      #state { color: var(--acc); font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <h1>Pine Hollow · Audio Lab</h1>
+    <p class="hint">Every sound is synthesized live with Web Audio. Tap anything to unlock audio. <span id="state">locked</span></p>
+    <div id="app"></div>
+    <script type="module" src="./demo.ts"></script>
+  </body>
+</html>
