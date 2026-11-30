@@ -298,8 +298,13 @@ export function buildBirch(seed: number, lod: number): TreeModel {
 }
 
 /** Colossal fir that carries the elven realm. Built at true scale (height ~165 m). */
-export function buildGiant(seed: number): TreeModel {
+/** World-space pockets the inner giants grow no limbs into (Silverbough's decks and bridges). `cyl` zones are flat-ended. */
+export const GIANT_CLEAR: { a: [number, number, number]; b: [number, number, number]; r: number; cyl?: boolean }[] = [];
+
+/** `skip` (model space) drops whole limbs that would grow through something built in the crown. */
+export function buildGiant(seed: number, skip?: (p: THREE.Vector3) => boolean): TreeModel {
   const rnd = mulberry32(seed);
+  const junkBark = new Geo(), junkLeaf = new Geo();
   const H = 165, R = 4.6;
   const bark = new Geo(), leaf = new Geo();
   const sx = (rnd() - 0.5) * 9, sz = (rnd() - 0.5) * 9;
@@ -329,7 +334,8 @@ export function buildGiant(seed: number): TreeModel {
       pts.push(base.clone().addScaledVector(radial, r0 * 0.5 + L * u).add(new THREE.Vector3(0, -sag * L * Math.sin(u * 2.2) + L * 0.1 * u * u, 0)));
       rr.push(lerp(Math.min(0.9, r0 * 0.42), 0.08, Math.pow(u, 0.7)));
     }
-    tube(bark, pts, rr, { segs: 6, uRep: 1, vScale: 1 / 3, windBase: 0, windTip: 0.6, color: (_j, _y, c) => { c[0] = 0.78; c[1] = 0.76; c[2] = 0.72; } });
+    const drop = !!skip && pts.some(skip); const lb = drop ? junkBark : bark, ll = drop ? junkLeaf : leaf;
+    tube(lb, pts, rr, { segs: 6, uRep: 1, vScale: 1 / 3, windBase: 0, windTip: 0.6, color: (_j, _y, c) => { c[0] = 0.78; c[1] = 0.76; c[2] = 0.72; } });
     const shade = lerp(0.55, 1.0, t);
     const steps = Math.max(2, Math.round(L / 3.4));
     for (let k = 1; k <= steps; k++) {
@@ -341,16 +347,16 @@ export function buildGiant(seed: number): TreeModel {
         dir.copy(tang).multiplyScalar(sgn * 0.82).addScaledVector(radial, 0.55).normalize();
         side.crossVectors(UP, dir).normalize(); rot(side, dir, (rnd() - 0.5) * 0.7);
         nrm.copy(UP).multiplyScalar(0.75).addScaledVector(dir, 0.5).normalize();
-        card(leaf, p, dir, side, { cell: CELL.spruce, len: cl, width: cl * 0.85, bend: 0.3, segs: 2, nrm, tint, ao0: 0.4 * shade, ao1: shade, wind: 0.6 });
+        card(ll, p, dir, side, { cell: CELL.spruce, len: cl, width: cl * 0.85, bend: 0.3, segs: 2, nrm, tint, ao0: 0.4 * shade, ao1: shade, wind: 0.6 });
         side.crossVectors(dir, new THREE.Vector3().crossVectors(UP, dir)).normalize();
         const p2 = p.clone(); p2.y -= cl * 0.1;
         nrm.copy(radial).multiplyScalar(0.6).addScaledVector(UP, 0.5).addScaledVector(tang, sgn * 0.4).normalize();
-        card(leaf, p2, dir, side, { cell: CELL.spruce, len: cl * 0.95, width: cl * 0.7, bend: 0.34, segs: 2, nrm, tint, ao0: 0.36 * shade, ao1: shade * 0.9, wind: 0.6 });
+        card(ll, p2, dir, side, { cell: CELL.spruce, len: cl * 0.95, width: cl * 0.7, bend: 0.34, segs: 2, nrm, tint, ao0: 0.36 * shade, ao1: shade * 0.9, wind: 0.6 });
       }
     }
     dir.copy(radial).addScaledVector(UP, 0.1).normalize(); side.copy(tang);
     nrm.copy(UP).multiplyScalar(0.8).addScaledVector(radial, 0.6).normalize();
-    card(leaf, pts[4].clone().addScaledVector(radial, -2), dir, side, { cell: CELL.spruce, len: 6.5, width: 5.4, bend: 0.2, segs: 2, nrm, tint, ao0: 0.6 * shade, ao1: shade, wind: 0.7 });
+    card(ll, pts[4].clone().addScaledVector(radial, -2), dir, side, { cell: CELL.spruce, len: 6.5, width: 5.4, bend: 0.2, segs: 2, nrm, tint, ao0: 0.6 * shade, ao1: shade, wind: 0.7 });
   }
   for (let k = 0; k < 3; k++) {
     center(H - 9, base);

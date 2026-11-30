@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { patchMaterial, pbr, tex, shared, SUN_DIR, LEAF_LIGHT } from '../core/gfx';
 import { trees, Species, GRID_HALF, GIANTS, type TreeInst } from './layout';
-import { buildSpruce, buildPine, buildBirch, buildGiant, type TreeModel } from './treegen';
+import { buildSpruce, buildPine, buildBirch, buildGiant, GIANT_CLEAR, type TreeModel } from './treegen';
 import { mulberry32 } from '../core/noise';
 
 const WIND_PARS = /* glsl */ `attribute float aWind; uniform float uTreeH;`;
@@ -52,6 +52,28 @@ function birchBark(): THREE.CanvasTexture {
 
 interface Kind { model: TreeModel[]; lodMesh: THREE.InstancedMesh[][]; cell: number }
 const CAP0 = 96, CAP1 = 640;
+
+/** A giant with its own model when something is built in its crown (GIANT_CLEAR), else null. */
+function clearedGiant(t: TreeInst, seed: number, sc: number, rs: number): TreeModel | null {
+  const near = GIANT_CLEAR.filter((q) => {
+    const dx = q.b[0] - q.a[0], dz = q.b[2] - q.a[2], l2 = dx * dx + dz * dz;
+    const u = l2 > 1e-6 ? Math.max(0, Math.min(1, ((t.x - q.a[0]) * dx + (t.z - q.a[2]) * dz) / l2)) : 0;
+    return Math.hypot(q.a[0] + dx * u - t.x, q.a[2] + dz * u - t.z) < q.r + 40;
+  });
+  if (!near.length) return null;
+  const c = Math.cos(t.rot), s = Math.sin(t.rot);
+  return buildGiant(seed, (p) => {
+    const x = t.x + (p.x * c + p.z * s) * rs, y = t.y + p.y * sc, z = t.z + (-p.x * s + p.z * c) * rs;
+    for (const q of near) {
+      const ax = q.b[0] - q.a[0], ay = q.b[1] - q.a[1], az = q.b[2] - q.a[2], l2 = ax * ax + ay * ay + az * az;
+      let u = l2 > 1e-6 ? ((x - q.a[0]) * ax + (y - q.a[1]) * ay + (z - q.a[2]) * az) / l2 : 0;
+      if (q.cyl && (u < 0 || u > 1)) continue;
+      u = Math.max(0, Math.min(1, u));
+      if (Math.hypot(x - q.a[0] - ax * u, y - q.a[1] - ay * u, z - q.a[2] - az * u) < q.r) return true;
+    }
+    return false;
+  });
+}
 
 export class Forest {
   readonly group = new THREE.Group();
@@ -127,7 +149,8 @@ export class Forest {
     const gm = [buildGiant(11), buildGiant(23), buildGiant(37)];
     for (const t of this.all) {
       if (t.sp !== Species.Giant) continue;
-      const model = gm[t.variant % 3];
+      const sc0 = t.s / gm[t.variant % 3].height, rs0 = t.r / gm[t.variant % 3].radius;
+      const model = clearedGiant(t, [11, 23, 37][t.variant % 3], sc0, rs0) ?? gm[t.variant % 3];
       const sc = t.s / model.height, rs = (t.r / model.radius);
       for (const [geo, mat, cast] of [[model.bark, giantBark, true], [model.leaf, giantLeaf, false]] as const) {
         const mesh = new THREE.Mesh(geo, mat);

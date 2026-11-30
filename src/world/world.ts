@@ -16,6 +16,7 @@ import { Lamps } from './lamps';
 import { buildSites } from './sites';
 import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
+import { buildCanopy } from './canopy';
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -45,6 +46,7 @@ export class World {
   async build(): Promise<void> {
     await this.scatter.build(this.gfx.quality.phone);
     this.gfx.scene.add(buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners));
+    this.gfx.scene.add(buildCanopy(this.physics, this.lamps));
     await Promise.all(pending);
     this.forest.finish(this.gfx.renderer);
     this.colliders();

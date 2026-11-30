@@ -4,10 +4,24 @@ import * as THREE from 'three';
 import { pbr, patchMaterial } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
+/** Silverbough's wood: the pale plank texture bleached to weathered silver-grey once it has loaded. */
+function silverWood(): THREE.Material {
+  const m = pbr('wood_pale', { color: 0xecebe6, roughness: 0.58 });
+  const img = new Image();
+  img.onload = (): void => {
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+    const d = g.getImageData(0, 0, c.width, c.height); const p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const l = p[i] * 0.3 + p[i + 1] * 0.59 + p[i + 2] * 0.11; const v = Math.min(255, 52 + l * 1.05); p[i] = Math.min(255, v * 0.8 + p[i] * 0.28); p[i + 1] = Math.min(255, v * 0.82 + p[i + 1] * 0.24); p[i + 2] = Math.min(255, v * 0.86 + p[i + 2] * 0.16); }
+    g.putImageData(d, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = m.map?.anisotropy ?? 1; m.map = t;
+  };
+  img.src = './assets/tex/wood_pale_a.jpg';
+  return m;
+}
 const SPECS: Record<MatId, MatSpec> = {
   logs: { make: () => pbr('bark_pine', { color: 0xc9b8a4 }), uv: 1.4, tag: 'wood' },
   bark: { make: () => pbr('bark_old'), uv: 1.6, tag: 'wood' },
@@ -33,6 +47,10 @@ const SPECS: Record<MatId, MatSpec> = {
   glow: { make: () => emissive(5.0, 2.6, 0.8), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
   moon: { make: () => emissive(1.2, 3.2, 3.6), uv: 1, tag: 'wood', shadow: false },
+  // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
+  silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
+  silk: { make: () => { const m = basic(0xc2cbb0, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
+  moonpool: { make: () => { const m = basic(0x0c1c22, 0.06, 0, 'mp') as THREE.MeshStandardMaterial; m.emissive.setHex(0x2a92a4); m.emissiveIntensity = 1.0; return m; }, uv: 1, tag: 'stone' },
 };
 const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
