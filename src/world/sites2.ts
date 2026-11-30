@@ -105,7 +105,7 @@ function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.G
   const p = poi('mill'); const y = groundHeight(p.x, p.z); const yaw = -0.435; const k = new Kit(p.x, y, p.z, yaw); // local +x faces the river
   const g = new THREE.Group();
   // stone ground floor, log upper floor
-  k.box('stone', 0, 1.3, 0, 6.4, 3.4, 7.4);
+  k.box('stone', 0, 0.2, 0, 6.4, 5.6, 7.4); // the foundation runs down the bank to the water
   for (const [z, w] of [[-2, 1.1], [2, 1.1]]) k.window(-3.22, 1.7, z, w, 1.0, Math.PI / 2);
   k.box('dark', 0.6, 1.0, 3.72, 1.3, 2.1, 0.1); k.box('old', 0.6, 2.15, 3.76, 1.7, 0.16, 0.14, { solid: false });
   const fy = 3.0;

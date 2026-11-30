@@ -28,7 +28,7 @@ function fabric(base: THREE.Color, weave: number, seed: number): THREE.CanvasTex
   return t;
 }
 
-export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number }
+export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; ride?: 'hang' | 'paddle' | 'sit' }
 
 export class Avatar {
   readonly group = new THREE.Group();
@@ -40,6 +40,7 @@ export class Avatar {
   private readonly cloakU = { uLean: { value: 0 }, uSide: { value: 0 }, uAir: { value: 0 } };
   private readonly mats: THREE.MeshStandardMaterial[] = [];
   private yaw = 0; private lean = 0; private phase = 0; private air = 0; private crouch = 0; private hidden = false;
+  private hang = 0; private pad = 0; private readonly paddle = new THREE.Group();
 
   constructor() {
     const m = (color: number, rough: number, map?: THREE.Texture): THREE.MeshStandardMaterial => {
@@ -49,7 +50,7 @@ export class Avatar {
     const wool = m(0, 0.96, fabric(new THREE.Color(0x5d7048), 0.5, 7));
     wool.map!.repeat.set(3, 3); wool.side = THREE.DoubleSide;
     const skirt = m(0x3f2b1e, 0.78); skirt.side = THREE.DoubleSide;
-    const leather = m(0x4a3222, 0.72), dark = m(0x241f1a, 0.85), cloth = m(0, 0.92, fabric(new THREE.Color(0x3d3b32), 0.35, 11)), skin = m(0xa87858, 0.6), metal = m(0x8a8578, 0.4);
+    const leather = m(0, 0.74, fabric(new THREE.Color(0x5a3c28), 0.42, 23)), dark = m(0x241f1a, 0.85), cloth = m(0, 0.92, fabric(new THREE.Color(0x3d3b32), 0.35, 11)), skin = m(0xa87858, 0.6), metal = m(0x8a8578, 0.4);
     metal.metalness = 0.8;
     const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh => {
       const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y, z); mesh.castShadow = true; parent.add(mesh); return mesh;
@@ -102,6 +103,14 @@ export class Avatar {
     add(this.head, new THREE.BoxGeometry(0.15, 0.022, 0.05), skin, 0, 0.135, -0.086);
     for (const sx of [-1, 1]) { add(this.head, new THREE.SphereGeometry(0.014, 8, 6).scale(1.5, 0.8, 0.6), dark, 0.037 * sx, 0.112, -0.097); add(this.head, new THREE.BoxGeometry(0.05, 0.012, 0.02), dark, 0.037 * sx, 0.139, -0.106); }
     add(this.head, new THREE.CylinderGeometry(0.105, 0.125, 0.11, 14).scale(1, 1, 1.02), wool, 0, 0.012, -0.004);
+    add(this.head, new THREE.SphereGeometry(0.111, 14, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5).scale(0.93, 1.08, 1.02), cloth, 0, 0.101, -0.012);
+    add(this.head, new THREE.SphereGeometry(0.026, 8, 6).scale(0.9, 1.3, 1.2), cloth, 0, 0.08, -0.106);
+    // a paddle, in hand only on the river
+    { const wood = m(0x3e2f22, 0.82);
+      add(this.paddle, new THREE.CylinderGeometry(0.016, 0.016, 1.3, 6), wood, 0, -0.35, 0);
+      add(this.paddle, new THREE.SphereGeometry(0.03, 8, 6).scale(1.6, 0.7, 0.8), wood, 0, 0.3, 0);
+      add(this.paddle, new THREE.BoxGeometry(0.15, 0.46, 0.014), wood, 0, -1.2, 0);
+      this.paddle.visible = false; this.chest.add(this.paddle); }
     const hoodPts = [[0.02, 0.27], [0.09, 0.25], [0.135, 0.18], [0.15, 0.08], [0.15, -0.02], [0.17, -0.09], [0.24, -0.15]].map(([x, y]) => new THREE.Vector2(x, y));
     const hood = new THREE.LatheGeometry(hoodPts, 14, Math.PI * 0.22 + Math.PI, Math.PI * 1.56);
     add(this.head, hood, wool, 0, 0.02, 0.012);
@@ -159,7 +168,7 @@ export class Avatar {
     this.group.position.copy(feet);
     const moving = p.speed > 0.3;
     // face the direction of travel; face the camera heading when aiming or idle-turning
-    const target = aiming || !moving ? (aiming ? camYaw : this.yaw) : p.moveYaw;
+    const target = p.face !== undefined ? p.face : aiming || !moving ? (aiming ? camYaw : this.yaw) : p.moveYaw;
     let dy = target - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.yaw += dy * (1 - Math.exp(-12 * dt));
     this.group.rotation.y = this.yaw;
@@ -167,6 +176,8 @@ export class Avatar {
     this.lean = damp(this.lean, run, 8, dt);
     this.air = damp(this.air, p.grounded || p.swimming ? 0 : 1, 12, dt);
     this.crouch = damp(this.crouch, p.crouch ? 1 : 0, 12, dt);
+    this.hang = damp(this.hang, p.ride === 'hang' ? 1 : 0, 9, dt);
+    this.pad = damp(this.pad, p.ride === 'paddle' ? 1 : 0, 6, dt);
     this.phase = p.stride;
     const ph = this.phase, sw = Math.sin(ph), cw = Math.cos(ph);
     const amp = clamp(run, 0, 1.2) * (1 - this.air);
@@ -188,7 +199,32 @@ export class Avatar {
       A.upper.rotation.z = s * (0.1 + this.air * 0.5);
       A.fore.rotation.x = 0.22 + Math.max(0, a) * 0.6 * amp + amp * 0.5;
     }
-    this.cloakU.uLean.value = this.lean * 0.9 + this.air * 0.5;
+    if (this.hang > 0.01) {
+      // hanging from the trolley: arms straight up to the bar, legs trailing and tucked a little, a slow sway
+      const h = this.hang, sway = Math.sin(t * 1.7) * 0.07;
+      this.hips.rotation.x += h * (0.2 + sway);
+      this.head.rotation.x -= h * 0.25;
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1, A = this.arms[i], L = this.legs[i];
+        A.upper.rotation.x += (3.02 - A.upper.rotation.x) * h; A.upper.rotation.z += (s * -0.1 - A.upper.rotation.z) * h; A.fore.rotation.x += (0.12 - A.fore.rotation.x) * h;
+        L.thigh.rotation.x += ((i ? 0.55 : 0.2) + sway - L.thigh.rotation.x) * h; L.shin.rotation.x += ((i ? -0.95 : -0.5) - L.shin.rotation.x) * h;
+      }
+    }
+    this.paddle.visible = this.pad > 0.3 && !this.hidden;
+    if (this.pad > 0.01) {
+      // kneeling in the canoe: three strokes a side, the blade dipping forward and pulling back
+      const q = this.pad, cyc = t * 0.42, side = Math.floor(cyc) % 2 ? -1 : 1, st = Math.sin(t * 2.64), dip = Math.cos(t * 2.64);
+      this.chest.rotation.y += q * side * -0.22; this.chest.rotation.x += q * (-0.12 + st * 0.1);
+      this.paddle.position.set(side * 0.4, 0.22, -0.28 + st * 0.12);
+      this.paddle.rotation.set(-st * 0.55, 0, side * (0.3 + Math.max(0, dip) * 0.08));
+      for (let i = 0; i < 2; i++) {
+        const s = i === 0 ? 1 : -1, A = this.arms[i], low = s === side;
+        A.upper.rotation.x += ((low ? 0.75 : 1.5) - st * 0.35 - A.upper.rotation.x) * q;
+        A.upper.rotation.z += (s * (low ? 0.2 : -0.45) - A.upper.rotation.z) * q;
+        A.fore.rotation.x += ((low ? 0.5 : 0.85) - A.fore.rotation.x) * q;
+      }
+    }
+    this.cloakU.uLean.value = this.lean * 0.9 + this.air * 0.5 + this.hang * 0.8;
     this.cloakU.uAir.value = this.air * clamp(-p.vy / 8, -0.5, 1);
     this.cloakU.uSide.value = damp(this.cloakU.uSide.value, clamp(dy * 3, -1, 1), 6, dt);
   }

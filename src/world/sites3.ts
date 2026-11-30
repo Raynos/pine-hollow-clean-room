@@ -176,7 +176,11 @@ function zipline(physics: Physics): THREE.Group {
   // landing: A-frame post, a padded stop, a lantern
   const gx = e[0], gz = e[2], g0 = groundHeight(gx, gz);
   k.log('logs', gx - 1.6, g0 - 0.3, gz + 2.6, gx, e[1] + H + 0.3, gz + 1.2, 0.16, { seg: 7, solid: true }); k.log('logs', gx + 1.6, g0 - 0.3, gz + 2.6, gx, e[1] + H + 0.3, gz + 1.2, 0.16, { seg: 7, solid: true });
-  k.log('black', pts[n][0], pts[n][1] + H, pts[n][2], gx, e[1] + H + 0.2, gz + 1.2, 0.022, { seg: 4 }); k.box('hide', gx, e[1] + 1.4, gz + 1.5, 1.4, 1.6, 0.4, { solid: false }); k.lantern(gx + 0.5, e[1] + H, gz + 1.3, { intensity: 8, dist: 11, size: 0.14 });
+  k.log('black', pts[n][0], pts[n][1] + H, pts[n][2], gx, e[1] + H + 0.2, gz + 1.2, 0.022, { seg: 4 }); for (let r = 0; r < 5; r++) { const yy = g0 + 0.24 + r * 0.42, w = 0.82 - r * 0.05, ox = (r % 2 ? 0.07 : -0.05); k.log(r % 2 ? 'canvas' : 'hide', gx - w + ox, yy, gz + 1.75, gx + w + ox, yy + 0.02, gz + 1.75, 0.25, { seg: 8, solid: false }); }
+  for (const sx of [-0.45, 0.45]) k.rope(gx + sx, g0 + 2.2, gz + 1.48, gx + sx, g0 + 0.1, gz + 1.48, 0.02, 0.018);
+  k.beam('logs', gx - 1.15, g0 + 1.25, gz + 2.02, gx + 1.15, g0 + 1.25, gz + 2.02, 0.12, 0.12, { solid: false });
+  k.beam('old', gx, e[1] + H + 0.1, gz + 1.2, gx + 0.7, e[1] + H + 0.22, gz + 1.2, 0.06, 0.06, { solid: false }); k.log('rust', gx + 0.66, e[1] + H + 0.18, gz + 1.2, gx + 0.66, e[1] + H - 0.12, gz + 1.2, 0.008, { seg: 4, solid: false });
+  k.lantern(gx + 0.66, e[1] + H - 0.26, gz + 1.2, { intensity: 8, dist: 11, size: 0.14 });
   k.anchor('zip_anchor#1', CRAG.x - 4.3, CRAG.z + 3.3, top);
   return k.finish(physics, 'zipline');
 }

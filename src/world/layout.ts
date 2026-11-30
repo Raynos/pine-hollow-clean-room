@@ -218,7 +218,8 @@ function bake(): Heightfield {
     stamp(p.x, p.z, p.r + 9, (idx, d) => {
       const m = smoothstep(p.r + 8, p.r - 2, d);
       if (p.clear) clear[idx] = Math.max(clear[idx], smoothstep(p.r + 3, p.r - 1, d));
-      if (p.flatten) h[idx] = lerp(h[idx], ch, m);
+      // a pad never buries the river: the bed and its banks keep their shape, the pad meets them over a few metres
+      if (p.flatten) h[idx] = lerp(h[idx], ch, m * smoothstep(0.2, 2.4, riverDist[idx]));
     });
   }
 
@@ -363,5 +364,14 @@ function populate(): TreeInst[] {
       }
     }
   }
-  return out;
+  // (the same two ends and sag as the cable in sites3)
+  const za = [CRAG.x - 4.6, sample(hf.h, CRAG.x, CRAG.z, hf) + 20.8, CRAG.z + 2.0], zb = [-169, sample(hf.h, -169, 10, hf) + 0.6, 10], zdx = zb[0] - za[0], zdz = zb[2] - za[2], zl2 = zdx * zdx + zdz * zdz;
+  return out.filter((t) => {
+    if (t.sp === Species.Giant) return true;
+    const u = ((t.x - za[0]) * zdx + (t.z - za[2]) * zdz) / zl2;
+    if (u < -0.03 || u > 1.03) return true;
+    const d = Math.hypot(t.x - (za[0] + zdx * u), t.z - (za[2] + zdz * u));
+    const cable = za[1] + (zb[1] - za[1]) * u - Math.sin(Math.min(1, Math.max(0, u)) * Math.PI) * 4;
+    return d > 6.5 || t.y + t.s < cable - 2;
+  });
 }
