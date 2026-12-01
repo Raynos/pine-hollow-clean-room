@@ -36,7 +36,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Ashwood Hunting Bow
 
-![The Ashwood Hunting Bow](ashwood-bow.jpg)
+<a href="ashwood-bow-p.jpg"><img src="ashwood-bow-p.jpg" height="180" alt="The Ashwood Hunting Bow, portrait 402x874"></a> <a href="ashwood-bow-l.jpg"><img src="ashwood-bow-l.jpg" height="180" alt="The Ashwood Hunting Bow, landscape 874x402"></a> <a href="ashwood-bow-d.jpg"><img src="ashwood-bow-d.jpg" height="180" alt="The Ashwood Hunting Bow, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Ashwood Hunting Bow drawn in first person, the arrow at the cheek, a Hollowed Wolf loping in from the left and a second behind it.
 - **Where:** Elk Meadow (-60, 40), at level 2. Staged: the wolves spawned and set on the hunter.
@@ -44,7 +46,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Marshal's Six against a boar
 
-![The Marshal's Six against a boar](marshals-six.jpg)
+<a href="marshals-six-p.jpg"><img src="marshals-six-p.jpg" height="180" alt="The Marshal's Six against a boar, portrait 402x874"></a> <a href="marshals-six-l.jpg"><img src="marshals-six-l.jpg" height="180" alt="The Marshal's Six against a boar, landscape 874x402"></a> <a href="marshals-six-d.jpg"><img src="marshals-six-d.jpg" height="180" alt="The Marshal's Six against a boar, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Marshal's Six revolver fired at a Bristle Boar charging across the meadow: a 48 over the boar, the cylinder down to four.
 - **Where:** Elk Meadow (-60, 40), at level 3. Staged.
@@ -52,7 +56,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Holt's Lever Rifle against a stag
 
-![Holt's Lever Rifle against a stag](lever-rifle.jpg)
+<a href="lever-rifle-p.jpg"><img src="lever-rifle-p.jpg" height="180" alt="Holt's Lever Rifle against a stag, portrait 402x874"></a> <a href="lever-rifle-l.jpg"><img src="lever-rifle-l.jpg" height="180" alt="Holt's Lever Rifle against a stag, landscape 874x402"></a> <a href="lever-rifle-d.jpg"><img src="lever-rifle-d.jpg" height="180" alt="Holt's Lever Rifle against a stag, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Holt's Lever Rifle raised on a Hollowed Stag across the meadow, aimed at its antler crown. Weak: in portrait the rifle's body covers the stag; only its name plate shows above the sights.
 - **Where:** Elk Meadow (-60, 40), at level 4. Staged.
@@ -60,7 +66,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Barrow Service Pistol against hounds
 
-![The Barrow Service Pistol against hounds](service-pistol.jpg)
+<a href="service-pistol-p.jpg"><img src="service-pistol-p.jpg" height="180" alt="The Barrow Service Pistol against hounds, portrait 402x874"></a> <a href="service-pistol-l.jpg"><img src="service-pistol-l.jpg" height="180" alt="The Barrow Service Pistol against hounds, landscape 874x402"></a> <a href="service-pistol-d.jpg"><img src="service-pistol-d.jpg" height="180" alt="The Barrow Service Pistol against hounds, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Barrow Service Pistol fired twice at two Ashcloak Hounds running in through the poachers' camp: 74 and 37 over them.
 - **Where:** Ashcloak Camp (-112, -62), at level 5. Staged.
@@ -68,7 +76,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Vane's Windlass Crossbow against a poacher
 
-![Vane's Windlass Crossbow against a poacher](windlass-crossbow.jpg)
+<a href="windlass-crossbow-p.jpg"><img src="windlass-crossbow-p.jpg" height="180" alt="Vane's Windlass Crossbow against a poacher, portrait 402x874"></a> <a href="windlass-crossbow-l.jpg"><img src="windlass-crossbow-l.jpg" height="180" alt="Vane's Windlass Crossbow against a poacher, landscape 874x402"></a> <a href="windlass-crossbow-d.jpg"><img src="windlass-crossbow-d.jpg" height="180" alt="Vane's Windlass Crossbow against a poacher, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Vane's Windlass Crossbow through its scope: a bolt into an Ashcloak Poacher for 242 and +38 experience, a one-shot kill.
 - **Where:** Ashcloak Camp (-112, -62), at level 6. Staged.
@@ -76,7 +86,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Surveyor's Carbine against crawlers
 
-![The Surveyor's Carbine against crawlers](surveyors-carbine.jpg)
+<a href="surveyors-carbine-p.jpg"><img src="surveyors-carbine-p.jpg" height="180" alt="The Surveyor's Carbine against crawlers, portrait 402x874"></a> <a href="surveyors-carbine-l.jpg"><img src="surveyors-carbine-l.jpg" height="180" alt="The Surveyor's Carbine against crawlers, landscape 874x402"></a> <a href="surveyors-carbine-d.jpg"><img src="surveyors-carbine-d.jpg" height="180" alt="The Surveyor's Carbine against crawlers, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Surveyor's Carbine on full auto into Cave Crawlers among the Glimmerdeep crystals, a red hit arc and damage over the swarm.
 - **Where:** Glimmerdeep, under Brakkenhold, at level 8. Staged.
@@ -84,7 +96,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Thunderbore against an automaton
 
-![The Thunderbore against an automaton](thunderbore.jpg)
+<a href="thunderbore-p.jpg"><img src="thunderbore-p.jpg" height="180" alt="The Thunderbore against an automaton, portrait 402x874"></a> <a href="thunderbore-l.jpg"><img src="thunderbore-l.jpg" height="180" alt="The Thunderbore against an automaton, landscape 874x402"></a> <a href="thunderbore-d.jpg"><img src="thunderbore-d.jpg" height="180" alt="The Thunderbore against an automaton, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The dwarven Thunderbore charged and fired into a Rogue Automaton in the Foundry: 441 damage and +54 experience.
 - **Where:** The Foundry, Brakkenhold, at level 8. Staged.
@@ -92,15 +106,19 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## The Starstring against a gloomwing
 
-![The Starstring against a gloomwing](starstring.jpg)
+<a href="starstring-p.jpg"><img src="starstring-p.jpg" height="180" alt="The Starstring against a gloomwing, portrait 402x874"></a> <a href="starstring-l.jpg"><img src="starstring-l.jpg" height="180" alt="The Starstring against a gloomwing, landscape 874x402"></a> <a href="starstring-d.jpg"><img src="starstring-d.jpg" height="180" alt="The Starstring against a gloomwing, desktop 1440x900"></a>
 
-- **What:** The elven Starstring drawn on a Gloomwing over Silverbough Plaza. Weak: the owl is a small dark shape by the crosshair; only its name plate reads.
-- **Where:** Silverbough Plaza (y 130), at level 12. Staged.
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The elven Starstring drawn on a Gloomwing over the Aerie, the owl on the crosshair against the boughs. Weak: the owl is a small dark shape; its name plate reads best.
+- **Where:** The Aerie, Silverbough (y 149), at level 12. Staged.
 - **Why:** The elves' bow, the last weapon: drawn like the hunting bow but far stronger (WEAPONS.starstring).
 
 ## An Ashridge Bear
 
-![An Ashridge Bear](the-bear.jpg)
+<a href="the-bear-p.jpg"><img src="the-bear-p.jpg" height="180" alt="An Ashridge Bear, portrait 402x874"></a> <a href="the-bear-l.jpg"><img src="the-bear-l.jpg" height="180" alt="An Ashridge Bear, landscape 874x402"></a> <a href="the-bear-d.jpg"><img src="the-bear-d.jpg" height="180" alt="An Ashridge Bear, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** An Ashridge Bear coming down the path at the foot of the crag, the revolver up.
 - **Where:** Foot of the Crag (-104, -98), at level 5. Staged.
@@ -108,7 +126,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Ashcloak poachers shooting back
 
-![Ashcloak poachers shooting back](poachers-firing.jpg)
+<a href="poachers-firing-p.jpg"><img src="poachers-firing-p.jpg" height="180" alt="Ashcloak poachers shooting back, portrait 402x874"></a> <a href="poachers-firing-l.jpg"><img src="poachers-firing-l.jpg" height="180" alt="Ashcloak poachers shooting back, landscape 874x402"></a> <a href="poachers-firing-d.jpg"><img src="poachers-firing-d.jpg" height="180" alt="Ashcloak poachers shooting back, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** An Ashcloak Trapper closing on the hunter by the camp fence, an Ashcloak Poacher holding back behind him, third person.
 - **Where:** Ashcloak Camp (-112, -62), at level 5. Staged.
@@ -116,7 +136,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Deepwing bats
 
-![Deepwing bats](deepwing-bats.jpg)
+<a href="deepwing-bats-p.jpg"><img src="deepwing-bats-p.jpg" height="180" alt="Deepwing bats, portrait 402x874"></a> <a href="deepwing-bats-l.jpg"><img src="deepwing-bats-l.jpg" height="180" alt="Deepwing bats, landscape 874x402"></a> <a href="deepwing-bats-d.jpg"><img src="deepwing-bats-d.jpg" height="180" alt="Deepwing bats, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Two Deepwing Bats swooping down the platform at Cobbleworth Station, the carbine up.
 - **Where:** Cobbleworth Station, Brakkenhold, at level 8. Staged.
@@ -124,7 +146,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A Bastion Automaton
 
-![A Bastion Automaton](bastion.jpg)
+<a href="bastion-p.jpg"><img src="bastion-p.jpg" height="180" alt="A Bastion Automaton, portrait 402x874"></a> <a href="bastion-l.jpg"><img src="bastion-l.jpg" height="180" alt="A Bastion Automaton, landscape 874x402"></a> <a href="bastion-d.jpg"><img src="bastion-d.jpg" height="180" alt="A Bastion Automaton, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A Bastion Automaton, the hold's fixed gun, squat in the Foundry by the valve wheel.
 - **Where:** The Foundry, Brakkenhold, at level 8. Staged.
@@ -132,7 +156,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A Bough Sentinel
 
-![A Bough Sentinel](bough-sentinel.jpg)
+<a href="bough-sentinel-p.jpg"><img src="bough-sentinel-p.jpg" height="180" alt="A Bough Sentinel, portrait 402x874"></a> <a href="bough-sentinel-l.jpg"><img src="bough-sentinel-l.jpg" height="180" alt="A Bough Sentinel, landscape 874x402"></a> <a href="bough-sentinel-d.jpg"><img src="bough-sentinel-d.jpg" height="180" alt="A Bough Sentinel, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A Bough Sentinel, a living wooden guard with glowing blue seams and a blade arm, right in front of the hunter on Dawnward Bridge.
 - **Where:** Dawnward Bridge, Silverbough (y 131), at level 12. Staged.
@@ -140,7 +166,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Hollow wisps
 
-![Hollow wisps](hollow-wisps.jpg)
+<a href="hollow-wisps-p.jpg"><img src="hollow-wisps-p.jpg" height="180" alt="Hollow wisps, portrait 402x874"></a> <a href="hollow-wisps-l.jpg"><img src="hollow-wisps-l.jpg" height="180" alt="Hollow wisps, landscape 874x402"></a> <a href="hollow-wisps-d.jpg"><img src="hollow-wisps-d.jpg" height="180" alt="Hollow wisps, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Two Hollow Wisps, white lights with name plates, over the Aerie's deck.
 - **Where:** The Aerie, Silverbough (y 149), at level 12. Staged.
@@ -148,7 +176,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Greywood stalkers
 
-![Greywood stalkers](greywood-stalkers.jpg)
+<a href="greywood-stalkers-p.jpg"><img src="greywood-stalkers-p.jpg" height="180" alt="Greywood stalkers, portrait 402x874"></a> <a href="greywood-stalkers-l.jpg"><img src="greywood-stalkers-l.jpg" height="180" alt="Greywood stalkers, landscape 874x402"></a> <a href="greywood-stalkers-d.jpg"><img src="greywood-stalkers-d.jpg" height="180" alt="Greywood stalkers, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Three Greywood Stalkers on the slope above the hunter, closing in.
 - **Where:** Greywood Edge (-112, -208), the Hush, at level 14. Staged.
@@ -156,7 +186,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A Greywood Treant
 
-![A Greywood Treant](greywood-treant.jpg)
+<a href="greywood-treant-p.jpg"><img src="greywood-treant-p.jpg" height="180" alt="A Greywood Treant, portrait 402x874"></a> <a href="greywood-treant-l.jpg"><img src="greywood-treant-l.jpg" height="180" alt="A Greywood Treant, landscape 874x402"></a> <a href="greywood-treant-d.jpg"><img src="greywood-treant-d.jpg" height="180" alt="A Greywood Treant, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A Greywood Treant, five metres of walking tree, coming down the Hushward Track.
 - **Where:** The Hushward Track (-3, -231), at level 14. Staged.
@@ -164,7 +196,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## A rare: the Amber-Eyed Wolf
 
-![A rare: the Amber-Eyed Wolf](amber-eyed-wolf.jpg)
+<a href="amber-eyed-wolf-p.jpg"><img src="amber-eyed-wolf-p.jpg" height="180" alt="A rare: the Amber-Eyed Wolf, portrait 402x874"></a> <a href="amber-eyed-wolf-l.jpg"><img src="amber-eyed-wolf-l.jpg" height="180" alt="A rare: the Amber-Eyed Wolf, landscape 874x402"></a> <a href="amber-eyed-wolf-d.jpg"><img src="amber-eyed-wolf-d.jpg" height="180" alt="A rare: the Amber-Eyed Wolf, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** An Amber-Eyed Wolf, the rare form of the Hollowed Wolf, its name plate in blue, coming across the meadow.
 - **Where:** Elk Meadow (-60, 40), at level 3. Staged: spawned rare.
@@ -172,7 +206,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Legend: Sootpaw
 
-![Legend: Sootpaw](sootpaw.jpg)
+<a href="sootpaw-p.jpg"><img src="sootpaw-p.jpg" height="180" alt="Legend: Sootpaw, portrait 402x874"></a> <a href="sootpaw-l.jpg"><img src="sootpaw-l.jpg" height="180" alt="Legend: Sootpaw, landscape 874x402"></a> <a href="sootpaw-d.jpg"><img src="sootpaw-d.jpg" height="180" alt="Legend: Sootpaw, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Sootpaw, Legend of the Forest, a black bear on the path at the foot of the crag, the legend bar across the top.
 - **Where:** Staged at the foot of the crag; she keeps Cinderden, the bear cave.
@@ -180,15 +216,19 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Legend: Unit Seven
 
-![Legend: Unit Seven](unit-seven.jpg)
+<a href="unit-seven-p.jpg"><img src="unit-seven-p.jpg" height="180" alt="Legend: Unit Seven, portrait 402x874"></a> <a href="unit-seven-l.jpg"><img src="unit-seven-l.jpg" height="180" alt="Legend: Unit Seven, landscape 874x402"></a> <a href="unit-seven-d.jpg"><img src="unit-seven-d.jpg" height="180" alt="Legend: Unit Seven, desktop 1440x900"></a>
 
-- **What:** Unit Seven, the Rust Warden, a legend automaton on the platform of Cobbleworth Station, the legend bar across the top.
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Unit Seven, the Rust Warden, a legend automaton on the platform of Cobbleworth Station, the legend bar across the top. Weak: he is a small dark figure among the station's lamps and name plates.
 - **Where:** Cobbleworth Station, Brakkenhold. Staged.
 - **Why:** el_unit_seven in src/game/data/enemies.ts.
 
 ## Legend: the Thornwarden
 
-![Legend: the Thornwarden](the-thornwarden.jpg)
+<a href="the-thornwarden-p.jpg"><img src="the-thornwarden-p.jpg" height="180" alt="Legend: the Thornwarden, portrait 402x874"></a> <a href="the-thornwarden-l.jpg"><img src="the-thornwarden-l.jpg" height="180" alt="Legend: the Thornwarden, landscape 874x402"></a> <a href="the-thornwarden-d.jpg"><img src="the-thornwarden-d.jpg" height="180" alt="Legend: the Thornwarden, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Thornwarden, a legend Bough Sentinel, on the landing of Dawnward Bridge under the legend bar.
 - **Where:** Staged on Dawnward Bridge; he guards Duskward Bridge.
@@ -196,7 +236,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Legend: Old Greybark
 
-![Legend: Old Greybark](old-greybark.jpg)
+<a href="old-greybark-p.jpg"><img src="old-greybark-p.jpg" height="180" alt="Legend: Old Greybark, portrait 402x874"></a> <a href="old-greybark-l.jpg"><img src="old-greybark-l.jpg" height="180" alt="Legend: Old Greybark, landscape 874x402"></a> <a href="old-greybark-d.jpg"><img src="old-greybark-d.jpg" height="180" alt="Legend: Old Greybark, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Old Greybark, a treant legend, striding down the Hushward Track under the legend bar.
 - **Where:** The Hushward Track (-3, -231), at level 14. Staged; he walks the Greywood.
@@ -204,15 +246,19 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Boss: Garrick Vane
 
-![Boss: Garrick Vane](garrick-vane.jpg)
+<a href="garrick-vane-p.jpg"><img src="garrick-vane-p.jpg" height="180" alt="Boss: Garrick Vane, portrait 402x874"></a> <a href="garrick-vane-l.jpg"><img src="garrick-vane-l.jpg" height="180" alt="Boss: Garrick Vane, landscape 874x402"></a> <a href="garrick-vane-d.jpg"><img src="garrick-vane-d.jpg" height="180" alt="Boss: Garrick Vane, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top and his taunt "A Warden. Up all those stairs, just to die at the top."
-- **Where:** Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter.
+- **Where:** Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter. In landscape his subtitle sits across his head.
 - **Why:** The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts).
 
 ## Boss: the Taproot Engine
 
-![Boss: the Taproot Engine](the-taproot-engine.jpg)
+<a href="the-taproot-engine-p.jpg"><img src="the-taproot-engine-p.jpg" height="180" alt="Boss: the Taproot Engine, portrait 402x874"></a> <a href="the-taproot-engine-l.jpg"><img src="the-taproot-engine-l.jpg" height="180" alt="Boss: the Taproot Engine, landscape 874x402"></a> <a href="the-taproot-engine-d.jpg"><img src="the-taproot-engine-d.jpg" height="180" alt="Boss: the Taproot Engine, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Taproot Engine, Drinker of the Deep, a machine with a glowing core at the bottom of the lost mine: "The engine shudders awake. Amber light floods its pipes."
 - **Where:** The deep arena (0, -222, 0), at level 13. Staged.
@@ -220,15 +266,19 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Boss: Ashmantle
 
-![Boss: Ashmantle](ashmantle.jpg)
+<a href="ashmantle-p.jpg"><img src="ashmantle-p.jpg" height="180" alt="Boss: Ashmantle, portrait 402x874"></a> <a href="ashmantle-l.jpg"><img src="ashmantle-l.jpg" height="180" alt="Boss: Ashmantle, landscape 874x402"></a> <a href="ashmantle-d.jpg"><img src="ashmantle-d.jpg" height="180" alt="Boss: Ashmantle, desktop 1440x900"></a>
 
-- **What:** Ashmantle, The Mountain That Walks, at the Listening Stones, the Starstring drawn on him. Weak: he is a small dark shape between the stones.
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Ashmantle, The Mountain That Walks, on a stone among the Listening Stones, the Starstring drawn on him. Weak: in portrait he is small between the stones.
 - **Where:** The Listening Stones (106, -196), the Hush, at level 14. Staged.
 - **Why:** One of the Hush's world bosses (bs_ashmantle).
 
 ## Boss: the Tarnmother
 
-![Boss: the Tarnmother](the-tarnmother.jpg)
+<a href="the-tarnmother-p.jpg"><img src="the-tarnmother-p.jpg" height="180" alt="Boss: the Tarnmother, portrait 402x874"></a> <a href="the-tarnmother-l.jpg"><img src="the-tarnmother-l.jpg" height="180" alt="Boss: the Tarnmother, landscape 874x402"></a> <a href="the-tarnmother-d.jpg"><img src="the-tarnmother-d.jpg" height="180" alt="Boss: the Tarnmother, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Tarnmother, Brood of the Black Water, a giant spider-crawler with a glowing back on the Undertarn's shore, the Starstring drawn.
 - **Where:** The Undertarn, Brakkenhold, at level 14. Staged.
@@ -236,7 +286,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Boss: Stormcrest
 
-![Boss: Stormcrest](stormcrest.jpg)
+<a href="stormcrest-p.jpg"><img src="stormcrest-p.jpg" height="180" alt="Boss: Stormcrest, portrait 402x874"></a> <a href="stormcrest-l.jpg"><img src="stormcrest-l.jpg" height="180" alt="Boss: Stormcrest, landscape 874x402"></a> <a href="stormcrest-d.jpg"><img src="stormcrest-d.jpg" height="180" alt="Boss: Stormcrest, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Stormcrest, Mother of the Highbough, a great owl wheeling over the highest deck in the low sun, the Starstring drawn.
 - **Where:** Highbough, Silverbough (y 146), at level 14. Staged.
@@ -244,7 +296,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Boss: the Hollow King
 
-![Boss: the Hollow King](the-hollow-king.jpg)
+<a href="the-hollow-king-p.jpg"><img src="the-hollow-king-p.jpg" height="180" alt="Boss: the Hollow King, portrait 402x874"></a> <a href="the-hollow-king-l.jpg"><img src="the-hollow-king-l.jpg" height="180" alt="Boss: the Hollow King, landscape 874x402"></a> <a href="the-hollow-king-d.jpg"><img src="the-hollow-king-d.jpg" height="180" alt="Boss: the Hollow King, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hollow King, Antlered Warden of the Heartpine, his glowing antlers over the crown, the boss bar and his line "The crown is mine to keep. Go down, little hunter."
 - **Where:** Crown of the Heartpine (0, 222, 0), at level 14. Staged.

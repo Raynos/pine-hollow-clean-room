@@ -623,8 +623,8 @@ MEDIA_SHOTS.push(
     ["The Surveyor's Carbine on full auto into Cave Crawlers among the Glimmerdeep crystals, a red hit arc and damage over the swarm.", "Glimmerdeep, under Brakkenhold, at level 8. Staged.", "The only automatic weapon, from the surveyor's cache: made for swarms (WEAPONS.ar15; behavior swarm)."]),
   CB('thunderbore', 'The Thunderbore against an automaton', SPOT.foundry, { realm: 'mines', w: 'thunderbore', foes: [['bk_auto', 12, 0]], shots: 1, hold: 1.1, at: 0.62 },
     ["The dwarven Thunderbore charged and fired into a Rogue Automaton in the Foundry: 441 damage and +54 experience.", "The Foundry, Brakkenhold, at level 8. Staged.", "The forge's reward: hold to charge, release for one huge shot (WEAPONS.thunderbore, mode charge)."]),
-  CB('starstring', 'The Starstring against a gloomwing', SPOT.plaza, { realm: 'canopy', w: 'starstring', foes: [['sb_gloom', 10, 0, { aggro: false }]], shots: 0, drawn: 0.9, aim: true, at: 0.5 },
-    ["The elven Starstring drawn on a Gloomwing over Silverbough Plaza. Weak: the owl is a small dark shape by the crosshair; only its name plate reads.", "Silverbough Plaza (y 130), at level 12. Staged.", "The elves' bow, the last weapon: drawn like the hunting bow but far stronger (WEAPONS.starstring)."]),
+  CB('starstring', 'The Starstring against a gloomwing', SPOT.aerie, { realm: 'canopy', w: 'starstring', foes: [['sb_gloom', 14, 3, { aggro: false }]], shots: 0, drawn: 0.9, aim: true, at: 0.5 },
+    ["The elven Starstring drawn on a Gloomwing over the Aerie, the owl on the crosshair against the boughs. Weak: the owl is a small dark shape; its name plate reads best.", "The Aerie, Silverbough (y 149), at level 12. Staged.", "The elves' bow, the last weapon: drawn like the hunting bow but far stronger (WEAPONS.starstring)."]),
   // ---------------------------------------------------------------- the creatures
   CB('the-bear', 'An Ashridge Bear', SPOT.crag, { level: 5, w: 'revolver', foes: [['ar_bear', 10, 0]], shots: 0, at: 0.6, wait: 0.6 },
     ["An Ashridge Bear coming down the path at the foot of the crag, the revolver up.", "Foot of the Crag (-104, -98), at level 5. Staged.", "The bear is the brute: slow, a lot of health, a heavy swipe (ar_bear, behavior brute)."]),
@@ -645,21 +645,21 @@ MEDIA_SHOTS.push(
   CB('amber-eyed-wolf', 'A rare: the Amber-Eyed Wolf', SPOT.field, { level: 3, w: 'revolver', foes: [['sw_wolf', 9, -4, { rare: true }]], shots: 0, at: 0.6, wait: 0.4 },
     ["An Amber-Eyed Wolf, the rare form of the Hollowed Wolf, its name plate in blue, coming across the meadow.", "Elk Meadow (-60, 40), at level 3. Staged: spawned rare.", "Every creature has a rare form with better loot (rareName in src/game/data/enemies.ts)."]),
   // ---------------------------------------------------------------- the legends
-  CB('sootpaw', 'Legend: Sootpaw', SPOT.crag, { level: 6, foes: [['el_sootpaw', 9, 0]], dist: 1.3, wait: 1 },
+  CB('sootpaw', 'Legend: Sootpaw', SPOT.crag, { level: 6, foes: [['el_sootpaw', 9, 0]], dist: 1.3, wait: 1, turn: 0.3 },
     ["Sootpaw, Legend of the Forest, a black bear on the path at the foot of the crag, the legend bar across the top.", "Staged at the foot of the crag; she keeps Cinderden, the bear cave.", "A legend is a named, stronger form of a creature (el_sootpaw)."]),
-  CB('unit-seven', 'Legend: Unit Seven', SPOT.station, { realm: 'mines', foes: [['el_unit_seven', 10, 0]], dist: 1.3, wait: 1 },
-    ["Unit Seven, the Rust Warden, a legend automaton on the platform of Cobbleworth Station, the legend bar across the top.", "Cobbleworth Station, Brakkenhold. Staged.", "el_unit_seven in src/game/data/enemies.ts."]),
-  CB('the-thornwarden', 'Legend: the Thornwarden', SPOT.bridge, { realm: 'canopy', foes: [['el_thornwarden', 9, 0]], dist: 1.3, wait: 1 },
+  CB('unit-seven', 'Legend: Unit Seven', SPOT.station, { realm: 'mines', foes: [['el_unit_seven', 7, 2.5]], dist: 1.3, wait: 1, turn: 0.3 },
+    ["Unit Seven, the Rust Warden, a legend automaton on the platform of Cobbleworth Station, the legend bar across the top. Weak: he is a small dark figure among the station's lamps and name plates.", "Cobbleworth Station, Brakkenhold. Staged.", "el_unit_seven in src/game/data/enemies.ts."]),
+  CB('the-thornwarden', 'Legend: the Thornwarden', SPOT.bridge, { realm: 'canopy', foes: [['el_thornwarden', 9, 0]], dist: 1.3, wait: 1, l: { turn: 0.3 }, d: { turn: 0.3 } },
     ["The Thornwarden, a legend Bough Sentinel, on the landing of Dawnward Bridge under the legend bar.", "Staged on Dawnward Bridge; he guards Duskward Bridge.", "el_thornwarden in src/game/data/enemies.ts."]),
   CB('old-greybark', 'Legend: Old Greybark', SPOT.hushward, { realm: 'heart', w: 'revolver', foes: [['el_greybark', 16, 0]], shots: 0, at: 0.55, wait: 0.6 },
     ["Old Greybark, a treant legend, striding down the Hushward Track under the legend bar.", "The Hushward Track (-3, -231), at level 14. Staged; he walks the Greywood.", "el_greybark in src/game/data/enemies.ts."]),
   // ---------------------------------------------------------------- the bosses
-  BS('garrick-vane', 'Boss: Garrick Vane', 'lookout_top', [1, 1], 6, 'bs_chief', { level: 6 },
-    ["Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top and his taunt \"A Warden. Up all those stairs, just to die at the top.\"", "Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter.", "The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts)."]),
+  BS('garrick-vane', 'Boss: Garrick Vane', 'lookout_top', [1, 1], 6, 'bs_chief', { level: 6, l: { turn: 0.45 }, d: { turn: 0.3 } },
+    ["Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top and his taunt \"A Warden. Up all those stairs, just to die at the top.\"", "Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter. In landscape his subtitle sits across his head.", "The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts)."]),
   BS('the-taproot-engine', 'Boss: the Taproot Engine', 'deep_arena', [0, 1], 14, 'bs_engine', { realm: 'deep', level: 13 },
     ["The Taproot Engine, Drinker of the Deep, a machine with a glowing core at the bottom of the lost mine: \"The engine shudders awake. Amber light floods its pipes.\"", "The deep arena (0, -222, 0), at level 13. Staged.", "The second boss (bs_engine)."]),
   BS('ashmantle', 'Boss: Ashmantle', 'stones', [-1, 0.3], 14, 'bs_ashmantle', { realm: 'heart', w: 'starstring', at: 0.6 },
-    ["Ashmantle, The Mountain That Walks, at the Listening Stones, the Starstring drawn on him. Weak: he is a small dark shape between the stones.", "The Listening Stones (106, -196), the Hush, at level 14. Staged.", "One of the Hush's world bosses (bs_ashmantle)."]),
+    ["Ashmantle, The Mountain That Walks, on a stone among the Listening Stones, the Starstring drawn on him. Weak: in portrait he is small between the stones.", "The Listening Stones (106, -196), the Hush, at level 14. Staged.", "One of the Hush's world bosses (bs_ashmantle)."]),
   BS('the-tarnmother', 'Boss: the Tarnmother', 'undertarn', [-1, 0.7], 12, 'bs_tarnmother', { realm: 'heart', w: 'starstring', at: 0.5 },
     ["The Tarnmother, Brood of the Black Water, a giant spider-crawler with a glowing back on the Undertarn's shore, the Starstring drawn.", "The Undertarn, Brakkenhold, at level 14. Staged.", "A world boss under the hold (bs_tarnmother)."]),
   BS('stormcrest', 'Boss: Stormcrest', 'highbough', [0, 1], 8, 'bs_stormcrest', { realm: 'heart', w: 'starstring', at: 0.5 },
@@ -736,13 +736,13 @@ MEDIA_SHOTS.push(
     A._hap = A.g.game.happenings.begin(0); // hp_dock_howl, the first in HAPPENINGS (src/game/data/quests.ts)
     await M.secs(2.5);
   }, ["A happening breaks out at the lodge: \"Howl over Stillwater, Quest accepted\" across the screen and the line \"Howling on the pond! A hollowed pack is closing on the dock.\"", "Hollow Lodge; happenings start on their own near the hunter. Staged: started by script.", "The forest does not wait for the hunter: timed events with waves and rewards (src/game/happenings.ts; HAPPENINGS in src/game/data/quests.ts)."]),
-  FT('swimming', 'Swimming the Stillwater', { at: [-82, 158], look: [-58, 116] }, { secs: 0.5 }, async (M, A) => {
+  FT('swimming', 'Swimming the Stillwater', { at: [-82, 158], look: [-110, 195] }, { secs: 0.5, pitch: -0.35, dist: 1.5 }, async (M, A) => {
     // placed on the pond bed, the hunter floats up and swims; a few strokes toward the lodge
     await M.until(() => A.g.player.swimming, 300);
     A.stick({ my: 0.6 }); await M.secs(1.4); A.stick(null); await M.secs(0.3);
     M.note('swimming ' + A.g.player.swimming);
     A.hideClutter();
-  }, ["", "", ""]),
+  }, ["The hunter swimming in the Stillwater, head, shoulders and bow above the dark water, the far bank's grass in the sun. Weak: the body is lost under the surface.", "The Stillwater (-82, 158), the pond under Hollow Lodge, looking south-west away from the sun. Staged: put in deep water, a few strokes forward.", "Deep water is swum, not waded: past 1.3 m the hunter floats and strokes, and cannot sprint or crouch (MOVE.swimDepth in src/game/controller.ts)."]),
   FT('death', 'Falling', SPOT.meadow, { god: false, keep: true }, async (M, A) => {
     const [b] = foes(A, [['ar_bear', 3, 0]]);
     await M.secs(0.3);
