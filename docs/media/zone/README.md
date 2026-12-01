@@ -1,6 +1,6 @@
 # The zone, part by part
 
-Every part of the 500 x 500 m cube: the forest floor of Stillwater Woods, Ashridge and the Greywood, the dwarven halls and mines of Brakkenhold below it, the elven city of Silverbough in the crowns above it, and the Heartwood inside the Heartpine. Portrait, as a phone player sees it. The sun stands at one low morning angle all day; the titles say where the dawn mist or the rain is on. Coordinates are game metres: x east, z south, y up (src/world/layout.ts, src/world/locs.ts).
+Every part of the 500 x 500 m cube: the forest floor of Stillwater Woods, Ashridge and the Greywood, the dwarven halls and mines of Brakkenhold below it, the elven city of Silverbough in the crowns above it, and the Heartwood inside the Heartpine. Each in portrait, landscape and desktop, with the HUD of that layout. The sun stands at one low morning angle all day; the titles say where the dawn mist or the rain is on. Coordinates are game metres: x east, z south, y up (src/world/layout.ts, src/world/locs.ts).
 
 Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live in `tools/media/shots.js`; regenerate this file with `node tools/media/readme.mjs`.
 
@@ -56,7 +56,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The South Track at dawn, in the mist
 
-![The South Track at dawn, in the mist](south-track-dawn-mist.jpg)
+<a href="south-track-dawn-mist-p.jpg"><img src="south-track-dawn-mist-p.jpg" height="180" alt="The South Track at dawn, in the mist, portrait 402x874"></a> <a href="south-track-dawn-mist-l.jpg"><img src="south-track-dawn-mist-l.jpg" height="180" alt="The South Track at dawn, in the mist, landscape 874x402"></a> <a href="south-track-dawn-mist-d.jpg"><img src="south-track-dawn-mist-d.jpg" height="180" alt="The South Track at dawn, in the mist, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The hunter at the foot of the South Track in the dawn mist, low sun slanting through the trunks, the far pines going grey; the quest marker 134 m ahead.
 - **Where:** The South Track (2, 236), where the zone's south road comes in; mist for the first two and a half minutes of a session.
@@ -64,7 +66,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Birch Run
 
-![The Birch Run](birch-run.jpg)
+<a href="birch-run-p.jpg"><img src="birch-run-p.jpg" height="180" alt="The Birch Run, portrait 402x874"></a> <a href="birch-run-l.jpg"><img src="birch-run-l.jpg" height="180" alt="The Birch Run, landscape 874x402"></a> <a href="birch-run-d.jpg"><img src="birch-run-d.jpg" height="180" alt="The Birch Run, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The track passing a giant pine whose trunk fills half the frame, a lamp post on the right, the hunter dwarfed at its foot.
 - **Where:** The Birch Run on the South Track (3, 196).
@@ -72,7 +76,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Hollow Lodge
 
-![Hollow Lodge](hollow-lodge.jpg)
+<a href="hollow-lodge-p.jpg"><img src="hollow-lodge-p.jpg" height="180" alt="Hollow Lodge, portrait 402x874"></a> <a href="hollow-lodge-l.jpg"><img src="hollow-lodge-l.jpg" height="180" alt="Hollow Lodge, landscape 874x402"></a> <a href="hollow-lodge-d.jpg"><img src="hollow-lodge-d.jpg" height="180" alt="Hollow Lodge, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Hollow Lodge, the hunters' hall, at the end of the trail: Maren Holt, Warden of Hollow Lodge, under the porch roof, smoke from the chimney.
 - **Where:** Hollow Lodge (-58, 116), the quest hub of Stillwater Woods; the trail from (-40, 125).
@@ -80,15 +86,19 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Stillwater Dock
 
-![Stillwater Dock](stillwater-dock.jpg)
+<a href="stillwater-dock-p.jpg"><img src="stillwater-dock-p.jpg" height="180" alt="Stillwater Dock, portrait 402x874"></a> <a href="stillwater-dock-l.jpg"><img src="stillwater-dock-l.jpg" height="180" alt="Stillwater Dock, landscape 874x402"></a> <a href="stillwater-dock-d.jpg"><img src="stillwater-dock-d.jpg" height="180" alt="Stillwater Dock, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Stillwater Dock: the boardwalk, a moored boat and the lodge on its rocks above the dark water, a journal page glowing on the dock. The hunter is out of frame.
-- **Where:** Stillwater Dock on the Stillwater, south of the lodge (-65, 142).
+- **Where:** Stillwater Dock on the Stillwater, south of the lodge (-65, 142). In the landscape and desktop takes the lens is opened to 70 degrees and tipped up, and the rocks still hide most of the lodge.
 - **Why:** Ponds and lakes break the forest open (src/world/layout.ts).
 
 ## Amber Shore on the Stillwater
 
-![Amber Shore on the Stillwater](amber-shore.jpg)
+<a href="amber-shore-p.jpg"><img src="amber-shore-p.jpg" height="180" alt="Amber Shore on the Stillwater, portrait 402x874"></a> <a href="amber-shore-l.jpg"><img src="amber-shore-l.jpg" height="180" alt="Amber Shore on the Stillwater, landscape 874x402"></a> <a href="amber-shore-d.jpg"><img src="amber-shore-d.jpg" height="180" alt="Amber Shore on the Stillwater, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Stillwater from Amber Shore: a boulder and ferns in the foreground, low sun haze over the water, a boat and the far shore's pines.
 - **Where:** Amber Shore (-92, 130), the south-west bank of the Stillwater.
@@ -96,7 +106,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Greyjaw Den
 
-![Greyjaw Den](greyjaw-den.jpg)
+<a href="greyjaw-den-p.jpg"><img src="greyjaw-den-p.jpg" height="180" alt="Greyjaw Den, portrait 402x874"></a> <a href="greyjaw-den-l.jpg"><img src="greyjaw-den-l.jpg" height="180" alt="Greyjaw Den, landscape 874x402"></a> <a href="greyjaw-den-d.jpg"><img src="greyjaw-den-d.jpg" height="180" alt="Greyjaw Den, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Greyjaw Den under the pines, a journal page marked in the gloom. Weak: low branches fill the top of the frame and the den itself is lost in shadow.
 - **Where:** Greyjaw Den, south-west of the South Track, the wolves' haunt; levels 1 to 3.
@@ -104,7 +116,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Tanner's Camp
 
-![Tanner's Camp](tanners-camp.jpg)
+<a href="tanners-camp-p.jpg"><img src="tanners-camp-p.jpg" height="180" alt="Tanner's Camp, portrait 402x874"></a> <a href="tanners-camp-l.jpg"><img src="tanners-camp-l.jpg" height="180" alt="Tanner's Camp, landscape 874x402"></a> <a href="tanners-camp-d.jpg"><img src="tanners-camp-d.jpg" height="180" alt="Tanner's Camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Tanner's Camp, Willem Tarr the tanner at his frames. Weak: a pine bough hangs across the top half of the frame.
 - **Where:** Tanner's Camp in the south-east of Stillwater Woods.
@@ -112,7 +126,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Ranger's Cabin
 
-![The Ranger's Cabin](rangers-cabin.jpg)
+<a href="rangers-cabin-p.jpg"><img src="rangers-cabin-p.jpg" height="180" alt="The Ranger's Cabin, portrait 402x874"></a> <a href="rangers-cabin-l.jpg"><img src="rangers-cabin-l.jpg" height="180" alt="The Ranger's Cabin, landscape 874x402"></a> <a href="rangers-cabin-d.jpg"><img src="rangers-cabin-d.jpg" height="180" alt="The Ranger's Cabin, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Ranger's Cabin in a clearing, its window lit, a journal page by the door.
 - **Where:** The Ranger's Cabin (66, 90), east of the Heartpine.
@@ -120,7 +136,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Alder Watermill
 
-![Alder Watermill](alder-watermill.jpg)
+<a href="alder-watermill-p.jpg"><img src="alder-watermill-p.jpg" height="180" alt="Alder Watermill, portrait 402x874"></a> <a href="alder-watermill-l.jpg"><img src="alder-watermill-l.jpg" height="180" alt="Alder Watermill, landscape 874x402"></a> <a href="alder-watermill-d.jpg"><img src="alder-watermill-d.jpg" height="180" alt="Alder Watermill, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Alder Watermill's house with its chimney and lit windows at the end of the track. Weak: the wheel is round the far side, out of view.
 - **Where:** Alder Watermill (134, 26), on the river east of the Heartpine.
@@ -128,7 +146,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Castor Weir, the beaver dam
 
-![Castor Weir, the beaver dam](castor-weir.jpg)
+<a href="castor-weir-p.jpg"><img src="castor-weir-p.jpg" height="180" alt="Castor Weir, the beaver dam, portrait 402x874"></a> <a href="castor-weir-l.jpg"><img src="castor-weir-l.jpg" height="180" alt="Castor Weir, the beaver dam, landscape 874x402"></a> <a href="castor-weir-d.jpg"><img src="castor-weir-d.jpg" height="180" alt="Castor Weir, the beaver dam, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Castor Weir, the beavers' dam of piled logs across the stream, a fallen trunk in front. Weak: pine boughs cover the top half.
 - **Where:** Castor Weir, the beaver dam east of the Heartpine.
@@ -136,15 +156,19 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Hunters' Blind
 
-![The Hunters' Blind](hunters-blind.jpg)
+<a href="hunters-blind-p.jpg"><img src="hunters-blind-p.jpg" height="180" alt="The Hunters' Blind, portrait 402x874"></a> <a href="hunters-blind-l.jpg"><img src="hunters-blind-l.jpg" height="180" alt="The Hunters' Blind, landscape 874x402"></a> <a href="hunters-blind-d.jpg"><img src="hunters-blind-d.jpg" height="180" alt="The Hunters' Blind, desktop 1440x900"></a>
 
-- **What:** The Hunters' Blind, a raised wooden hide on legs, glimpsed between pines.
-- **Where:** The Hunters' Blind in the east of Stillwater Woods.
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Hunters' Blind, a raised wooden hide on legs with its stair, among the pines, the hunter before it.
+- **Where:** The Hunters' Blind (124, 152) in the east of Stillwater Woods, seen from the north-west.
 - **Why:** A hunting forest has its hides (src/world/layout.ts).
 
 ## Alder Bend on the river
 
-![Alder Bend on the river](alder-bend.jpg)
+<a href="alder-bend-p.jpg"><img src="alder-bend-p.jpg" height="180" alt="Alder Bend on the river, portrait 402x874"></a> <a href="alder-bend-l.jpg"><img src="alder-bend-l.jpg" height="180" alt="Alder Bend on the river, landscape 874x402"></a> <a href="alder-bend-d.jpg"><img src="alder-bend-d.jpg" height="180" alt="Alder Bend on the river, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Alder Bend: the river running past a fallen log, young birches catching the light on the far bank.
 - **Where:** Alder Bend (173, -48), on the river north-east of the mill.
@@ -152,7 +176,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Old Bridge
 
-![The Old Bridge](the-old-bridge.jpg)
+<a href="the-old-bridge-p.jpg"><img src="the-old-bridge-p.jpg" height="180" alt="The Old Bridge, portrait 402x874"></a> <a href="the-old-bridge-l.jpg"><img src="the-old-bridge-l.jpg" height="180" alt="The Old Bridge, landscape 874x402"></a> <a href="the-old-bridge-d.jpg"><img src="the-old-bridge-d.jpg" height="180" alt="The Old Bridge, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Old Bridge, a timber footbridge over the river, the hunter standing in the shallows below it.
 - **Where:** The Old Bridge (-150, 197), the south-west, where the canoe run ends.
@@ -160,7 +186,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Stag Run, the east road out
 
-![Stag Run, the east road out](stag-run.jpg)
+<a href="stag-run-p.jpg"><img src="stag-run-p.jpg" height="180" alt="Stag Run, the east road out, portrait 402x874"></a> <a href="stag-run-l.jpg"><img src="stag-run-l.jpg" height="180" alt="Stag Run, the east road out, landscape 874x402"></a> <a href="stag-run-d.jpg"><img src="stag-run-d.jpg" height="180" alt="Stag Run, the east road out, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Stag Run, the road out east, sun on the gravel and a pine bough over the left edge.
 - **Where:** Stag Run (231, -3), the east track where it leaves the zone.
@@ -168,7 +196,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The West Road
 
-![The West Road](the-west-road.jpg)
+<a href="the-west-road-p.jpg"><img src="the-west-road-p.jpg" height="180" alt="The West Road, portrait 402x874"></a> <a href="the-west-road-l.jpg"><img src="the-west-road-l.jpg" height="180" alt="The West Road, landscape 874x402"></a> <a href="the-west-road-d.jpg"><img src="the-west-road-d.jpg" height="180" alt="The West Road, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The West Road, a broad sunlit track through tall pines.
 - **Where:** The West Road (-233, 4), where the west track leaves the zone; Ashridge, levels 4 to 6.
@@ -176,7 +206,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Barrow Sawmill
 
-![Barrow Sawmill](barrow-sawmill.jpg)
+<a href="barrow-sawmill-p.jpg"><img src="barrow-sawmill-p.jpg" height="180" alt="Barrow Sawmill, portrait 402x874"></a> <a href="barrow-sawmill-l.jpg"><img src="barrow-sawmill-l.jpg" height="180" alt="Barrow Sawmill, landscape 874x402"></a> <a href="barrow-sawmill-d.jpg"><img src="barrow-sawmill-d.jpg" height="180" alt="Barrow Sawmill, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Barrow Sawmill: the open-sided mill shed and log stacks at the end of the track.
 - **Where:** Barrow Sawmill in Ashridge (-178, 40); the Fire-Line zipline lands here.
@@ -184,7 +216,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Ashcloak Camp, the poachers
 
-![Ashcloak Camp, the poachers](ashcloak-camp.jpg)
+<a href="ashcloak-camp-p.jpg"><img src="ashcloak-camp-p.jpg" height="180" alt="Ashcloak Camp, the poachers, portrait 402x874"></a> <a href="ashcloak-camp-l.jpg"><img src="ashcloak-camp-l.jpg" height="180" alt="Ashcloak Camp, the poachers, landscape 874x402"></a> <a href="ashcloak-camp-d.jpg"><img src="ashcloak-camp-d.jpg" height="180" alt="Ashcloak Camp, the poachers, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Ashcloak Camp, the poachers' camp: a rail fence, crates and a tent across the grass under a giant trunk.
 - **Where:** Ashcloak Camp (-112, -62) in Ashridge.
@@ -192,7 +226,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Foot of the Crag
 
-![Foot of the Crag](foot-of-the-crag.jpg)
+<a href="foot-of-the-crag-p.jpg"><img src="foot-of-the-crag-p.jpg" height="180" alt="Foot of the Crag, portrait 402x874"></a> <a href="foot-of-the-crag-l.jpg"><img src="foot-of-the-crag-l.jpg" height="180" alt="Foot of the Crag, landscape 874x402"></a> <a href="foot-of-the-crag-d.jpg"><img src="foot-of-the-crag-d.jpg" height="180" alt="Foot of the Crag, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The foot of the crag: a giant pine rising out of a stand of young trees, the crag's woods hazy behind.
 - **Where:** Foot of the Crag (-104, -98), in Ashridge under Cinder Lookout.
@@ -200,7 +236,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Cinder Lookout on the high crag
 
-![Cinder Lookout on the high crag](cinder-lookout.jpg)
+<a href="cinder-lookout-p.jpg"><img src="cinder-lookout-p.jpg" height="180" alt="Cinder Lookout on the high crag, portrait 402x874"></a> <a href="cinder-lookout-l.jpg"><img src="cinder-lookout-l.jpg" height="180" alt="Cinder Lookout on the high crag, landscape 874x402"></a> <a href="cinder-lookout-d.jpg"><img src="cinder-lookout-d.jpg" height="180" alt="Cinder Lookout on the high crag, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The hunter on the top landing of Cinder Lookout, high on the crag, the elven decks of Silverbough spiralling round the giant trunks across the valley.
 - **Where:** Cinder Lookout's top landing, the end of the crag spiral; main quest "Cinder Lookout".
@@ -208,7 +246,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Elk Meadow under the Heartpine
 
-![Elk Meadow under the Heartpine](elk-meadow.jpg)
+<a href="elk-meadow-p.jpg"><img src="elk-meadow-p.jpg" height="180" alt="Elk Meadow under the Heartpine, portrait 402x874"></a> <a href="elk-meadow-l.jpg"><img src="elk-meadow-l.jpg" height="180" alt="Elk Meadow under the Heartpine, landscape 874x402"></a> <a href="elk-meadow-d.jpg"><img src="elk-meadow-d.jpg" height="180" alt="Elk Meadow under the Heartpine, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Elk Meadow: open grass under the Heartpine's flank, a white tent and light shafts through the trees.
 - **Where:** Elk Meadow (-60, 40), west of the Heartpine.
@@ -216,7 +256,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Whisper Lift
 
-![The Whisper Lift](the-whisper-lift.jpg)
+<a href="the-whisper-lift-p.jpg"><img src="the-whisper-lift-p.jpg" height="180" alt="The Whisper Lift, portrait 402x874"></a> <a href="the-whisper-lift-l.jpg"><img src="the-whisper-lift-l.jpg" height="180" alt="The Whisper Lift, landscape 874x402"></a> <a href="the-whisper-lift-d.jpg"><img src="the-whisper-lift-d.jpg" height="180" alt="The Whisper Lift, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The foot of the Whisper Lift: a timber frame with lanterns and the ropes running up into the crowns.
 - **Where:** The Whisper Lift (62, -48), north-east of the Heartpine.
@@ -224,7 +266,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Root Door
 
-![The Root Door](the-root-door.jpg)
+<a href="the-root-door-p.jpg"><img src="the-root-door-p.jpg" height="180" alt="The Root Door, portrait 402x874"></a> <a href="the-root-door-l.jpg"><img src="the-root-door-l.jpg" height="180" alt="The Root Door, landscape 874x402"></a> <a href="the-root-door-d.jpg"><img src="the-root-door-d.jpg" height="180" alt="The Root Door, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Root Door: one of the Heartpine's great roots glowing amber where it meets the ground, a journal page marked by it.
 - **Where:** The Root Door (0, 30), at the Heartpine's south foot.
@@ -232,7 +276,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Mossfall
 
-![Mossfall](mossfall.jpg)
+<a href="mossfall-p.jpg"><img src="mossfall-p.jpg" height="180" alt="Mossfall, portrait 402x874"></a> <a href="mossfall-l.jpg"><img src="mossfall-l.jpg" height="180" alt="Mossfall, landscape 874x402"></a> <a href="mossfall-d.jpg"><img src="mossfall-d.jpg" height="180" alt="Mossfall, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Mossfall: a waterfall dropping off the ridge into a pool, a fallen log across the stream, sun haze.
 - **Where:** Mossfall (150, -150) in the north-east.
@@ -240,7 +286,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold Gate
 
-![Brakkenhold Gate](brakkenhold-gate.jpg)
+<a href="brakkenhold-gate-p.jpg"><img src="brakkenhold-gate-p.jpg" height="180" alt="Brakkenhold Gate, portrait 402x874"></a> <a href="brakkenhold-gate-l.jpg"><img src="brakkenhold-gate-l.jpg" height="180" alt="Brakkenhold Gate, landscape 874x402"></a> <a href="brakkenhold-gate-d.jpg"><img src="brakkenhold-gate-d.jpg" height="180" alt="Brakkenhold Gate, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Brakkenhold Gate: the dwarves' stone gatehouse cut into the ridge, its doors shut, a rail line running in.
 - **Where:** The gate at the end of the gate trail (121, -110).
@@ -248,7 +296,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Maw
 
-![The Maw](the-maw.jpg)
+<a href="the-maw-p.jpg"><img src="the-maw-p.jpg" height="180" alt="The Maw, portrait 402x874"></a> <a href="the-maw-l.jpg"><img src="the-maw-l.jpg" height="180" alt="The Maw, landscape 874x402"></a> <a href="the-maw-d.jpg"><img src="the-maw-d.jpg" height="180" alt="The Maw, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Maw: a giant trunk and a rope-and-pole frame at the edge of the Hush.
 - **Where:** The Maw (-48, -180), in the Hush; levels 13 to 15.
@@ -256,7 +306,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Hushward Track
 
-![The Hushward Track](hushward-track.jpg)
+<a href="hushward-track-p.jpg"><img src="hushward-track-p.jpg" height="180" alt="The Hushward Track, portrait 402x874"></a> <a href="hushward-track-l.jpg"><img src="hushward-track-l.jpg" height="180" alt="The Hushward Track, landscape 874x402"></a> <a href="hushward-track-d.jpg"><img src="hushward-track-d.jpg" height="180" alt="The Hushward Track, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Hushward Track running north through the Hush, a grey stillness over the woods.
 - **Where:** The Hushward Track (-3, -231), where the north road leaves.
@@ -264,7 +316,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Greywood Edge
 
-![Greywood Edge](greywood-edge.jpg)
+<a href="greywood-edge-p.jpg"><img src="greywood-edge-p.jpg" height="180" alt="Greywood Edge, portrait 402x874"></a> <a href="greywood-edge-l.jpg"><img src="greywood-edge-l.jpg" height="180" alt="Greywood Edge, landscape 874x402"></a> <a href="greywood-edge-d.jpg"><img src="greywood-edge-d.jpg" height="180" alt="Greywood Edge, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Greywood Edge: a sunlit mossy slope rising beside the hunter, tall pines beyond.
 - **Where:** Greywood Edge (-112, -208), the Hush.
@@ -272,7 +326,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Greywood Deep in the mist
 
-![Greywood Deep in the mist](greywood-deep-mist.jpg)
+<a href="greywood-deep-mist-p.jpg"><img src="greywood-deep-mist-p.jpg" height="180" alt="Greywood Deep in the mist, portrait 402x874"></a> <a href="greywood-deep-mist-l.jpg"><img src="greywood-deep-mist-l.jpg" height="180" alt="Greywood Deep in the mist, landscape 874x402"></a> <a href="greywood-deep-mist-d.jpg"><img src="greywood-deep-mist-d.jpg" height="180" alt="Greywood Deep in the mist, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Greywood Deep in the mist, the pines fading to grey shapes.
 - **Where:** Greywood Deep (34, -226), the Hush; in the dawn mist.
@@ -280,7 +336,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: the Gate Hall
 
-![Brakkenhold: the Gate Hall](the-gate-hall.jpg)
+<a href="the-gate-hall-p.jpg"><img src="the-gate-hall-p.jpg" height="180" alt="Brakkenhold: the Gate Hall, portrait 402x874"></a> <a href="the-gate-hall-l.jpg"><img src="the-gate-hall-l.jpg" height="180" alt="Brakkenhold: the Gate Hall, landscape 874x402"></a> <a href="the-gate-hall-d.jpg"><img src="the-gate-hall-d.jpg" height="180" alt="Brakkenhold: the Gate Hall, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Gate Hall inside Brakkenhold: stone pillars, a banner, an iron brazier and the Rune-Stone of the Gate.
 - **Where:** Brakkenhold's Gate Hall, the first hall inside the gate (y about -34); levels 7 to 9.
@@ -288,7 +346,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: Cobbleworth Station
 
-![Brakkenhold: Cobbleworth Station](cobbleworth-station.jpg)
+<a href="cobbleworth-station-p.jpg"><img src="cobbleworth-station-p.jpg" height="180" alt="Brakkenhold: Cobbleworth Station, portrait 402x874"></a> <a href="cobbleworth-station-l.jpg"><img src="cobbleworth-station-l.jpg" height="180" alt="Brakkenhold: Cobbleworth Station, landscape 874x402"></a> <a href="cobbleworth-station-d.jpg"><img src="cobbleworth-station-d.jpg" height="180" alt="Brakkenhold: Cobbleworth Station, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Cobbleworth Station: the cart platform with lamps, Nan Cobbleworth the cart-master, and the prompt "Ride the cart to Glimmerdeep".
 - **Where:** Cobbleworth Station, Brakkenhold.
@@ -296,7 +356,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: the Great Forge
 
-![Brakkenhold: the Great Forge](the-great-forge.jpg)
+<a href="the-great-forge-p.jpg"><img src="the-great-forge-p.jpg" height="180" alt="Brakkenhold: the Great Forge, portrait 402x874"></a> <a href="the-great-forge-l.jpg"><img src="the-great-forge-l.jpg" height="180" alt="Brakkenhold: the Great Forge, landscape 874x402"></a> <a href="the-great-forge-d.jpg"><img src="the-great-forge-d.jpg" height="180" alt="Brakkenhold: the Great Forge, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Forge: Dorrik Emberhand the forgemaster by the cold hearth, the Rune-Stone of the Forge. Weak: the camera is pulled close, so the hunter fills the lower frame.
 - **Where:** The Great Forge, Brakkenhold; main quest "The Cold Forge".
@@ -304,7 +366,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: Glimmerdeep, the crystal cavern
 
-![Brakkenhold: Glimmerdeep, the crystal cavern](glimmerdeep.jpg)
+<a href="glimmerdeep-p.jpg"><img src="glimmerdeep-p.jpg" height="180" alt="Brakkenhold: Glimmerdeep, the crystal cavern, portrait 402x874"></a> <a href="glimmerdeep-l.jpg"><img src="glimmerdeep-l.jpg" height="180" alt="Brakkenhold: Glimmerdeep, the crystal cavern, landscape 874x402"></a> <a href="glimmerdeep-d.jpg"><img src="glimmerdeep-d.jpg" height="180" alt="Brakkenhold: Glimmerdeep, the crystal cavern, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Glimmerdeep: violet and ice-blue crystals growing out of the cave floor and roof, a mine trestle across the dark.
 - **Where:** Glimmerdeep, the crystal cavern at the end of the cart line.
@@ -312,7 +376,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: the Undertarn
 
-![Brakkenhold: the Undertarn](the-undertarn.jpg)
+<a href="the-undertarn-p.jpg"><img src="the-undertarn-p.jpg" height="180" alt="Brakkenhold: the Undertarn, portrait 402x874"></a> <a href="the-undertarn-l.jpg"><img src="the-undertarn-l.jpg" height="180" alt="Brakkenhold: the Undertarn, landscape 874x402"></a> <a href="the-undertarn-d.jpg"><img src="the-undertarn-d.jpg" height="180" alt="Brakkenhold: the Undertarn, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Undertarn: a black underground lake, lamps along its shore, the Rune-Stone of the Lake.
 - **Where:** The Undertarn, Brakkenhold.
@@ -320,7 +386,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: the Crawl Nest
 
-![Brakkenhold: the Crawl Nest](the-crawl-nest.jpg)
+<a href="the-crawl-nest-p.jpg"><img src="the-crawl-nest-p.jpg" height="180" alt="Brakkenhold: the Crawl Nest, portrait 402x874"></a> <a href="the-crawl-nest-l.jpg"><img src="the-crawl-nest-l.jpg" height="180" alt="Brakkenhold: the Crawl Nest, landscape 874x402"></a> <a href="the-crawl-nest-d.jpg"><img src="the-crawl-nest-d.jpg" height="180" alt="Brakkenhold: the Crawl Nest, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Crawl Nest: webs strung across the tunnel roof, lamps in the dark.
 - **Where:** The Crawl Nest, Brakkenhold.
@@ -328,7 +396,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brakkenhold: the Foundry
 
-![Brakkenhold: the Foundry](the-foundry.jpg)
+<a href="the-foundry-p.jpg"><img src="the-foundry-p.jpg" height="180" alt="Brakkenhold: the Foundry, portrait 402x874"></a> <a href="the-foundry-l.jpg"><img src="the-foundry-l.jpg" height="180" alt="Brakkenhold: the Foundry, landscape 874x402"></a> <a href="the-foundry-d.jpg"><img src="the-foundry-d.jpg" height="180" alt="Brakkenhold: the Foundry, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Foundry: brick walls, iron girders, a valve wheel and an arched furnace mouth.
 - **Where:** The Foundry, Brakkenhold.
@@ -336,7 +406,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The lost deep mine: the Pump Halls
 
-![The lost deep mine: the Pump Halls](the-pump-halls.jpg)
+<a href="the-pump-halls-p.jpg"><img src="the-pump-halls-p.jpg" height="180" alt="The lost deep mine: the Pump Halls, portrait 402x874"></a> <a href="the-pump-halls-l.jpg"><img src="the-pump-halls-l.jpg" height="180" alt="The lost deep mine: the Pump Halls, landscape 874x402"></a> <a href="the-pump-halls-d.jpg"><img src="the-pump-halls-d.jpg" height="180" alt="The lost deep mine: the Pump Halls, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Pump Halls of the lost deep mine: a great timber A-frame with a hanging lamp, the Rune-Stone of the Undermasters.
 - **Where:** The Pump Halls, the lost deep mine below Brakkenhold (y -196); levels 13 to 15.
@@ -344,7 +416,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough: Whisper Landing, the top of the lift
 
-![Silverbough: Whisper Landing, the top of the lift](whisper-landing.jpg)
+<a href="whisper-landing-p.jpg"><img src="whisper-landing-p.jpg" height="180" alt="Silverbough: Whisper Landing, the top of the lift, portrait 402x874"></a> <a href="whisper-landing-l.jpg"><img src="whisper-landing-l.jpg" height="180" alt="Silverbough: Whisper Landing, the top of the lift, landscape 874x402"></a> <a href="whisper-landing-d.jpg"><img src="whisper-landing-d.jpg" height="180" alt="Silverbough: Whisper Landing, the top of the lift, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Whisper Landing: a spiral stair and railings round a giant trunk at the top of the lift, the forest in haze below.
 - **Where:** Whisper Landing, Silverbough (y 128).
@@ -352,7 +426,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough Plaza
 
-![Silverbough Plaza](silverbough-plaza.jpg)
+<a href="silverbough-plaza-p.jpg"><img src="silverbough-plaza-p.jpg" height="180" alt="Silverbough Plaza, portrait 402x874"></a> <a href="silverbough-plaza-l.jpg"><img src="silverbough-plaza-l.jpg" height="180" alt="Silverbough Plaza, landscape 874x402"></a> <a href="silverbough-plaza-d.jpg"><img src="silverbough-plaza-d.jpg" height="180" alt="Silverbough Plaza, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Silverbough Plaza's deck under a roof, lit strips in the boards and banners on the giant trunks beyond. Weak: the roof fills the top of the frame and the plaza's centre is behind the hunter.
 - **Where:** Silverbough Plaza, the centre of the elven city (y 130).
@@ -360,7 +436,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough: the Leaf Archive
 
-![Silverbough: the Leaf Archive](the-leaf-archive.jpg)
+<a href="the-leaf-archive-p.jpg"><img src="the-leaf-archive-p.jpg" height="180" alt="Silverbough: the Leaf Archive, portrait 402x874"></a> <a href="the-leaf-archive-l.jpg"><img src="the-leaf-archive-l.jpg" height="180" alt="Silverbough: the Leaf Archive, landscape 874x402"></a> <a href="the-leaf-archive-d.jpg"><img src="the-leaf-archive-d.jpg" height="180" alt="Silverbough: the Leaf Archive, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Leaf Archive's round deck with railings, giant branches overhead.
 - **Where:** The Leaf Archive, Silverbough (y 133).
@@ -368,7 +446,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough: the Moonwell
 
-![Silverbough: the Moonwell](the-moonwell.jpg)
+<a href="the-moonwell-p.jpg"><img src="the-moonwell-p.jpg" height="180" alt="Silverbough: the Moonwell, portrait 402x874"></a> <a href="the-moonwell-l.jpg"><img src="the-moonwell-l.jpg" height="180" alt="Silverbough: the Moonwell, landscape 874x402"></a> <a href="the-moonwell-d.jpg"><img src="the-moonwell-d.jpg" height="180" alt="Silverbough: the Moonwell, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Moonwell deck, the glowing blue basin of the well at the right edge.
 - **Where:** The Moonwell, Silverbough (y 135).
@@ -376,7 +456,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough: the Aerie
 
-![Silverbough: the Aerie](the-aerie.jpg)
+<a href="the-aerie-p.jpg"><img src="the-aerie-p.jpg" height="180" alt="Silverbough: the Aerie, portrait 402x874"></a> <a href="the-aerie-l.jpg"><img src="the-aerie-l.jpg" height="180" alt="Silverbough: the Aerie, landscape 874x402"></a> <a href="the-aerie-d.jpg"><img src="the-aerie-d.jpg" height="180" alt="Silverbough: the Aerie, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Aerie: a high deck with a curved rail, the forest falling away beyond it.
 - **Where:** The Aerie, Silverbough (y 149).
@@ -384,7 +466,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough: the Wardpost
 
-![Silverbough: the Wardpost](the-wardpost.jpg)
+<a href="the-wardpost-p.jpg"><img src="the-wardpost-p.jpg" height="180" alt="Silverbough: the Wardpost, portrait 402x874"></a> <a href="the-wardpost-l.jpg"><img src="the-wardpost-l.jpg" height="180" alt="Silverbough: the Wardpost, landscape 874x402"></a> <a href="the-wardpost-d.jpg"><img src="the-wardpost-d.jpg" height="180" alt="Silverbough: the Wardpost, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Wardpost: a deck with a railing, a lamp and a bucket, giant boughs overhead.
 - **Where:** The Wardpost, Silverbough (y 137).
@@ -392,7 +476,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Silverbough: Dawnward Bridge between the giants
 
-![Silverbough: Dawnward Bridge between the giants](dawnward-bridge.jpg)
+<a href="dawnward-bridge-p.jpg"><img src="dawnward-bridge-p.jpg" height="180" alt="Silverbough: Dawnward Bridge between the giants, portrait 402x874"></a> <a href="dawnward-bridge-l.jpg"><img src="dawnward-bridge-l.jpg" height="180" alt="Silverbough: Dawnward Bridge between the giants, landscape 874x402"></a> <a href="dawnward-bridge-d.jpg"><img src="dawnward-bridge-d.jpg" height="180" alt="Silverbough: Dawnward Bridge between the giants, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Dawnward Bridge: a lantern arch over the boards, a canopy tent and the Songleaf of Crossing on the landing.
 - **Where:** Dawnward Bridge, Silverbough's east bridge (y 131).
@@ -400,7 +486,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Crown Gate into the Heartpine
 
-![The Crown Gate into the Heartpine](the-crown-gate.jpg)
+<a href="the-crown-gate-p.jpg"><img src="the-crown-gate-p.jpg" height="180" alt="The Crown Gate into the Heartpine, portrait 402x874"></a> <a href="the-crown-gate-l.jpg"><img src="the-crown-gate-l.jpg" height="180" alt="The Crown Gate into the Heartpine, landscape 874x402"></a> <a href="the-crown-gate-d.jpg"><img src="the-crown-gate-d.jpg" height="180" alt="The Crown Gate into the Heartpine, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Crown Gate: a carved arch in the Heartpine's trunk with a ring of light in its dark door, lanterns either side, and the prompt "Enter the Heartpine".
 - **Where:** The Crown Gate, on the Heartpine at Silverbough's top (y 166).
@@ -408,7 +496,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Heartwood: the Root Hall
 
-![The Heartwood: the Root Hall](the-root-hall.jpg)
+<a href="the-root-hall-p.jpg"><img src="the-root-hall-p.jpg" height="180" alt="The Heartwood: the Root Hall, portrait 402x874"></a> <a href="the-root-hall-l.jpg"><img src="the-root-hall-l.jpg" height="180" alt="The Heartwood: the Root Hall, landscape 874x402"></a> <a href="the-root-hall-d.jpg"><img src="the-root-hall-d.jpg" height="180" alt="The Heartwood: the Root Hall, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Root Hall inside the Heartpine: dark wood, amber veins and gold rings on the floor, a glowing arch ahead; the prompt "Leave the Heartpine".
 - **Where:** The Root Hall, the Heartwood's lowest hall (y 13).
@@ -416,7 +506,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Heartwood: the Heartchamber
 
-![The Heartwood: the Heartchamber](the-heartchamber.jpg)
+<a href="the-heartchamber-p.jpg"><img src="the-heartchamber-p.jpg" height="180" alt="The Heartwood: the Heartchamber, portrait 402x874"></a> <a href="the-heartchamber-l.jpg"><img src="the-heartchamber-l.jpg" height="180" alt="The Heartwood: the Heartchamber, landscape 874x402"></a> <a href="the-heartchamber-d.jpg"><img src="the-heartchamber-d.jpg" height="180" alt="The Heartwood: the Heartchamber, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Heartchamber: amber veins and floating motes in the dark, a glowing cradle in a root arch.
 - **Where:** The Heartchamber, the Heartwood (y 103).
@@ -424,7 +516,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Crown of the Heartpine
 
-![Crown of the Heartpine](crown-of-the-heartpine.jpg)
+<a href="crown-of-the-heartpine-p.jpg"><img src="crown-of-the-heartpine-p.jpg" height="180" alt="Crown of the Heartpine, portrait 402x874"></a> <a href="crown-of-the-heartpine-l.jpg"><img src="crown-of-the-heartpine-l.jpg" height="180" alt="Crown of the Heartpine, landscape 874x402"></a> <a href="crown-of-the-heartpine-d.jpg"><img src="crown-of-the-heartpine-d.jpg" height="180" alt="Crown of the Heartpine, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The crown at the top of the Heartpine in golden light: rings of gold on the floor, the tree's last boughs against the sky.
 - **Where:** Crown of the Heartpine (0, 222, 0), the highest point in the zone.

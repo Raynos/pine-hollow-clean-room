@@ -15,7 +15,7 @@
 //     src/game/avatar.ts): yaw 0 looks north (-z), and looking along (dx, dz)
 //     is atan2(-dx, -dz). MS.yaw(x, z, tx, tz) in shots.js computes it.
 //   - M.cam(hold) takes one of two shapes:
-//       { yaw, pitch, dist }               the game's own camera rig held at
+//       { yaw, pitch, dist, fov? }         the game's own camera rig held at
 //                                          that yaw and pitch (dist is the
 //                                          rig's boom multiplier, 1 = the
 //                                          game's default). With a weapon
@@ -86,6 +86,7 @@ window.MEDIA_ADAPTER = {
     this._natural = !!item.natural;
     this._god = false;
     this._lens = null;
+    this._rigFov = null;
     this._face = null;
     this._track = null;
     // weather: the game asks q.has('rain') twice a frame, first for the shower it wants, then
@@ -151,13 +152,14 @@ window.MEDIA_ADAPTER = {
 
   camera(hold, snap) {
     const rig = this.g.rig;
-    if (hold.pos) { this._lens = hold; return; }
+    if (hold.pos) { this._lens = hold; this._rigFov = null; return; }
     this._lens = null;
+    this._rigFov = hold.fov ?? null;
     if (hold.yaw !== undefined) rig.yaw = hold.yaw;
     if (hold.pitch !== undefined) rig.pitch = hold.pitch;
     rig.distScale = hold.dist ?? 1;
   },
-  cameraFree() { this._lens = null; this.g.rig.distScale = 1; },
+  cameraFree() { this._lens = null; this._rigFov = null; this.g.rig.distScale = 1; },
 
   /** the hunter's avatar group (src/game/avatar.ts): the scene child standing at the hunter's feet with its hips at 0.96 m */
   avatar() {
@@ -171,7 +173,12 @@ window.MEDIA_ADAPTER = {
     const g = this.g;
     if (this._face !== null) { const av = this.avatar(); if (av) av.rotation.y = this._face; }
     const h = this._lens;
-    if (!h) return;
+    if (!h) {
+      // a rig hold may name its own fov (a per-view override); the rig set the game's own just before
+      const c = g.gfx.camera;
+      if (this._rigFov && c.fov !== this._rigFov) { c.fov = this._rigFov; c.updateProjectionMatrix(); }
+      return;
+    }
     const f = window.__media.frame, cam = g.gfx.camera;
     const pos = typeof h.pos === 'function' ? h.pos(f) : h.pos;
     const at = typeof h.at === 'function' ? h.at(f) : h.at;

@@ -11,21 +11,23 @@ const MS = {
    * the game's own camera held behind; o: turn, pitch, dist, secs
    */
   async vista(M, A, x, z, tx, tz, o = {}) {
+    o = M.lens(o);
     A.clear();
     const yaw = MS.yaw(x, z, tx, tz);
     A.place(x, z, yaw, o.y ?? null);
-    M.cam({ yaw: yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.15 });
+    M.cam({ yaw: yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.15, fov: o.fov });
     await M.secs(o.secs ?? 1.5);
     A.hideClutter();
   },
   /** the hunter near named place `id`, o.d metres out along o.dir from it, looking at it */
   async near(M, A, id, o = {}) {
+    o = M.lens(o);
     A.clear();
     const p = A.at(id);
     const dir = o.dir ?? [p.x || 0, p.z || 1];
     A.placeNear(id, dir[0], dir[1], o.d ?? 8);
     if (o.look) { const f = A.g.player.body.position; A._face = MS.yaw(f.x, f.z, o.look[0], o.look[1]); A.g.rig.yaw = A._face; }
-    M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.15 });
+    M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.15, fov: o.fov });
     await M.secs(o.secs ?? 1.5);
     A.hideClutter();
   },
@@ -34,6 +36,7 @@ const MS = {
    * o.hero [x, z, y?] puts the hunter there, facing o.face or the lens target
    */
   async lens(M, A, pos, at, o = {}) {
+    o = M.lens(o);
     A.clear();
     const gy = (p) => (o.abs ? p[1] : A.ground(p[0], p[2]) + p[1]);
     if (o.hero) { const [hx, hz, hy] = o.hero; A.place(hx, hz, o.face ?? MS.yaw(hx, hz, at[0], at[2]), hy ?? null); }
@@ -52,8 +55,8 @@ const MS = {
 const STAGE = { early: ['mq2_tanner', 2], forest: ['mq3_barrow', 4], mines: ['mq6_forge', 8], deep: ['mq8_seed', 12], canopy: ['mq8_seed', 12], heart: ['mq9_king', 14] };
 
 const MEDIA_SECTIONS = {
-  zone: ['The zone, part by part', 'Every part of the 500 x 500 m cube: the forest floor of Stillwater Woods, Ashridge and the Greywood, the dwarven halls and mines of Brakkenhold below it, the elven city of Silverbough in the crowns above it, and the Heartwood inside the Heartpine. Portrait, as a phone player sees it. The sun stands at one low morning angle all day; the titles say where the dawn mist or the rain is on. Coordinates are game metres: x east, z south, y up (src/world/layout.ts, src/world/locs.ts).'],
-  golden: ['Golden frames', 'Fixed cameras, HUD off, landscape: the frames every change to the look is measured against. Only the "now" column exists: there are no painted targets and no earlier baseline. The cameras are written in tools/media/shots.js (GD).'],
+  zone: ['The zone, part by part', 'Every part of the 500 x 500 m cube: the forest floor of Stillwater Woods, Ashridge and the Greywood, the dwarven halls and mines of Brakkenhold below it, the elven city of Silverbough in the crowns above it, and the Heartwood inside the Heartpine. Each in portrait, landscape and desktop, with the HUD of that layout. The sun stands at one low morning angle all day; the titles say where the dawn mist or the rain is on. Coordinates are game metres: x east, z south, y up (src/world/layout.ts, src/world/locs.ts).'],
+  golden: ['Golden frames', 'Fixed cameras, HUD off, in portrait, landscape and desktop: the frames every change to the look is measured against. Only the "now" column exists: there are no painted targets and no earlier baseline. The cameras are written in tools/media/shots.js (GD).'],
   hud: ['The HUD', 'The HUD in its contexts and every panel, in portrait, landscape and desktop (src/ui/hud.ts, src/ui/panels.ts, src/ui/hud.css).'],
   combat: ['Combat', 'Every weapon, every enemy family, rare variants, the legends (elites) and the bosses. Ranged only: there is no melee in the game. Staged: the hunter cannot die and the camera is held.'],
   features: ['Features', 'One showcase per system: weather, light, the rides between the realms, doors, collectibles, quests, happenings, levels, death and the ending.'],
@@ -81,7 +84,7 @@ const ZC = {
  ],
  "stillwater-dock": [
   "Stillwater Dock: the boardwalk, a moored boat and the lodge on its rocks above the dark water, a journal page glowing on the dock. The hunter is out of frame.",
-  "Stillwater Dock on the Stillwater, south of the lodge (-65, 142).",
+  "Stillwater Dock on the Stillwater, south of the lodge (-65, 142). In the landscape and desktop takes the lens is opened to 70 degrees and tipped up, and the rocks still hide most of the lodge.",
   "Ponds and lakes break the forest open (src/world/layout.ts)."
  ],
  "amber-shore": [
@@ -115,8 +118,8 @@ const ZC = {
   "Beaver dams, as the brief asks; a side quest pulls the amber logs from it (TARGETS dam_amber in src/game/data/targets.ts)."
  ],
  "hunters-blind": [
-  "The Hunters' Blind, a raised wooden hide on legs, glimpsed between pines.",
-  "The Hunters' Blind in the east of Stillwater Woods.",
+  "The Hunters' Blind, a raised wooden hide on legs with its stair, among the pines, the hunter before it.",
+  "The Hunters' Blind (124, 152) in the east of Stillwater Woods, seen from the north-west.",
   "A hunting forest has its hides (src/world/layout.ts)."
  ],
  "alder-bend": [
@@ -303,14 +306,16 @@ const ZC = {
 
 /**
  * a zone still. spot: { at: [x, z, y?], look: [tx, tz] } a hunter spot, or { near: 'loc', dir, d } a named place;
- * o: realm (story stage), weather, turn, pitch, dist, secs, lens [pos, at] (y above the ground there)
+ * o: realm (story stage), weather, turn, pitch, dist, fov, secs, lens [pos, at] (y above the ground there)
+ * with hero [x, z] (else the spot's), spot (another spot); p, l and d keys hold per-view overrides of any of these
  */
-const Z = (name, title, spot, o = {}) => ({
-  id: 'zone/' + name, title, weather: o.weather, natural: o.natural,
+const Z = (name, title, spot0, o0 = {}) => ({
+  id: 'zone/' + name, title, weather: o0.weather, natural: o0.natural,
   async setup(M, A) {
+    const o = M.lens(o0), spot = o.spot ?? spot0;
     const [q, lvl] = STAGE[o.realm ?? 'forest'];
     A.progress(q, lvl);
-    if (o.lens) await MS.lens(M, A, o.lens[0], o.lens[1], { ...o, hero: spot.at });
+    if (o.lens) await MS.lens(M, A, o.lens[0], o.lens[1], { ...o, hero: o.hero ?? spot.at });
     else if (spot.near) await MS.near(M, A, spot.near, { ...o, dir: spot.dir, d: spot.d, look: spot.look });
     else await MS.vista(M, A, spot.at[0], spot.at[1], spot.look[0], spot.look[1], { ...o, y: spot.at[2] ?? null });
     if (o.after) await o.after(M, A);
@@ -323,14 +328,14 @@ MEDIA_SHOTS.push(
   Z('south-track-dawn-mist', 'The South Track at dawn, in the mist', { at: [2, 236], look: [0, 200] }, { weather: 'mist', pitch: 0.05 }),
   Z('birch-run', 'The Birch Run', { at: [3, 196], look: [14, 176] }),
   Z('hollow-lodge', 'Hollow Lodge', { at: [-40, 125], look: [-58, 116] }),
-  Z('stillwater-dock', 'Stillwater Dock', { at: [-68.7, 150.2], look: [-65, 142] }),
+  Z('stillwater-dock', 'Stillwater Dock', { at: [-68.7, 150.2], look: [-65, 142] }, { l: { fov: 70, pitch: 0.1 }, d: { fov: 70, pitch: 0.1 } }),
   Z('amber-shore', 'Amber Shore on the Stillwater', { at: [-92, 130], look: [-70, 158] }, { pitch: -0.02 }),
   Z('greyjaw-den', 'Greyjaw Den', { near: 'wolfden', d: 9 }),
   Z('tanners-camp', "Tanner's Camp", { near: 'camp1', d: 9 }),
   Z('rangers-cabin', "The Ranger's Cabin", { at: [48, 96], look: [66, 90] }),
   Z('alder-watermill', 'Alder Watermill', { at: [127, 8], look: [134, 26] }, { dist: 1.4 }),
   Z('castor-weir', 'Castor Weir, the beaver dam', { near: 'beaverdam', d: 9 }),
-  Z('hunters-blind', "The Hunters' Blind", { near: 'blind', dir: [-1, 0.2], d: 9 }),
+  Z('hunters-blind', "The Hunters' Blind", { near: 'blind', dir: [-1, -0.6], d: 9 }, { turn: -0.12 }),
   Z('alder-bend', 'Alder Bend on the river', { at: [172.7, -48.4], look: [164, -46] }),
   Z('the-old-bridge', 'The Old Bridge', { at: [-155.5, 204.2], look: [-150, 197] }),
   Z('stag-run', 'Stag Run, the east road out', { at: [231, -3], look: [222, -3] }),
@@ -350,7 +355,7 @@ MEDIA_SHOTS.push(
   Z('the-maw', 'The Maw', { at: [-50.3, -188.7], look: [-48, -180] }, { realm: 'heart' }),
   Z('hushward-track', 'The Hushward Track', { at: [-3.1, -231], look: [-3, -222] }, { realm: 'heart' }),
   Z('greywood-edge', 'Greywood Edge', { at: [-115.2, -213.9], look: [-112, -208] }, { realm: 'heart' }),
-  Z('greywood-deep-mist', 'Greywood Deep in the mist', { at: [35.3, -234.9], look: [34, -226] }, { realm: 'heart', weather: 'mist' }),
+  Z('greywood-deep-mist', 'Greywood Deep in the mist', { at: [35.3, -234.9], look: [34, -226] }, { realm: 'heart', weather: 'mist', l: { turn: 0.3 }, d: { turn: 0.3 } }),
   // ---------------------------------------------------------------- Brakkenhold (levels 7-9), under the forest
   Z('the-gate-hall', 'Brakkenhold: the Gate Hall', { near: 'gatehall', dir: [1, -0.7], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('cobbleworth-station', 'Brakkenhold: Cobbleworth Station', { near: 'cartstation', dir: [1, 0.1], d: 9 }, { realm: 'mines', secs: 2 }),
@@ -428,9 +433,10 @@ const cap = (o) => ({ what: o[0], where: o[1], why: o[2] });
  * a golden frame: a fixed lens, HUD off, landscape. On the forest floor pos and at are [x, y above
  * the ground there, z]; with o.loc they are offsets from that named place (decks, halls, the tree)
  */
-const GD = (name, title, pos, at, o, c) => ({
-  id: 'golden/' + name, title, views: o.views || ['l'], hud: false, weather: o.weather,
+const GD = (name, title, pos, at, o0, c) => ({
+  id: 'golden/' + name, title, hud: false, weather: o0.weather,
   async setup(M, A) {
+    const o = M.lens(o0);
     const [q, lvl] = STAGE[o.realm ?? 'forest'];
     A.progress(q, lvl);
     if (o.loc) {
@@ -480,9 +486,9 @@ MEDIA_SHOTS.push(
 // ======================================================================= the HUD
 
 /** a HUD still in all three layouts; fn stages it after the spot */
-const H = (name, title, spot, o, fn, c) => ({
-  id: 'hud/' + name, title, views: o.views || ['p', 'l', 'd'], keep: o.keep, weather: o.weather,
-  async setup(M, A) { A.god(true); await stage(M, A, spot, o); if (fn) await fn(M, A); },
+const H = (name, title, spot, o0, fn, c) => ({
+  id: 'hud/' + name, title, keep: o0.keep, weather: o0.weather,
+  async setup(M, A) { const o = M.lens(o0); A.god(true); await stage(M, A, spot, o); if (fn) await fn(M, A); },
   ...cap(c),
 });
 
@@ -562,9 +568,10 @@ MEDIA_SHOTS.push(
  * o.w a weapon drawn (first person) and fired o.shots times (o.hold s each) at foe o.target;
  * holstered, the game camera holds behind (o.turn, o.pitch, o.dist)
  */
-const CB = (name, title, spot, o, c) => ({
-  id: 'combat/' + name, title, views: o.views || ['p'], keep: true, weather: o.weather,
+const CB = (name, title, spot, o0, c) => ({
+  id: 'combat/' + name, title, keep: true, weather: o0.weather,
   async setup(M, A) {
+    const o = M.lens(o0);
     A.god(true);
     await stage(M, A, spot, o);
     const es = foes(A, o.foes || []);
@@ -575,7 +582,7 @@ const CB = (name, title, spot, o, c) => ({
       for (let i = 0; i < (o.shots ?? 1); i++) { await shoot(M, A, o.hold ?? 0.12, !!o.aim); if (i < (o.shots ?? 1) - 1) await M.secs(o.gap ?? 0.35); }
       if (o.drawn) { A.stick({ aim: !!o.aim, fire: true }); await M.secs(o.drawn); }
     } else {
-      M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.2 });
+      M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.2, fov: o.fov });
     }
     await M.secs(o.wait ?? 0.3);
     A.hideClutter();
@@ -584,15 +591,16 @@ const CB = (name, title, spot, o, c) => ({
 });
 
 /** a boss: the hunter d metres out from the arena along dir, the boss at its centre, set on him */
-const BS = (name, title, loc, dir, d, kind, o, c) => ({
-  id: 'combat/' + name, title, views: o.views || ['p'], keep: true,
+const BS = (name, title, loc, dir, d, kind, o0, c) => ({
+  id: 'combat/' + name, title, keep: true,
   async setup(M, A) {
+    const o = M.lens(o0);
     A.god(true);
     await stage(M, A, { near: loc, dir, d }, o);
     const p = A.at(loc);
     A._foes = [A.spawn(kind, p.x, p.z, { y: p.y, aggro: true })];
     if (o.w) { A.draw(o.w); await M.secs(o.wait ?? 1.6); A.track(A._foes[0], o.at ?? 0.6); await M.secs(0.4); }
-    else { M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.12, dist: o.dist ?? 1.3 }); await M.secs(o.wait ?? 2); }
+    else { M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.12, dist: o.dist ?? 1.3, fov: o.fov }); await M.secs(o.wait ?? 2); }
     A.hideClutter();
   },
   ...cap(c),
@@ -661,37 +669,39 @@ MEDIA_SHOTS.push(
 
 // ======================================================================= features
 
-/** a feature still; fn stages it after the spot (o.views, o.weather, o.keep, o.natural) */
-const FT = (name, title, spot, o, fn, c) => ({
-  id: 'features/' + name, title, views: o.views || ['p'], keep: o.keep, weather: o.weather, natural: o.natural, shake: o.shake,
-  async setup(M, A) { if (o.god !== false) A.god(true); await stage(M, A, spot, o); if (fn) await fn(M, A); },
+/** a feature still; fn stages it after the spot (o: weather, keep, natural, god, and any stage option; p, l and d keys hold per-view overrides) */
+const FT = (name, title, spot, o0, fn, c) => ({
+  id: 'features/' + name, title, keep: o0.keep, weather: o0.weather, natural: o0.natural, shake: o0.shake,
+  async setup(M, A) { const o = M.lens(o0); if (o.god !== false) A.god(true); await stage(M, A, spot, o); if (fn) await fn(M, A); },
   ...cap(c),
 });
 
 /** the hunter beside interactable `id` (director.interactables), the camera turned by `turn` */
 async function beside(M, A, id, o = {}) {
+  o = M.lens(o);
   const it = A.g.director.interactables.find((i) => i.id === id);
   const dx = o.dx ?? 1.4, dz = o.dz ?? 1.4, x = it.pos.x + dx, z = it.pos.z + dz;
   A.place(x, z, MS.yaw(x, z, it.pos.x, it.pos.z), it.pos.y);
-  M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0.4), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.1 });
+  M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0.4), pitch: o.pitch ?? 0.02, dist: o.dist ?? 1.1, fov: o.fov });
   await M.secs(o.secs ?? 1);
   return it;
 }
 
 /** on ride `id`, `at` of the way, the camera turned by turn from the direction of travel */
 async function riding(M, A, id, at, o = {}) {
+  o = M.lens(o);
   A.ride(id, at);
-  M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0, dist: o.dist ?? 1.2 });
+  M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0, dist: o.dist ?? 1.2, fov: o.fov });
   await M.secs(o.secs ?? 1.2);
 }
 
 MEDIA_SHOTS.push(
   // ---------------------------------------------------------------- weather and light
-  FT('dawn-mist', 'The dawn mist', SPOT.track, { weather: 'mist', views: ['p', 'l'] }, null,
+  FT('dawn-mist', 'The dawn mist', SPOT.track, { weather: 'mist' }, null,
     ["The South Track at the start of a session in the dawn mist: the far trunks fade to grey and the light comes through in soft shafts.", "The South Track (2, 236), looking north; the mist burns off over the first two and a half minutes of any session.", "The forest wakes as the hunter walks in (the dawn mist in src/main.ts)."]),
-  FT('clear-morning', 'The same view, the mist burnt off', SPOT.track, { views: ['p', 'l'] }, null,
+  FT('clear-morning', 'The same view, the mist burnt off', SPOT.track, {}, null,
     ["The same view once the mist has burnt off: the far trunks sharp, low sun shafts through the canopy and on the track.", "The South Track (2, 236).", "There is no day cycle: one low morning sun stands all day (SUN_DIR in src/core/gfx.ts), so mist and rain are what change the light."]),
-  FT('rain', 'A passing shower', SPOT.track, { weather: 'rain', views: ['p', 'l'] }, null,
+  FT('rain', 'A passing shower', SPOT.track, { weather: 'rain' }, null,
     ["The same view in a passing shower: the light goes flat and grey, the sun shafts are gone and the far trees fade. Weak: the rain streaks themselves barely show at phone size.", "The South Track (2, 236); showers pass over now and then.", "Rain is the game's weather; it comes and goes on its own (src/main.ts; ?rain starts it at once)."]),
   // ---------------------------------------------------------------- rides between the realms
   FT('the-whisper-lift', 'The Whisper Lift', { at: [66.5, -48], look: [64.7, -50.2] }, { realm: 'canopy' }, async (M, A) => { await riding(M, A, 'whisper_lift', 0.8, { turn: 2.6, pitch: -0.25, dist: 1.4 }); },
@@ -725,16 +735,23 @@ MEDIA_SHOTS.push(
     A._hap = A.g.game.happenings.begin(0); // hp_dock_howl, the first in HAPPENINGS (src/game/data/quests.ts)
     await M.secs(2.5);
   }, ["A happening breaks out at the lodge: \"Howl over Stillwater, Quest accepted\" across the screen and the line \"Howling on the pond! A hollowed pack is closing on the dock.\"", "Hollow Lodge; happenings start on their own near the hunter. Staged: started by script.", "The forest does not wait for the hunter: timed events with waves and rewards (src/game/happenings.ts; HAPPENINGS in src/game/data/quests.ts)."]),
+  FT('swimming', 'Swimming the Stillwater', { at: [-82, 158], look: [-58, 116] }, { secs: 0.5 }, async (M, A) => {
+    // placed on the pond bed, the hunter floats up and swims; a few strokes toward the lodge
+    await M.until(() => A.g.player.swimming, 300);
+    A.stick({ my: 0.6 }); await M.secs(1.4); A.stick(null); await M.secs(0.3);
+    M.note('swimming ' + A.g.player.swimming);
+    A.hideClutter();
+  }, ["", "", ""]),
   FT('death', 'Falling', SPOT.meadow, { god: false, keep: true }, async (M, A) => {
     const [b] = foes(A, [['ar_bear', 3, 0]]);
     await M.secs(0.3);
     A.g.game.player.damage(99999, b.pos, 'ar_bear'); await M.secs(1.4);
   }, ["The hunter felled by an Ashridge Bear: health at 0, the world darkened, the bear a shadow over him, before the respawn.", "Elk Meadow. Staged: the bear spawned and the blow dealt by script.", "Death is short: the hunter wakes at the last safe place 3.5 s later (RESPAWN_DELAY in src/game/director.ts)."]),
-  FT('the-mines-map', 'The map of the mines', SPOT.market, { realm: 'mines', views: ['d'] }, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
+  FT('the-mines-map', 'The map of the mines', SPOT.market, { realm: 'mines' }, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
     ["The mines map: Brakkenhold's halls, Glimmerdeep, the Undertarn, the Foundry, the Deep Lift Head and the tunnels between them, the hunter in the Market Hall.", "The map button, in Brakkenhold.", "Each realm has its own map; the tab follows the hunter (MapPane in src/ui/panels.ts)."]),
-  FT('the-canopy-map', 'The map of Silverbough', SPOT.plaza, { realm: 'canopy', views: ['d'] }, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
+  FT('the-canopy-map', 'The map of Silverbough', SPOT.plaza, { realm: 'canopy' }, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
     ["The canopy map: Silverbough's ring of decks and bridges round the Heartpine, the plaza, the Moonwell, the Leaf Archive and the lift top.", "The map button, in the crowns.", "MapPane in src/ui/panels.ts."]),
-  FT('loadout', 'The loadout', SPOT.lodge, { realm: 'canopy', views: ['d'] }, async (M, A) => { A.openPanel('bag'); A.g.panels.bagView = 'loadout'; A.openPanel('bag'); await M.secs(0.6); },
+  FT('loadout', 'The loadout', SPOT.lodge, { realm: 'canopy' }, async (M, A) => { A.openPanel('bag'); A.g.panels.bagView = 'loadout'; A.openPanel('bag'); await M.secs(0.6); },
     ["The loadout at level 12: the four quick slots, three empty charm slots and the arsenal of seven weapons from the Ashwood Hunting Bow to the Thunderbore, coloured by rarity.", "The bag, Loadout tab.", "Four weapons ride in the quick bar; charms add small edges (src/ui/panels.ts)."]),
   FT('the-ending', 'The ending', { near: 'crown', dir: [0, 1], d: 8 }, { realm: 'heart', keep: true }, async (M, A) => {
     A.finish('mq9_king');
