@@ -42,16 +42,21 @@ caption says so and starts "Weak:".
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
 | [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
 
-| Section   | Files                                         | Size   |
-|-----------|-----------------------------------------------|--------|
-| zone/     | 47 stills                                     | 2.9 MB |
-| golden/   | 16 stills                                     | 0.9 MB |
-| hud/      | 54 stills: 18 each: phone, landscape, desktop | 4.8 MB |
-| combat/   | 27 stills                                     | 1.8 MB |
-| features/ | 22 stills                                     | 1.4 MB |
-| clips/    | 17 videos with posters, silent                | 18 MB  |
-| trailer/  | 4 trailers with sound, 4 posters              | 41 MB  |
-| Total     | 166 stills, 17 clips, 4 trailers              | 71 MB  |
+| Section   | Files                                        | Size    |
+|-----------|----------------------------------------------|---------|
+| zone/     | 47 stills, 141 takes                         | 15.2 MB |
+| golden/   | 16 stills, 48 takes                          | 4.3 MB  |
+| hud/      | 18 stills, 54 takes                          | 5.0 MB  |
+| combat/   | 27 stills, 81 takes                          | 9.3 MB  |
+| features/ | 20 stills, 60 takes                          | 5.5 MB  |
+| clips/    | 17 videos with posters, silent               | 19 MB   |
+| trailer/  | 4 trailers with sound, 4 posters             | 40 MB   |
+| Total     | 128 stills (384 takes), 17 clips, 4 trailers | 98 MB   |
+
+Every still is shot three times, once per layout with that layout's
+own HUD: portrait, landscape and desktop (golden frames keep the HUD
+off in all three). Each section README shows a still's three takes in
+one row.
 
 ## What is not here yet
 
@@ -68,11 +73,15 @@ picture:
 - golden: Ashcloak Camp and the Listening Stones, for the same
   reason (the camp is in zone/ and combat/).
 - features: rain in the crowns (the shower does not show against the
-  sky from the decks), a quest target (no marker or prompt was on
-  screen when staged) and swimming (the hunter was out of frame).
+  sky from the decks) and a quest target (no marker or prompt was on
+  screen when staged).
 - clips have no sound: the kit records frames on the fixed clock. The
   trailers carry the game's own sound, rendered offline.
 - There is no night, dusk or noon, and no melee: see below.
+
+## Single-view shots
+
+None. Every still has a portrait, a landscape and a desktop take.
 
 ## Below the floor
 
@@ -117,12 +126,18 @@ changes play was used:
 
 ## How it was shot
 
-Everything here was shot from the production build of commit
-`132ff9f`, served locally, on 2026-11-30.
+The stills were shot from the production build of commit `8f0c51c`,
+served locally, on 2026-12-01; the clips and trailers from commit
+`132ff9f` on 2026-11-30. The game's code is the same at both: the
+commits between them change only this library and its tools.
 
-- **Stills** are JPEG quality 80 at phone size: 402x874 portrait,
-  874x402 landscape (both rendered at device ratio 2 and scaled down),
-  1440x900 desktop.
+- **Stills** are shot three times, once per layout, each with that
+  layout's own HUD: 402x874 portrait and 874x402 landscape (both
+  rendered at device ratio 2 and scaled down), and 1440x900 desktop,
+  JPEG quality 80. Golden frames keep the HUD off in all three. A
+  lens that frames badly in one layout gets a per-view override in
+  `tools/media/shots.js` (`p`, `l` and `d` keys); the caption's
+  "where" says when a take differs.
 - **Clips** are frame-stepped: the page runs on a fixed 60 Hz clock
   (`tools/media/init.js`), the shooter freezes the game every two
   simulation frames, takes a screenshot and thaws it, and ffmpeg
@@ -154,6 +169,7 @@ node tools/media/serve.mjs --dir "$TMPDIR/media-build/dist" \
 # 2. shoot (one agent-browser session, closed at the end)
 node tools/media/shoot.mjs list            # every id
 node tools/media/shoot.mjs zone/ hud/bag   # sections and/or ids
+node tools/media/shoot.mjs --view d zone/  # one view of a section
 node tools/media/shoot.mjs all             # everything
 
 # 3. captions: edit shots.js / clips.js after looking, then
@@ -176,13 +192,14 @@ kill %1; rm -rf "$TMPDIR/media-build" "$TMPDIR/media-frames"
 `node_modules/`; run it from the scratch copy to keep the repo's own
 `node_modules` untouched.
 
-Shoot at most about 40 items in one run: past that the browser has
-stalled twice on this machine; split a long section into two runs.
+Shoot at most about 40 takes in one run (about 13 stills in three
+views): past that the browser has stalled on this machine; split a
+long section into several runs.
 
 Judge every picture before committing it: reject a black or loading
 frame, a clipped hunter, debug overlays, or a frame that does not show
 what its caption says.
 
-Sizes: this folder is in git, so keep stills at phone resolution (JPEG
-q80), clips under about 3 MB each, trailers under 15 MB, and the whole
-folder under 80 MB.
+Sizes: this folder is in git, so keep stills at their view's size
+(JPEG q80), clips under about 3 MB each, trailers under 15 MB, and the
+whole folder under 120 MB.
