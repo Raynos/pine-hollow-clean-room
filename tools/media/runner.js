@@ -6,7 +6,8 @@
 // (window.MEDIA_ADAPTER, see adapter.template.js). Shots and clips get two
 // arguments in setup(M, A), act(M, A) and each(M, A):
 //   M  this runner: time (frames, secs, until, freezeWhen), the camera hold
-//      (cam, camFree), notes, view
+//      (cam, camFree), the view being shot (M.v: 'p', 'l' or 'd') and its
+//      lens (M.lens), notes
 //   A  the room's adapter: place, spawn, clear, god, hour, weather, panels...
 //
 //   MEDIA.start(id, v)  stage a still or a clip; MEDIA.status turns 'done'
@@ -19,7 +20,7 @@
   if (!H) throw new Error('init.js is missing: open the page with ?media through shoot.mjs');
   const M = (window.MEDIA = {
     status: 'idle', error: '', notes: [], sets: {}, shots: [], clips: [],
-    cur: null, hold: null, acting: false, actDone: false,
+    cur: null, hold: null, acting: false, actDone: false, v: 'p',
     get A() { return window.MEDIA_ADAPTER; },
 
     // ---- time (all in simulation frames of the fixed 60 Hz clock) ----
@@ -59,13 +60,35 @@
       });
     },
 
-    // ---- camera hold ----
+    // ---- lens and camera hold ----
+    /**
+     * A lens for the view being shot. A still is shot in portrait, landscape
+     * and desktop, and a lens framed for a tall phone can show the map's edge,
+     * or lose its subject, on a wide screen. So any lens object (a camera
+     * hold, a vista's options) may carry per-view overrides under p, l and d:
+     *   M.lens({ pitch: 0.1, zoom: 1.2, d: { zoom: 1.8 }, l: { fov: 50 } })
+     * gives { pitch: 0.1, zoom: 1.8 } in desktop. The shot item's own
+     * `lens: { d: {...} }` is laid on last, so a take can be fixed in shots.js
+     * without touching its setup. Shallow: an override replaces a whole key.
+     */
+    lens(o = {}) {
+      const { p, l, d, ...base } = o;
+      const per = { p, l, d }[M.v] || {};
+      return { ...base, ...per, ...((M.cur && M.cur.lens && M.cur.lens[M.v]) || {}) };
+    },
     /**
      * Hold the camera. `hold` is whatever the adapter's camera() understands
-     * (for an orbit camera: { yaw, pitch, zoom }). It is applied now and again
-     * before every frame until camFree().
+     * (for an orbit camera: { yaw, pitch, zoom }), with any per-view
+     * overrides (see lens); camera() gets it resolved for the view. It is
+     * applied now and again before every frame until camFree().
      */
-    cam(hold) { M.hold = hold; M.A.camera(hold, true); },
+    cam(hold) {
+      // a hold with nothing per view stays the same object, so a shot that
+      // keeps its hold and moves it each frame still moves the camera
+      const perView = hold && typeof hold === 'object' && ('p' in hold || 'l' in hold || 'd' in hold || (M.cur && M.cur.lens && M.cur.lens[M.v]));
+      M.hold = perView ? M.lens(hold) : hold;
+      M.A.camera(M.hold, true);
+    },
     camFree() { M.hold = null; if (M.A.cameraFree) M.A.cameraFree(); },
 
     note(s) { M.notes.push(String(s)); },
@@ -94,7 +117,7 @@
       const item = M.find(id);
       if (!item) throw new Error('no such media item: ' + id);
       const base = item.use ? M.borrowed(item.use) : null;
-      M.cur = item; M.hold = null; M.acting = false; M.actDone = false;
+      M.cur = item; M.hold = null; M.acting = false; M.actDone = false; M.v = v || 'p';
       H.pre = (f) => {
         if (!A.ready(item)) return;
         if (M.hold) { try { A.camera(M.hold, false); } catch (e) { /* camera not built yet */ } }

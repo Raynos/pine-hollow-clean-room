@@ -3,17 +3,26 @@
 // frame-stepped clips from tools/media/clips.js, staged through the room's
 // tools/media/adapter.js. See docs/media/README.md, "Re-shooting it".
 //
-//   node tools/media/shoot.mjs [--url http://127.0.0.1:5211] [--out docs/media] [--q k=v&..] <sel>...
+//   node tools/media/shoot.mjs [--url http://127.0.0.1:5211] [--out docs/media] [--q k=v&..]
+//     [--view p,l,d] <sel>...
 //
-//   <sel>  an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
-//          "clips", "all", or "list" to print the ids
+//   <sel>    an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
+//            "clips", "all", or "list" to print the ids and their views
+//   --view   shoot only these views of the picked items (e.g. "--view d"),
+//            so a long section can go in runs by view
 //
 // Each item loads the page fresh with ?media plus the adapter's query, on the
 // fixed 60 Hz clock with a seeded RNG and a fresh save (init.js), so a
 // re-shoot frames the same moment.
 // Views (adapter.views): p portrait 402x874 @2, l landscape 874x402 @2 (both
-// touch), d desktop 1440x900 @1. Stills are JPEG q80 at CSS size (402 wide
-// in portrait; 804 for `detail`). A clip is 30 fps from a screenshot every
+// touch), d desktop 1440x900 @1. Every still is shot in all three, as
+// <id>-p.jpg, <id>-l.jpg and <id>-d.jpg. A still may name fewer `views` only
+// with `single: '<reason>'` (and the same reason under "Single-view shots" in
+// docs/media/README.md); a still with one view is <id>.jpg. A clip is shot in
+// its own `views`, portrait when it names none.
+// Stills are JPEG q80 at CSS size (402 wide in portrait; 804 for `detail`),
+// and a still's lens may differ per view (runner.js, M.lens). A clip is
+// 30 fps from a screenshot every
 // two simulation frames, H.264 by ffmpeg (540 wide portrait, 540 high
 // landscape, 960 wide desktop), plus a poster JPEG at still size.
 // The browser is the agent-browser session MEDIA_SESSION (default "media"),
@@ -32,6 +41,7 @@ const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; c
 const URL0 = opt('url', 'http://127.0.0.1:5211').replace(/\/$/, '');
 const OUT = resolve(opt('out', join(ROOT, 'docs/media')));
 const EXTRA = opt('q', '');
+const ONLY = opt('view', '').split(',').filter(Boolean);
 const SESSION = process.env.MEDIA_SESSION || 'media';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 
@@ -43,12 +53,23 @@ const ADAPTER = load(src('adapter.js'), 'window.MEDIA_ADAPTER');
 const SHOTS = has('shots.js') ? load(src('shots.js'), 'MEDIA_SHOTS') : [];
 const CLIPS = has('clips.js') ? load((has('shots.js') ? src('shots.js') : '') + '\n' + src('clips.js'), 'MEDIA_CLIPS') : [];
 const ALL = [...SHOTS.map((s) => ({ ...s, clip: false })), ...CLIPS.map((s) => ({ ...s, clip: true }))];
+/** a still is shot in every view unless it names fewer; a clip in its own views, portrait by default */
+const TAKES = ['p', 'l', 'd'];
+const viewsOf = (s) => s.views || (s.clip ? ['p'] : TAKES);
+/** a still that names fewer than the three views without saying why */
+const unexplained = (s) => !s.clip && !TAKES.every((v) => viewsOf(s).includes(v)) && !(typeof s.single === 'string' && s.single.trim());
 if (args[0] === 'list' || !args.length) {
-  for (const s of ALL) console.log(s.id.padEnd(40), (s.views || ['p']).join(','), s.clip ? s.secs + ' s' : '');
+  for (const s of ALL) console.log(s.id.padEnd(40), viewsOf(s).join(','), s.clip ? s.secs + ' s' : s.single ? 'single: ' + s.single : unexplained(s) ? 'NEEDS single (names fewer views)' : '');
   process.exit(0);
 }
 const pick = ALL.filter((s) => args.some((a) => a === 'all' || a === s.id || (a === 'stills' && !s.clip) || (a === 'clips' && s.clip) || (a.endsWith('/') && s.id.startsWith(a))));
 if (!pick.length) { console.error('nothing matches', args.join(' ')); process.exit(1); }
+const bad = pick.filter(unexplained);
+if (bad.length) {
+  console.error('these stills name fewer than three views without `single: \'<reason>\'`; drop their `views`, or give the reason:');
+  for (const s of bad) console.error('  ' + s.id + '  views ' + viewsOf(s).join(','));
+  process.exit(1);
+}
 
 const VIEW = { p: [402, 874, 2], l: [874, 402, 2], d: [1440, 900, 1], ...(ADAPTER.views || {}) };
 const wrap = (code, after = '') => '(() => {' + code + '\n' + after + '})();';
@@ -94,8 +115,9 @@ async function stage(item, v) {
 }
 
 for (const item of pick) {
-  const views = item.views || ['p'];
+  const views = viewsOf(item);
   for (const v of views) {
+    if (ONLY.length && !ONLY.includes(v)) continue;
     // the browser can vanish under us (closed or crashed): attach again and retry the item once
     for (let tries = 1; ; tries++) {
       try { await one(item, v, views); break; } catch (e) {

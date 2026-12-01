@@ -13,6 +13,10 @@ repeatable and every clip is smooth, however busy the machine is.
 ## Using it in a game
 
 1. Copy this folder, whole, to `tools/media/` in the game's repo.
+   Copy repo-kit's `scripts/vite-tmp.mjs` and `scripts/vite-tmp.d.mts`
+   to the game's `scripts/`, byte for byte, unless it has them:
+   `trailer/vite.audio.config.ts` calls their `viteTmpRoot()`, which
+   keeps Vite's temp files in the repo's `tmp/`.
 2. Copy and fill in the templates. Delete each template once it is
    copied:
    - `adapter.template.js` to `adapter.js`: the game's verbs.
@@ -64,6 +68,31 @@ browser.
 | `render.mjs`          | Renders each edit's WAV                    |
 | `cut.mjs`             | Cuts the trailers, posters, contact sheets |
 
+## Three views
+
+Every still is shot three times: portrait (`-p`, 402x874), landscape
+(`-l`, 874x402) and desktop (`-d`, 1440x900), each with that layout's
+own HUD. `zone/market` is `market-p.jpg`, `market-l.jpg` and
+`market-d.jpg`.
+
+- **Fewer views** only with a reason: the shot carries
+  `views: ['p']` and `single: '<reason>'`, and `docs/media/README.md`
+  lists it under "Single-view shots" with the same reason. One view is
+  `<name>.jpg`. `shoot.mjs` refuses a still that names fewer views
+  without `single`, and `check.mjs` fails it.
+- **Clips** keep their own `views`, portrait when they name none.
+- **Lenses per view.** A lens framed for a tall phone can show the
+  map's edge, or lose its subject, on a wide screen. Any lens object
+  (a camera hold, a helper's options) may carry overrides under `p`,
+  `l` and `d`, and a shot may carry `lens: { d: {...} }`; the runner
+  resolves both for the view being shot (`M.lens`, `M.cam`), and
+  `M.v` is that view. Fix a bad take with an override, never a pass.
+- **Shoot in runs** of under 40 shots: `--view` shoots one view of a
+  section (`shoot.mjs --view d zone/`).
+- **The README row:** `readme.mjs` writes a shot's takes on one line,
+  linked `<img>` tags 180 px high (`--height`), portrait, landscape,
+  desktop, so they show as one row; each links to its full-size file.
+
 ## The adapter
 
 `runner.js` calls only the adapter; the shot lists get it as `A`, and
@@ -102,8 +131,12 @@ node tools/media/check.mjs [--root .] [--media docs/media] \
 
 It exits 1 with a list of what is missing or wrong. It checks:
 
-- the section floors (and per view), and the root README's headings and
+- the section floors: a still section's floor counts shots, and each
+  view's floor counts that view's takes; the root README's headings and
   commit;
+- that every still has its `-p`, `-l` and `-d` takes at the right
+  sizes, or is `single` and listed under "Single-view shots" with the
+  same reason, and that no old one-view file is left beside its takes;
 - that every image and video link resolves;
 - that stills are real JPEGs at the expected sizes;
 - clip and trailer formats, using ffprobe;

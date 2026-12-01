@@ -9,9 +9,18 @@
 //
 // It checks:
 //   1. floors: every section in floors.json has its folder, its README and at
-//      least its floor of stills, clips or trailers (per view too, where the
+//      least its floor of shots, clips or trailers (per view too, where the
 //      floor names views), unless docs/media/README.md lowers that floor under
-//      "## Below the floor" with a reason (format below);
+//      "## Below the floor" with a reason (format below). In a still section
+//      the floor counts shots (a shot is one still in up to three takes),
+//      and a view's floor counts that view's takes;
+//   1b. takes: every still has all three takes, <name>-p.jpg, <name>-l.jpg
+//      and <name>-d.jpg, each at its view's size (floors.stills.sizes, or
+//      .detail for a `detail` still). A still may have fewer only when its
+//      item in tools/media/shots.js carries `single: '<reason>'` and
+//      docs/media/README.md lists it under "## Single-view shots" with the
+//      same reason (format below). A file no shot claims, such as an old
+//      one-view <name>.jpg left behind by a re-shoot, fails too;
 //   2. the root README has the headings floors.readme.headings names, and
 //      names the commit it was shot from;
 //   3. every image and video link in every Markdown file under docs/media
@@ -32,6 +41,10 @@
 //   - `hud.l`: 0. The game has no landscape layout.
 //   - `zone`: 18. One small valley; every part of it is shot.
 // Keys are a section ("zone") or a section and view ("hud.l").
+//
+// "Single-view shots": a bullet per still shot in fewer than three views, its
+// id in backticks, then the same reason as its `single` field in shots.js:
+//   - `hud/touch-stick`: The stick exists only on touch; desktop has keys.
 //
 // Exit 0 when everything passes; 1 with a list of what is missing or wrong.
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -119,6 +132,16 @@ const below = {};
     }
   }
 }
+const singleList = {};
+{
+  const m = readmeText.match(/^##\s+Single-view shots\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/im);
+  if (m) {
+    for (const line of m[1].split('\n')) {
+      const b = line.match(/^\s*[-*]\s+(?:`|\*\*)([\w-]+\/[\w./-]+)(?:`|\*\*)\s*:?\s*(.*)$/);
+      if (b) singleList[b[1]] = b[2].trim();
+    }
+  }
+}
 for (const h of F.readme?.headings || []) {
   if (readmeText && !new RegExp('^#{2,3}\\s+' + h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'im').test(readmeText)) fail('readme', `${rel(rootReadme)} has no "## ${h}" section`);
 }
@@ -126,8 +149,101 @@ if (readmeText && F.readme?.commit && !/`[0-9a-f]{7,40}`/.test(readmeText)) fail
 
 // ---------------------------------------------------------------- floors
 const S = F.stills || {};
-const viewOf = Object.fromEntries(Object.entries(S.sizes || {}).map(([v, s]) => [s, v]));
-const counts = {};
+/** the views every still is shot in, and the sizes a take may have in each */
+const TAKES = S.takes || ['p', 'l', 'd'];
+const sizesOf = (v) => [S.sizes?.[v], S.detail?.[v]].filter(Boolean);
+const viewOf = {};
+for (const v of Object.keys(S.sizes || {})) for (const sz of sizesOf(v)) viewOf[sz] ??= v;
+const counts = {}, takeCounts = {};
+
+// the shot list, for which stills carry `single` (node reads it with a stand-in window, as shoot.mjs does)
+let SHOTS = null;
+{
+  const f = join(TOOLS, 'shots.js');
+  if (existsSync(f)) {
+    try { SHOTS = new Function('window', readFileSync(f, 'utf8') + "\n;return typeof MEDIA_SHOTS === 'undefined' ? null : MEDIA_SHOTS;")({}); }
+    catch (e) { fail('takes', `${rel(f)} did not load (${String(e.message).split('\n')[0]}), so no still can be single`); }
+  }
+}
+const norm = (t) => String(t || '').trim().replace(/\s+/g, ' ').replace(/[.\s]+$/, '').toLowerCase();
+const suffix = new RegExp('^(.+)-(' + TAKES.join('|') + ')$');
+/**
+ * The takes check for one still section: every shot has its three takes at
+ * the right sizes, or is single with a listed reason. Returns how many shots
+ * have at least one file.
+ */
+function checkTakes(sec, dir, stills) {
+  const here = new Set(stills);
+  const claimed = new Set();
+  const sizeNote = (f, v) => {
+    const sz = jpegSize(f);
+    if (!sz || !sizesOf(v).includes(sz.join('x'))) fail('takes', `${rel(f)}: ${sz ? sz.join('x') : 'not a JPEG'}, but a ${v} take is ${sizesOf(v).join(' or ')}`);
+  };
+  let shots = 0;
+  for (const s of (SHOTS || []).filter((x) => x && typeof x.id === 'string' && x.id.startsWith(sec + '/'))) {
+    const name = s.id.slice(sec.length + 1);
+    const single = typeof s.single === 'string' && s.single.trim() ? s.single : null;
+    const want = single ? s.views || TAKES : TAKES;
+    const fileOf = (v) => join(dir, (want.length > 1 ? `${name}-${v}` : name) + '.jpg');
+    const missing = [];
+    for (const v of want) {
+      const f = fileOf(v);
+      if (!here.has(f)) { missing.push(v); continue; }
+      claimed.add(f);
+      sizeNote(f, v);
+    }
+    const old = [];
+    for (const v of [...TAKES, null]) {
+      const f = join(dir, (v ? `${name}-${v}` : name) + '.jpg');
+      if (here.has(f) && !claimed.has(f)) { claimed.add(f); old.push(basename(f)); }
+    }
+    if (missing.length < want.length || old.length) shots++;
+    if (missing.length) {
+      const hints = [];
+      if (s.views && !single) hints.push(`shots.js names views ${s.views.join(',')} without \`single\``);
+      if (old.length) hints.push(`only the old ${old.join(', ')}`);
+      const why = hints.length ? ` (${hints.join('; ')})` : '';
+      fail('takes', `${sec}/${name}: missing ${missing.map((v) => '-' + v).join(', ')}${why}`);
+    }
+    else if (s.views && !single && !TAKES.every((v) => s.views.includes(v))) fail('takes', `${s.id}: shots.js names views ${s.views.join(',')} without \`single\`; drop its views, or give the reason`);
+    if (old.length && !missing.length) fail('takes', `${sec}/${name}: ${old.join(', ')} ${old.length > 1 ? 'are' : 'is'} not one of its takes now; delete ${old.length > 1 ? 'them' : 'it'}`);
+    if (single) {
+      const listed = singleList[s.id];
+      if (listed === undefined) fail('takes', `${s.id}: single ("${single}") but not under "## Single-view shots" in ${rel(rootReadme)}`);
+      else if (norm(listed) !== norm(single)) fail('takes', `${s.id}: its "Single-view shots" reason ("${listed}") is not its single reason in shots.js ("${single}")`);
+    }
+  }
+  // files no shot claims (shot by other tooling, or left over): grouped by
+  // name, each group needs its three takes too, unless the README lists it
+  // as single (a one-view file named in the list keeps its whole name)
+  const groups = {};
+  for (const f of stills) {
+    if (claimed.has(f)) continue;
+    const n = relative(dir, f).replace(/\.jpe?g$/i, '');
+    const m = !(sec + '/' + n in singleList) && n.match(suffix);
+    (groups[m ? m[1] : n] ||= []).push([f, m ? m[2] : null]);
+  }
+  for (const [base, takes] of Object.entries(groups)) {
+    shots++;
+    const id = sec + '/' + base;
+    const tagged = takes.filter(([, v]) => v);
+    for (const [f, v] of tagged) sizeNote(f, v);
+    // a shot that is not in shots.js is single when the README lists it
+    if (id in singleList) continue;
+    const missing = TAKES.filter((v) => !tagged.some(([, t]) => t === v));
+    const bare = takes.some(([, v]) => !v);
+    const where = SHOTS ? ', and no shot in shots.js' : '';
+    if (missing.length) fail('takes', `${id}: missing ${missing.map((v) => '-' + v).join(', ')}${bare ? ` (only one take, ${base}.jpg)` : ''}${where}`);
+    else if (bare) fail('takes', `${id}: ${base}.jpg is not one of its takes; delete it`);
+  }
+  for (const id of Object.keys(singleList).filter((x) => x.startsWith(sec + '/'))) {
+    const shot = (SHOTS || []).find((s) => s && s.id === id);
+    if (shot && !(typeof shot.single === 'string' && shot.single.trim())) fail('takes', `${rel(rootReadme)}: "Single-view shots" lists ${id}, which has no \`single\` in shots.js`);
+    else if (!shot && !(id.slice(sec.length + 1) in groups)) fail('takes', `${rel(rootReadme)}: "Single-view shots" lists ${id}, which has no shot and no file`);
+    else if (!singleList[id]) fail('takes', `${rel(rootReadme)}: "Single-view shots" lists ${id} without a reason`);
+  }
+  return shots;
+}
 const floorOf = (key, d) => (key in below ? below[key] : d);
 for (const [sec, spec] of Object.entries(F.sections || {})) {
   const dir = join(MEDIA, sec);
@@ -142,16 +258,18 @@ for (const [sec, spec] of Object.entries(F.sections || {})) {
   let n = 0;
   if (spec.kind === 'stills') {
     const stills = files.filter((f) => isImg(f) && !files.includes(f.replace(/\.[^.]+$/, '.mp4')));
-    n = stills.length;
+    n = checkTakes(sec, dir, stills.filter((f) => /\.jpe?g$/i.test(f)));
+    takeCounts[sec] = stills.length;
     for (const [v, want] of Object.entries(spec.views || {})) {
       const got = stills.filter((f) => { const s = /\.jpe?g$/i.test(f) && jpegSize(f); return s && viewOf[s.join('x')] === v; }).length;
       const fl = floorOf(sec + '.' + v, want);
-      if (got < fl) fail('floors', `${sec}/ view ${v} (${S.sizes?.[v]}): ${got} of ${fl} stills`);
+      if (got < fl) fail('floors', `${sec}/ view ${v} (${S.sizes?.[v]}): ${got} of ${fl} takes`);
     }
   } else if (spec.kind === 'clips') n = files.filter((f) => isVid(f)).length;
   else if (spec.kind === 'trailers') n = files.filter((f) => isVid(f)).length;
   counts[sec] = n;
-  if (n < floor) fail('floors', `${sec}/: ${n} of ${floor} ${spec.kind}${sec in below ? ' (lowered under "Below the floor")' : ''}`);
+  const unit = spec.kind === 'stills' ? 'shots' : spec.kind;
+  if (n < floor) fail('floors', `${sec}/: ${n} of ${floor} ${unit}${sec in below ? ' (lowered under "Below the floor")' : ''}`);
 }
 
 // ---------------------------------------------------------------- links
@@ -161,6 +279,7 @@ for (const md of mediaFiles.filter((f) => f.endsWith('.md'))) {
   for (const m of text.matchAll(/!\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) refs.add(m[1]);
   for (const m of text.matchAll(/\]\(\s*<?([^)\s>]+\.(?:jpe?g|png|webp|gif|mp4|webm|mov))>?(?:\s+"[^"]*")?\s*\)/gi)) refs.add(m[1]);
   for (const m of text.matchAll(/<(?:img|video|source)\b[^>]*\b(?:src|poster)=["']([^"']+)["']/gi)) refs.add(m[1]);
+  for (const m of text.matchAll(/<a\b[^>]*\bhref=["']([^"']+\.(?:jpe?g|png|webp|gif|mp4|webm|mov))["']/gi)) refs.add(m[1]);
   for (const r of refs) {
     if (/^(https?:|data:|mailto:|#)/i.test(r)) continue;
     const p = resolve(dirname(md), decodeURIComponent(r.split(/[?#]/)[0]));
@@ -172,7 +291,7 @@ for (const md of mediaFiles.filter((f) => f.endsWith('.md'))) {
 const TR = F.trailers || {};
 const trailerDir = join(MEDIA, Object.keys(F.sections || {}).find((s) => F.sections[s].kind === 'trailers') || 'trailer');
 const inTrailer = (f) => f.startsWith(trailerDir + '/');
-const stillSizes = new Set([...Object.values(S.sizes || {}), ...(S.also || [])]);
+const stillSizes = new Set([...Object.values(S.sizes || {}), ...Object.values(S.detail || {}), ...(S.also || [])]);
 for (const f of mediaFiles.filter(isImg)) {
   if (!/\.jpe?g$/i.test(f)) { fail('stills', `${rel(f)}: not a .jpg (stills are JPEG)`); continue; }
   const s = jpegSize(f);
@@ -253,7 +372,9 @@ if (!NO_GIT) {
 const groups = Object.keys(problems);
 if (!groups.length) {
   if (!QUIET) {
-    console.log('media check passed: ' + Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(', '));
+    console.log('media check passed: ' + Object.entries(counts).map(([k, v]) => `${k} ${v}${k in takeCounts ? ` (${takeCounts[k]} takes)` : ''}`).join(', '));
+    const one = Object.keys(singleList);
+    if (one.length) console.log('single-view shots: ' + one.join(', '));
     const low = Object.entries(below).map(([k, v]) => `${k} ${v}`);
     if (low.length) console.log('below the floor: ' + low.join(', '));
   }

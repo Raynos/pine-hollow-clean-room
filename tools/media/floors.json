@@ -1,17 +1,19 @@
 {
-  "about": "The media library's floors and formats, read by check.mjs. Copy to tools/media/floors.json. A floor is the least a section holds; lower one in docs/media/README.md under 'Below the floor', with a reason, never here. Sizes are WxH in pixels.",
+  "about": "The media library's floors and formats, read by check.mjs. Copy to tools/media/floors.json. A floor is the least a section holds; lower one in docs/media/README.md under 'Below the floor', with a reason, never here. In a still section, 'min' counts shots and each 'views' floor counts that view's takes: every still is shot in portrait, landscape and desktop (stills.takes), so each view holds at least the section's floor. Sizes are WxH in pixels.",
   "sections": {
-    "zone": { "kind": "stills", "min": 30 },
-    "golden": { "kind": "stills", "min": 15 },
-    "hud": { "kind": "stills", "min": 40, "views": { "p": 15, "l": 8, "d": 8 } },
-    "combat": { "kind": "stills", "min": 20 },
-    "features": { "kind": "stills", "min": 20 },
+    "zone": { "kind": "stills", "min": 30, "views": { "p": 30, "l": 30, "d": 30 } },
+    "golden": { "kind": "stills", "min": 15, "views": { "p": 15, "l": 15, "d": 15 } },
+    "hud": { "kind": "stills", "min": 15, "views": { "p": 15, "l": 15, "d": 15 } },
+    "combat": { "kind": "stills", "min": 20, "views": { "p": 20, "l": 20, "d": 20 } },
+    "features": { "kind": "stills", "min": 20, "views": { "p": 20, "l": 20, "d": 20 } },
     "clips": { "kind": "clips", "min": 15 },
     "trailer": { "kind": "trailers", "min": 4 }
   },
   "stills": {
+    "takes": ["p", "l", "d"],
     "sizes": { "p": "402x874", "l": "874x402", "d": "1440x900" },
-    "also": ["804x1748", "960x600"]
+    "detail": { "p": "804x1748", "l": "1748x804" },
+    "also": ["960x600"]
   },
   "clips": {
     "codec": "h264", "fps": 30, "maxSecs": 10, "maxMB": 3.5, "audio": false,
