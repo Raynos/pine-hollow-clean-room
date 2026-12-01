@@ -1,6 +1,6 @@
 # Golden frames
 
-Fixed cameras, HUD off, landscape: the frames every change to the look is measured against. Only the "now" column exists: there are no painted targets and no earlier baseline. The cameras are written in tools/media/shots.js (GD).
+Fixed cameras, HUD off, in portrait, landscape and desktop: the frames every change to the look is measured against. Only the "now" column exists: there are no painted targets and no earlier baseline. The cameras are written in tools/media/shots.js (GD).
 
 Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions live in `tools/media/shots.js`; regenerate this file with `node tools/media/readme.mjs`.
 
@@ -25,9 +25,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Heartpine from Elk Meadow
 
-![The Heartpine from Elk Meadow](the-heartpine.jpg)
+<a href="the-heartpine-p.jpg"><img src="the-heartpine-p.jpg" height="180" alt="The Heartpine from Elk Meadow, portrait 402x874"></a> <a href="the-heartpine-l.jpg"><img src="the-heartpine-l.jpg" height="180" alt="The Heartpine from Elk Meadow, landscape 874x402"></a> <a href="the-heartpine-d.jpg"><img src="the-heartpine-d.jpg" height="180" alt="The Heartpine from Elk Meadow, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The foot of the Heartpine from Elk Meadow, the low sun behind its flank, lift ropes running off it, a younger pine dark on the right.
 - **Where:** Lens in Elk Meadow at (-54, 1.6 m up, 36), looking at the trunk 40 m up.
@@ -35,9 +35,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Stillwater in the dawn mist
 
-![The Stillwater in the dawn mist](stillwater-in-the-mist.jpg)
+<a href="stillwater-in-the-mist-p.jpg"><img src="stillwater-in-the-mist-p.jpg" height="180" alt="The Stillwater in the dawn mist, portrait 402x874"></a> <a href="stillwater-in-the-mist-l.jpg"><img src="stillwater-in-the-mist-l.jpg" height="180" alt="The Stillwater in the dawn mist, landscape 874x402"></a> <a href="stillwater-in-the-mist-d.jpg"><img src="stillwater-in-the-mist-d.jpg" height="180" alt="The Stillwater in the dawn mist, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Stillwater from Amber Shore in the dawn mist: a boulder and fallen log on the near bank, a giant pine and a moored boat across the water in grey.
 - **Where:** Lens at (-96, 1.5, 128) toward (-62, 160).
@@ -45,9 +45,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Stillwater in the rain
 
-![The Stillwater in the rain](stillwater-in-the-rain.jpg)
+<a href="stillwater-in-the-rain-p.jpg"><img src="stillwater-in-the-rain-p.jpg" height="180" alt="The Stillwater in the rain, portrait 402x874"></a> <a href="stillwater-in-the-rain-l.jpg"><img src="stillwater-in-the-rain-l.jpg" height="180" alt="The Stillwater in the rain, landscape 874x402"></a> <a href="stillwater-in-the-rain-d.jpg"><img src="stillwater-in-the-rain-d.jpg" height="180" alt="The Stillwater in the rain, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The same lens in a shower: rain streaks over the water, the far shore greyer still.
 - **Where:** Lens at (-96, 1.5, 128).
@@ -55,9 +55,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Stillwater in clear light
 
-![The Stillwater in clear light](stillwater-clear.jpg)
+<a href="stillwater-clear-p.jpg"><img src="stillwater-clear-p.jpg" height="180" alt="The Stillwater in clear light, portrait 402x874"></a> <a href="stillwater-clear-l.jpg"><img src="stillwater-clear-l.jpg" height="180" alt="The Stillwater in clear light, landscape 874x402"></a> <a href="stillwater-clear-d.jpg"><img src="stillwater-clear-d.jpg" height="180" alt="The Stillwater in clear light, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The same lens with the mist gone: light shafts through the far pines and the water clearer.
 - **Where:** Lens at (-96, 1.5, 128).
@@ -65,9 +65,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Hollow Lodge
 
-![Hollow Lodge](hollow-lodge.jpg)
+<a href="hollow-lodge-p.jpg"><img src="hollow-lodge-p.jpg" height="180" alt="Hollow Lodge, portrait 402x874"></a> <a href="hollow-lodge-l.jpg"><img src="hollow-lodge-l.jpg" height="180" alt="Hollow Lodge, landscape 874x402"></a> <a href="hollow-lodge-d.jpg"><img src="hollow-lodge-d.jpg" height="180" alt="Hollow Lodge, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Hollow Lodge at the end of the trail, its windows lit, tall pines and sun shafts round it.
 - **Where:** Lens at (-28, 2.5, 132).
@@ -75,9 +75,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The South Track
 
-![The South Track](the-south-track.jpg)
+<a href="the-south-track-p.jpg"><img src="the-south-track-p.jpg" height="180" alt="The South Track, portrait 402x874"></a> <a href="the-south-track-l.jpg"><img src="the-south-track-l.jpg" height="180" alt="The South Track, landscape 874x402"></a> <a href="the-south-track-d.jpg"><img src="the-south-track-d.jpg" height="180" alt="The South Track, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The South Track running north into the forest under tall pines, a signpost at the right.
 - **Where:** Lens at (2, 1.7, 232).
@@ -85,9 +85,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Mossfall
 
-![Mossfall](mossfall.jpg)
+<a href="mossfall-p.jpg"><img src="mossfall-p.jpg" height="180" alt="Mossfall, portrait 402x874"></a> <a href="mossfall-l.jpg"><img src="mossfall-l.jpg" height="180" alt="Mossfall, landscape 874x402"></a> <a href="mossfall-d.jpg"><img src="mossfall-d.jpg" height="180" alt="Mossfall, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Mossfall dropping off the ridge into its pool between two boulders and a fallen log, backlit.
 - **Where:** Lens at (145, 2, -142).
@@ -95,9 +95,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Brakkenhold Gate
 
-![Brakkenhold Gate](brakkenhold-gate.jpg)
+<a href="brakkenhold-gate-p.jpg"><img src="brakkenhold-gate-p.jpg" height="180" alt="Brakkenhold Gate, portrait 402x874"></a> <a href="brakkenhold-gate-l.jpg"><img src="brakkenhold-gate-l.jpg" height="180" alt="Brakkenhold Gate, landscape 874x402"></a> <a href="brakkenhold-gate-d.jpg"><img src="brakkenhold-gate-d.jpg" height="180" alt="Brakkenhold Gate, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Brakkenhold's gatehouse at the end of the trail between birches, the sun behind it.
 - **Where:** Lens at (110, 2, -86).
@@ -105,19 +105,19 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Old Bridge
 
-![The Old Bridge](the-old-bridge.jpg)
+<a href="the-old-bridge-p.jpg"><img src="the-old-bridge-p.jpg" height="180" alt="The Old Bridge, portrait 402x874"></a> <a href="the-old-bridge-l.jpg"><img src="the-old-bridge-l.jpg" height="180" alt="The Old Bridge, landscape 874x402"></a> <a href="the-old-bridge-d.jpg"><img src="the-old-bridge-d.jpg" height="180" alt="The Old Bridge, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Old Bridge over the river at the south-west, pine boughs hanging over the near bank.
-- **Where:** Lens at (-162, 2, 212).
+- **Where:** Lens at (-162, 2, 212); in portrait it turns a little east, onto the bridge.
 - **Why:** The canoe run ends here (src/game/data/rides.ts).
 
 ## The Market Hall
 
-![The Market Hall](the-market-hall.jpg)
+<a href="the-market-hall-p.jpg"><img src="the-market-hall-p.jpg" height="180" alt="The Market Hall, portrait 402x874"></a> <a href="the-market-hall-l.jpg"><img src="the-market-hall-l.jpg" height="180" alt="The Market Hall, landscape 874x402"></a> <a href="the-market-hall-d.jpg"><img src="the-market-hall-d.jpg" height="180" alt="The Market Hall, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Brakkenhold's Market Hall: a wide stone floor under hanging lamps, stalls along the walls, a brazier on a raised ring.
 - **Where:** Lens 10 m east of the Market Hall's centre, 3 m up.
@@ -125,9 +125,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Glimmerdeep
 
-![Glimmerdeep](glimmerdeep.jpg)
+<a href="glimmerdeep-p.jpg"><img src="glimmerdeep-p.jpg" height="180" alt="Glimmerdeep, portrait 402x874"></a> <a href="glimmerdeep-l.jpg"><img src="glimmerdeep-l.jpg" height="180" alt="Glimmerdeep, landscape 874x402"></a> <a href="glimmerdeep-d.jpg"><img src="glimmerdeep-d.jpg" height="180" alt="Glimmerdeep, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Glimmerdeep's violet and ice-blue crystals on the cave floor, a mine trestle behind.
 - **Where:** Lens 9 m west of Glimmerdeep's centre.
@@ -135,9 +135,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Great Forge
 
-![The Great Forge](the-great-forge.jpg)
+<a href="the-great-forge-p.jpg"><img src="the-great-forge-p.jpg" height="180" alt="The Great Forge, portrait 402x874"></a> <a href="the-great-forge-l.jpg"><img src="the-great-forge-l.jpg" height="180" alt="The Great Forge, landscape 874x402"></a> <a href="the-great-forge-d.jpg"><img src="the-great-forge-d.jpg" height="180" alt="The Great Forge, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Great Forge's hall: brick walls, the hearth at the back and a lit edge round the floor. Weak: the forge is cold at this point of the story and the hall reads as an empty brown room.
 - **Where:** Lens 9 m south of the forge.
@@ -145,19 +145,19 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## Silverbough Plaza
 
-![Silverbough Plaza](silverbough-plaza.jpg)
+<a href="silverbough-plaza-p.jpg"><img src="silverbough-plaza-p.jpg" height="180" alt="Silverbough Plaza, portrait 402x874"></a> <a href="silverbough-plaza-l.jpg"><img src="silverbough-plaza-l.jpg" height="180" alt="Silverbough Plaza, landscape 874x402"></a> <a href="silverbough-plaza-d.jpg"><img src="silverbough-plaza-d.jpg" height="180" alt="Silverbough Plaza, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Silverbough Plaza's round deck with two green pavilions and banners, a rail post in the foreground.
-- **Where:** Lens 9 m south of the plaza, 4 m up.
+- **Where:** Lens 9 m south of the plaza, 4 m up; in portrait it turns west, onto the far pavilion.
 - **Why:** A city in the crowns (src/world/locs.ts).
 
 ## Dawnward Bridge
 
-![Dawnward Bridge](dawnward-bridge.jpg)
+<a href="dawnward-bridge-p.jpg"><img src="dawnward-bridge-p.jpg" height="180" alt="Dawnward Bridge, portrait 402x874"></a> <a href="dawnward-bridge-l.jpg"><img src="dawnward-bridge-l.jpg" height="180" alt="Dawnward Bridge, landscape 874x402"></a> <a href="dawnward-bridge-d.jpg"><img src="dawnward-bridge-d.jpg" height="180" alt="Dawnward Bridge, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The landing of Dawnward Bridge: a pavilion on a round deck, lanterns and rails, the crowns in haze behind.
 - **Where:** Lens 10 m east of the bridge.
@@ -165,9 +165,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Heartchamber
 
-![The Heartchamber](the-heartchamber.jpg)
+<a href="the-heartchamber-p.jpg"><img src="the-heartchamber-p.jpg" height="180" alt="The Heartchamber, portrait 402x874"></a> <a href="the-heartchamber-l.jpg"><img src="the-heartchamber-l.jpg" height="180" alt="The Heartchamber, landscape 874x402"></a> <a href="the-heartchamber-d.jpg"><img src="the-heartchamber-d.jpg" height="180" alt="The Heartchamber, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Heartchamber: amber veins in the dark, gold rings on the floor, the glowing cradle in its root arch.
 - **Where:** Lens 9 m south of the chamber's centre.
@@ -175,9 +175,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 ## The Crown of the Heartpine
 
-![The Crown of the Heartpine](the-crown.jpg)
+<a href="the-crown-p.jpg"><img src="the-crown-p.jpg" height="180" alt="The Crown of the Heartpine, portrait 402x874"></a> <a href="the-crown-l.jpg"><img src="the-crown-l.jpg" height="180" alt="The Crown of the Heartpine, landscape 874x402"></a> <a href="the-crown-d.jpg"><img src="the-crown-d.jpg" height="180" alt="The Crown of the Heartpine, desktop 1440x900"></a>
 
-(landscape 874x402)
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The crown at the top of the Heartpine in golden light: gold rings on the floor, root seats round the edge, the last boughs against the sky.
 - **Where:** Lens 10 m south of the crown's centre.

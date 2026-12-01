@@ -430,19 +430,20 @@ const cap = (o) => ({ what: o[0], where: o[1], why: o[2] });
 // ======================================================================= golden frames
 
 /**
- * a golden frame: a fixed lens, HUD off, landscape. On the forest floor pos and at are [x, y above
+ * a golden frame: a fixed lens, HUD off, in all three views (o.p, o.l, o.d may override pos, at
+ * and fov per view; the adapter opens the lens to 72 degrees in portrait). On the forest floor pos and at are [x, y above
  * the ground there, z]; with o.loc they are offsets from that named place (decks, halls, the tree)
  */
 const GD = (name, title, pos, at, o0, c) => ({
   id: 'golden/' + name, title, hud: false, weather: o0.weather,
   async setup(M, A) {
-    const o = M.lens(o0);
+    const o = M.lens(o0), P = o.pos ?? pos, T = o.at ?? at;
     const [q, lvl] = STAGE[o.realm ?? 'forest'];
     A.progress(q, lvl);
     if (o.loc) {
       const p = A.at(o.loc);
-      await MS.lens(M, A, [p.x + pos[0], p.y + pos[1], p.z + pos[2]], [p.x + at[0], p.y + at[1], p.z + at[2]], { abs: true, fov: o.fov, secs: o.secs ?? 2 });
-    } else await MS.lens(M, A, pos, at, { fov: o.fov, secs: o.secs ?? 1.5 });
+      await MS.lens(M, A, [p.x + P[0], p.y + P[1], p.z + P[2]], [p.x + T[0], p.y + T[1], p.z + T[2]], { abs: true, fov: o.fov, secs: o.secs ?? 2 });
+    } else await MS.lens(M, A, P, T, { fov: o.fov, secs: o.secs ?? 1.5 });
     A.trailer.hud(false);
   },
   ...cap(c),
@@ -465,16 +466,16 @@ MEDIA_SHOTS.push(
     ['Mossfall dropping off the ridge into its pool between two boulders and a fallen log, backlit.', 'Lens at (145, 2, -142).', 'The waterfall that hides the way to the dwarves (src/world/layout.ts).']),
   GD('brakkenhold-gate', 'Brakkenhold Gate', [110, 2, -86], [121, 4, -110], {},
     ['Brakkenhold\'s gatehouse at the end of the trail between birches, the sun behind it.', 'Lens at (110, 2, -86).', 'The way down to the dwarves (src/world/doors.ts).']),
-  GD('the-old-bridge', 'The Old Bridge', [-162, 2, 212], [-150, 2, 197], {},
-    ['The Old Bridge over the river at the south-west, pine boughs hanging over the near bank.', 'Lens at (-162, 2, 212).', 'The canoe run ends here (src/game/data/rides.ts).']),
+  GD('the-old-bridge', 'The Old Bridge', [-162, 2, 212], [-150, 2, 197], { p: { at: [-147.5, 1.2, 199.4] } },
+    ['The Old Bridge over the river at the south-west, pine boughs hanging over the near bank.', 'Lens at (-162, 2, 212); in portrait it turns a little east, onto the bridge.', 'The canoe run ends here (src/game/data/rides.ts).']),
   GD('the-market-hall', 'The Market Hall', [10, 3, -3], [-4, 1, 1], { loc: 'market', realm: 'mines' },
     ['Brakkenhold\'s Market Hall: a wide stone floor under hanging lamps, stalls along the walls, a brazier on a raised ring.', 'Lens 10 m east of the Market Hall\'s centre, 3 m up.', 'The dwarves\' city under the forest (src/world/locs.ts).']),
   GD('glimmerdeep', 'Glimmerdeep', [-9, 3, -6], [3, 0, 2], { loc: 'glimmer', realm: 'mines' },
     ['Glimmerdeep\'s violet and ice-blue crystals on the cave floor, a mine trestle behind.', 'Lens 9 m west of Glimmerdeep\'s centre.', 'Light growing in the dark (src/world/locs.ts).']),
   GD('the-great-forge', 'The Great Forge', [-4, 3, 9], [0, 1, 0], { loc: 'forge', realm: 'mines' },
     ['The Great Forge\'s hall: brick walls, the hearth at the back and a lit edge round the floor. Weak: the forge is cold at this point of the story and the hall reads as an empty brown room.', 'Lens 9 m south of the forge.', 'The forge chapter (src/world/locs.ts).']),
-  GD('silverbough-plaza', 'Silverbough Plaza', [-1, 4, 9], [0, 1, -3], { loc: 'plaza', realm: 'canopy' },
-    ['Silverbough Plaza\'s round deck with two green pavilions and banners, a rail post in the foreground.', 'Lens 9 m south of the plaza, 4 m up.', 'A city in the crowns (src/world/locs.ts).']),
+  GD('silverbough-plaza', 'Silverbough Plaza', [-1, 4, 9], [0, 1, -3], { loc: 'plaza', realm: 'canopy', p: { at: [-5.4, 1, -3] } },
+    ['Silverbough Plaza\'s round deck with two green pavilions and banners, a rail post in the foreground.', 'Lens 9 m south of the plaza, 4 m up; in portrait it turns west, onto the far pavilion.', 'A city in the crowns (src/world/locs.ts).']),
   GD('dawnward-bridge', 'Dawnward Bridge', [10, 3, 2], [-6, 0, 0], { loc: 'bridge_e', realm: 'canopy' },
     ['The landing of Dawnward Bridge: a pavilion on a round deck, lanterns and rails, the crowns in haze behind.', 'Lens 10 m east of the bridge.', 'Bridges join the decks (src/world/locs.ts).']),
   GD('the-heartchamber', 'The Heartchamber', [0, 3, 9], [0, 1, 0], { loc: 'heartchamber', realm: 'heart' },
