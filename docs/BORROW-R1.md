@@ -1,49 +1,48 @@
 # Round 1: Pine Hollow
 
-Scored 5.40/10 as an MMO zone (evidence in `docs/REVIEW-R1.md`). Aim
-for 7 in every category; animation (4.3), polish (5.3) and MMO (5.4)
-are weakest. Keep the world, quest line and menus.
+Scored 5.4/10 as an MMO zone (evidence in `docs/REVIEW-R1.md`). Aim
+for 7 in every category; animation and detail (4.3) and polish (5.3)
+are weakest. Keep the forest light, the Heartpine with its stacked
+realms and rides, and the quests and menus.
 
 ## Fix first (confirm each is still broken)
 
-1. Death respawns the hunter on the lodge roof. Wake on open ground,
-   30 m from foes.
-2. Wolves hover and pile up on slopes.
-3. Up to five foes attack at once. Cap it at two, shooters and summons
-   included.
-4. Wolves reach the lodge porch mid-talk, and ride exits land in
-   packs. Keep foes 40 m from the lodge and 25 m from an exit.
-5. The waypoint leads into the pond; boulders snag you.
-6. The camera clips rocks and walls and loses the boss.
-7. Dock and mill markers point where nothing counts.
-8. Bosses are won by dying. Reset fully on a retry; winnable from
-   full health.
-9. Desktop right-click aim should toggle; phone prompts show key
-   letters.
-10. A fresh profile offers Continue.
+1. Respawn on the ground, never the lodge roof.
+2. Creatures stay grounded; packs spread.
+3. No snags at the dock, pond, mill or cabin.
+4. At most two attackers; an edge cue before off-screen hits.
+5. No hostile within 40 m of the lodge.
+6. Ride exits land clear of packs.
+7. The waypoint follows roads, never into water.
+8. The camera never sits inside rocks or walls.
+9. Desktop right-click aim toggles.
+10. Touch prompts show icons, not keys.
+11. A fresh profile shows New Journey only; reload keeps the save.
 
 ## Five borrows, in order
 
-1. **Fights you can read.** A hit over 10 % health shows a ground
-   shape 0.5 s ahead, 0.8 s for legends and bosses. Edge arrows mark
-   off-screen attackers. No legend hit takes over 35 % health. Story
-   bosses get named phases with openings.
-2. **A lodge that lives.** Workers keep routines and react to fights.
-   Four to six named hunters walk the roads and join happenings. Chat
-   is an icon with a badge: a line every 45–90 s, one-tap replies.
-3. **Creatures up close.** Wolf, boar and stag first, then poachers and
-   bosses: no flat facet at 3 m in first person, rares told by shape,
-   clear windup and fall poses. Named people get real faces.
-4. **A first circuit that pays.** First fight: one wolf;
-   something new every 20–40 s. A happening raises a sign seen from
-   150 m, and a fail leaves a mark.
-5. **A horse.** Earned at level 3–4. It gallops at twice running
-   speed, comes to a whistle within 5 s and jumps 1 m.
+1. **Fights you can read.** Big hits get a wind-up and ground shape:
+   0.8 s for commons, 1.4-2.2 s for legends and bosses. One trick per
+   legend; the Hollow King in three phases. No heal-back: reading the
+   tells wins each boss in one life, 3-5 minutes.
+2. **A first fifteen minutes that pays.** First wolf by minute 2, the
+   hunt handed in for level 2 and a loaned rifle. Each control hinted
+   once. A new sight every 20-40 s, two set pieces.
+3. **Hunters on the trails.** Six to ten named, titled hunters walk the
+   trails. Howl raises horn and smoke; two hunters answer; a timeout
+   leaves the lantern dark. A chat icon with a badge and quick replies
+   answered within 10 s.
+4. **Creatures that are animals.** Rebuild six (wolf, boar, trapper,
+   crawler, sentinel, King) with skulls, joints and paws, amber seams
+   as weak points, a wind-up and a real fall; each named at 20 m with
+   plates hidden.
+5. **The lodge's people.** A talk camera on the speaker within 0.5 s,
+   three gestures per talk; a dozen named faces with job props; three
+   staff on work rounds.
 
 ## Not this round
 
-Realm map routes, day and night, loading screen, quieter HUD,
-climbing, phone pass.
+A horse, the hunter's model, day and night, the loading screen.
 
 ## Done means
 
