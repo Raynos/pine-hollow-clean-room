@@ -409,4 +409,16 @@ the build keeps going.
 
 ## Where it stands
 
-- 2026-12-03: plan written. Nothing built. Next: stage 0.
+- 2026-12-03: plan written; Jake said start, build autonomously
+  overnight, share boards as they are made.
+- Stage 0: `pnpm test` exists (the settlement test is todo until
+  lane D clears it); `docs/LOOK.md` and `docs/REMASTER-PLAN.md`
+  started. The baseline is the media library in `docs/media/`, shot
+  from the same game code as `037a0a6`.
+- Board 0 (the V1 baseline):
+  https://claude.ai/artifact/2yYnDE28YAfraUtEgkmGpj
+- Running, each in its own worktree, merged by the main session:
+  lane C (colliders, footing, snag bot), lane D (grounded enemies,
+  slots, safe ground, camps re-sited), lane E (trackpad input, then
+  the maps), lane A (the renderer spike), lane B (the hunter).
+- The main session is building the camera boom (lane A, row 8).
