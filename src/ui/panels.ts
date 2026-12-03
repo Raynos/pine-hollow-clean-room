@@ -411,7 +411,11 @@ export class Panels {
     const play = Math.round(g.playTime / 60);
     return `<div class="pp-set pp-scroll" data-sk="set">`
       + `<div class="pp-card"><h4 class="pp-h">Controls</h4>${slider('s:touch', 'Touch look', s.touch, 0.2, 3, 0.05)}${slider('s:mouse', 'Mouse look', s.mouse, 0.2, 3, 0.05)}${slider('s:gamepad', 'Gamepad look', s.gamepad, 0.2, 3, 0.05)}`
-      + `<div class="pp-srow tg"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div></div>`
+      + `<div class="pp-srow tg"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div>`
+      + `<div class="pp-srow col"><label>Sights and held actions (mouse, trackpad)</label>${this.seg('holdmode', this.d.input.holdMode, [['toggle', 'Click to toggle'], ['hold', 'Hold the button']])}</div>`
+      + `<p class="pp-hint">Toggle suits a trackpad: right click (or a two-finger click, or ctrl + click) raises the sights and lowers them again; a click starts a bow's draw or a carbine's fire and the next click looses or stops. Hold is the classic mouse way. Touch and gamepads always hold.</p>`
+      + `<div class="pp-srow col"><label>Minimap</label>${this.seg('minirot', g.settings.minimapRotate ? 'turn' : 'north', [['north', 'North up'], ['turn', 'Turn with view']])}</div></div>`
+      + `<div class="pp-card"><h4 class="pp-h">${this.d.layout() === 'desktop' ? 'Keys' : 'Touch'}</h4>${this.controlsHtml()}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Graphics</h4><div class="pp-srow col"><label>Quality</label>${this.seg('quality', q, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="pp-hint">Auto matches your device. A new quality takes effect the next time the forest loads.</p></div>`
       + `<div class="pp-card"><h4 class="pp-h">Sound</h4>${slider('v:master', 'Master', v.master, 0, 1, 0.01)}${slider('v:music', 'Music', v.music, 0, 1, 0.01)}${slider('v:sfx', 'Effects', v.sfx, 0, 1, 0.01)}${slider('v:ambience', 'Ambience', v.ambience, 0, 1, 0.01)}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Journey</h4><dl class="pp-kv"><dt>Level</dt><dd>${g.player.level}</dd><dt>Time in the forest</dt><dd>${play >= 60 ? `${Math.floor(play / 60)} h ${play % 60} min` : `${play} min`}</dd><dt>Quests completed</dt><dd>${this.completedCount()}</dd></dl>`
@@ -419,6 +423,22 @@ export class Panels {
         ? `<div class="pp-confirm"><p>Begin again from the South Track? Your ranger, bags and journal will be <b>erased</b>. This cannot be undone.</p><div class="pp-acts"><button type="button" class="pp-btn" data-act="cancelnew">Keep playing</button><button type="button" class="pp-btn warn" data-act="confirmnew">Erase and begin</button></div></div>`
         : `<div class="pp-acts"><button type="button" class="pp-btn" data-act="newgame">New game</button></div>`)
       + `</div></div>`;
+  }
+
+  /** The Controls page: every key (desktop) or gesture (touch), replacing the old on-screen key list. */
+  private controlsHtml(): string {
+    const tog = this.d.input.holdMode === 'toggle';
+    const rows: [string, string][] = this.d.layout() === 'desktop' ? [
+      ['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['C|tap Ctrl', 'Crouch'], ['Alt', 'Dodge'],
+      ['Click', tog ? 'Fire; a draw or automatic fire starts and stops by click' : 'Fire (hold to draw)'],
+      [tog ? 'Right click|two-finger click|Ctrl + click' : 'Hold right click', tog ? 'Raise or lower the sights' : 'Aim down the sights'],
+      ['R', 'Reload'], ['1 – 4|wheel', 'Weapons'], ['Q', 'Put the weapon away'], ['Z', 'Drink a tonic'], ['E', 'Talk, use, travel'],
+      ['M', 'Map'], ['J', 'Journal'], ['I|B', 'Bag'], ['Esc', 'Close, cancel a draw, settings'],
+    ] : [
+      ['Drag left', 'Walk; push to the rim to run'], ['Drag right', 'Look'], ['Fire', 'Hold to draw or keep firing; drag it to aim'],
+      ['Aim', 'Raise or lower the sights'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
+    ];
+    return `<dl class="pp-keys">${rows.map(([k, v]) => `<dt>${k.split('|').map((x) => `<kbd>${esc(x)}</kbd>`).join(' ')}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }
 
   private slFmt(key: string, v: number): string { return key.startsWith('s:') ? `${v.toFixed(2)}×` : `${Math.round(v * 100)}`; }
@@ -571,6 +591,8 @@ export class Panels {
       case 'fit': this.map.fit(); return;
       case 'invert': { const s = this.d.input.sensitivity; s.invertY = !s.invertY; this.d.input.saveSettings(); break; }
       case 'quality': g.setSetting('quality', arg); break;
+      case 'holdmode': this.d.input.holdMode = arg === 'hold' ? 'hold' : 'toggle'; break;
+      case 'minirot': g.setSetting('minimapRotate', arg === 'turn'); break;
       case 'newgame': this.confirmNew = true; break;
       case 'cancelnew': this.confirmNew = false; break;
       case 'confirmnew': g.newGame(); location.reload(); return;

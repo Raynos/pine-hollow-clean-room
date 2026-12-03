@@ -84,8 +84,8 @@ export class Game {
 
   setHost(host: HappeningHost | null): void { this.happenings.setHost(host); }
 
-  /** Fresh character: starter bow + tonics, first main quest running. Overwrites the save. */
-  newGame(): void {
+  /** Fresh character: starter bow + tonics, first main quest running. Overwrites the save unless `write` is false (the title screen of a fresh profile writes nothing until the player begins). */
+  newGame(write = true): void {
     this.player.reset();
     this.quests.reset();
     this.happenings.reset();
@@ -95,8 +95,11 @@ export class Game {
     this.player.unlockWeapon(STARTER_WEAPON);
     for (const [id, n] of STARTER_ITEMS) this.player.addItem(id, n);
     this.quests.autoStartMain();
-    if (this.persist) Save.save();
+    if (this.persist && write) Save.save();
   }
+
+  /** Write the save now (the player chose Begin on the title). */
+  saveNow(): void { this.quiet = false; if (this.persist) Save.save(); }
 
   /** Load the save. False when there is none (or it is unreadable); start a newGame() then. */
   continueGame(): boolean {
@@ -137,7 +140,9 @@ export class Game {
 
   setSetting(k: string, v: number | string | boolean): void { this.settings[k] = v; this.touch(); }
 
-  touch(): void { if (this.persist) Save.touch(); }
+  /** While true nothing is written (a fresh profile idling on the title screen). */
+  quiet = false;
+  touch(): void { if (this.persist && !this.quiet) Save.touch(); }
 
   onSaved(): void { this.bus.emit('saved', {}); }
 

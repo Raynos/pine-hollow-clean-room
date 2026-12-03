@@ -13,6 +13,7 @@ import { bus } from '../game/events';
 import { ITEMS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
 import { icon } from './icons';
 import { drawMinimap } from './mapview';
+import { Hints, hintText, type FireKind } from './hints';
 
 export type Layout = 'portrait' | 'landscape' | 'desktop';
 /** A labelled thing in the world: NPCs, interactables. `mark` is the quest glyph above the head. */
@@ -69,11 +70,18 @@ export class Hud {
   private readonly cache: Record<string, number | string> = {};
   private readonly markerPos = { x: 0, y: 0, z: 0 }; private hasMarker = false;
   private readonly seen = new Map<number, number>(); private frame = 0; private plateCut = 60; private plateN = 0;
+  /** first-use hints (shown once each) */
+  readonly hints: Hints;
+  private readonly caption: HTMLElement; private captionT = 0; private readonly vit: HTMLElement;
+  // vitals shown only when they matter: health in a fight or when hurt, experience when it moves
+  private combatT = 0; private xpT = 0; private xpSeen = -1; private playT = 0; private moved = 0; private armedT = 0; private lastX = 0; private lastZ = 0;
+  // one toast at a time, the rest wait their turn
+  private readonly toasts: { text: string; cls: string; n: number }[] = []; private toastT = 0; private toastCur: { text: string; cls: string; n: number } | null = null;
 
   constructor(d: HudDeps) {
     this.d = d; const r = this.root = d.root; r.innerHTML = '';
     // vitals
-    const vit = el('div', 'ph-vitals', '', r);
+    const vit = this.vit = el('div', 'ph-vitals hp-off xp-off', '', r);
     this.lvl = el('b', '', '1', el('div', 'ph-level', '', vit));
     const bars = el('div', 'ph-bars', '', vit);
     const hp = el('div', 'ph-bar', '', bars); this.hpLag = el('i', 'lag', '', hp); this.hpFill = el('i', '', '', hp);
@@ -118,14 +126,15 @@ export class Hud {
     this.tap(tonic, () => this.useTonic());
     // prompt + talk
     this.promptEl = el('div', 'ph-prompt hide', '<kbd>E</kbd><span></span>', r); this.promptText = this.promptEl.querySelector('span')!;
-    this.tap(this.promptEl, () => this.onUse?.());
+    this.tap(this.promptEl, () => { this.hints.done('interact'); this.onUse?.(); });
     this.catcher = el('div', 'ph-catch hide', '', r); this.tap(this.catcher, () => this.advance());
     this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!;
     this.tap(this.talk, () => this.advance());
-    el('div', 'ph-keys', '<b>WASD</b>move<br><b>Mouse</b>aim / fire<br><b>RMB</b>sights<br><b>Q</b>holster<br><b>1-4</b>weapons<br><b>R</b>reload<br><b>Z</b>tonic<br><b>E</b>interact<br><b>M  I  J</b>map, bag, quests', r);
+    this.caption = el('div', 'ph-caption', '', r);
+    this.hints = new Hints(r, (id) => hintText(id, this.layout !== 'desktop', d.input.toggles, this.fireKind()));
     addEventListener('keydown', (e) => {
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
-      else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) this.onUse?.(); }
+      else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
     addEventListener('mousedown', () => { if (this.modal && this.lines.length) this.advance(); });
     this.listen();
@@ -170,7 +179,14 @@ export class Hud {
       const h = this.hit; h.className = 'ph-hit' + (info.killed ? ' kill' : info.crit ? ' crit' : ''); void h.offsetWidth; h.classList.add('go');
     });
     bus.on('xp', ({ amount, pos }) => { if (pos && amount > 0) this.number({ x: pos.x, y: pos.y + 1.4, z: pos.z }, `+${Math.round(amount)} XP`, 'xp', 1.5); });
-    bus.on('playerHurt', ({ from }) => { if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
+    bus.on('playerHurt', ({ from }) => { this.combatT = 8; if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
+    bus.on('discover', () => this.hints.want('map'));
+    // Safe ground (lane D's bus event 'safe', payload a boolean; also read { safe } / { on }). Until the
+    // bus carries it this listener simply never fires.
+    (bus as unknown as { on(k: string, f: (p: unknown) => void): void }).on('safe', (p) => {
+      const on = typeof p === 'boolean' ? p : !!(p && typeof p === 'object' && ((p as { safe?: boolean }).safe ?? (p as { on?: boolean }).on));
+      this.showCaption(on ? 'Safe ground' : 'Leaving safe ground', on ? 'safe' : 'wild');
+    });
     bus.on('loot', ({ item, count, rarity }) => { const it = ITEMS[item]; if (it && it.kind !== 'currency') this.line(`${count > 1 ? count + ' × ' : ''}${it.name}`, rarity === 'common' ? '' : rarity); });
     bus.on('coins', ({ amount }) => { if (amount > 0) this.line(`+${amount} silver`, ''); });
     bus.on('toast', ({ text, kind }) => { if (kind === 'area' && text.length <= 30) this.announce(text, ''); else this.line(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : ''); });
@@ -192,11 +208,18 @@ export class Hud {
     const n = this.nums[this.numI = (this.numI + 1) % this.nums.length];
     n.el.textContent = text; n.el.className = 'ph-num ' + cls; n.x = p.x; n.y = p.y; n.z = p.z; n.t = 0; n.life = life; n.dx = (Math.random() - 0.5) * 46; n.live = true;
   }
+  /** A toast. One shows at a time; the rest queue. Repeats fold into one line (× n, silver summed). */
   line(text: string, cls: string): void {
-    const e = el('div', cls, '', this.feed); e.textContent = text;
-    while (this.feed.childElementCount > 5) this.feed.firstElementChild!.remove();
-    setTimeout(() => e.remove(), 4300);
+    const silver = /^\+(\d+) silver$/.exec(text);
+    const last = this.toasts[this.toasts.length - 1];
+    if (last && silver) { const m = /^\+(\d+) silver$/.exec(last.text); if (m) { last.text = `+${Number(m[1]) + Number(silver[1])} silver`; return; } }
+    if (last && last.text === text && last.cls === cls) { last.n++; return; }
+    if (this.toasts.length >= 8) this.toasts.shift();   // a flood keeps only the latest
+    this.toasts.push({ text, cls, n: 1 });
   }
+  /** A short caption under the place name (safe ground, leaving it). */
+  showCaption(text: string, cls: string): void { this.caption.textContent = text; this.caption.className = 'ph-caption on ' + cls; this.captionT = 2.6; }
+  private fireKind(): FireKind { const w = this.d.arsenal.current ?? this.d.game.player.loadout.find(Boolean); return w ? WEAPONS[w].mode : 'draw'; }
   announce(title: string, sub: string): void { this.bannerQ.push([title, sub]); }
 
   /** Show dialogue. Blocking conversations hide the HUD and wait for taps; others run as subtitles. */
@@ -243,6 +266,13 @@ export class Hud {
     const xpK = p.xpNext > 0 ? p.xp / p.xpNext : 1;
     if (this.set('xp', Math.round(xpK * 300))) this.xpFill.style.transform = `scaleX(${Math.min(1, xpK).toFixed(3)})`;
     if (this.set('lvl', p.level)) this.lvl.textContent = String(p.level);
+    // health shows in a fight or when hurt and fades at rest; experience shows when it moves
+    this.playT += dt; this.combatT = Math.max(0, this.combatT - dt); this.xpT = Math.max(0, this.xpT - dt);
+    if (arsenal.sinceShot < 0.3) this.combatT = Math.max(this.combatT, 6);
+    if ((this.frame & 7) === 0) for (const e of sim.enemies) if (e.aggro && e.state !== 'dying' && e.state !== 'dead' && Math.abs(e.pos.x - pos.x) + Math.abs(e.pos.z - pos.z) < 60) { this.combatT = Math.max(this.combatT, 5); break; }
+    const xpKey = p.level * 1e7 + p.xp; if (xpKey !== this.xpSeen) { if (this.xpSeen >= 0) this.xpT = 4.5; this.xpSeen = xpKey; }
+    const hpOn = this.combatT > 0 || p.hp < p.maxHp - 0.5 || p.dead, xpOn = this.xpT > 0;
+    if (this.set('vit', (hpOn ? 1 : 0) + (xpOn ? 2 : 0))) { this.vit.classList.toggle('hp-off', !hpOn); this.vit.classList.toggle('xp-off', !xpOn); }
 
     // ---- crosshair
     const armed = !!arsenal.current && !p.dead && !this.talking;
@@ -386,7 +416,36 @@ export class Hud {
 
     // ---- prompt
     const pk = this.talking || p.dead ? '' : this.prompt ?? '';
-    if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; }
+    if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; if (pk) this.hints.want('interact'); }
+    // the prompt's glyph fits the device: a key cap on desktop, the hand on touch
+    if (this.set('pglyph', this.layout)) { const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = this.layout === 'desktop' ? 'E' : icon('use'); kb.classList.toggle('touch', this.layout !== 'desktop'); }
+
+    // ---- toasts: one slot, a queue behind it
+    this.toastT -= dt;
+    if (this.toastT <= 0 && this.toastCur) { this.toastCur = null; this.feed.firstElementChild?.classList.add('out'); const old = this.feed.firstElementChild; setTimeout(() => old?.remove(), 260); this.toastT = 0.12; }
+    if (this.toastT <= 0 && !this.toastCur && this.toasts.length) {
+      const t = this.toastCur = this.toasts.shift()!;
+      const e = el('div', t.cls, '', this.feed); e.textContent = t.n > 1 ? `${t.text}  ×${t.n}` : t.text;
+      while (this.feed.childElementCount > 2) this.feed.firstElementChild!.remove();
+      this.toastT = this.toasts.length > 2 ? 1.3 : this.toasts.length ? 2 : 3;
+    }
+    // ---- caption
+    if (this.captionT > 0) { this.captionT -= dt; if (this.captionT <= 0) this.caption.classList.remove('on'); }
+
+    // ---- first-use hints
+    this.moved += Math.hypot(pos.x - this.lastX, pos.z - this.lastZ) < 2 ? Math.hypot(pos.x - this.lastX, pos.z - this.lastZ) : 0; this.lastX = pos.x; this.lastZ = pos.z;
+    const H = this.hints;
+    if (this.playT > 1.5 && this.moved < 3) H.want('move');
+    if (this.moved > 6) H.done('move');
+    this.armedT = armed ? this.armedT + dt : 0;
+    if (armed) { H.done('draw'); if (this.armedT > 0.6) H.want('fire'); }
+    else if (p.loadout.some(Boolean) && (this.playT > 25 || this.combatT > 0) && H.has('move')) H.want('draw');
+    if (arsenal.sinceShot < 0.2) { H.done('fire'); if (armed) H.want('aim'); }
+    if (input.down('aim')) H.done('aim');
+    if (armed) { const def = WEAPONS[arsenal.current!]; const mag = arsenal.ammo[arsenal.current!] ?? def.mag; if (def.mag > 1 && mag <= Math.ceil(def.mag * 0.34)) H.want('reload'); }
+    if (arsenal.reloading) H.done('reload');
+    if (this.playT > 150) H.want('map');
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode);
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;

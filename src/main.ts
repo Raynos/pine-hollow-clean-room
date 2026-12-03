@@ -35,6 +35,7 @@ import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
+import { TriggerLatch } from './game/trigger';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -71,7 +72,8 @@ async function boot(): Promise<void> {
   gfx.scene.add(fx.group);
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
   const game = new Game({});
-  if (q.has('new') || !game.continueGame()) game.newGame();
+  // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
+  if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
   if (q.has('all')) for (const w of WEAPON_ORDER) game.player.unlockWeapon(w);
   // ?skip=mq1_tracks,mq2_tanner : finish quests outright (testing)
   for (const id of (q.get('skip') ?? '').split(',').filter(Boolean)) { const qs = game.quests; if (qs.status(id) !== 'active') qs.start(id, true); for (let n = 0; n < 200 && qs.status(id) === 'active'; n++) for (let i = 0; i < 8; i++) qs.completeObjective(id, i); }
@@ -202,12 +204,13 @@ async function boot(): Promise<void> {
     // the world is up: drop the painted backdrop, offer the way in
     const has = game.hasSave();
     titleEl.querySelector<HTMLElement>('[data-go="continue"]')!.classList.toggle('show', has);
-    const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) { nw.classList.add('main'); nw.textContent = 'Begin'; }
+    const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) nw.classList.add('main');
     titleEl.classList.add('ready');
     titleEl.addEventListener('click', (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
       audio.unlock(); audio.play('ui_open');
       if (go === 'new' && has) { game.newGame(); location.search = '?go'; return; }
+      if (!has) game.saveNow();   // the first save: from here a reload continues this journey
       attract = false; free = null; gfx.fx.fade = 1; titleEl.classList.add('gone'); setTimeout(() => titleEl.remove(), 1200);
       document.getElementById('ui')!.style.display = ''; rig.snap(player.body.position);
     });
@@ -218,6 +221,7 @@ async function boot(): Promise<void> {
   (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
+  const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
   // debug: ?zoo=state[,attack] lines every creature rig up along the track
   const zoo: { rig: RigInst; pose: Pose }[] = [];
   if (q.has('zoo')) {
@@ -270,7 +274,12 @@ async function boot(): Promise<void> {
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
 
-    const fire = input.down('fire') || dbg.fire;
+    // desktop clicks switch held actions on and off (src/game/trigger.ts); touch and pads hold
+    const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
+    if (arsenal.current !== latchW || input.uiMode || !wdef || game.player.dead) { if (latch.on) { latch.cancel(); arsenal.cancelDraw(); } latchW = arsenal.current; }
+    if (wdef?.mode === 'auto' && (arsenal.reloading || (arsenal.ammo[wdef.id] ?? 1) <= 0)) latch.cancel();
+    if (!arsenal.current || game.player.dead) input.clearAim();
+    const fire = latch.step(input.down('fire'), input.pressed('fire'), input.toggles, wdef?.mode ?? 'semi') || dbg.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
     fi.aim = input.down('aim') || dbg.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
