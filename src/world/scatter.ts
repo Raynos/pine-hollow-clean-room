@@ -7,7 +7,7 @@ import { heightfield, groundHeight, groundNormal, GRID_HALF, CRAG, MANA, POIS } 
 import { mulberry32, noise2, smoothstep, fbm2 } from '../core/noise';
 
 interface Kind { mesh: THREE.InstancedMesh; radius: number; cap: number; items: Float32Array; cells: Map<number, number[]>; count: number }
-export interface Blocker { x: number; y: number; z: number; r: number; h: number }
+export interface Blocker { x: number; y: number; z: number; r: number; h: number; kind: 'rock' | 'stump' }
 
 const CELL = 24;
 const cellKey = (x: number, z: number) => (Math.floor((z + GRID_HALF) / CELL) << 8) | Math.floor((x + GRID_HALF) / CELL);
@@ -151,7 +151,7 @@ export class Scatter {
       const sc = big > 0.93 ? 1.6 + rnd() * 2.2 : 0.25 + rnd() * rnd() * 1.1;
       const part = rockParts[(rnd() * rockParts.length) | 0];
       push(part, px, pz, rnd() * 6.283, sc, part.size.y * sc * 0.28, 0.4);
-      if (sc > 0.9) this.blockers.push({ x: px, y: groundHeight(px, pz), z: pz, r: Math.max(part.size.x, part.size.z) * sc * 0.36, h: part.size.y * sc * 0.6 });
+      if (sc > 0.9) this.blockers.push({ x: px, y: groundHeight(px, pz), z: pz, r: Math.max(part.size.x, part.size.z) * sc * 0.36, h: part.size.y * sc * 0.6, kind: 'rock' });
     }
     // --- stumps, logs, branches, roots ------------------------------------------------------
     const saw = POIS.find((p) => p.id === 'sawmill')!;
@@ -162,7 +162,7 @@ export class Scatter {
       const part = (rnd() < 0.5 ? stumpA : stumpB)[0];
       const sc = 0.6 + rnd() * 0.7;
       push(part, px, pz, rnd() * 6.283, sc, 0.12 * sc, 0.5);
-      this.blockers.push({ x: px, y: groundHeight(px, pz), z: pz, r: 0.42 * sc, h: 0.5 * sc });
+      this.blockers.push({ x: px, y: groundHeight(px, pz), z: pz, r: 0.42 * sc, h: 0.5 * sc, kind: 'stump' });
     }
     for (let i = 0; i < 700; i++) {
       const px = (rnd() * 2 - 1) * E, pz = (rnd() * 2 - 1) * E;

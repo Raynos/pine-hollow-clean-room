@@ -257,8 +257,12 @@ export class Kit {
       g.add(m);
     }
     if (physics) {
+      const was = physics.label;
+      physics.label = name + ':box';
       for (const b of this.boxes) { b.m.decompose(_p, _q, _s); physics.addBox(_p.x, _p.y, _p.z, b.hx, b.hy, b.hz, { x: _q.x, y: _q.y, z: _q.z, w: _q.w }, b.tag, Layer.World); }
+      physics.label = name + ':post';
       for (const c of this.cyls) physics.addCylinder(c.x, c.y, c.z, c.hh, c.r, c.tag);
+      physics.label = was;
     }
     return g;
   }

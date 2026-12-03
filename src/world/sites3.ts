@@ -28,7 +28,9 @@ function rocks(physics: Physics, list: Rock[], name: string): THREE.Mesh {
       pos.push(v.x + r.x, v.y + r.y, v.z + r.z); idx.push(base + i);
     }
     g.dispose();
+    const was = physics.label; physics.label = name;
     physics.addBox(r.x, r.y, r.z, r.sx * 0.78, r.sy * 0.82, r.sz * 0.78, { x: q.x, y: q.y, z: q.z, w: q.w }, 'stone');
+    physics.label = was;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const merged = mergeVerts(g); merged.computeVertexNormals(); merged.computeBoundingSphere();

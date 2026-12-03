@@ -115,7 +115,10 @@ export class PlayerController {
   private stride = 0;
   private swimT = 0;
   private wasWet = false;
-  private slopeK = 1;
+  /** Uphill slow-down factor now (1 on the flat, 0 at the slope limit). */
+  slopeK = 1;
+  /** Ground speed the controller is asking for this frame (m/s), before collision: what a snag is measured against. */
+  wishSpeed = 0;
 
   constructor(physics: Physics, waterLevel: (x: number, z: number) => number) {
     this.physics = physics;
@@ -199,6 +202,7 @@ export class PlayerController {
     }
     this.slopeK += (slopeTarget - this.slopeK) * (1 - Math.exp(-12 * dt));
     speed *= this.slopeK;
+    this.wishSpeed = speed;
 
     // ---- horizontal velocity
     const tx = wx * speed, tz = wz * speed;

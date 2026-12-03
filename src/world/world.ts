@@ -52,9 +52,13 @@ export class World {
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
     const lap = (n: string): void => { const t = performance.now(); L[n] = Math.round(t - t0); t0 = t; };
     await this.scatter.build(this.gfx.quality.phone); lap('scatter');
+    this.physics.label = 'site';
     { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites); } lap('sites');
+    this.physics.label = 'heartwood';
     this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); lap('heartwood');
+    this.physics.label = 'mines';
     this.gfx.scene.add(await buildMines(this.physics, this.lamps)); lap('mines');
+    this.physics.label = 'canopy';
     this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); lap('canopy');
     await Promise.all(pending); lap('textures');
     this.forest.finish(this.gfx.renderer); lap('forest');
@@ -64,16 +68,20 @@ export class World {
   private colliders(): void {
     const ph = this.physics;
     const t = Terrain.collider();
+    ph.label = 'terrain';
     ph.addTrimesh(t.vertices, t.indices, 'ground');
     for (const tr of this.forest.all) {
       if (tr.r < 0.1) continue;
+      ph.label = tr.sp === Species.Giant ? 'giant' : 'tree';
       if (tr.sp === Species.Giant) { ph.addCylinder(tr.x, tr.y + tr.s * 0.5, tr.z, tr.s * 0.5, tr.r * 0.92, 'wood'); continue; }
       const hh = tr.s * 0.42;
       ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
     }
-    for (const b of this.scatter.blockers) ph.addCylinder(b.x, b.y + b.h * 0.5 - 0.2, b.z, b.h * 0.5 + 0.2, b.r, 'stone', Layer.World);
+    for (const b of this.scatter.blockers) { ph.label = b.kind; ph.addCylinder(b.x, b.y + b.h * 0.5 - 0.2, b.z, b.h * 0.5 + 0.2, b.r, 'stone', Layer.World); }
     // Heartpine: a hollow trimesh of the bark (the Heartwood is inside), plus the great roots.
+    ph.label = 'heartpine';
     { const s = trunkShell(); ph.addTrimesh(s.vertices, s.indices, 'wood'); }
+    ph.label = 'heartroot';
     const rs = this.heart.rootSamples;
     for (let i = 0; i < rs.length; i += 4) ph.addBall(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], 'wood');
     // interpolate between root samples so they can be walked on without gaps
@@ -85,6 +93,7 @@ export class World {
         ph.addBall(rs[i] + (rs[i + 4] - rs[i]) * u, rs[i + 1] + (rs[i + 5] - rs[i + 1]) * u, rs[i + 2] + (rs[i + 6] - rs[i + 2]) * u, rs[i + 3] + (rs[i + 7] - rs[i + 3]) * u, 'wood');
       }
     }
+    ph.label = '';
   }
 
   update(cam: THREE.Camera, dt: number): void {

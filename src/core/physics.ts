@@ -52,6 +52,10 @@ export class Physics {
   readonly world: RAPIER.World;
 
   private readonly tags = new Map<number, unknown>();
+  /** Debug: what built each collider ('terrain', 'tree', 'rock', 'lodge:box' ...), for the snag bot. */
+  readonly labels = new Map<number, string>();
+  /** Label given to colliders added from now on (set by whoever is building them). */
+  label = '';
   private acc = 0;
   /** Layers whose colliders were added/moved/toggled since the last step. */
   private dirtyLayers = 0;
@@ -91,6 +95,7 @@ export class Physics {
     if (layer === Layer.Trigger) desc.setSensor(true);
     const c = this.world.createCollider(desc);
     if (tag !== undefined) this.tags.set(c.handle, tag);
+    if (this.label) this.labels.set(c.handle, this.label);
     this.dirtyLayers |= layer;
     return c.handle;
   }
@@ -151,6 +156,7 @@ export class Physics {
     this.markDirty(c);
     this.world.removeCollider(c, false);
     this.tags.delete(handle);
+    this.labels.delete(handle);
   }
 
   tagOf(handle: number): unknown {
