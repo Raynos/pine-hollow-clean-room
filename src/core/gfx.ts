@@ -1,6 +1,7 @@
 // Renderer, lighting rig, atmosphere and the HDR post chain (bloom, light shafts, AgX grade).
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { GPU, gpuPatch, gpuRender, initGpu, makeGpuRenderer } from './gpu'; // SPIKE: the ?gpu path
 
 /** Direction from the world toward the sun: low morning sun in the north-east. */
 export const SUN_DIR = new THREE.Vector3(0.46, 0.56, -0.79).normalize();
@@ -89,6 +90,7 @@ export interface PatchOpts {
 export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
   const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? 1 : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
   mat.customProgramCacheKey = () => key;
+  if (GPU) gpuPatch(mat as never, o); // SPIKE: onBeforeCompile never runs on WebGPURenderer
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, o.uniforms ?? {});
     sh.vertexShader = sh.vertexShader
@@ -210,14 +212,15 @@ export class Gfx {
   private sunScreen = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
-    const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+    const tierQ = new URLSearchParams(location.search).get('tier'); // SPIKE: ?tier=phone|desktop, a headless browser has no coarse pointer
+    const phone = tierQ ? tierQ === 'phone' : matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
     this.quality = phone
       ? { pixelRatioCap: 2.0, msaa: 4, shadowSize: 1024, shadowFar: 70, bloomLevels: 5, phone }
       : { pixelRatioCap: 1.5, msaa: 4, shadowSize: 2048, shadowFar: 110, bloomLevels: 6, phone };
-    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' }));
+    const r = (this.renderer = GPU ? (makeGpuRenderer(canvas) as unknown as THREE.WebGLRenderer) : new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, stencil: false, depth: false, powerPreference: 'high-performance' }));
     r.outputColorSpace = THREE.LinearSRGBColorSpace; // the final pass encodes
     r.toneMapping = THREE.NoToneMapping;
-    makeEnv(r);
+    if (!GPU) makeEnv(r); // SPIKE: three's WebGL PMREMGenerator needs a WebGLRenderer and the env sphere is a ShaderMaterial
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
     r.autoClear = false;
@@ -349,6 +352,11 @@ export class Gfx {
   }
   readonly viewLight: THREE.DirectionalLight;
 
+  /** SPIKE: WebGPURenderer must be initialised before anything asks it to draw. */
+  async init(): Promise<void> { if (GPU) await initGpu(this.renderer as never, this as never, SUN_DIR as never); }
+  get backendName(): string { return GPU ? (window as unknown as { __gpu: { backend: string } }).__gpu.backend : 'WebGLRenderer'; }
+  maxAnisotropy(): number { const r = this.renderer as unknown as { capabilities?: { getMaxAnisotropy(): number }; getMaxAnisotropy?(): number }; return r.capabilities?.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : r.getMaxAnisotropy?.() ?? 4; }
+
   get portrait(): boolean { return this.height > this.width; }
 
   resize(): void {
@@ -359,6 +367,7 @@ export class Gfx {
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, h, false);
     const pw = Math.max(2, Math.floor(w * pr)), ph = Math.max(2, Math.floor(h * pr));
+    if (GPU) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); this.viewCamera.aspect = w / h; this.viewCamera.updateProjectionMatrix(); return; } // SPIKE: the pipeline owns its targets
     this.rtScene?.dispose();
     this.rtScene = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.quality.msaa, depthBuffer: true, stencilBuffer: false });
     this.rtScene.texture.minFilter = THREE.LinearFilter; this.rtScene.texture.magFilter = THREE.LinearFilter;
@@ -402,6 +411,7 @@ export class Gfx {
       else if (this.frameMs < 17.2 && this.resScale < 1) this.resScale = Math.min(1, this.resScale + 0.04);
       if (prev !== this.resScale) this.resize();
     }
+    if (GPU) { gpuRender(r as never, this as never); return; } // SPIKE
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x000000, 1);
     r.clear(true, true, false);

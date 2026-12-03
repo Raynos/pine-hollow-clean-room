@@ -43,7 +43,8 @@ async function boot(): Promise<void> {
   let attract = !!titleEl && [...q0.keys()].length === 0;
   if (!attract) titleEl?.remove();
   const gfx = new Gfx(canvas);
-  setMaxAnisotropy(Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()));
+  await gfx.init(); // SPIKE: ?gpu
+  setMaxAnisotropy(Math.min(8, gfx.maxAnisotropy()));
   const bootT = performance.now();
   const physics = await Physics.create();
   const world = new World(gfx, physics);
