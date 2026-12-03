@@ -34,8 +34,8 @@
   whole, and proves the read with its receipt in `docs/LOOK.md`.
   Reason: the sections run to hundreds of lines each and the receipt
   is the check that matters.
-- **Subagents.** The bible caps a night at 20; Jake's cap is 2 Fable
-  and 3 Opus at once.
+- **Subagents.** The bible caps a night at 20; Jake's cap is 3 Opus
+  at once, with all Fable work done by the main session.
 - **No single night.** V2 is staged over many sessions
   (`docs/V2-PLAN.md`, Stages); §11.3's three-hour limit per area
   before a critic round still holds.
