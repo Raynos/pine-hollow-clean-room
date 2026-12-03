@@ -42,14 +42,17 @@ browser.
 |-----------------------|--------------------------------------------|
 | `init.js`             | Fixed clock, seed, fresh save, fake touch  |
 | `cdp.mjs`             | A small DevTools client on the session     |
+| `pool.mjs`            | N browsers on one job queue, restarts      |
 | `runner.js`           | In-page runner: stages items, steps time   |
 | `adapter.template.js` | The game's verbs, to fill in               |
 | `shots.template.js`   | Still list format and caption fields       |
 | `clips.template.js`   | Clip list format: length and action        |
-| `shoot.mjs`           | Shoots stills and clips into `docs/media`  |
+| `shoot.mjs`           | Shoots stills, clips and the trailer       |
+| `bench.mjs`           | Phase timings per take, runs compared      |
 | `readme.mjs`          | Writes section READMEs from the lists      |
 | `serve.mjs`           | Serves `dist/`, stores trailer frames      |
 | `check.mjs`           | Floors, links, formats, foreign names      |
+| `qa.mjs`              | Flags bad takes, draws contact sheets      |
 | `floors.template.json`| Floors per section and the formats         |
 | `media-readme.template.md` | The root `docs/media/README.md`       |
 
@@ -59,7 +62,8 @@ browser.
 |-----------------------|--------------------------------------------|
 | `capture.js`          | In-page canvas recorder, 30 fps            |
 | `card.js`             | The title card, stepped frame by frame     |
-| `shoot.mjs`           | Records shots and the card, `l` or `p`     |
+| `shoot.mjs`           | Records shots and the card, `l`, `p`, `lp` |
+| `jobs.mjs`            | Trailer shots as jobs for the pool         |
 | `shots.template.js`   | Trailer shot list format                   |
 | `cuts.template.json`  | The edits: shots, beats, music, cues       |
 | `audio.template.ts`   | Offline soundtrack from the game's audio   |
@@ -87,8 +91,15 @@ own HUD. `zone/market` is `market-p.jpg`, `market-l.jpg` and
   `l` and `d`, and a shot may carry `lens: { d: {...} }`; the runner
   resolves both for the view being shot (`M.lens`, `M.cam`), and
   `M.v` is that view. Fix a bad take with an override, never a pass.
-- **Shoot in runs** of under 40 shots: `--view` shoots one view of a
-  section (`shoot.mjs --view d zone/`).
+- **One run shoots it all.** `shoot.mjs --workers N` (default 8) runs
+  N browsers, sessions `<MEDIA_SESSION>-1..N`, on one queue of takes;
+  `shoot.mjs all` also records the trailer, renders its sound and cuts
+  it. `--view` still shoots one view of a section
+  (`shoot.mjs --view d zone/`). Why 8: on one game (M5 Max, 2026-12-03)
+  its 384 still takes took 438 s at 4 workers, 237 s at 8, 180 s at 12
+  and 172 s at 16; past 8 the machine saturates, every take runs
+  slower, and the game's wall-clock motion (grass, water) drifts
+  further from a serial take. `bench.mjs` measures a room's own knee.
 - **The README row:** `readme.mjs` writes a shot's takes on one line,
   linked `<img>` tags 180 px high (`--height`), portrait, landscape,
   desktop, so they show as one row; each links to its full-size file.
@@ -152,6 +163,54 @@ floor", one bullet per key with a reason:
 `--allow-name <word>` allows one listed word or id. Use it only when
 the game's own name is on the checker's list.
 
+## QA
+
+`qa.mjs` looks at the takes so you don't have to open each one. Run
+it after a shoot, from the repo root:
+
+```sh
+node tools/media/qa.mjs [zone/ ...] [--since <ref>] [--reshot zone]
+```
+
+It reads every still and clip in `docs/media` (never the trailer),
+draws contact sheets and lists the flagged takes, each with its reason
+and its sheet. Read the sheets, then open only the flagged takes. It
+exits 1 on a hard flag. A whole library (about 400 takes and 20 clips)
+takes under 10 s.
+
+- **Hard flags:** a black, flat or loading frame (30% of it flat at
+  the page's background colour from `index.html`, 60% of it one flat
+  colour, or the same picture as a take named `loading` or `title`);
+  a take or clip ffmpeg can't read; a black stretch of 0.5 s or more
+  in a clip, or a clip that opens on a black frame; a hero wholly out
+  of frame.
+- **Soft flags:** one view far from the other two, the same picture as
+  another shot's take, a blown-out frame, a frozen stretch of 3 s or
+  more in a clip, and a poster that is not a frame of its clip.
+- **Against git:** each take is compared with its version at
+  `--since` (default `HEAD`). A take whose SSIM is below 0.75 is
+  flagged: re-read its caption. Real re-shoots of the same shot score
+  0.83 or more. A take that is byte for byte the old one, and older
+  than the takes re-shot around it, is flagged stale. A section and
+  view count as re-shot when most of their takes changed, or when you
+  name them with `--reshot zone` or `--reshot zone/d`.
+- **Sheets:** written to `tmp/media-qa/sheets/` when git ignores
+  `tmp/`, otherwise to the OS temp folder (`--out` to choose), never
+  into `docs/media`. A section of 40 takes or fewer gets one sheet,
+  with each shot's views side by side. A bigger section gets a sheet
+  per view (`zone-p-1.jpg`, ...). Each sheet is 1600 px wide and holds
+  at most 40 thumbnails. A clip shows its poster and four frames.
+  Flagged thumbnails get a red border (hard) or an amber one (soft)
+  and the reason under them. `report.json` beside the sheets holds
+  every number.
+- **Hero sidecar** (optional): if the shooter records the adapter's
+  `heroBox()` beside a take as `<take>.json`, for example
+  `zone/market-p.json`, holding `{"hero": [x0, y0, x1, y1]}` in
+  normalised coordinates (0,0 is top left and 1,1 bottom right), then
+  a box wholly outside the frame (or `"hero": null`) is a hard flag
+  and a box across an edge is a soft one. With no sidecar, the hero
+  isn't checked.
+
 ## Gotchas
 
 - **Wall-clock code** runs fast in stepped clips: anything on
@@ -162,7 +221,13 @@ the game's own name is on the checker's list.
 - **A resolution governor** that lowers quality on slow frames will
   read stepped frames as slow. Turn it off from the adapter.
 - **A hidden tab gets no animation frames.** `cdp.mjs` brings the page
-  to the front and fakes focus; do not minimise the browser.
+  to the front and fakes focus; do not minimise the browser. So one
+  browser shoots one take at a time, and `--workers` adds browsers,
+  never tabs.
+- **agent-browser closes an idle browser** after its `idleTimeout`
+  (5 min in `~/.agent-browser/config.json`), counting CLI commands only.
+  `pool.mjs` pings each session every minute; a shooter of your own
+  that talks only CDP must do the same.
 - **A service worker** can serve an old build. Build fresh, serve it
   on a new port, or bypass the worker.
 - **Clips and shots share one scope** in the page: `clips.js` can use

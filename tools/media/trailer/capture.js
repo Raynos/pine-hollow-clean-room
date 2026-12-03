@@ -6,7 +6,8 @@
 // copied, so the DOM HUD is never in a frame.
 //
 //   TRAILER.start(name)  stage and record one shot of TRAILER.shots;
-//                        TRAILER.status: running, done, error
+//                        TRAILER.status: running, done, error;
+//                        TRAILER.done: a promise of that status
 //
 // A shot: { name, hour, weather, seed, dur (seconds recorded),
 //   setup(M, A, T, c) (staged, not recorded),
@@ -93,9 +94,10 @@
       if (s.after) await s.after(M, A, T, c);
       T.note(name + ': ' + T.sent + ' frames sent');
     },
+    /** T.done: a promise of the final status, for shoot.mjs to await */
     start(name) {
       T.status = 'running'; T.error = ''; T.notes = []; T.sent = 0;
-      T.run(name).then(() => { T.status = 'done'; }, (e) => { T.status = 'error'; T.error = String((e && e.stack) || e); T.rec = null; if (H.frozen) H.thaw(); });
+      T.done = T.run(name).then(() => { T.status = 'done'; }, (e) => { T.status = 'error'; T.error = String((e && e.stack) || e); T.rec = null; if (H.frozen) H.thaw(); }).then(() => T.status);
       return 'started';
     },
   });

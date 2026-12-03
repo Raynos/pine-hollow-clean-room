@@ -1,19 +1,35 @@
 #!/usr/bin/env node
 // Shoots the media library (docs/media): stills from tools/media/shots.js,
 // frame-stepped clips from tools/media/clips.js, staged through the room's
-// tools/media/adapter.js. See docs/media/README.md, "Re-shooting it".
+// tools/media/adapter.js, and the trailer's shots (trailer/shots.js).
+// See docs/media/README.md, "Re-shooting it".
 //
 //   node tools/media/shoot.mjs [--url http://127.0.0.1:5211] [--out docs/media] [--q k=v&..]
-//     [--view p,l,d] <sel>...
+//     [--view p,l,d] [--workers N] [--recycle K] [--bench <file.json>]
+//     [--frames <dir>] [--cut <dir>] [--no-audio] <sel>...
 //
-//   <sel>    an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
-//            "clips", "all", or "list" to print the ids and their views
-//   --view   shoot only these views of the picked items (e.g. "--view d"),
-//            so a long section can go in runs by view
+//   <sel>      an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
+//              "clips", "trailer" (every trailer shot in both aspects, the
+//              cards, the soundtrack, then the cut), "trailer/<name>",
+//              "all" (all of these), or "list" to print the ids and views
+//   --view     shoot only these views of the picked items (e.g. "--view d")
+//   --workers  N browsers at once (default MEDIA_WORKERS, else 8), sharing one
+//              queue of (item, view) jobs and one server: agent-browser
+//              sessions <MEDIA_SESSION>-1..N. 1 is the old single browser,
+//              session MEDIA_SESSION itself
+//   --recycle  close and reopen a worker's browser every K jobs (default 40;
+//              0 never), so a long run never stalls in one browser
+//   --bench    write each take's phase timings and the run's wall clock to
+//              this JSON file and print the table (bench.mjs compares runs)
+//   --frames   where the trailer's frames land: serve.mjs's --out (default:
+//              asked of the server)
+//   --cut      where trailer/cut.mjs writes the trailers (default <out>/trailer)
+//   --no-audio skip trailer/render.mjs (the cut is silent unless an older
+//              trailer-<edit>.wav is in the frames folder)
 //
-// Each item loads the page fresh with ?media plus the adapter's query, on the
+// Each take loads the page fresh with ?media plus the adapter's query, on the
 // fixed 60 Hz clock with a seeded RNG and a fresh save (init.js), so a
-// re-shoot frames the same moment.
+// re-shoot frames the same moment, whichever worker takes it.
 // Views (adapter.views): p portrait 402x874 @2, l landscape 874x402 @2 (both
 // touch), d desktop 1440x900 @1. Every still is shot in all three, as
 // <id>-p.jpg, <id>-l.jpg and <id>-d.jpg. A still may name fewer `views` only
@@ -24,24 +40,35 @@
 // and a still's lens may differ per view (runner.js, M.lens). A clip is
 // 30 fps from a screenshot every
 // two simulation frames, H.264 by ffmpeg (540 wide portrait, 540 high
-// landscape, 960 wide desktop), plus a poster JPEG at still size.
-// The browser is the agent-browser session MEDIA_SESSION (default "media"),
+// landscape, 960 wide desktop), plus a poster JPEG at still size. The encode
+// runs in a child process while the worker takes its next job.
+// The browsers are agent-browser sessions (MEDIA_SESSION, default "media"),
 // closed at the end unless MEDIA_KEEP is set.
 import { readFileSync, writeFileSync, mkdirSync, rmSync, mkdtempSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { browserUrl, connect } from './cdp.mjs';
+import { execFile, spawn } from 'node:child_process';
+import { tmpdir, availableParallelism } from 'node:os';
+import { runPool } from './pool.mjs';
+import { frameDir, trailerKit } from './trailer/jobs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
+const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
 const URL0 = opt('url', 'http://127.0.0.1:5211').replace(/\/$/, '');
 const OUT = resolve(opt('out', join(ROOT, 'docs/media')));
 const EXTRA = opt('q', '');
 const ONLY = opt('view', '').split(',').filter(Boolean);
+const WORKERS = Math.max(1, Number(opt('workers', process.env.MEDIA_WORKERS || 8)) | 0);
+const RECYCLE = Math.max(0, Number(opt('recycle', 40)) | 0);
+const BENCH = opt('bench', '');
+const FRAMES0 = opt('frames', '');
+const CUT = opt('cut', '');
+const AUDIO = !flag('no-audio');
+// the old waits (100 ms load polls, 250 ms status polls), for the bench only
+const POLL = flag('poll');
 const SESSION = process.env.MEDIA_SESSION || 'media';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 
@@ -58,12 +85,15 @@ const TAKES = ['p', 'l', 'd'];
 const viewsOf = (s) => s.views || (s.clip ? ['p'] : TAKES);
 /** a still that names fewer than the three views without saying why */
 const unexplained = (s) => !s.clip && !TAKES.every((v) => viewsOf(s).includes(v)) && !(typeof s.single === 'string' && s.single.trim());
+const TRAILER_NAMES = has('trailer/shots.js') ? [...src('trailer/shots.js').matchAll(/\bname:\s*'([\w-]+)'/g)].map((m) => m[1]) : [];
 if (args[0] === 'list' || !args.length) {
   for (const s of ALL) console.log(s.id.padEnd(40), viewsOf(s).join(','), s.clip ? s.secs + ' s' : s.single ? 'single: ' + s.single : unexplained(s) ? 'NEEDS single (names fewer views)' : '');
+  for (const n of [...TRAILER_NAMES, 'card']) console.log(('trailer/' + n).padEnd(40), 'l,p');
   process.exit(0);
 }
 const pick = ALL.filter((s) => args.some((a) => a === 'all' || a === s.id || (a === 'stills' && !s.clip) || (a === 'clips' && s.clip) || (a.endsWith('/') && s.id.startsWith(a))));
-if (!pick.length) { console.error('nothing matches', args.join(' ')); process.exit(1); }
+const tpick = [...TRAILER_NAMES, 'card'].filter((n) => TRAILER_NAMES.length && args.some((a) => a === 'all' || a === 'trailer' || a === 'trailer/' || a === 'trailer/' + n));
+if (!pick.length && !tpick.length) { console.error('nothing matches', args.join(' ')); process.exit(1); }
 const bad = pick.filter(unexplained);
 if (bad.length) {
   console.error('these stills name fewer than three views without `single: \'<reason>\'`; drop their `views`, or give the reason:');
@@ -84,55 +114,76 @@ const INJECT = [
 const INIT = 'window.__MEDIA_OPTS = ' + JSON.stringify(ADAPTER.init || {}) + ';\n' + src('init.js');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let P = null;
-async function attach() {
-  if (P) P.close();
-  P = await connect(browserUrl(SESSION));
-  await P.initScript(INIT);
-}
-await attach();
+const T0 = Date.now();
+const secs = (ms) => +(ms / 1000).toFixed(2);
+const bench = [];
 let failed = 0;
 
-async function stage(item, v) {
+// ---- clip encodes: child processes, a few at a time, off the workers' path
+const encodes = [];
+const ENC_MAX = Math.max(2, Math.min(6, Math.floor(availableParallelism() / 4)));
+let encRunning = 0;
+const encWait = [];
+const ff = (a) => new Promise((ok, bad) => execFile(FFMPEG, ['-y', '-loglevel', 'error', ...a], (e) => (e ? bad(e) : ok())));
+function encode(steps, tmp, done) {
+  const p = (async () => {
+    if (encRunning >= ENC_MAX) await new Promise((r) => encWait.push(r));
+    encRunning++;
+    try { for (const a of steps) await ff(a); done(); } catch (e) { console.error('FAILED encode', String(e).slice(0, 200)); failed++; } finally {
+      encRunning--; const next = encWait.shift(); if (next) next();
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  })();
+  encodes.push(p);
+}
+
+async function stage(P, item, v, B) {
   const [w, h, dpr] = VIEW[v];
   for (let attempt = 1; attempt <= 2; attempt++) {
+    let t = Date.now();
     await P.viewport(w, h, dpr);
     const q = ['media', ADAPTER.query ? ADAPTER.query(item, v) : '', item.q || '', EXTRA].filter(Boolean).join('&');
-    await P.open(URL0 + '/?' + q);
+    await P.open(URL0 + '/?' + q, { poll: POLL });
+    B.load = secs(Date.now() - t); t = Date.now();
     await P.eval(INJECT);
-    await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)})`);
+    B.inject = secs(Date.now() - t); t = Date.now();
     let st = '';
-    for (let i = 0; i < 1200; i++) {
-      st = await P.eval('MEDIA.status').catch(() => 'noload');
-      if (st === 'done' || st === 'error') break;
-      await sleep(250);
+    if (POLL) {
+      await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)})`);
+      for (let i = 0; i < 1200; i++) {
+        const [s, ph] = await P.eval('[MEDIA.status, MEDIA.phase]').catch(() => ['noload', '']);
+        st = s;
+        if (B.ready === undefined && ph !== 'boot') { B.ready = secs(Date.now() - t); t = Date.now(); }
+        if (st === 'done' || st === 'error') break;
+        await sleep(250);
+      }
+    } else {
+      try {
+        // the page's promises, awaited over CDP: no polling
+        await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)}), MEDIA.ready`, 300000);
+        B.ready = secs(Date.now() - t); t = Date.now();
+        st = await P.eval('MEDIA.done', 300000);
+      } catch (e) {
+        // the browser went away: up to the pool; anything else ends this attempt as the old polls did
+        if (/connection closed|target crashed|Target closed/i.test(String(e))) throw e;
+        st = String(e).slice(0, 120);
+      }
     }
+    B.stage = secs(Date.now() - t);
     if (st === 'done') return true;
+    B.ready = undefined;
     console.error(`  ${item.id} ${v}: attempt ${attempt} ended '${st}' ${await P.eval('MEDIA.error').catch(() => '')}`);
     await sleep(5000);
   }
   return false;
 }
 
-for (const item of pick) {
-  const views = viewsOf(item);
-  for (const v of views) {
-    if (ONLY.length && !ONLY.includes(v)) continue;
-    // the browser can vanish under us (closed or crashed): attach again and retry the item once
-    for (let tries = 1; ; tries++) {
-      try { await one(item, v, views); break; } catch (e) {
-        if (tries >= 2 || !/connection closed|Target closed|cannot open|No target|Session with given id not found/i.test(String(e))) { console.error('FAILED', item.id, v, String(e).slice(0, 200)); failed++; break; }
-        console.error(`  ${item.id} ${v}: ${String(e).slice(0, 80)}; attaching again`);
-        await sleep(3000); await attach();
-      }
-    }
-  }
-}
-
-async function one(item, v, views) {
+async function one(P, { item, v, views }, wk) {
   const [w, h, dpr] = VIEW[v];
   const name = item.id + (views.length > 1 ? '-' + v : '');
   const t0 = Date.now();
+  const B = { id: item.id, v, w: wk.i, start: secs(t0 - T0) };
+  const tag = WORKERS > 1 ? ` w${wk.i}` : '';
   mkdirSync(dirname(join(OUT, name)), { recursive: true });
   if (item.loading) {
     // the loading screen on a first visit: no service worker, no cache and a
@@ -149,37 +200,105 @@ async function one(item, v, views) {
     await P.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
     await P.send('Network.setCacheDisabled', { cacheDisabled: false });
     await P.send('Network.setBypassServiceWorker', { bypass: false });
-    console.log(`${name}.jpg (loading) ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+    console.log(`${name}.jpg (loading) ${((Date.now() - t0) / 1000).toFixed(0)}s${tag}`);
+    bench.push({ ...B, total: secs(Date.now() - t0) });
     return;
   }
-  if (!(await stage(item, v))) { console.error('FAILED', name); failed++; return; }
-  const notes = await P.eval("MEDIA.notes.join('; ')");
+  if (!(await stage(P, item, v, B))) { console.error('FAILED', name); failed++; return; }
+  const [notes, frames0] = await P.eval("[MEDIA.notes.join('; '), window.__media.frame]");
+  B.frames = frames0;
   if (!item.clip) {
+    const t = Date.now();
     const scale = item.detail ? 1 : 1 / dpr;
     writeFileSync(join(OUT, name + '.jpg'), await P.shot(w, h, scale, 80));
-    console.log(`${name}.jpg ${((Date.now() - t0) / 1000).toFixed(0)}s${notes ? '  [' + notes + ']' : ''}`);
+    B.shot = secs(Date.now() - t);
+    B.total = secs(Date.now() - t0);
+    bench.push(B);
+    console.log(`${name}.jpg ${((Date.now() - t0) / 1000).toFixed(0)}s${tag}${notes ? '  [' + notes + ']' : ''}`);
     return;
   }
   // a clip: step two simulation frames per video frame (30 fps of 60 Hz game time)
+  const t = Date.now();
   const tmp = mkdtempSync(join(tmpdir(), 'media-clip-'));
-  const secs = Math.min(10, item.secs || 8);
-  const frames = Math.round(secs * 30);
+  const len = Math.min(10, item.secs || 8);
+  const frames = Math.round(len * 30);
   await P.eval('MEDIA.act()');
   for (let f = 0; f < frames; f++) {
     await P.eval('MEDIA.step(2)');
     writeFileSync(join(tmp, String(f).padStart(4, '0') + '.jpg'), await P.shot(w, h, dpr === 1 ? 1 : 0.75, 90));
   }
+  B.record = secs(Date.now() - t);
+  B.total = secs(Date.now() - t0);
+  bench.push(B);
   const vf = v === 'd' ? 'scale=960:-2' : w > h ? 'scale=-2:540' : 'scale=540:-2';
-  execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-framerate', '30', '-i', join(tmp, '%04d.jpg'), '-vf', vf + ',format=yuv420p',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', String(item.crf || 28), '-r', '30', '-movflags', '+faststart', '-an', join(OUT, name + '.mp4')]);
   const pf = Math.min(frames - 1, Math.round(frames * (item.poster ?? 0.5)));
   const pv = v === 'd' ? 'scale=960:-2' : `scale=${w}:-2`;
-  execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-i', join(tmp, String(pf).padStart(4, '0') + '.jpg'), '-vf', pv, '-q:v', '5', join(OUT, name + '.jpg')]);
-  rmSync(tmp, { recursive: true, force: true });
-  console.log(`${name}.mp4 ${frames} frames ${((Date.now() - t0) / 1000).toFixed(0)}s${notes ? '  [' + notes + ']' : ''}`);
+  const rec = ((Date.now() - t0) / 1000).toFixed(0);
+  encode([
+    ['-framerate', '30', '-i', join(tmp, '%04d.jpg'), '-vf', vf + ',format=yuv420p',
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', String(item.crf || 28), '-r', '30', '-movflags', '+faststart', '-an', join(OUT, name + '.mp4')],
+    ['-i', join(tmp, String(pf).padStart(4, '0') + '.jpg'), '-vf', pv, '-q:v', '5', join(OUT, name + '.jpg')],
+  ], tmp, () => console.log(`${name}.mp4 ${frames} frames ${rec}s${tag}${notes ? '  [' + notes + ']' : ''}`));
 }
-P.close();
-if (!process.env.MEDIA_KEEP) {
-  try { execFileSync('agent-browser', ['close'], { env: { ...process.env, AGENT_BROWSER_SESSION: SESSION }, stdio: 'ignore' }); } catch { /* closed */ }
+
+// ---- the jobs: every (item, view), then the trailer's (shot, aspect)
+const jobs = [];
+for (const item of pick) {
+  const views = viewsOf(item);
+  for (const v of views) if (!ONLY.length || ONLY.includes(v)) jobs.push({ item, v, views });
 }
+let trailer = null, FRAMES = '', audio = null;
+if (tpick.length) {
+  FRAMES = FRAMES0 ? resolve(FRAMES0) : await frameDir(URL0);
+  trailer = trailerKit({ kit: HERE, root: ROOT, url: URL0, frames: FRAMES, adapter: ADAPTER });
+  // the cards first: 150 screenshots each, the longest jobs of all
+  for (const name of [...tpick].sort((x, y) => (y === 'card') - (x === 'card'))) for (const asp of ['l', 'p']) if (!ONLY.length || ONLY.includes(asp)) jobs.push({ trailer: true, name, asp });
+  if (AUDIO && has('trailer/render.mjs') && has('trailer/audio.ts')) {
+    // the soundtrack renders in its own browser beside the pool; it posts its WAVs to the same server
+    audio = new Promise((ok) => {
+      const c = spawn(process.execPath, [join(HERE, 'trailer/render.mjs')], {
+        cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
+        env: { ...process.env, MEDIA_URL: URL0, MEDIA_SESSION: SESSION + '-audio' },
+      });
+      c.stdout.on('data', (d) => process.stdout.write(String(d).replace(/^/gm, 'audio: ')));
+      c.stderr.on('data', (d) => process.stderr.write(String(d).replace(/^/gm, 'audio: ')));
+      c.on('close', (code) => { if (code) { console.error('FAILED trailer/render.mjs, exit', code); failed++; } ok(); });
+    });
+  }
+}
+// with a pool, the long jobs (trailer shots, then clips) go first, so the run never ends waiting on one
+if (WORKERS > 1) jobs.sort((a, b) => (b.trailer ? 2 : b.item.clip ? 1 : 0) - (a.trailer ? 2 : a.item.clip ? 1 : 0));
+
+failed += await runPool({
+  jobs, n: WORKERS, session: SESSION, init: INIT, recycle: RECYCLE,
+  label: (j) => (j.trailer ? `trailer/${j.name}-${j.asp}` : `${j.item.id} ${j.v}`),
+  async work(P, job, wk) {
+    if (!job.trailer) return one(P, job, wk);
+    const t0 = Date.now();
+    const line = await trailer.work(P, job);
+    bench.push({ id: 'trailer/' + job.name, v: job.asp, w: wk.i, start: secs(t0 - T0), record: secs(Date.now() - t0), total: secs(Date.now() - t0) });
+    console.log(line + ` ${((Date.now() - t0) / 1000).toFixed(0)}s` + (WORKERS > 1 ? ` w${wk.i}` : ''));
+  },
+});
+const shotWall = Date.now() - T0;
+await Promise.all(encodes);
+if (audio) await audio;
+if (trailer && !failed) {
+  // one cut at the end, from every recorded shot
+  // (the two aspects cut side by side: separate files, separate frame lists)
+  const dir = resolve(CUT || join(OUT, 'trailer'));
+  await Promise.all(['l', 'p'].map((asp) => new Promise((ok) => {
+    const c = spawn(process.execPath, [join(HERE, 'trailer/cut.mjs'), FRAMES, dir, '--aspect', asp], { cwd: ROOT, stdio: 'inherit' });
+    c.on('close', (code) => { if (code) { console.error('FAILED trailer/cut.mjs, exit', code); failed++; } ok(); });
+  })));
+} else if (trailer) console.error('trailer not cut: a job failed (fix it, then run trailer/cut.mjs)');
+const wall = Date.now() - T0;
+if (BENCH) {
+  const { table } = await import('./bench.mjs');
+  const run = { name: BENCH, workers: WORKERS, poll: POLL, url: URL0, takes: bench, shootWall: secs(shotWall), wall: secs(wall), failed, at: new Date().toISOString() };
+  mkdirSync(dirname(resolve(BENCH)), { recursive: true });
+  writeFileSync(resolve(BENCH), JSON.stringify(run, null, 1));
+  console.log(table([run]));
+}
+console.log(`${jobs.length} jobs, ${WORKERS} worker${WORKERS > 1 ? 's' : ''}, ${(wall / 1000).toFixed(1)} s${failed ? `, ${failed} failed` : ''}`);
 process.exit(failed ? 1 : 0);

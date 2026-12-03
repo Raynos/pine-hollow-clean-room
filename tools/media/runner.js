@@ -11,7 +11,10 @@
 //   A  the room's adapter: place, spawn, clear, god, hour, weather, panels...
 //
 //   MEDIA.start(id, v)  stage a still or a clip; MEDIA.status turns 'done'
-//                       (frozen) or 'error'
+//                       (frozen) or 'error'. MEDIA.done is a promise of that
+//                       status (shoot.mjs awaits it), MEDIA.ready one that
+//                       resolves once the game reports ready (the bench's
+//                       split); MEDIA.phase is 'boot', 'stage' or the status
 //   MEDIA.act()         start a clip's action (it runs as frames are stepped)
 //   MEDIA.step(n)       thaw for n simulation frames, then freeze again;
 //                       resolves when frozen
@@ -20,6 +23,7 @@
   if (!H) throw new Error('init.js is missing: open the page with ?media through shoot.mjs');
   const M = (window.MEDIA = {
     status: 'idle', error: '', notes: [], sets: {}, shots: [], clips: [],
+    phase: 'idle', ready: null, done: null, _ready() {},
     cur: null, hold: null, acting: false, actDone: false, v: 'p',
     get A() { return window.MEDIA_ADAPTER; },
 
@@ -104,11 +108,14 @@
     },
     view(v) { M.A.layout(v); },
     start(id, v) {
-      M.status = 'running'; M.error = ''; M.notes = [];
-      M.run(id, v).then(
+      M.status = 'running'; M.error = ''; M.notes = []; M.phase = 'boot';
+      let ready;
+      M.ready = new Promise((r) => { ready = r; });
+      M._ready = () => { M.phase = 'stage'; ready(true); };
+      M.done = M.run(id, v).then(
         () => { M.status = 'done'; },
         (e) => { M.status = 'error'; M.error = String((e && e.stack) || e); H.freeze(); },
-      );
+      ).then(() => { M.phase = M.status; ready(false); return M.status; });
       return 'started';
     },
     async run(id, v) {
@@ -131,6 +138,7 @@
         if (M._stopAt && H.frame >= M._stopAt) { M._stopAt = 0; H.freeze(); const r = M._stepped; M._stepped = null; if (r) r(); }
       };
       if (!(await M.until(() => A.ready(item), 3600))) throw new Error('the game never reported ready (adapter.ready)');
+      M._ready();
       M.view(v || 'p');
       await A.freshStart(item, v || 'p', M);
       if ((item.env ?? base?.env) !== false) {

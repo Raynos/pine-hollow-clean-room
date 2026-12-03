@@ -4,8 +4,15 @@
 // (trailer/capture.js), so a frame never travels through the browser tool.
 // Same origin as the game, so no CORS.
 //
-//   node tools/media/serve.mjs --dir <built site> [--out <frames dir>] [--port 5211]
+//   node tools/media/serve.mjs --dir <built site> [--out <frames dir>] [--port 5211] [--no-cache]
 //
+// Hashed build files under assets/ (Vite's name-<hash>.ext) are sent as
+// immutable, so a reload takes them from the browser's cache (and V8's code
+// cache) instead of fetching and compiling them again; the HTML and anything
+// unhashed are no-store, so a new build is always picked up. --no-cache sends
+// everything no-store (the old behaviour, for the bench).
+//
+//   GET  /__media/out                      the frames dir, as text (shoot.mjs reads it)
 //   POST /__media/frame?shot=<name>&i=<n>  body: a JPEG, to <out>/<name>/<n, 5 digits>.jpg
 //   POST /__media/clear?shot=<name>        empties <out>/<name>
 //   POST /__media/file?name=<x.wav>        body: any file (the soundtrack), to <out>/<x.wav>
@@ -19,6 +26,9 @@ const opt = (n, d) => { const i = args.indexOf('--' + n); return i >= 0 ? args[i
 const dir = resolve(opt('dir', 'dist'));
 const out = resolve(opt('out', 'tmp/media-frames'));
 const port = Number(opt('port', '5211'));
+const noCache = args.includes('--no-cache');
+/** a Vite-hashed file under assets/: name-<8+ chars of hash>.ext */
+const hashed = (p) => !noCache && /^\/assets\/(.+\/)?[^/]+-[\w-]{8,}\.\w+$/.test(p);
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
@@ -31,6 +41,10 @@ const body = (req) => new Promise((ok, no) => { const c = []; req.on('data', (d)
 
 createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/__media/out' && req.method === 'GET') {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(out);
+  }
   if (url.pathname.startsWith('/__media/')) {
     const what = url.pathname.slice(9), shot = safe(url.searchParams.get('shot'));
     try {
@@ -51,7 +65,8 @@ createServer(async (req, res) => {
   let file = join(dir, p);
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   if (!existsSync(file)) { res.writeHead(404); return res.end('not found'); }
-  res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', 'Content-Length': statSync(file).size, 'Cache-Control': 'no-store' });
+  res.writeHead(200, { 'Content-Type': TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream', 'Content-Length': statSync(file).size,
+    'Cache-Control': hashed(url.pathname) ? 'public, max-age=31536000, immutable' : 'no-store' });
   if (req.method === 'HEAD') return res.end();
   createReadStream(file).pipe(res);
-}).listen(port, '127.0.0.1', () => console.log(`serving ${dir} at http://127.0.0.1:${port}/, frames to ${out}`));
+}).listen(port, '127.0.0.1', () => console.log(`serving ${dir} at http://127.0.0.1:${port}/, frames to ${out}${noCache ? ', no cache' : ''}`));
