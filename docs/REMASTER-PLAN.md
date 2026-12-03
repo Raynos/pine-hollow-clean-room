@@ -16,7 +16,7 @@
 | 5  | Lamps baked into a map (§2.8)               | not begun |
 | 6  | Wrap light and a grey fill (§2.10)          | not begun |
 | 7  | Tree crowns as geometry (§6.3, §6.10)       | not begun |
-| 8  | Camera boom (§9, brasscap and showcase)     | not begun |
+| 8  | Camera boom (§9, brasscap and showcase)     | done      |
 | 9  | Surfaces (§4)                               | not begun |
 | 10 | Form and far distance (§5)                  | not begun |
 | 11 | Vegetation and water (§6)                   | not begun |

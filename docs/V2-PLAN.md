@@ -51,8 +51,10 @@ And then, while planning:
   combat is so important, a different starter weapon than the bow
   that is friendlier and easier in the first two levels."
 - "Right click to toggle aim on MacBook."
-- "This is an autonomous build-out." At most 2 Fable subagents and 3
-  Opus subagents at once.
+- "This is an autonomous build-out." First "max 2 fable subagents,
+  max 3 opus subagents", then revised: "all fable in main agent and
+  max 3 opus subagents"; "graphics work fable only, opus work for
+  engine and backend".
 
 ## What the code says about each complaint
 
@@ -103,7 +105,7 @@ Found at `037a0a6`; each is a cause, not a guess.
 | MMO life     | Claude's call: simulated players (see lane F)     |
 | Audio        | A full audio lane                                 |
 | Order        | Graphics, systems and the first 15 minutes at once|
-| Staffing     | Parallel lanes; 2 Fable + 3 Opus subagents at most|
+| Staffing     | Fable in the main session; 3 Opus subagents at most|
 | Steering     | A board per slice; the build keeps going          |
 
 Three readings of mine, to correct if wrong:
@@ -182,14 +184,17 @@ Everything else serves these; a slice that misses one is not done.
 
 ## Lanes
 
-Seven lanes. The main session orchestrates, merges, judges every
-frame and runs the critic. At most 2 Fable and 3 Opus subagents run
-at once; Fable takes work judged by eye, Opus takes the rest.
+Seven lanes. Jake revised the staffing on 2026-12-03, after the
+first lanes had started: all Fable work is done by the main session
+itself, and at most 3 Opus subagents run at once. Graphics and
+anything judged by eye is Fable work; engine and backend work is
+Opus work. Running subagents are never killed: they finish their
+task, checkpoint and wrap up.
 
 | Lane | What                               | Model  |
 |------|------------------------------------|--------|
-| A    | Graphics remaster (the bible)      | Fable  |
-| B    | Characters and motion              | Fable  |
+| A    | Graphics remaster (the bible)      | Main   |
+| B    | Characters and motion              | Main   |
 | C    | World, collision, doors, interiors | Opus   |
 | D    | Combat and enemy AI                | Opus   |
 | E    | HUD, maps, loading, desktop input  | Opus   |
@@ -421,4 +426,9 @@ the build keeps going.
   lane C (colliders, footing, snag bot), lane D (grounded enemies,
   slots, safe ground, camps re-sited), lane E (trackpad input, then
   the maps), lane A (the renderer spike), lane B (the hunter).
-- The main session is building the camera boom (lane A, row 8).
+- The camera boom is rebuilt and merged (`ea97cce`): six tight
+  spots before and after in `docs/media/v2/stage1/`.
+- Staffing revised (see Lanes). The two Fable subagents already
+  running (the spike, the hunter) finish their task and are not
+  replaced; the main session does all later Fable work itself.
+- The main session is on lane A row 5, lamps baked into a map.
