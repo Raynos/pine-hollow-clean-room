@@ -8,7 +8,7 @@
 //   slow   makes under 45 % of the ground speed the controller asks for, for more than 0.4 s
 //   stuck  makes under 1 m of progress along the route in 2 s
 //   slide  stands on ground the body calls too steep (sliding) for more than 0.15 s
-//   pop    changes height by more than 0.5 m in one frame
+//   pop    changes height by more than 0.5 m in one frame on the ground (fall: a drop over 1.5 m)
 // with the position and what it touched (the collider labels that Physics records as they are built).
 //
 //   window.__snag.init(opts)  build the route list; returns the count per kind
@@ -135,9 +135,9 @@
     const dt = r.dt, look = 2.5;
     let idx = si, prog = acc[si], t = 0, lastY = body.position.y;
     let slowT = 0, slowAt = null, slowMin = 1, slideT = 0, slideAt = null, steepT = 0, steepAt = null;
-    let bestProg = prog, bestT = 0;
-    const ev = (kind, at, extra) => { const e = Object.assign({ route: r.id, rk: r.kind, kind, x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), mode: r.mode, dt: +(1 / dt).toFixed(0) }, extra); S.events.push(e); return e; };
-    const res = { id: r.id, kind: r.kind, mode: r.mode, len: +(total - acc[si]).toFixed(1), slow: 0, stuck: 0, slide: 0, pop: 0, steep: 0, skips: 0, time: 0, end: null };
+    let bestProg = prog, bestT = 0, airTop = null;
+    const ev = (kind, at, extra) => { const e = Object.assign({ route: r.id, rk: r.kind, kind, x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), mode: r.mode, dt: +(1 / dt).toFixed(0), dir: [+(dirx / (Math.hypot(dirx, dirz) || 1)).toFixed(2), +(dirz / (Math.hypot(dirx, dirz) || 1)).toFixed(2)] }, extra); S.events.push(e); return e; };
+    const res = { id: r.id, kind: r.kind, mode: r.mode, len: +(total - acc[si]).toFixed(1), slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: null };
     const maxT = (total / 1.2) + 20;
     let dirx = 0, dirz = 0;
     while (t < maxT) {
@@ -156,14 +156,16 @@
       dirx = tx - pos.x; dirz = tz - pos.z;
       if (Math.hypot(dirx, dirz) < 0.05) { dirx = pts[Math.min(n - 1, j + 1)][0] - pos.x; dirz = pts[Math.min(n - 1, j + 1)][1] - pos.z; }
       intent.yaw = Math.atan2(-dirx, -dirz);
-      const x0 = pos.x, z0 = pos.z, y0 = pos.y;
+      const x0 = pos.x, z0 = pos.z, y0 = pos.y, wasG = body.grounded;
       pl.frozen = false;
       pl.update(dt, intent);
       ph.step(dt);
       t += dt;
       const hs = Math.hypot(pos.x - x0, pos.z - z0) / dt, wish = pl.wishSpeed;
-      // pop
-      if (Math.abs(pos.y - y0) > 0.5) { res.pop++; ev('pop', pos, { dy: +(pos.y - y0).toFixed(2), touch: touching(pos, dirx, dirz) }); }
+      // pop: a jump in height on the ground (a free fall is not one; a drop of over 1.5 m is logged as a fall)
+      const dy = pos.y - y0;
+      if (Math.abs(dy) > 0.5 && (dy > 0 || (wasG && body.grounded))) { res.pop++; ev('pop', pos, { dy: +dy.toFixed(2), touch: touching(pos, dirx, dirz) }); }
+      if (!body.grounded && !pl.swimming) { if (airTop === null) airTop = y0; } else if (airTop !== null) { if (airTop - pos.y > 1.5) { res.fall++; ev('fall', pos, { drop: +(airTop - pos.y).toFixed(1) }); } airTop = null; }
       // slow (against what the controller asked for; ignore the first half second of a start)
       if (t > 0.5 && wish > 0.8 && hs < wish * 0.45) {
         if (slowT === 0) slowAt = { x: pos.x, y: pos.y, z: pos.z, touch: touching(pos, dirx, dirz), wish };

@@ -40,9 +40,9 @@ for (const r of rep.routes) {
   if (r.kind === 'line') svg.push(`<line x1="${P(r.a[0])}" y1="${P(r.a[1])}" x2="${P(r.b[0])}" y2="${P(r.b[1])}" stroke="#fff" stroke-opacity="0.35" stroke-width="1"/>`);
   if (r.kind === 'visit') svg.push(`<line x1="${P(r.a[0])}" y1="${P(r.a[1])}" x2="${P(r.b[0])}" y2="${P(r.b[1])}" stroke="#ffe680" stroke-opacity="0.6" stroke-width="1" stroke-dasharray="3 2"/>`);
 }
-const COL = { slow: '#ff9a1f', stuck: '#ff2a2a', slide: '#c45cff', pop: '#21e0ff', steep: '#9a9a9a' };
-const RAD = { slow: 5, stuck: 7, slide: 5, pop: 5, steep: 3 };
-const order = ['steep', 'slow', 'slide', 'pop', 'stuck'];
+const COL = { slow: '#ff9a1f', stuck: '#ff2a2a', slide: '#c45cff', pop: '#21e0ff', steep: '#9a9a9a', fall: '#2f5bff' };
+const RAD = { slow: 5, stuck: 7, slide: 5, pop: 5, steep: 3, fall: 4 };
+const order = ['steep', 'fall', 'slow', 'slide', 'pop', 'stuck'];
 for (const k of order) for (const e of rep.events) {
   if (e.kind !== k) continue;
   svg.push(`<circle cx="${P(e.x)}" cy="${P(e.z)}" r="${RAD[k]}" fill="${COL[k]}" fill-opacity="${k === 'steep' ? 0.6 : 0.9}" stroke="#000" stroke-width="1"/>`);
@@ -54,12 +54,12 @@ const legend = [
   `${outBase.split('/').pop()}  ${rep.when ?? ''}`,
   `roads: ${rep.roads.routes} runs, ${rep.roads.events} events (slow ${count('slow', 'road')}, stuck ${count('stuck', 'road')}, slide ${count('slide', 'road')}, pop ${count('pop', 'road')}, steep ${count('steep', 'road')})`,
   `lines: ${rep.lines.routes}, clean ${rep.lines.clean}, stopped ${rep.lines.stopped}; visits ${rep.visits.reached}/${rep.visits.routes} reached`,
-  `all: slow ${count('slow')}  stuck ${count('stuck')}  slide ${count('slide')}  pop ${count('pop')}  steep ${count('steep')}`,
+  `all: slow ${count('slow')}  stuck ${count('stuck')}  slide ${count('slide')}  pop ${count('pop')}  steep ${count('steep')}  fall ${count('fall')}`,
 ];
 svg.push('</g>');
 legend.forEach((t, i) => svg.push(`<text x="8" y="${18 + i * 18}" font-family="Helvetica, Arial" font-size="14" fill="#fff">${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`));
 let lx = 8;
-for (const k of order.slice().reverse()) { svg.push(`<circle cx="${lx + 6}" cy="${18 * legend.length + 14}" r="5" fill="${COL[k]}" stroke="#000"/><text x="${lx + 16}" y="${18 * legend.length + 19}" font-family="Helvetica, Arial" font-size="13" fill="#fff">${k}</text>`); lx += 80; }
+for (const k of order.slice().reverse()) { svg.push(`<circle cx="${lx + 6}" cy="${18 * legend.length + 14}" r="5" fill="${COL[k]}" stroke="#000"/><text x="${lx + 16}" y="${18 * legend.length + 19}" font-family="Helvetica, Arial" font-size="13" fill="#fff">${k}</text>`); lx += 70; }
 svg.push(`<rect x="${lx}" y="${18 * legend.length + 9}" width="9" height="9" fill="none" stroke="#fff" stroke-width="1.5"/><text x="${lx + 16}" y="${18 * legend.length + 19}" font-family="Helvetica, Arial" font-size="13" fill="#fff">line/visit stopped</text>`);
 svg.push('</svg>');
 await sharp({ create: { width: N, height: N + HDR, channels: 3, background: '#151515' } })
