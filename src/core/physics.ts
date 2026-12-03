@@ -243,6 +243,34 @@ export class Physics {
     return h;
   }
 
+  /**
+   * `sphereCast` over only the colliders `keep(handle)` accepts; returns how far the sphere travelled, or
+   * `maxDist` when nothing is met. For the camera arm, which treats trunks and posts apart from walls.
+   */
+  sphereCastWhere(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number,
+    mask: number, exclude: number | undefined, keep: (handle: number) => boolean): number {
+    this.refresh(mask);
+    const w = this.world;
+    const p = this.v0; p.x = origin.x; p.y = origin.y; p.z = origin.z;
+    const v = this.v1; v.x = dir.x; v.y = dir.y; v.z = dir.z;
+    this.ball.radius = radius;
+    const res = w.broadPhase.castShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, v, this.ball,
+      0, maxDist, true, undefined, queryGroups(mask), exclude, undefined, keep, this.castTarget);
+    return res ? res.time_of_impact : maxDist;
+  }
+
+  private readonly thinCache = new Map<number, boolean>();
+  /** True for an upright cylinder no wider than `radius`: a trunk, a post. Static colliders only (cached). */
+  isThin(handle: number, radius: number): boolean {
+    let t = this.thinCache.get(handle);
+    if (t === undefined) {
+      const s = this.world.getCollider(handle)?.shape;
+      t = !!s && s.type === RAPIER.ShapeType.Cylinder && (s as RAPIER.Cylinder).radius <= radius;
+      this.thinCache.set(handle, t);
+    }
+    return t;
+  }
+
   /** Calls `cb(tag, handle)` for every collider in `mask` overlapping the sphere. */
   overlapSphere(center: THREE.Vector3, radius: number, mask: number,
     cb: (tag: unknown, handle: number) => void): void {

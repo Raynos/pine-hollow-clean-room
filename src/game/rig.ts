@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
 import { clamp, damp, noise2, smoothstep } from '../core/noise';
+import { ARM, POST, armPlan, heroAlpha, keepPitch, postHold } from './boom';
+
+/** The lens's ball, and the gap kept between it and what it meets, metres. */
+const LENS = 0.24, SKIN = 0.05;
 
 export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; exclude: number }
 
@@ -36,7 +40,29 @@ export class CameraRig {
   private readonly dir = new THREE.Vector3();
   private readonly e = new THREE.Euler(0, 0, 0, 'YXZ');
 
+  /** The view may turn by itself toward open space when the arm is shut in (off for scripted shots). */
+  autoTurn = true;
+  /** 0..1: how much of the hunter to draw; 0 when the lens is in the hood or in first person. */
+  heroAlpha = 1;
+  private crane = 0; private aside = 0;
+  private readonly probe = new THREE.Vector3();
+  private readonly cranes = ARM.cranes.map((a) => ({ a, free: 0 }));
+  private readonly sides = ARM.sides.flatMap((a) => [{ turn: -1 as const, a, free: 0 }, { turn: 1 as const, a, free: 0 }]);
+  private readonly thin = (h: number): boolean => this.physics.isThin(h, POST.radius);
+  private readonly solid = (h: number): boolean => !this.physics.isThin(h, POST.radius);
+
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly physics: Physics) {}
+
+  /** The arm's direction from the pivot: back along the view at `yaw`, `crane` radians above it, over the shoulder. */
+  private armDir(out: THREE.Vector3, yaw: number, pitch: number, crane: number, side: number, lift: number): THREE.Vector3 {
+    const e = Math.min(1.5, crane - pitch), ce = Math.cos(e), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    return out.set(sy * ce + cy * side, Math.sin(e) + lift, cy * ce - sy * side).normalize();
+  }
+  /** Room for the lens along `dir` from the pivot, up to `want`, against walls, rock and ground (not trunks or posts). */
+  private reach(dir: THREE.Vector3, want: number, exclude: number): number {
+    const d = this.physics.sphereCastWhere(this.pivot, dir, LENS, want, Layer.World, exclude, this.solid);
+    return d >= want ? want : Math.max(0, d - SKIN);
+  }
 
   look(dx: number, dy: number): void {
     this.yaw += dx;
@@ -92,24 +118,64 @@ export class CameraRig {
     // third-person boom
     const shoulder = i.portrait ? 0.34 : 0.62;
     const want = (i.portrait ? 4.3 : 3.5) * this.distScale * (1 + clamp(i.speed - 5.5, 0, 3) * 0.05);
+    const lift = i.portrait ? 0.2 : 0.11, side = shoulder / want;
     this.pivot.set(i.feet.x, this.smoothY + (i.crouch ? 1.25 : 1.62) + this.landDip * 0.5, i.feet.z);
-    this.dir.copy(this.forward).multiplyScalar(-1).addScaledVector(this.right, shoulder / want);
-    this.dir.y += (i.portrait ? 0.2 : 0.11);
-    this.dir.normalize();
-    let d = want;
-    const hit = this.physics.sphereCast(this.pivot, this.dir, 0.24, want, Layer.World, i.exclude);
-    if (hit) d = Math.max(0.35, hit.dist - 0.05);
-    this.dist = d < this.dist ? damp(this.dist, d, 40, dt) : damp(this.dist, d, 5, dt);
+    // The arm is swept with the lens's own ball against everything solid (rules in boom.ts). Shut in, it
+    // cranes up over the hood; with no room up either, the view turns along the wall to a side with room.
+    const third = this.fp < 0.5;
+    let craneWant = 0;
+    const straight = this.reach(this.armDir(this.dir, yaw, pitch, 0, side, lift), want, i.exclude);
+    if (third && straight < Math.min(want, ARM.craneAt)) {
+      for (const c of this.cranes) c.free = this.reach(this.armDir(this.probe, yaw, pitch, c.a, side, lift), want, i.exclude);
+      for (const s of this.sides) s.free = this.reach(this.armDir(this.probe, yaw + s.turn * s.a, pitch, ARM.cranes[0], side, lift), want, i.exclude);
+      const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
+      craneWant = plan.crane;
+      if (plan.turn && this.autoTurn) this.yaw += plan.turn * (this.dist < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
+    }
+    this.crane = damp(this.crane, craneWant, craneWant > this.crane ? (this.dist < 1.5 ? 24 : 12) : 2.5, dt);
+    if (this.crane < 0.002) this.crane = 0;
+    this.armDir(this.dir, yaw, pitch, this.crane, side, lift);
+    const free = this.reach(this.dir, want, i.exclude);
+    // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
+    const target = third
+      ? postHold(free, this.physics.sphereCastWhere(this.pivot, this.dir, LENS + POST.pad, free, Layer.World, i.exclude, this.thin), i.portrait ? POST.clearTall : POST.clear)
+      : free;
+    // pull in quickly, ease back out slowly; never past what the sweep found clear
+    this.dist = target < this.dist ? damp(this.dist, target, 18, dt) : damp(this.dist, target, 3.5, dt);
+    if (this.dist > free) this.dist = free;
     this.tp.copy(this.pivot).addScaledVector(this.dir, this.dist);
+    // a wall at the lens's elbow fills that side of the picture: the lens steps away as far as the other side has room
+    let asideWant = 0;
+    if (third) {
+      const R = 0.9;
+      const r = this.physics.sphereCastWhere(this.tp, this.right, LENS, R, Layer.World, i.exclude, this.solid);
+      const l = this.physics.sphereCastWhere(this.tp, this.probe.copy(this.right).negate(), LENS, R, Layer.World, i.exclude, this.solid);
+      if (r < R && l > r) asideWant = -Math.min(R - r, l - SKIN) * 0.5;
+      else if (l < R && r > l) asideWant = Math.min(R - l, r - SKIN) * 0.5;
+    }
+    this.aside = damp(this.aside, asideWant, 6, dt);
+    if (Math.abs(this.aside) > 0.002) {
+      this.probe.copy(this.right).multiplyScalar(Math.sign(this.aside));
+      const room = this.physics.sphereCastWhere(this.tp, this.probe, LENS, Math.abs(this.aside) + SKIN, Layer.World, i.exclude, this.solid) - SKIN;
+      this.tp.addScaledVector(this.probe, Math.max(0, Math.min(Math.abs(this.aside), room)));
+    }
 
     cam.position.lerpVectors(this.tp, this.eye, fp);
+    // the hunter fades out when the lens is in the hood
+    this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
+    // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
+    let viewPitch = pitch;
+    if (this.crane > 0 && fp < 1) {
+      const elev = Math.atan2(this.pivot.y - 0.55 - this.tp.y, Math.max(0.2, Math.hypot(this.tp.x - this.pivot.x, this.tp.z - this.pivot.z)));
+      viewPitch += (keepPitch(pitch, elev, cam.fov * Math.PI / 360) - pitch) * Math.min(1, this.crane / ARM.cranes[0]) * (1 - fp);
+    }
 
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
     const s = this.trauma * this.trauma;
     const n = this.t * 34;
     const shP = (noise2(n, 1.3) - 0.5) * 0.09 * s, shY = (noise2(n, 7.7) - 0.5) * 0.09 * s, shR = (noise2(n, 13.1) - 0.5) * 0.11 * s;
-    this.e.set(pitch + shP, yaw + shY, shR + bobX * 0.3 * fp, 'YXZ');
+    this.e.set(viewPitch + shP, yaw + shY, shR + bobX * 0.3 * fp, 'YXZ');
     cam.quaternion.setFromEuler(this.e);
 
     // field of view
