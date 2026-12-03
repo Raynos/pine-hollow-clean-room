@@ -6,6 +6,7 @@
 //
 //   node tools/media/shoot.mjs [--url http://127.0.0.1:5211] [--out docs/media] [--q k=v&..]
 //     [--view p,l,d] [--workers N] [--recycle K] [--bench <file.json>]
+//     [--same-stage | --no-same-stage] [--fast-pump | --no-fast-pump]
 //     [--frames <dir>] [--cut <dir>] [--no-audio] <sel>...
 //
 //   <sel>      an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
@@ -13,7 +14,7 @@
 //              cards, the soundtrack, then the cut), "trailer/<name>",
 //              "all" (all of these), or "list" to print the ids and views
 //   --view     shoot only these views of the picked items (e.g. "--view d")
-//   --workers  N browsers at once (default MEDIA_WORKERS, else 8), sharing one
+//   --workers  N browsers at once (default MEDIA_WORKERS, else 3), sharing one
 //              queue of (item, view) jobs and one server: agent-browser
 //              sessions <MEDIA_SESSION>-1..N. 1 is the old single browser,
 //              session MEDIA_SESSION itself
@@ -21,6 +22,10 @@
 //              0 never), so a long run never stalls in one browser
 //   --bench    write each take's phase timings and the run's wall clock to
 //              this JSON file and print the table (bench.mjs compares runs)
+//   --same-stage, --no-same-stage, --fast-pump, --no-fast-pump
+//              turn the adapter's sameStage or fastPump on or off for this
+//              run (to compare takes with and without, before a room turns
+//              one on; see the kit README, "Faster takes")
 //   --frames   where the trailer's frames land: serve.mjs's --out (default:
 //              asked of the server)
 //   --cut      where trailer/cut.mjs writes the trailers (default <out>/trailer)
@@ -30,6 +35,15 @@
 // Each take loads the page fresh with ?media plus the adapter's query, on the
 // fixed 60 Hz clock with a seeded RNG and a fresh save (init.js), so a
 // re-shoot frames the same moment, whichever worker takes it.
+// Two opt-ins per room (adapter.js) make takes faster:
+//   sameStage: true (or { frames: n })  a still is staged once, in its first
+//     view; each other view resizes the page, lays the HUD out, re-resolves
+//     the camera hold and runs n real frames (default 4) before its shot. A
+//     shot whose setup reads the view, or that sets `restage: true`, is
+//     staged afresh per view as before (runner.js, MEDIA.reframe).
+//   fastPump: true (or { real: n })  staging frames are pumped back to back
+//     instead of at 60 Hz, with n real frames (default 3) after every layout
+//     change and before the freeze (init.js, H.fast).
 // Views (adapter.views): p portrait 402x874 @2, l landscape 874x402 @2 (both
 // touch), d desktop 1440x900 @1. Every still is shot in all three, as
 // <id>-p.jpg, <id>-l.jpg and <id>-d.jpg. A still may name fewer `views` only
@@ -61,7 +75,7 @@ const URL0 = opt('url', 'http://127.0.0.1:5211').replace(/\/$/, '');
 const OUT = resolve(opt('out', join(ROOT, 'docs/media')));
 const EXTRA = opt('q', '');
 const ONLY = opt('view', '').split(',').filter(Boolean);
-const WORKERS = Math.max(1, Number(opt('workers', process.env.MEDIA_WORKERS || 8)) | 0);
+const WORKERS = Math.max(1, Number(opt('workers', process.env.MEDIA_WORKERS || 3)) | 0);
 const RECYCLE = Math.max(0, Number(opt('recycle', 40)) | 0);
 const BENCH = opt('bench', '');
 const FRAMES0 = opt('frames', '');
@@ -69,6 +83,9 @@ const CUT = opt('cut', '');
 const AUDIO = !flag('no-audio');
 // the old waits (100 ms load polls, 250 ms status polls), for the bench only
 const POLL = flag('poll');
+// the opt-ins: the adapter's, unless the command line says otherwise
+const ON_SAME = flag('same-stage'), OFF_SAME = flag('no-same-stage');
+const ON_FAST = flag('fast-pump'), OFF_FAST = flag('no-fast-pump');
 const SESSION = process.env.MEDIA_SESSION || 'media';
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 
@@ -102,14 +119,22 @@ if (bad.length) {
 }
 
 const VIEW = { p: [402, 874, 2], l: [874, 402, 2], d: [1440, 900, 1], ...(ADAPTER.views || {}) };
+const optIn = (on, off, v, key, d) => (off ? 0 : on || v ? Math.max(1, Number((v && v[key]) ?? d) | 0) : 0);
+/** real frames a reframed view runs (0: sameStage off), and real frames after a layout change under fastPump (0: off) */
+const SAME = optIn(ON_SAME, OFF_SAME, ADAPTER.sameStage, 'frames', 4);
+const FAST = optIn(ON_FAST, OFF_FAST, ADAPTER.fastPump, 'real', 3);
+const OPTS = JSON.stringify({ same: !!SAME, fast: !!FAST, real: FAST || 3 });
 const wrap = (code, after = '') => '(() => {' + code + '\n' + after + '})();';
+// under sameStage the shot lists run as a script named media-shots.js, so the
+// runner can tell their reads of the window's size from the game's
+const named = (code) => (SAME ? '(0, eval)(' + JSON.stringify(code + '\n//# sourceURL=media-shots.js') + ');' : code);
 const INJECT = [
   wrap(src('runner.js')),
   src('adapter.js'),
-  ...(ADAPTER.inject || []).map((x) => wrap(readFileSync(join(ROOT, x.file), 'utf8'), x.after || '')),
+  ...(ADAPTER.inject || []).map((x) => named(wrap(readFileSync(join(ROOT, x.file), 'utf8'), x.after || ''))),
   // one scope, so clips.js can use the helpers shots.js defines
-  wrap((SHOTS.length ? src('shots.js') : 'const MEDIA_SHOTS = [];') + '\n' + (CLIPS.length ? src('clips.js') : 'const MEDIA_CLIPS = [];'),
-    'MEDIA.shots = MEDIA_SHOTS; MEDIA.clips = MEDIA_CLIPS;'),
+  named(wrap((SHOTS.length ? src('shots.js') : 'const MEDIA_SHOTS = [];') + '\n' + (CLIPS.length ? src('clips.js') : 'const MEDIA_CLIPS = [];'),
+    'MEDIA.shots = MEDIA_SHOTS; MEDIA.clips = MEDIA_CLIPS;')),
 ].join('\n');
 const INIT = 'window.__MEDIA_OPTS = ' + JSON.stringify(ADAPTER.init || {}) + ';\n' + src('init.js');
 
@@ -149,7 +174,7 @@ async function stage(P, item, v, B) {
     B.inject = secs(Date.now() - t); t = Date.now();
     let st = '';
     if (POLL) {
-      await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)})`);
+      await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)}, ${OPTS})`);
       for (let i = 0; i < 1200; i++) {
         const [s, ph] = await P.eval('[MEDIA.status, MEDIA.phase]').catch(() => ['noload', '']);
         st = s;
@@ -160,7 +185,7 @@ async function stage(P, item, v, B) {
     } else {
       try {
         // the page's promises, awaited over CDP: no polling
-        await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)}), MEDIA.ready`, 300000);
+        await P.eval(`MEDIA.start(${JSON.stringify(item.id)}, ${JSON.stringify(v)}, ${OPTS}), MEDIA.ready`, 300000);
         B.ready = secs(Date.now() - t); t = Date.now();
         st = await P.eval('MEDIA.done', 300000);
       } catch (e) {
@@ -178,7 +203,21 @@ async function stage(P, item, v, B) {
   return false;
 }
 
-async function one(P, { item, v, views }, wk) {
+const GONE = /connection closed|target crashed|Target closed/i;
+/** a job: one take, or under sameStage a still's views (job.vs), staged once and reframed */
+async function one(P, job, wk) {
+  if (!job.vs) return take(P, job, job.v, wk, false);
+  for (let i = 0; i < job.vs.length; i++) {
+    if (await take(P, job, job.vs[i], wk, i > 0 && !job.restage)) continue;
+    // the views after a failed one were never shot
+    for (const v of job.vs.slice(i + 1)) { console.error('FAILED', job.item.id, v, '(not shot: an earlier view failed)'); failed++; }
+    return;
+  }
+}
+
+/** one take of job.item in view v; reframe: from the still staged by the take before (sameStage) */
+async function take(P, job, v, wk, reframe) {
+  const { item, views } = job;
   const [w, h, dpr] = VIEW[v];
   const name = item.id + (views.length > 1 ? '-' + v : '');
   const t0 = Date.now();
@@ -202,9 +241,24 @@ async function one(P, { item, v, views }, wk) {
     await P.send('Network.setBypassServiceWorker', { bypass: false });
     console.log(`${name}.jpg (loading) ${((Date.now() - t0) / 1000).toFixed(0)}s${tag}`);
     bench.push({ ...B, total: secs(Date.now() - t0) });
-    return;
+    return true;
   }
-  if (!(await stage(P, item, v, B))) { console.error('FAILED', name); failed++; return; }
+  let staged = false;
+  if (reframe) {
+    const t = Date.now();
+    await P.eval('MEDIA.armResize()');
+    await P.viewport(w, h, dpr);
+    const r = await P.eval(`MEDIA.reframe(${JSON.stringify(v)}, ${w}, ${h}, ${SAME})`, 60000).catch((e) => {
+      if (GONE.test(String(e))) throw e;
+      return 'restage: ' + String(e).slice(0, 120);
+    });
+    if (r === 'done') { staged = true; B.same = true; B.reframe = secs(Date.now() - t); } else {
+      // its setup depends on the view: this view and the rest are staged afresh
+      job.restage = r;
+      console.log(`  ${item.id}: staged per view (${String(r).replace(/^restage: /, '')})`);
+    }
+  }
+  if (!staged && !(await stage(P, item, v, B))) { console.error('FAILED', name); failed++; return false; }
   const [notes, frames0] = await P.eval("[MEDIA.notes.join('; '), window.__media.frame]");
   B.frames = frames0;
   if (!item.clip) {
@@ -214,8 +268,8 @@ async function one(P, { item, v, views }, wk) {
     B.shot = secs(Date.now() - t);
     B.total = secs(Date.now() - t0);
     bench.push(B);
-    console.log(`${name}.jpg ${((Date.now() - t0) / 1000).toFixed(0)}s${tag}${notes ? '  [' + notes + ']' : ''}`);
-    return;
+    console.log(`${name}.jpg ${((Date.now() - t0) / 1000).toFixed(0)}s${tag}${B.same ? ' (same stage)' : ''}${notes ? '  [' + notes + ']' : ''}`);
+    return true;
   }
   // a clip: step two simulation frames per video frame (30 fps of 60 Hz game time)
   const t = Date.now();
@@ -239,13 +293,17 @@ async function one(P, { item, v, views }, wk) {
       '-c:v', 'libx264', '-preset', 'slow', '-crf', String(item.crf || 28), '-r', '30', '-movflags', '+faststart', '-an', join(OUT, name + '.mp4')],
     ['-i', join(tmp, String(pf).padStart(4, '0') + '.jpg'), '-vf', pv, '-q:v', '5', join(OUT, name + '.jpg')],
   ], tmp, () => console.log(`${name}.mp4 ${frames} frames ${rec}s${tag}${notes ? '  [' + notes + ']' : ''}`));
+  return true;
 }
 
 // ---- the jobs: every (item, view), then the trailer's (shot, aspect)
 const jobs = [];
 for (const item of pick) {
   const views = viewsOf(item);
-  for (const v of views) if (!ONLY.length || ONLY.includes(v)) jobs.push({ item, v, views });
+  const vs = views.filter((v) => !ONLY.length || ONLY.includes(v));
+  // sameStage: a still's views are one job, staged once (a shot with `restage: true` keeps one job a view)
+  if (SAME && !item.clip && !item.loading && !item.restage && vs.length > 1) jobs.push({ item, v: vs[0], vs, views });
+  else for (const v of vs) jobs.push({ item, v, views });
 }
 let trailer = null, FRAMES = '', audio = null;
 if (tpick.length) {
@@ -271,7 +329,7 @@ if (WORKERS > 1) jobs.sort((a, b) => (b.trailer ? 2 : b.item.clip ? 1 : 0) - (a.
 
 failed += await runPool({
   jobs, n: WORKERS, session: SESSION, init: INIT, recycle: RECYCLE,
-  label: (j) => (j.trailer ? `trailer/${j.name}-${j.asp}` : `${j.item.id} ${j.v}`),
+  label: (j) => (j.trailer ? `trailer/${j.name}-${j.asp}` : `${j.item.id} ${(j.vs || [j.v]).join(',')}`),
   async work(P, job, wk) {
     if (!job.trailer) return one(P, job, wk);
     const t0 = Date.now();
@@ -295,10 +353,11 @@ if (trailer && !failed) {
 const wall = Date.now() - T0;
 if (BENCH) {
   const { table } = await import('./bench.mjs');
-  const run = { name: BENCH, workers: WORKERS, poll: POLL, url: URL0, takes: bench, shootWall: secs(shotWall), wall: secs(wall), failed, at: new Date().toISOString() };
+  const run = { name: BENCH, workers: WORKERS, poll: POLL, sameStage: SAME, fastPump: FAST, url: URL0, takes: bench, shootWall: secs(shotWall), wall: secs(wall), failed, at: new Date().toISOString() };
   mkdirSync(dirname(resolve(BENCH)), { recursive: true });
   writeFileSync(resolve(BENCH), JSON.stringify(run, null, 1));
   console.log(table([run]));
 }
-console.log(`${jobs.length} jobs, ${WORKERS} worker${WORKERS > 1 ? 's' : ''}, ${(wall / 1000).toFixed(1)} s${failed ? `, ${failed} failed` : ''}`);
+const opts = [SAME && 'same stage', FAST && 'fast pump'].filter(Boolean).join(', ');
+console.log(`${jobs.length} jobs, ${WORKERS} worker${WORKERS > 1 ? 's' : ''}${opts ? ', ' + opts : ''}, ${(wall / 1000).toFixed(1)} s${failed ? `, ${failed} failed` : ''}`);
 process.exit(failed ? 1 : 0);

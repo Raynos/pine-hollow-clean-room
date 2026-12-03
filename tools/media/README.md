@@ -91,18 +91,106 @@ own HUD. `zone/market` is `market-p.jpg`, `market-l.jpg` and
   `l` and `d`, and a shot may carry `lens: { d: {...} }`; the runner
   resolves both for the view being shot (`M.lens`, `M.cam`), and
   `M.v` is that view. Fix a bad take with an override, never a pass.
-- **One run shoots it all.** `shoot.mjs --workers N` (default 8) runs
+- **One run shoots it all.** `shoot.mjs --workers N` (default 3) runs
   N browsers, sessions `<MEDIA_SESSION>-1..N`, on one queue of takes;
   `shoot.mjs all` also records the trailer, renders its sound and cuts
   it. `--view` still shoots one view of a section
-  (`shoot.mjs --view d zone/`). Why 8: on one game (M5 Max, 2026-12-03)
-  its 384 still takes took 438 s at 4 workers, 237 s at 8, 180 s at 12
-  and 172 s at 16; past 8 the machine saturates, every take runs
+  (`shoot.mjs --view d zone/`). Why 3: many lanes share one Mac, and
+  Jake's load rule (2026-12-03) is a small pool, 3 browsers at most.
+  On an idle machine the knee was 8: one game's 384 still takes took
+  438 s at 4 workers, 237 s at 8, 180 s at 12 and 172 s at 16 (M5
+  Max, 2026-12-03); past 8 the machine saturates, every take runs
   slower, and the game's wall-clock motion (grass, water) drifts
   further from a serial take. `bench.mjs` measures a room's own knee.
 - **The README row:** `readme.mjs` writes a shot's takes on one line,
   linked `<img>` tags 180 px high (`--height`), portrait, landscape,
   desktop, so they show as one row; each links to its full-size file.
+
+## Faster takes
+
+A take is mostly staging: the game is loaded, then a still's setup
+runs ~160 frames of the fixed 60 Hz clock, and the browser hands out
+those frames no faster than the display (60 a second, 30 under
+agent-browser's default cap). Two opt-ins cut that. Both are off
+unless the room's `adapter.js` turns them on, and a room turns one on
+only after the check below passes.
+
+- **`sameStage: true`** (or `{ frames: n }`): a still is staged once,
+  in its first view. For each other view `shoot.mjs` resizes the page
+  and calls `MEDIA.reframe(v)`, which lays the HUD out for that view,
+  resolves the camera hold for it again (per-view overrides, the
+  shot's own `lens`), calls the adapter's `reframe(view, M)` if it has
+  one, runs n real frames (default 4), calls `afterSetup` again and
+  freezes. One page load for three takes; the second and third take
+  ~0.2 s each, not a full take. The game runs those n frames, so a
+  moving scene (a gallop, a swing) is n frames further on, and
+  anything a frame brings up (a place banner, a toast) is cleared only
+  if `afterSetup` clears it. n must cover any HUD part the game
+  redraws only every few frames: a resize clears a canvas, and one
+  game's minimap, redrawn every 3 frames, came out blank at n = 2.
+  A game that caches state per view (one game's camera aspect, set by
+  its lens shift only when the shift changes) needs the adapter's
+  `reframe` hook to put that state where a fresh stage leaves it, or
+  the takes differ.
+  A shot is staged afresh per view, as before, when its setup depends
+  on the view: it reads `M.v`, calls `M.lens` with something that
+  differs per view, or reads the window's size or a media query
+  (`innerWidth`, `visualViewport`, `devicePixelRatio`, `matchMedia`,
+  ...) from `shots.js` or `clips.js`. The runner watches for these and
+  the log says `<id>: staged per view (its setup reads M.lens)`. A
+  shot whose setup depends on the view some other way (the adapter
+  reads the window for it, a verb takes the view) must set
+  `restage: true`. Clips and `loading` stills are always staged per
+  view. Per-frame code (`each`, the hold's `pos(f)`, the adapter's
+  `camera` and `pre`) is no tie: it runs again in the new view.
+- **`fastPump: true`** (or `{ real: n }`): from the moment the game
+  reports ready, `init.js` pumps staging frames back to back off a
+  MessageChannel instead of waiting for the display. Frame N is the
+  same game time either way; only the wall clock between frames
+  shrinks, so staging drops from seconds to a few tenths. After every
+  layout change (the view at start, a reframe, any `resize` event)
+  the next n frames (default 3) are real ones, and so are the last
+  frames before a still freezes itself, because a resize, the
+  canvas's new size and the HUD's layout land only on a rendered
+  frame. CSS animations are moved onto the fixed clock frame by frame,
+  so a panel's fade is as far along as at 60 Hz, and a timer with a
+  delay (`setTimeout(f, 4000)` hiding a banner) fires on the frame
+  whose game time reaches it. What it cannot fix: work that takes wall
+  time rather than game time (a fetch, an image decode, a
+  `setTimeout(f, 0)` chain that builds the world a piece at a time)
+  lands frames later, and if that work draws from `Math.random` the
+  shot's random draws move too. The check below is what finds these.
+  A shot that sets `fastPump: false` stages at the display's pace.
+
+**The check before turning one on.** The game's wall-clock motion
+(grass, water, a fight) means no two runs match byte for byte, so
+compare against the spread of the kit without the option:
+
+```sh
+node tools/media/shoot.mjs --workers 1 --out tmp/media-a stills
+node tools/media/shoot.mjs --workers 1 --out tmp/media-b stills
+node tools/media/shoot.mjs --workers 1 --out tmp/media-same --same-stage stills
+node tools/media/shoot.mjs --workers 1 --out tmp/media-fast --fast-pump stills
+node tools/media/bench.mjs --diff tmp/media-a tmp/media-b tmp/media-same tmp/media-fast
+```
+
+`--diff` gives each folder's mean absolute pixel difference from the
+first (p50, p90, max) and its worst takes. An option passes when its
+max sits within the `a` against `b` spread and its worst takes look
+the same by eye: open each pair side by side. A take that differs is a
+bug of the option or of the game's staging, never noise to accept.
+Fix it with `restage: true` (sameStage) or `fastPump: false` on the
+shot, or an adapter `reframe` hook, and check again. Shoot with
+`--bench <file>` to see the phases: a reframed take shows `reframe`
+in place of `load` to `stage`.
+
+Measured 2026-12-03 on two games, one browser at 30 fps, a third of
+the stills: a take was 6.5-7.8 s (5-7 s of it staging). `fastPump`
+made it 1.2-1.6 s; its takes matched on one game, and on the other
+all but one shot's, where a HUD card was still up. `sameStage` made
+the second and third views 0.2-0.3 s each, but both games' takes
+differed (a camera that eases per view, a canvas HUD redrawn every
+few frames, a gallop moved on), so neither game turns it on yet.
 
 ## The adapter
 
@@ -127,6 +215,11 @@ the runner as `M`. The functions:
   HUD.
 - **`trailer.canvas()`**, **`trailer.hud(on)`**, **`trailer.card`**,
   **`trailer.cardScene(M, A)`**: the trailer.
+- **`sameStage`**, **`fastPump`** (node side, optional): the faster
+  takes, off unless the room turns them on (see "Faster takes").
+- **`reframe(view, M)`** (optional, `sameStage` only): after a staged
+  still is laid out for another view, put back any per-view state the
+  game caches that a fresh stage in that view would have.
 
 Prefer patching from the page to changing game source. Where a hook is
 missing, add a small one behind a dev-only flag and list it under
