@@ -139,4 +139,6 @@ export interface GameEvents {
   interact: { target: string }; collectible: { id: string }; happeningStart: { id: string }; happeningEnd: { id: string; success: boolean };
   weaponEquipped: { weapon: WeaponId | null }; weaponUnlocked: { weapon: WeaponId }; rideStart: { ride: string }; rideEnd: { ride: string };
   saved: Record<string, never>;
+  /** the hunter stepped onto (inside: true) or off a settlement's safe ground (src/game/ai/safe.ts); `loc` is the settlement */
+  safeGround: { loc: LocId; inside: boolean };
 }

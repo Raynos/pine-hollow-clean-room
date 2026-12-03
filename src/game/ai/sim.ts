@@ -6,8 +6,10 @@ import { BOSSES, CAMPS, ELITES, ENEMIES } from '../data';
 import { bus as globalBus, type EventBus } from '../events';
 import { enemyDamage, enemyHp, type EnemyOpts } from '../combat';
 import type {
-  DamageInfo, Enemy, EnemyShot, EnemyState, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
+  DamageInfo, Enemy, EnemyShot, EnemyState, GroundHit, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
 } from './types';
+import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
+import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { MOTION, SIM, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
@@ -15,6 +17,10 @@ export type * from './types';
 
 const v3 = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
 const BIG = 1e9;
+/** walkers climb nothing steeper than this (cos of 40 degrees) */
+const SLOPE_COS = Math.cos((40 * Math.PI) / 180);
+/** feet follow the ground as it is walked up to this rise per metre (tan 50 degrees), easing beyond */
+const SLOPE_FOLLOW = Math.tan((50 * Math.PI) / 180);
 /** attacks that need a clear line to the player (projectiles, beams, and anything that travels) */
 const needsPath = (a: AttackDef): boolean => !isMelee(a) || a.kind === 'charge' || a.kind === 'lunge' || a.kind === 'dive';
 type Beh = EnemyDef['behavior'];
@@ -53,12 +59,13 @@ class Mob implements Enemy {
   hp = 1; maxHp = 1; state: EnemyState = 'idle'; stateTime = 0; stateDur = 0;
   attack: AttackDef | undefined = undefined; attackTarget = v3(); moveSpeed = 0;
   hitFlash = 0; lastHitDir = v3(); staggerDir = v3(); aggro = false; grounded = true; phase = 0;
+  groundNormal = v3(0, 1, 0); slot = false;
 
   // ---- internal (not part of the renderer contract)
   beh: Beh; motion: Motion; copts: EnemyOpts;
   r = 0.5; h = 1.5; hitK = 1; flies = false; hover = 0;
   cd: Float64Array; home = v3(); leashC = v3(); leashR = 40; leashBase = 0; /** fraction of full health a return heals back to (a boss keeps some of its wounds when the hunter falls) */ healTo = 1; /** times the hunter has fallen to this boss since it last healed in full */ wipes = 0;
-  group: Group | null = null; slot: Slot | null = null; master: Mob | null = null; adds = 0;
+  group: Group | null = null; seat: Slot | null = null; master: Mob | null = null; adds = 0;
   atkIdx = -1; intent = -1; commitT = 0; token = 0; tokenRest = 0; gapT = 0;
   tele: TeleImpl | null = null; hitDone = false; shotsLeft = 0; shotT = 0; shotI = 0; sweepSign = 1;
   actSpeed = 0; dx = 0; dy = 0; dz = 1; hx = 0; hz = 1; travel = 0; travel1 = 0; lockDist = 0;
@@ -70,6 +77,12 @@ class Mob implements Enemy {
   phases: BossPhase[] = []; phaseAtk: number[][] = []; pendingPhase = -1; bossActive = false; cycle = 0;
   lodAcc = 0; step = 0; floorRef = 0; retT = 0; wx = 0; wz = 0;
   prefLo = 12; prefHi = 24;
+  // body (walkers): knee-high step, body-sweep radius, fall speed, whether the feet are on walkable ground
+  stepH = 0.45; rb = 0.45; vy = 0; onWalk = true; moved = 0;
+  // attack slots: when it took its slot, last began an attack, was last hit by the hunter; its hold ring
+  slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
+  // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
+  noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
   // relation to the player, refreshed every tick
   pd = 0; pdx = 0; pdz = 1; gap = 0; pdy = 0;
 
@@ -94,6 +107,8 @@ export interface EnemySimOpts {
   elites?: Record<string, EliteDef>;
   bosses?: Record<string, BossDef>;
   camps?: CampDef[];
+  /** settlements with safe ground (default: every NPC home, src/game/ai/safe.ts) */
+  safe?: SafeDef[];
 }
 
 export class EnemySim {
@@ -126,13 +141,30 @@ export class EnemySim {
   private readonly groups: Group[] = [];
   private cursor = 0;
   private ids = 1; private shotIds = 1; private teleIds = 1;
-  private meleeUsed = 0; private rangedUsed = 0; private waitNow = 0; private waitLast = 0;
+  private waitNow = 0; private waitLast = 0;
+  /** settlements: resolved lazily (realm locations move onto their floors when the world is built) */
+  private readonly safeDefs: readonly SafeDef[];
+  private safe: SafeZone[] | null = null;
+  /** the settlement whose safe ground the hunter stands on, if any */
+  private safeIn: SafeZone | null = null;
+  /** seconds left in which nothing notices the hunter (after a respawn) */
+  private graceT = 0;
+  private readonly cands: SlotCandidate[] = [];
+  private readonly slotSet = new Set<number>();
+  private readonly zoneList: string[] = [];
+  private readonly gh: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, walkable: true };
+  private standNx = 0; private standNy = 1; private standNz = 0; private standWalk = true;
+  /** attack-slot bookkeeping for bots and logs: roused and slotted enemies, how many are mid-attack, and the most seen */
+  readonly slots = { roused: 0, slotted: 0, attacking: 0, cap: 2, peakAttacking: 0, peakRoused: 0, overCap: 0 };
   // player snapshot
   private alive = false; private px = 0; private py = -BIG; private pz = 0; private pr = 0.35; private ph = 1.8;
   private crouch = false; private sinceShot = 99;
   // scratch
   private standY = 0;
   private readonly sp = v3();
+  private readonly sp2 = v3();
+  /** jumps home out of the hunter's sight (a soak counts them apart from walking) */
+  teleports = 0;
   private readonly from = v3();
   private readonly knock = v3();
   private readonly warned = new Set<string>();
@@ -144,6 +176,7 @@ export class EnemySim {
     this.defs = opts.enemies ?? ENEMIES;
     this.eliteDefs = opts.elites ?? ELITES;
     this.bossDefs = opts.bosses ?? BOSSES;
+    this.safeDefs = opts.safe ?? SAFE;
     this.enemies = this.mobs;
     this.shots = this.shotList;
     this.telegraphs = this.teleList;
@@ -178,12 +211,12 @@ export class EnemySim {
     this.crouch = player.crouching; this.sinceShot = player.sinceShot;
 
     this.stream();
+    this.updateSafe();
+    if (this.graceT > 0) this.graceT -= dt;
 
-    let mu = 0, ru = 0;
     const mobs = this.mobs;
-    for (let i = 0; i < mobs.length; i++) { const t = mobs[i].token; if (t === 1) mu++; else if (t === 2) ru++; }
-    this.meleeUsed = mu; this.rangedUsed = ru;
     this.waitLast = this.waitNow; this.waitNow = 0;
+    this.assignSlots();
 
     const lod2 = SIM.lodDist * SIM.lodDist;
     for (let i = mobs.length - 1; i >= 0; i--) {
@@ -208,8 +241,9 @@ export class EnemySim {
     this.separate();
     for (let i = 0; i < mobs.length; i++) {
       const m = mobs[i];
-      if (m.step > 0 && m.state !== 'dying') this.locomote(m, m.step);
+      if (m.step > 0 && m.state !== 'dying') { this.locomote(m, m.step); if (!m.flies) this.settle(m, m.step); }
     }
+    this.countAttacking();
     this.updateShots(dt);
     this.updateTeles(dt);
   }
@@ -290,7 +324,8 @@ export class EnemySim {
     this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: amount, crit: info.crit, killed, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
     if (killed) { this.kill(m); return; }
 
-    if (!m.aggro) this.aggroOn(m, false, true);
+    m.hitT = this.time; m.guarded = false; m.guardT = 0;
+    if (!m.aggro) this.aggroOn(m, false, true, true);
     m.canSee = true; m.seeAge = 0;
 
     m.staggerDir.x = m.lastHitDir.x; m.staggerDir.y = 0; m.staggerDir.z = m.lastHitDir.z;
@@ -325,8 +360,26 @@ export class EnemySim {
     m.stagMax = rare ? 1.6 : SIM.staggerMax;
     for (let i = 0; i < def.attacks.length; i++) m.cd[i] = rng() * 0.4 * def.attacks[i].cooldown;
     m.seed = rng() * TAU; m.orbitR = 6 + rng() * 3; m.orbitSign = rng() < 0.5 ? -1 : 1; m.strafeSign = m.orbitSign;
+    m.holdR = holdRadius(rng());
+    // the body: a knee-high step scaled to the creature (0.45 m for a wolf), a sweep radius that keeps
+    // the capsule clear of a 40 degree slope under its own step
+    m.stepH = clamp(SIM.stepWolf * Math.sqrt(m.h / 0.95), SIM.stepMin, SIM.stepMax);
+    m.rb = Math.min(m.r, m.stepH * 3.2);
     m.lodAcc = rng() * SIM.lodStep; m.senseT = rng() / SIM.senseHz; m.detourSide = rng() < 0.5 ? -1 : 1;
-    const fy = this.world.floorY(pos.x, pos.y, pos.z) ?? pos.y;
+    let fy = this.world.floorY(pos.x, pos.y, pos.z) ?? pos.y;
+    if (!m.flies && this.world.ground) {
+      // stand on walkable ground: the probe, else the nearest walkable spot a few metres round
+      const gh = this.gh;
+      for (let k = 0; k < 9; k++) {
+        const a = k * 2.4, d = k === 0 ? 0 : 0.8 + k * 0.4;
+        const x = pos.x + Math.sin(a) * d, z = pos.z + Math.cos(a) * d;
+        if (this.world.ground(x, pos.y + 1.5, z, 5, m.r, gh) && gh.walkable) {
+          pos = this.sp2; this.sp2.x = x; this.sp2.y = gh.y; this.sp2.z = z; fy = gh.y;
+          m.groundNormal.x = gh.nx; m.groundNormal.y = gh.ny; m.groundNormal.z = gh.nz;
+          break;
+        }
+      }
+    }
     m.floorRef = fy;
     m.pos.x = pos.x; m.pos.z = pos.z; m.pos.y = m.flies ? fy + m.hover : fy;
     m.home.x = pos.x; m.home.y = fy; m.home.z = pos.z;
@@ -359,12 +412,87 @@ export class EnemySim {
     for (let i = 0; i < this.mobs.length; i++) {
       const m = this.mobs[i];
       if (m.id !== id) continue;
-      if (m.slot) { m.slot.killed = true; m.slot.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
+      if (m.seat) { m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
       if (m.boss && m.bossActive) this.bossReset(m);
       this.removeAt(i);
       return;
     }
   }
+
+  /** Nothing notices the hunter for this long (a respawn's grace). */
+  grace(seconds: number): void { this.graceT = Math.max(this.graceT, seconds); }
+
+  /** The settlement whose safe ground (x, y, z) is on, if any. */
+  safeAt(x: number, y: number, z: number): string | null { const s = safeAt(this.zones(), x, y, z); return s ? s.loc : null; }
+
+  /** Settlements with their safe radius, resolved against the world. */
+  safeList(): readonly SafeZone[] { return this.zones(); }
+
+  private zones(): SafeZone[] { return (this.safe ??= safeZones((id) => this.world.loc(id), this.safeDefs)); }
+
+  /** Track the hunter on and off safe ground; emit safeGround on each change. */
+  private updateSafe(): void {
+    const s = safeAt(this.zones(), this.px, this.py, this.pz);
+    if (s === this.safeIn) return;
+    const was = this.safeIn;
+    this.safeIn = s;
+    if (was) this.bus.emit('safeGround', { loc: was.loc, inside: false });
+    if (s) this.bus.emit('safeGround', { loc: s.loc, inside: true });
+  }
+
+  /** Camp enemies and legends respect safe ground; bosses (arena-bound) and happening waves do not. */
+  private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
+
+  /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
+  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)); }
+
+  // =============================================================================================
+  // attack slots (slots.ts)
+
+  private readonly candPool: SlotCandidate[] = [];
+
+  private assignSlots(): void {
+    const c = this.cands, pool = this.candPool, zones = this.zoneList;
+    c.length = 0; zones.length = 0;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (!m.aggro || m.state === 'dying' || m.state === 'return' || !this.alive) { m.slot = false; continue; }
+      const k = c.length;
+      const o = pool[k] ?? (pool[k] = { id: 0, dist: 0, boss: false, held: false });
+      o.id = m.id; o.dist = hypot(m.pos.x - this.px, m.pos.z - this.pz); o.boss = !!(m.boss || m.elite); o.held = m.slot;
+      o.busy = m.state === 'windup' || m.state === 'attack';
+      o.idle = this.time - Math.max(m.attackAt, m.slotAt); o.hitAgo = this.time - m.hitT;
+      c.push(o);
+      if (!o.boss) zones.push(m.def.zone);
+    }
+    const f = this.slots;
+    f.roused = c.length; f.peakRoused = Math.max(f.peakRoused, c.length);
+    if (!c.length) { f.slotted = 0; return; }
+    f.cap = capFor(zones);
+    const ok = assignSlots(c, f.cap, this.slotSet);
+    let n = 0;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (!m.aggro || m.state === 'dying' || m.state === 'return') continue;
+      const had = m.slot;
+      m.slot = ok.has(m.id);
+      if (m.slot && !had) m.slotAt = this.time;
+      if (m.slot && !m.boss && !m.elite) n++;
+    }
+    f.slotted = n;
+  }
+
+  /** Enemies (not bosses or legends) mid-attack this frame; never more than the cap. */
+  private countAttacking(): void {
+    let n = 0;
+    for (let i = 0; i < this.mobs.length; i++) { const m = this.mobs[i]; if (!m.boss && !m.elite && (m.state === 'windup' || m.state === 'attack')) n++; }
+    const f = this.slots;
+    f.attacking = n; f.peakAttacking = Math.max(f.peakAttacking, n);
+    if (n > f.cap) f.overCap++;
+  }
+
+  /** May start (or keep) an attack: a slot holder, a boss or a legend. */
+  private mayAttack(m: Mob): boolean { return m.slot || !!m.boss || !!m.elite; }
 
   // =============================================================================================
   // streaming
@@ -411,26 +539,26 @@ export class EnemySim {
     for (let k = 0; k < slots.length; k++) {
       const s = slots[k];
       if (s.enemy || this.time < s.respawnAt) continue;
-      if (s.killed && this.alive && d <= SIM.respawnMinDist && this.world.los(c.x, c.y + 1.5, c.z, this.px, this.py + this.ph * 0.9, this.pz)) continue;
       if (!this.defs[s.def]) { this.warnOnce('missing enemy def ' + s.def); s.respawnAt = BIG; continue; }
-      this.spawnSlot(g, s);
+      // nothing (re)appears within respawnMinDist of the hunter: no spot that far off, try again later
+      if (!this.spawnSlot(g, s)) { s.respawnAt = this.time + 1.5; continue; }
       if (++spawned >= 4) break;
     }
   }
 
-  private spawnSlot(g: Group, s: Slot): void {
+  private spawnSlot(g: Group, s: Slot): boolean {
     const c = g.center!;
     const rng = this.rng;
     let m: Mob;
     if (g.camp) {
-      this.scatter(c, g.radius);
+      if (!this.scatter(c, g.radius, this.flyer(s.def))) return false;
       const [lo, hi] = g.camp.level;
       const level = lo + Math.floor(rng() * (hi - lo + 1));
       m = this.spawn(s.def, this.sp, level, { rare: rng() < g.camp.rareChance, camp: g.camp.id }) as Mob;
       m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
       m.leashR = Math.max(m.def.leash, g.radius + 15);
     } else if (g.elite) {
-      this.scatter(c, g.radius);
+      if (!this.scatter(c, g.radius, this.flyer(s.def))) return false;
       m = this.spawn(s.def, this.sp, g.elite.level, { elite: g.elite.id }) as Mob;
       m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
       m.leashR = Math.max(m.def.leash, 30);
@@ -440,24 +568,35 @@ export class EnemySim {
       m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
       m.leashR = b.arenaRadius + 10;
     }
-    m.group = g; m.slot = s; s.enemy = m; s.killed = false;
+    m.group = g; m.seat = s; s.enemy = m; s.killed = false;
+    return true;
   }
 
-  /** random valid floor point inside a disc → this.sp */
-  private scatter(c: Vec3, radius: number): void {
-    const rng = this.rng;
-    for (let k = 0; k < 10; k++) {
-      const a = rng() * TAU, rr = Math.sqrt(rng()) * radius * 0.85;
+  private flyer(def: string): boolean { return !!this.defs[def]?.flies; }
+
+  /**
+   * A spawn point inside a disc → this.sp: on walkable ground (never a roof, rock or prop), out of
+   * deep water and safe ground, in view of the camp centre, and at least respawnMinDist from the hunter.
+   */
+  private scatter(c: Vec3, radius: number, flies: boolean): boolean {
+    const rng = this.rng, gh = this.gh, w = this.world;
+    const far2 = SIM.respawnMinDist * SIM.respawnMinDist;
+    for (let k = 0; k < 14; k++) {
+      const a = rng() * TAU, rr = k === 13 ? 0 : Math.sqrt(rng()) * radius * 0.85;
       const x = c.x + Math.sin(a) * rr, z = c.z + Math.cos(a) * rr;
-      const fy = this.world.floorY(x, c.y + 4, z);
+      let fy: number | null;
+      if (w.ground && !flies) fy = w.ground(x, c.y + 2.5, z, 9, 0.4, gh) && gh.walkable ? gh.y : null;
+      else fy = w.floorY(x, c.y + 4, z);
       if (fy === null || Math.abs(fy - c.y) > 6) continue;
-      if (this.world.waterY(x, z) - fy > SIM.deepWater) continue;
+      if (w.waterY(x, z) - fy > SIM.deepWater) continue;
+      if (this.alive) { const dx = x - this.px, dy = fy - this.py, dz = z - this.pz; if (dx * dx + dy * dy + dz * dz < far2) continue; }
+      if (safeAt(this.zones(), x, fy, z, 2)) continue;
       // nothing spawns inside a trunk, a wall or on a ledge the camp cannot see
-      if (rr > 1 && !this.world.los(c.x, c.y + 1.6, c.z, x, fy + 1.2, z)) continue;
+      if (rr > 1 && !w.los(c.x, c.y + 1.6, c.z, x, fy + 1.2, z)) continue;
       this.sp.x = x; this.sp.y = fy; this.sp.z = z;
-      return;
+      return true;
     }
-    this.sp.x = c.x; this.sp.y = c.y; this.sp.z = c.z;
+    return false;
   }
 
   // =============================================================================================
@@ -471,6 +610,7 @@ export class EnemySim {
     if (m.tokenRest > 0) m.tokenRest -= dt;
     if (m.gapT > 0) m.gapT -= dt;
     if (m.rushT > 0) m.rushT -= dt;
+    if (m.guardT > 0) m.guardT -= dt;
     m.desSpeed = 0; m.hasFace = false; m.forced = false;
     this.relate(m);
 
@@ -502,7 +642,38 @@ export class EnemySim {
       default:
         this.fight(m, dt);
     }
-    if (m.aggro) this.leashCheck(m);
+    if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m); }
+  }
+
+  /**
+   * Cannot reach: a slot holder that for SIM.cantReach seconds neither gets closer nor has an attack
+   * that can land (the hunter on a ledge, a roof, in water) stops being a free target: it goes home
+   * on guard (immune while it walks) and does not notice the hunter again while they stay up there.
+   */
+  private reachCheck(m: Mob, dt: number): void {
+    if (m.boss || m.beh === 'turret' || !m.slot || !this.alive) { m.noReachT = 0; m.bestGap = m.gap; return; }
+    const s = m.state;
+    if (s === 'windup' || s === 'attack' || s === 'recover' || s === 'stagger' || s === 'alert') { m.noReachT = 0; m.bestGap = m.gap; return; }
+    if (this.canHit(m)) { m.noReachT = 0; m.bestGap = m.gap; return; }
+    if (m.gap < m.bestGap - 0.75) { m.bestGap = m.gap; m.noReachT = 0; return; }
+    m.noReachT += dt;
+    if (m.noReachT < SIM.cantReach) return;
+    m.noReachT = 0; m.bestGap = 1e9;
+    m.guarded = true; m.guardT = SIM.guardTime;
+    this.startReturn(m);
+  }
+
+  /** Some attack of m could land from where it stands now (range, height and a line for those that travel). */
+  private canHit(m: Mob): boolean {
+    const atks = m.def.attacks;
+    for (let i = 0; i < atks.length; i++) {
+      const a = atks[i];
+      if (a.kind === 'summon' || m.gap > a.range[1] + 0.5) continue;
+      if (needsPath(a) && !m.canSee) continue;
+      if (isMelee(a) && a.kind !== 'dive' && (m.pdy < -1.2 || m.pdy > m.h + 0.3)) continue;
+      return true;
+    }
+    return false;
   }
 
   private relate(m: Mob): void {
@@ -545,7 +716,9 @@ export class EnemySim {
     m.senseT -= dt;
     if (m.senseT > 0) return;
     m.senseT = (0.8 + this.rng() * 0.4) / SIM.senseHz;
-    if (!this.alive) return;
+    if (!this.alive || this.noticeBlocked(m)) return;
+    // on guard after giving up: not while the timer runs, nor while the hunter is still up out of reach
+    if (m.guarded) { if (m.guardT > 0 || this.py - m.pos.y > m.stepH + 0.6) return; m.guarded = false; }
     const d3 = this.dist3(m);
     if (d3 < SIM.closeSense) { this.aggroOn(m, true, true); return; }
     // a storey apart is out of mind: towers and mine galleries are fought one level at a time
@@ -554,8 +727,9 @@ export class EnemySim {
     if (d3 < this.aggroRadius(m) && this.losTo(m)) this.aggroOn(m, true, true);
   }
 
-  private aggroOn(m: Mob, anim: boolean, propagate: boolean): void {
+  private aggroOn(m: Mob, anim: boolean, propagate: boolean, byHit = false): void {
     if (m.aggro || m.state === 'dying' || m.state === 'return') return;
+    if (!byHit && this.noticeBlocked(m)) return;
     m.aggro = true; m.alertT = -1; m.canSee = true; m.seeAge = 0;
     // ranged-only game: a sniper outside the leash still gets chased (bosses stay arena-bound)
     if (m.leashBase === 0) m.leashBase = m.leashR;
@@ -592,6 +766,8 @@ export class EnemySim {
   private leashCheck(m: Mob): void {
     if (m.state === 'return' || m.state === 'dying') return;
     if (!this.alive) { this.startReturn(m); return; }
+    // the hunter reached safe ground: a camp enemy gives up and goes home
+    if (this.safeIn && this.bound(m)) { this.startReturn(m); return; }
     const c = m.leashC;
     const dx = this.px - c.x, dz = this.pz - c.z;
     const R = m.leashR;
@@ -631,11 +807,15 @@ export class EnemySim {
     m.hp = Math.min(m.maxHp * m.healTo, m.hp + m.maxHp * SIM.returnHeal * dt);
     const dx = m.home.x - m.pos.x, dz = m.home.z - m.pos.z;
     const d = Math.sqrt(dx * dx + dz * dz);
-    if (d < 1.2 || m.retT > 20 || d > 250) {
-      if (d >= 1.2) {
-        const fy = this.world.floorY(m.home.x, m.home.y + 1, m.home.z) ?? m.home.y;
+    // a long walk home ends in a jump home only where the hunter cannot see it; in view it gives up
+    // the walk where it stands after a while instead of popping
+    const hidden = d > 250 || !this.alive || this.dist3(m) > 50 || !this.losTo(m);
+    if (d < 1.2 || (m.retT > 20 && hidden) || m.retT > 35) {
+      if (d >= 1.2 && hidden) {
+        const fy = m.flies ? this.world.floorY(m.home.x, m.home.y + 1, m.home.z) ?? m.home.y : m.home.y;
         m.pos.x = m.home.x; m.pos.z = m.home.z; m.floorRef = fy; m.pos.y = m.flies ? fy + m.hover : fy;
-        m.vel.x = m.vel.z = 0;
+        m.vel.x = m.vel.z = 0; m.vy = 0; m.onWalk = true;
+        this.teleports++;
       }
       if (m.leashBase > 0) m.leashR = m.leashBase;
       m.hp = m.maxHp * m.healTo; m.healTo = 1; m.stag = 0; m.enraged = false; m.rushT = 0; m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
@@ -681,6 +861,11 @@ export class EnemySim {
 
   private fight(m: Mob, dt: number): void {
     if (!this.alive) return;
+    if (!this.mayAttack(m)) {
+      if (m.intent >= 0) this.abandon(m);
+      this.holdOff(m, dt);
+      return;
+    }
     const def = m.def;
     switch (m.beh) {
       case 'pack': {
@@ -766,6 +951,21 @@ export class EnemySim {
     }
   }
 
+  /**
+   * No attack slot: hold a ring HOLD_NEAR..HOLD_FAR off the hunter (each its own radius and way
+   * round), facing them, and do not attack; step in when a slot frees.
+   */
+  private holdOff(m: Mob, dt: number): void {
+    this.waitNow++;
+    this.facePlayer(m);
+    if (m.beh === 'turret') { this.moveState(m, 'strafe'); return; }
+    const def = m.def, R = m.holdR, off = m.pd - R;
+    if (off > 4) { this.approach(m, def.runSpeed * 0.8); this.moveState(m, 'chase'); return; }
+    if (off < -2.5) { this.away(m, Math.max(def.speed * 1.3, def.runSpeed * 0.5)); this.moveState(m, 'flee'); return; }
+    this.orbit(m, R, def.speed * (Math.abs(off) > 1.5 ? 0.9 : 0.5), dt);
+    this.moveState(m, 'strafe');
+  }
+
   private fightBoss(m: Mob, dt: number): void {
     const sm = this.speedMult(m);
     if (m.intent < 0 && m.gapT <= 0) {
@@ -830,23 +1030,16 @@ export class EnemySim {
     return true;
   }
 
+  /** the attack slot (slots.ts) replaces the old melee and ranged tokens: only a holder commits */
   private acquire(m: Mob, a: AttackDef): boolean {
     if (m.boss || m.elite) return true;
-    if (m.token) return true;
-    if (isMelee(a)) {
-      if (this.meleeUsed >= SIM.meleeTokens) { this.waitNow++; return false; }
-      this.meleeUsed++; m.token = 1;
-    } else {
-      if (this.rangedUsed >= SIM.rangedTokens) { this.waitNow++; return false; }
-      this.rangedUsed++; m.token = 2;
-    }
+    if (!m.slot) { this.waitNow++; return false; }
+    m.token = isMelee(a) ? 1 : 2;
     return true;
   }
 
   private release(m: Mob): void {
     if (!m.token) return;
-    if (m.token === 1) this.meleeUsed = Math.max(0, this.meleeUsed - 1);
-    else this.rangedUsed = Math.max(0, this.rangedUsed - 1);
     m.token = 0;
     const [a, b] = SIM.tokenRest;
     m.tokenRest = a + this.rng() * (b - a);
@@ -894,7 +1087,7 @@ export class EnemySim {
 
   private startAttack(m: Mob, i: number): void {
     const a = m.def.attacks[i];
-    m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false;
+    m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false; m.attackAt = this.time;
     this.setState(m, 'windup', Math.max(0.15, a.windup * this.windMult(m)));
     const k = a.kind;
     const t = m.attackTarget;
@@ -1446,7 +1639,7 @@ export class EnemySim {
     if (m.elite) ev.elite = m.elite.id;
     if (m.boss) ev.boss = m.boss.id;
     if (m.camp !== undefined) ev.camp = m.camp;
-    if (m.slot) { m.slot.killed = true; m.slot.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
+    if (m.seat) { m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
     this.bus.emit('enemyKilled', ev);
     if (m.boss) {
       if (m.bossActive) { m.bossActive = false; this.bus.emit('bossEnd', { boss: m.boss.id, win: true }); }
@@ -1468,7 +1661,7 @@ export class EnemySim {
     list[i] = list[list.length - 1]; list.length--;
     this.cancelAttack(m);
     m.state = 'dead';
-    if (m.slot && m.slot.enemy === m) m.slot.enemy = null;
+    if (m.seat && m.seat.enemy === m) m.seat.enemy = null;
     if (m.master) { m.master.adds = Math.max(0, m.master.adds - 1); m.master = null; }
   }
 
@@ -1708,7 +1901,6 @@ export class EnemySim {
     return 0;
   }
 
-  /** floor test for a step; result floor in this.standY */
   /** The hunter walked into an enemy: it steps aside to (x, z) if there is ground for it there, else it holds. */
   shove(e: Enemy, x: number, z: number): void {
     const m = e as Mob;
@@ -1716,7 +1908,8 @@ export class EnemySim {
     if (this.canStand(m, x, z)) this.commit(m, x, z);
   }
 
-  private canStand(m: Mob, x: number, z: number): boolean {
+  /** floor-ray test (flyers, and walkers in a world without body queries); result floor in this.standY */
+  private canStandRay(m: Mob, x: number, z: number): boolean {
     const hint = m.flies ? m.pos.y - 0.3 : m.pos.y;
     const fy = this.world.floorY(x, hint, z);
     if (fy === null) return false;
@@ -1755,10 +1948,83 @@ export class EnemySim {
     return true;
   }
 
+  /** can m step from where it stands to (x, z)? result floor in this.standY (and its normal, walkable) */
+  private canStand(m: Mob, x: number, z: number): boolean {
+    const ok = !m.flies && this.world.ground ? this.canWalk(m, x, z) : this.canStandRay(m, x, z);
+    if (!ok) return false;
+    // safe ground is a wall to camp enemies (one already inside may only step out)
+    if (this.bound(m)) {
+      const zs = this.zones();
+      const sz = safeAt(zs, x, this.standY, z, m.r);
+      if (sz && hypot(x - sz.x, z - sz.z) <= hypot(m.pos.x - sz.x, m.pos.z - sz.z) + 1e-3) return false;
+    }
+    return true;
+  }
+
+  /**
+   * A walker's body: the capsule above its step height is swept along the move (walls, posts, trunks
+   * and props stop it), then the ground under the new spot must be in step reach, walkable (the
+   * terrain, a shell floor or an authored deck: never a roof, a rock top or a prop), no steeper than
+   * the slope limit going up, out of deep water, and for a boss inside its arena.
+   */
+  private canWalk(m: Mob, x: number, z: number): boolean {
+    const w = this.world, gh = this.gh;
+    const base = Math.max(m.pos.y, m.floorRef);
+    const dx = x - m.pos.x, dz = z - m.pos.z, L = hypot(dx, dz);
+    if (L > 1e-4 && w.sweep) {
+      const y0 = m.stepH, y1 = Math.max(m.h, y0 + 2 * m.rb + 0.05);
+      const free = w.sweep(m.pos.x, base, m.pos.z, m.rb, y0, y1, dx / L, dz / L, L + SIM.skin);
+      if (free < L + SIM.skin - 1e-4) return false;
+    }
+    if (!w.ground!(x, base + m.stepH, z, m.stepH + SIM.maxDrop, m.r, gh)) return false;
+    if (gh.y > base + m.stepH + 0.02) return false;
+    // never onto a roof, a rock top or a prop; a body caught on one may only step down off it
+    if (!gh.walkable && (m.onWalk || gh.y > base - 0.05)) return false;
+    if (gh.ny < SLOPE_COS && gh.y > base + 0.02) return false;
+    if (m.boss) {
+      // a boss keeps to its arena: it never takes the stair down out of it or steps past its rim (unless that brings it back)
+      const hd = hypot(x - m.home.x, z - m.home.z);
+      if (Math.abs(gh.y - m.home.y) > 2.5 && Math.abs(gh.y - m.home.y) >= Math.abs(base - m.home.y)) return false;
+      if (hd > m.boss.arenaRadius && hd >= hypot(m.pos.x - m.home.x, m.pos.z - m.home.z)) return false;
+    }
+    const wy = w.waterY(x, z);
+    if (wy - gh.y > SIM.deepWater) {
+      const cw = w.waterY(m.pos.x, m.pos.z);
+      if (!(cw - m.floorRef > SIM.deepWater && gh.y >= m.floorRef - 0.05)) return false;
+    }
+    this.standY = gh.y; this.standNx = gh.nx; this.standNy = gh.ny; this.standNz = gh.nz; this.standWalk = gh.walkable;
+    return true;
+  }
+
   private commit(m: Mob, x: number, z: number): void {
+    m.moved += hypot(x - m.pos.x, z - m.pos.z);
     m.pos.x = x; m.pos.z = z;
     m.floorRef = this.standY;
-    if (!m.flies) m.pos.y = this.standY;
+    if (m.flies) return;
+    if (this.world.ground) {
+      const n = m.groundNormal; n.x = this.standNx; n.y = this.standNy; n.z = this.standNz;
+      m.onWalk = this.standWalk;
+    } else m.pos.y = this.standY;
+  }
+
+  /**
+   * Feet to the floor: a slope is followed as it is walked, a step is eased up (never more than
+   * SIM.maxDy a tick) and a drop is fallen under gravity. Nothing teleports.
+   */
+  private settle(m: Mob, dt: number): void {
+    if (!this.world.ground) { m.moved = 0; return; }
+    const moved = m.moved; m.moved = 0;
+    const dy = m.floorRef - m.pos.y;
+    if (dy > 0) {
+      m.pos.y += Math.min(dy, moved * SLOPE_FOLLOW + SIM.riseRate * dt, SIM.maxDy);
+      m.vy = 0;
+    } else if (dy < 0) {
+      const follow = moved * SLOPE_FOLLOW + 0.02;
+      if (-dy <= follow) { m.pos.y = m.floorRef; m.vy = 0; }
+      else { m.vy = Math.min(m.vy + 9.81 * dt, 30); m.pos.y -= Math.min(-dy, follow + m.vy * dt, SIM.maxDy); }
+    }
+    m.grounded = Math.abs(m.floorRef - m.pos.y) < 0.05;
+    if (m.grounded) m.vy = 0;
   }
 
   // ---------------------------------------------------------------------------------------------

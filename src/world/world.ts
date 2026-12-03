@@ -21,6 +21,8 @@ import { buildSites2, type Spinner } from './sites2';
 import { buildSites3 } from './sites3';
 import { buildCanopy } from './canopy';
 import { buildMines } from './mines';
+import { DECKS } from './kit';
+import type { GroundHit } from '../game/ai/types';
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -109,6 +111,35 @@ export class World {
     return !this.physics.raycast(this.o.set(ax, ay, az), this.d, len, Layer.World);
   }
   waterY(x: number, z: number): number { return waterLevel(x, z); }
+
+  /** Creatures stand on the terrain, the mine and Heartwood shells and authored decks; never on roofs, rocks or props. */
+  walkable(handle: number, tag: unknown): boolean {
+    let w = this.walk.get(handle);
+    if (w === undefined) { w = tag === 'ground' || DECKS.has(handle) || this.physics.isMesh(handle); this.walk.set(handle, w); }
+    return w;
+  }
+  private readonly walk = new Map<number, boolean>();
+  /** Support under a disc of radius r: a sphere cast down from yTop for `depth` m, refined by a centre ray. */
+  ground(x: number, yTop: number, z: number, depth: number, r: number, out: GroundHit): boolean {
+    const pr = Math.max(0.08, Math.min(0.3, r * 0.6));
+    const o = this.o.set(x, yTop + pr, z);
+    const sh = this.physics.sphereCast(o, World.DOWN, pr, depth, Layer.World);
+    if (!sh) return false;
+    let y = o.y - sh.dist - pr, h = sh.collider, tag = sh.tag;
+    out.nx = sh.normal.x; out.ny = sh.normal.y; out.nz = sh.normal.z;
+    // the centre ray gives the true height and the face normal (a sphere on an edge reports a fake one)
+    const rh = this.physics.raycast(this.o.set(x, yTop + pr, z), World.DOWN, depth + pr * 2 + 0.05, Layer.World);
+    if (rh && Math.abs(rh.point.y - y) < 0.2) { y = rh.point.y; h = rh.collider; tag = rh.tag; out.nx = rh.normal.x; out.ny = rh.normal.y; out.nz = rh.normal.z; }
+    if (out.ny < 0) { out.nx = -out.nx; out.ny = -out.ny; out.nz = -out.nz; }
+    out.y = y; out.walkable = this.walkable(h, tag);
+    return true;
+  }
+  /** How far a creature body (a capsule of radius r from y0 to y1 above the feet) moves along unit (dx, dz) before it touches the world. */
+  sweep(x: number, y: number, z: number, r: number, y0: number, y1: number, dx: number, dz: number, dist: number): number {
+    const hh = Math.max(0, (y1 - y0) / 2 - r);
+    const hit = this.physics.capsuleCast(x, y + (y0 + y1) / 2, z, hh, r, dx, 0, dz, dist, Layer.World);
+    return hit ? hit.dist : dist;
+  }
   loc(id: string): Vec3 | undefined { return locPos(id); }
   surfaceOf(tag: unknown): Surface { return tag === 'wood' || tag === 'stone' || tag === 'metal' || tag === 'leaf' ? tag : 'ground'; }
 }
