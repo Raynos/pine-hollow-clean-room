@@ -79,7 +79,7 @@ function ropeMaterial(): THREE.Material {
   }
   const t = new THREE.DataTexture(d, 64, 64, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14);
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa08a68, map: t, roughness: 1, metalness: 0 }), { canopy: true, key: 'kitrope' });
+  return patchMaterial(new THREE.MeshStandardMaterial({ color: 0x80705c, map: t, roughness: 1, metalness: 0 }), { canopy: true, key: 'kitrope' });
 }
 /** Cloth for tents, awnings and hung hides: a plain weave with the damp, dirt and sun of a season outdoors.
  *  One tile is a metre. `weave` is how strongly the threads show (canvas shows them, a scraped hide barely). */

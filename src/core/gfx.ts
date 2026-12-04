@@ -64,10 +64,10 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
   /float shadow = 1\.0;(\s*\/\/ walk the cascades)/,
   'float shadow = PH_FAR_SHADE;$1',
-).replace('#if NUM_SUN_LIGHT_SHADOWS > 0', '#ifndef PH_FAR_SHADE\n#define PH_FAR_SHADE 1.0\n#endif\n#ifndef PH_DAPPLE\n#define PH_DAPPLE 1.0\n#endif\n#if NUM_SUN_LIGHT_SHADOWS > 0')
+).replace('#if NUM_SUN_LIGHT_SHADOWS > 0', '#ifndef PH_FAR_SHADE\n#define PH_FAR_SHADE 1.0\n#endif\n#ifndef PH_DAPPLE\n#define PH_DAPPLE( s ) ( s )\n#endif\n#if NUM_SUN_LIGHT_SHADOWS > 0')
   // the sun's shadow, near or far, is then broken by the boughs overhead where a realm has them (phDapple)
-  .replace(/(smoothstep\( cascade\.z, cascade\.y, viewDepth \) \);[\s\S]*?)return shadow;/, '$1return shadow * PH_DAPPLE;');
-if (!THREE.ShaderChunk.shadowmap_pars_fragment.includes('return shadow * PH_DAPPLE;')) throw new Error('gfx: the sun shadow chunk changed shape');
+  .replace(/(smoothstep\( cascade\.z, cascade\.y, viewDepth \) \);[\s\S]*?)return shadow;/, '$1return PH_DAPPLE( shadow );');
+if (!THREE.ShaderChunk.shadowmap_pars_fragment.includes('return PH_DAPPLE( shadow );')) throw new Error('gfx: the sun shadow chunk changed shape');
 
 /** Uniforms shared by every patched material. */
 export const shared = {
@@ -124,7 +124,7 @@ uniform sampler2D uCanopy;
 uniform vec4 uCanopyScale;
 varying vec3 vPhWorld;
 const vec3 phSunDir = ${glv(SUN_DIR)};
-${o.canopy ? '#define PH_CANOPY\n#define PH_FAR_SHADE phCanopyShade()\n#define PH_DAPPLE phDapple()' : ''}
+${o.canopy ? '#define PH_CANOPY\n#define PH_FAR_SHADE phCanopyShade()\n#define PH_DAPPLE( s ) phDapple( s )' : ''}
 ${o.fragmentPars ?? ''}`,
     );
     if (o.canopy) {
@@ -137,11 +137,16 @@ float phCanopyShade() {
 }
 // In the treetops the canopy map is clear (it is the crowns seen from below), but boughs overhead still break
 // the sun into streaks that lie along it. uCanopyScale.z is how much of the light they take; .w is unused.
-float phDapple() {
-  if ( uCanopyScale.z <= 0.0 ) return 1.0;
-  vec2 w = vPhWorld.xz + vPhWorld.y * vec2( 0.45, 0.3 ), q = vec2( dot( w, vec2( 0.83, 0.56 ) ) * 0.42, dot( w, vec2( - 0.56, 0.83 ) ) );
-  float d = phDapN( q * 0.75 ) * 0.55 + phDapN( q * 1.9 + 17.0 ) * 0.3 + phDapN( q * 5.3 + 5.0 ) * 0.15;
-  return 1.0 - uCanopyScale.z * ( 1.0 - smoothstep( 0.4, 0.6, d ) );
+// A treetop deck also lies under its own tree, whose shadow was one flat dark sheet over most of a plaza:
+// the crown is leaves, not a roof, so small coins of sun fall through that shadow too.
+float phDapple( float s ) {
+  if ( uCanopyScale.z <= 0.0 ) return s;
+  // leaf light: patches a stride across, a little longer along the sun's lie, with small holes of sun inside
+  // the shade and small leaves of shade inside the sun (it was long soft streaks, which read as one flat wedge)
+  vec2 w = vPhWorld.xz + vPhWorld.y * vec2( 0.45, 0.3 ), q = vec2( dot( w, vec2( 0.83, 0.56 ) ) * 0.62, dot( w, vec2( - 0.56, 0.83 ) ) );
+  float d = phDapN( q * 0.62 ) * 0.5 + phDapN( q * 1.7 + 17.0 ) * 0.32 + phDapN( q * 4.6 + 5.0 ) * 0.18;
+  float coins = smoothstep( 0.6, 0.68, phDapN( q * 0.9 + 41.0 ) * 0.6 + phDapN( q * 2.6 + 9.0 ) * 0.4 );
+  return s * ( 1.0 - uCanopyScale.z * ( 1.0 - smoothstep( 0.44, 0.56, d ) ) ) + ( 1.0 - s ) * uCanopyScale.z * 0.5 * coins;
 }
 #include <shadowmap_pars_fragment>`);
     }
