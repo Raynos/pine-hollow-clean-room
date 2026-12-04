@@ -23,6 +23,7 @@ export const ICON: Record<string, string> = {
   starstring: svg('M9 3c10 4 10 22 0 26|M9 3v26|M9 16h14|M26 11l1.4 3.6 3.6 1.4-3.6 1.4-1.4 3.6-1.4-3.6-3.6-1.4 3.6-1.4z'),
   revolver: svg('M4 11h19v5H13l-2 3H8l-3 9H2l2-10z|M23 12h6|M12 11v5|M17 11v5'),
   pistol: svg('M5 10h23v6H14l-1 3H9l-2 9H3l2-12z|M12 16v3|M24 10v-2'),
+  rifle: svg('M2 20l8-5h20v2.4H17l-3 2.2-2 4H9l1-3.6-7 2.4z|M30 15v-2|M18 15v-2.2h3|M14 17.4c0 3 2.4 3.2 4 1.8'),
   lever: svg('M2 19l9-5h19v3H16l-3 2-2 4H8l1-4-6 3z|M13 17c0 4 3 4 5 2|M30 14v-2'),
   crossbow: svg('M4 9c8-5 16-5 24 0|M4 9l12 5 12-5|M16 6v22|M13 22h6|M12 28h8'),
   ar15: svg('M2 14h7l1-2h13v2h7v2h-7l-1 2h-5l1 8h-4l-1-8h-4l-2 5H4l1-5H2z|M13 12v-3h7v3'),

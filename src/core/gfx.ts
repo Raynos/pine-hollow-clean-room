@@ -244,8 +244,10 @@ export class Gfx {
     this.scene.background = null;
 
     // The viewmodel scene shares the light rig values but has its own instances (no shadows).
+    // Each frame it takes the world's own light (see lightView): the sun from where it is, dimmed in shade.
     const vs = new THREE.DirectionalLight(SUN_COLOR, 3.6); vs.position.set(-0.5, 0.8, 0.45); this.viewScene.add(vs);
-    this.viewScene.add(new THREE.HemisphereLight(new THREE.Color(0.6, 0.72, 0.9), new THREE.Color(0.3, 0.27, 0.2), 2.6));
+    this.viewHemi = new THREE.HemisphereLight(new THREE.Color(0.6, 0.72, 0.9), new THREE.Color(0.3, 0.27, 0.2), 2.6); this.viewScene.add(this.viewHemi);
+    this.viewLamp = new THREE.PointLight(0xffcf9a, 0, 0, 2); this.viewLamp.position.set(0.25, 0.3, 0.15); this.viewScene.add(this.viewLamp);
     this.viewLight = vs;
 
     this.mDown = postMat(/* glsl */ `
@@ -348,6 +350,20 @@ export class Gfx {
     if (window.visualViewport) window.visualViewport.addEventListener('resize', () => this.resize());
   }
   readonly viewLight: THREE.DirectionalLight;
+  readonly viewHemi: THREE.HemisphereLight;
+  /** the hunter's own lantern on the weapon, underground; the realm sets its strength */
+  readonly viewLamp: THREE.PointLight;
+  /** 0..1: how much of the sun reaches the hunter where they stand (the game sets it) */
+  viewSun = 1;
+  private viewSunK = 1;
+  /** The weapon and hands stand in the world's light: the sun from where it really is, less of it in shade, the sky's own fill. */
+  private lightView(): void {
+    this.viewSunK += (this.viewSun - this.viewSunK) * 0.12;
+    this.viewLight.position.copy(SUN_DIR).applyQuaternion(_q.copy(this.camera.quaternion).invert());
+    this.viewLight.intensity = (this.sun as unknown as THREE.Light).intensity * (0.1 + 0.62 * this.viewSunK);
+    this.viewHemi.color.copy(this.hemi.color); this.viewHemi.groundColor.copy(this.hemi.groundColor);
+    this.viewHemi.intensity = this.hemi.intensity * (1.45 + 0.35 * this.viewSunK);
+  }
 
   get portrait(): boolean { return this.height > this.width; }
 
@@ -406,7 +422,8 @@ export class Gfx {
     r.setClearColor(0x000000, 1);
     r.clear(true, true, false);
     r.render(this.scene, this.camera);
-    if (this.viewScene.children.length > 2 && this.viewVisible) {
+    if (this.viewScene.children.length > 3 && this.viewVisible) {
+      this.lightView();
       r.clearDepth();
       const sm = r.shadowMap.enabled; r.shadowMap.enabled = false;
       r.render(this.viewScene, this.viewCamera);
@@ -448,7 +465,18 @@ export class Gfx {
   }
   viewVisible = false;
 }
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), _q = new THREE.Quaternion();
+
+let CANOPY: Uint8ClampedArray | null = null, CANOPY_N = 0;
+/** 0..1: how much sun the baked canopy lets through to the ground at a place (1 with no bake yet). */
+export function canopyAt(x: number, z: number): number {
+  const t = shared.uCanopy.value; if (!t) return 1;
+  if (!CANOPY) { const c = t.image as HTMLCanvasElement; CANOPY_N = c.width; CANOPY = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data; }
+  const s = shared.uCanopyScale.value, u = x * s.x + s.y, v = z * s.x + s.y;
+  if (u < 0 || u > 1 || v < 0 || v > 1) return 1;
+  const px = Math.min(CANOPY_N - 1, Math.floor(u * CANOPY_N)), py = Math.min(CANOPY_N - 1, Math.floor(v * CANOPY_N));
+  return CANOPY[(py * CANOPY_N + px) * 4] / 255;
+}
 
 // -------------------------------------------------------------------------------------------
 // Texture loading helpers

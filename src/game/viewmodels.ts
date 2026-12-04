@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { envMap, pbr } from '../core/gfx';
 import type { WeaponId } from './types';
+import { CRADLE, GRIP, HOOK, TRIGGER, arm } from './hands';
 
 export interface VMState { draw: number; cycle: number; reload: number; ammo: number; mag: number; charge: number; t: number; loaded: boolean }
 export interface ViewModel {
@@ -17,24 +18,41 @@ export interface ViewModel {
   bow: boolean;
   /** parts that would sit inside the camera when aiming (stocks) */
   hide?: THREE.Object3D[];
+  /** where a reload carries the weapon, when not the common tilt: an offset, metres, and a turn, radians */
+  reloadAt?: { pos: [number, number, number]; rot: [number, number, number] };
   animate(s: VMState): void;
 }
 
-interface Mats { steel: THREE.Material; dark: THREE.Material; brass: THREE.Material; wood: THREE.Material; walnut: THREE.Material; polymer: THREE.Material; leather: THREE.Material; sleeve: THREE.Material; string: THREE.Material; ember: THREE.MeshStandardMaterial; moon: THREE.MeshStandardMaterial; silver: THREE.Material; pale: THREE.Material; feather: THREE.Material; dot: THREE.Material; iron: THREE.Material }
+interface Mats { steel: THREE.Material; dark: THREE.Material; brass: THREE.Material; wood: THREE.Material; walnut: THREE.Material; polymer: THREE.Material; leather: THREE.Material; hide: THREE.Material; blue: THREE.Material; stock: THREE.Material; sleeve: THREE.Material; string: THREE.Material; ember: THREE.MeshStandardMaterial; moon: THREE.MeshStandardMaterial; silver: THREE.Material; pale: THREE.Material; feather: THREE.Material; dot: THREE.Material; iron: THREE.Material }
 let MATS: Mats | null = null;
 function mats(): Mats {
   if (MATS) return MATS;
   const std = (color: number, rough: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal > 0.5 ? envMap() : null, envMapIntensity: 0.5 });
   const wood = (name: string, color: number, rough: number) => { const m = pbr(name, { color, roughness: rough, canopy: false }); return m; };
   MATS = {
-    steel: std(0x4a4d51, 0.44, 0.9), dark: std(0x1c1d20, 0.42, 0.85), brass: std(0x94743a, 0.42, 0.95), iron: std(0x3a3632, 0.55, 0.85),
+    steel: std(0x4a4d51, 0.44, 0.9), dark: std(0x1c1d20, 0.42, 0.85), brass: std(0x94743a, 0.46, 0.8), iron: std(0x3a3632, 0.55, 0.85),
     wood: wood('wood_planks', 0xa8794c, 0.75), walnut: wood('wood_planks', 0x6e4226, 0.6), pale: wood('wood_planks', 0xe9e4d6, 0.5),
-    polymer: std(0x1a1b1c, 0.7, 0.1), leather: std(0x2e2219, 0.62, 0), sleeve: std(0x2c3626, 0.95, 0), string: std(0xd8d0b8, 0.8, 0),
+    polymer: std(0x1a1b1c, 0.7, 0.1), leather: std(0x33251a, 0.58, 0), hide: std(0x5e4129, 0.66, 0), sleeve: std(0x2c3626, 0.95, 0),
+    blue: std(0x232830, 0.3, 0.9), stock: new THREE.MeshStandardMaterial({ map: grain(), color: 0xffffff, roughness: 0.42, metalness: 0 }), string: std(0xd8d0b8, 0.8, 0),
     ember: new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: 0xff5a14, emissiveIntensity: 1.5, roughness: 0.6 }),
     moon: new THREE.MeshStandardMaterial({ color: 0x9fd8e8, emissive: 0x7fe6ff, emissiveIntensity: 2.4, roughness: 0.4 }),
-    silver: std(0xc9ccd0, 0.25, 0.95), feather: std(0xd9d2c0, 0.9, 0), dot: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
+    silver: std(0xc9ccd0, 0.25, 0.95), feather: std(0xa39a88, 0.9, 0), dot: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
   };
   return MATS;
+}
+
+/** Walnut figure for a gunstock: long streaks along the grain, darker toward the core. Tiles along the grain. */
+function grain(): THREE.Texture {
+  const W = 512, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d')!; let seed = 7; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = '#6f4426'; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 150; i++) {
+    const y = rnd() * H, a = 1 + rnd() * 5, n = 1 + Math.floor(rnd() * 3), ph = rnd() * 6.28, dark = rnd() < 0.62;
+    g.strokeStyle = dark ? `rgba(38,20,9,${0.1 + rnd() * 0.34})` : `rgba(176,118,66,${0.06 + rnd() * 0.2})`; g.lineWidth = 0.5 + rnd() * rnd() * 3.4;
+    g.beginPath(); for (let x = 0; x <= W; x += 8) { const yy = y + Math.sin((x / W) * 6.2832 * n + ph) * a; if (x) g.lineTo(x, yy); else g.moveTo(x, yy); } g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 4.5); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
 }
 
 class B {
@@ -59,26 +77,6 @@ class B {
   ring(mat: THREE.Material, r: number, tube: number, x: number, y: number, z: number, parent: THREE.Object3D = this.g): THREE.Mesh { return this.mesh(new THREE.TorusGeometry(r, tube, 6, 16), mat, x, y, z, parent); }
 }
 
-/** Gloved hand with a sleeved forearm running back toward the body. Origin = palm.
- *  `toward` is the forearm direction in weapon space; `rot` only turns the hand. */
-function arm(M: Mats, toward: THREE.Vector3, rot: [number, number, number] = [0, 0, 0]): THREE.Group {
-  const g = new THREE.Group();
-  const hand = new THREE.Group(); hand.rotation.set(rot[0], rot[1], rot[2]); g.add(hand);
-  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10).scale(0.86, 0.44, 0.98), M.leather); hand.add(palm);
-  // four fingers curled over the grip: knuckle, then the tip tucked back under
-  for (let i = 0; i < 4; i++) {
-    const x = -0.033 + i * 0.022, s = i === 0 || i === 3 ? 0.9 : 1;
-    const k = new THREE.Mesh(new THREE.CapsuleGeometry(0.0108 * s, 0.03 * s, 3, 8), M.leather); k.position.set(x, -0.014, -0.046); k.rotation.x = 0.55; hand.add(k);
-    const t = new THREE.Mesh(new THREE.CapsuleGeometry(0.0098 * s, 0.024 * s, 3, 8), M.leather); t.position.set(x, -0.038, -0.04); t.rotation.x = -0.7; hand.add(t);
-  }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0125, 0.042, 3, 8).rotateX(Math.PI / 2), M.leather); thumb.position.set(-0.044, 0.008, -0.02); thumb.rotation.y = 0.25; hand.add(thumb);
-  const dir = toward.clone().normalize();
-  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir);
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.031, 0.046, 0.44, 14).translate(0, -0.25, 0), M.sleeve); fore.quaternion.copy(q); g.add(fore);
-  const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.037, 0.07, 14).translate(0, -0.06, 0), M.leather); cuff.quaternion.copy(q); g.add(cuff);
-  const strap = new THREE.Mesh(new THREE.CylinderGeometry(0.0385, 0.0385, 0.012, 14).translate(0, -0.072, 0), M.dark); strap.quaternion.copy(q); g.add(strap);
-  return g;
-}
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
 /** stretch a unit-height Y cylinder between two points */
 function span(m: THREE.Mesh, ax: number, ay: number, az: number, bx: number, by: number, bz: number): void {
@@ -116,8 +114,8 @@ function buildBow(id: WeaponId, elven: boolean): ViewModel {
   const s1 = b.mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 4), strMat), s2 = b.mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 4), strMat);
   const len = elven ? 0.7 : 0.74;
   const arrow = b.add(arrowMesh(M, len, elven)); arrow.position.set(0.016, 0.012, tipZ);
-  const left = b.add(arm(M, new THREE.Vector3(0.25, -0.55, 1), [0, 0, Math.PI / 2])); left.position.set(0, -0.005, 0.02);
-  const right = b.add(arm(M, new THREE.Vector3(0.5, -0.35, 1), [0, 0, -1.2]));
+  b.add(arm(M, { left: true, pose: GRIP, fingers: [0, 0, -1], back: [-1, 0, 0], toward: [-0.12, -0.6, 1], bracer: true, onBar: true })).position.set(0, -0.005, 0.003);
+  const right = b.add(arm(M, { pose: HOOK, fingers: [0, 0, -1], back: [1, 0.2, 0], toward: [0.3, -0.25, 1] }));
   const stY = elven ? tipY - 0.02 : tipY, stZ = elven ? tipZ - 0.05 : tipZ;
   const pull = elven ? 0.4 : 0.44;
   const vm: ViewModel = {
@@ -129,7 +127,7 @@ function buildBow(id: WeaponId, elven: boolean): ViewModel {
       span(s1, 0, stY, stZ, 0.004, 0.012, nz); span(s2, 0, -stY, stZ, 0.004, 0.012, nz);
       arrow.visible = s.loaded; arrow.position.z = nz;
       vm.muzzle.z = nz - len;
-      right.position.set(0.03, 0.0, nz + 0.05);
+      right.position.set(0.018, -0.009, nz + 0.094);
       right.visible = s.loaded || s.draw > 0.02;
       if (elven) M.moon.emissiveIntensity = 2.2 + d * 3.5 + Math.sin(s.t * 5) * 0.2;
     },
@@ -160,7 +158,7 @@ function buildRevolver(): ViewModel {
   b.box(M.dark, 0.006, 0.02, 0.006, 0, -0.004, -0.026, 0.35);
   const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.052, 0.03);
   b.prof(M.dark, [[-0.004, -0.004], [-0.002, 0.018], [0.012, 0.03], [0.016, 0.026], [0.008, 0.014], [0.008, -0.004]], 0.009, 0.002, undefined, hammer);
-  const right = b.add(arm(M, new THREE.Vector3(0.35, -0.5, 1), [0.4, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.045, 0.045);
+  b.add(arm(M, { pose: TRIGGER, fingers: [0, -0.16, -1], back: [1, 0, 0], toward: [0.3, -0.5, 1], onBar: true })).position.set(0, -0.062, 0.034);
   return {
     id: 'revolver', root: b.g, bow: false, muzzle: new THREE.Vector3(0, 0.052, -0.27), sight: new THREE.Vector3(0, 0.0745, 0.02),
     hip: new THREE.Vector3(0.13, -0.13, -0.33), hipRot: new THREE.Euler(0.03, 0.05, 0), adsDist: 0.34,
@@ -168,6 +166,73 @@ function buildRevolver(): ViewModel {
       const c = s.cycle;
       cylG.rotation.z = (s.ammo + (1 - Math.min(1, c * 2.5))) * (Math.PI / 3);
       hammer.rotation.x = c < 0.12 ? 0 : Math.min(1, (c - 0.12) * 3) * 0.75 * (c < 1 ? 1 : 0) + (c >= 1 ? 0.75 : 0);
+    },
+  };
+}
+
+const sm = (x: number, a: number, b: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** The starter gun: a short bolt-action with a ring sight. The hand works the bolt after every shot. */
+function buildRifle(): ViewModel {
+  const M = mats(), b = new B(), BORE = 0.052, EYE = 0.0875;
+  // the stock: one walnut blank from the butt to the fore-end tip, with a half pistol grip
+  b.prof(M.stock, [[-0.365, 0.044], [0.04, 0.044], [0.07, 0.04], [0.11, 0.03], [0.15, 0.038], [0.19, 0.05], [0.375, 0.04], [0.38, -0.085], [0.36, -0.09], [0.24, -0.045], [0.2, -0.03],
+    [0.168, -0.052], [0.142, -0.05], [0.116, -0.022], [0.08, -0.004], [0, -0.002], [-0.1, 0.004], [-0.34, 0.016], [-0.37, 0.026]], 0.044, 0.014);
+  b.prof(M.blue, [[0.378, 0.042], [0.39, 0.04], [0.396, -0.088], [0.384, -0.092]], 0.045, 0.003);
+  b.prof(M.dark, [[0.172, -0.054], [0.14, -0.052], [0.14, -0.056], [0.172, -0.058]], 0.034, 0.002);
+  // barrel and action
+  b.cyl(M.blue, 0.0128, 0.0088, 0.545, 0, BORE, -0.4325, 18);
+  b.cyl(M.dark, 0.0046, 0.0046, 0.004, 0, BORE, -0.7045, 10);
+  b.cyl(M.blue, 0.0165, 0.0165, 0.21, 0, BORE, -0.055, 22);
+  b.cyl(M.blue, 0.0186, 0.0186, 0.036, 0, BORE, -0.142, 22); b.cyl(M.blue, 0.0182, 0.0182, 0.03, 0, BORE, 0.032, 22);
+  b.box(M.dark, 0.014, 0.011, 0.074, 0.0095, BORE + 0.0085, -0.058).rotation.z = -0.7;
+  b.box(M.blue, 0.048, 0.03, 0.013, 0, 0.04, -0.335); b.box(M.blue, 0.021, 0.003, 0.088, 0, -0.0012, -0.052);
+  b.prof(M.blue, [[0, 0.002], [0, -0.006], [0.012, -0.03], [0.058, -0.033], [0.078, -0.012], [0.082, 0.002]], 0.012, 0.002, [[[0.008, -0.004], [0.017, -0.024], [0.055, -0.027], [0.071, -0.008], [0.072, -0.004]]]);
+  b.box(M.dark, 0.005, 0.02, 0.005, 0, -0.013, 0.046, 0.32);
+  // sights: a bead in a hood out front, a ring at the eye
+  b.prof(M.blue, [[-0.694, 0.0605], [-0.694, 0.067], [-0.662, 0.0745], [-0.648, 0.0745], [-0.636, 0.0605]], 0.008, 0.001);
+  b.box(M.dark, 0.0022, 0.015, 0.003, 0, EYE - 0.0075, -0.672);
+  b.mesh(new THREE.SphereGeometry(0.0021, 8, 6), M.brass, 0, EYE - 0.0006, -0.6705);
+  { const hm = M.dark.clone(); hm.side = THREE.DoubleSide; b.mesh(new THREE.CylinderGeometry(0.0112, 0.0112, 0.026, 20, 1, true).rotateX(-Math.PI / 2), hm, 0, EYE, -0.672); }
+  for (const sx of [-1, 1]) b.box(M.dark, 0.002, 0.008, 0.02, sx * 0.0075, EYE - 0.0115, -0.672);
+  b.box(M.blue, 0.007, 0.012, 0.007, 0, BORE + 0.021, 0.035); b.ring(M.dark, 0.0092, 0.0017, 0, EYE, 0.035);
+  // the bolt: body, shroud, and a handle that turns down on the right
+  const bolt = b.add(new THREE.Group()); bolt.position.set(0, BORE, 0);
+  b.cyl(M.steel, 0.0084, 0.0084, 0.16, 0, 0, -0.02, 14, bolt); b.cyl(M.blue, 0.0115, 0.0105, 0.032, 0, 0, 0.064, 14, bolt); b.cyl(M.dark, 0.0072, 0.0072, 0.012, 0, 0, 0.086, 10, bolt);
+  const KNOB = new THREE.Vector3(0.047, -0.027, 0.052);
+  { const h = b.mesh(new THREE.CylinderGeometry(0.0044, 0.0052, 1, 8), M.steel, 0, 0, 0, bolt); span(h, 0.006, -0.002, 0.05, KNOB.x, KNOB.y, KNOB.z); b.mesh(new THREE.SphereGeometry(0.0115, 14, 10), M.steel, KNOB.x, KNOB.y, KNOB.z, bolt); }
+  // a leather sling from the fore-end to the butt
+  { const sl = b.add(limbCurve([[0, 0.014, -0.3], [0, -0.05, -0.17], [0, -0.105, 0.02], [0, -0.125, 0.17], [0, -0.084, 0.3]], 0.0042, M.hide)); sl.scale.x = 3.2; for (const z of [-0.3, 0.3]) b.ring(M.steel, 0.008, 0.0016, 0, z < 0 ? 0.012 : -0.084, z).rotation.y = Math.PI / 2; }
+  // the spent case, and the clip of five thumbed in on a reload
+  const shell = b.cyl(M.brass, 0.0052, 0.0044, 0.05, 0, 0, 0, 8); shell.visible = false;
+  const clip = b.add(new THREE.Group()); clip.visible = false;
+  for (let i = 0; i < 5; i++) b.cyl(M.brass, 0.0052, 0.0034, 0.058, 0, i * 0.0108, 0, 8, clip); b.box(M.steel, 0.012, 0.056, 0.006, 0, 0.0216, 0.03, 0, clip);
+  const GRIPAT = new THREE.Vector3(0, 0.002, 0.136), hand = new THREE.Vector3(), over = new THREE.Vector3();
+  const right = b.add(arm(M, { pose: TRIGGER, fingers: [0, -1, -0.5], back: [1, 0.3, 0], toward: [0.35, -0.5, 1], onBar: true })); right.position.copy(GRIPAT);
+  b.add(arm(M, { left: true, pose: CRADLE, fingers: [1, 0.12, 0], back: [0, -1, 0], toward: [-0.3, -0.75, 0.6], onBar: true })).position.set(0, 0.03, -0.235);
+  return {
+    id: 'rifle', root: b.g, bow: false, hide: [right], muzzle: new THREE.Vector3(0, BORE, -0.707), sight: new THREE.Vector3(0, EYE, 0.035),
+    hip: new THREE.Vector3(0.135, -0.16, -0.36), hipRot: new THREE.Euler(0.03, 0.085, 0), adsDist: 0.17,
+    // a reload brings the open action up in front of the hunter
+    reloadAt: { pos: [-0.07, 0.055, -0.1], rot: [0.3, 0.42, 0.5] },
+    animate(s) {
+      // cycle: 0 fired .. 1 ready. Handle up, bolt back, bolt home, handle down; held open through a reload.
+      const c = s.cycle, r = s.reload;
+      let lift = sm(c, 0.14, 0.3) * (1 - sm(c, 0.74, 0.9)), pull = sm(c, 0.3, 0.5) * (1 - sm(c, 0.54, 0.74));
+      if (r > 0) { lift = Math.max(lift, sm(r, 0.03, 0.14) * (1 - sm(r, 0.86, 0.97))); pull = Math.max(pull, sm(r, 0.12, 0.24) * (1 - sm(r, 0.76, 0.88))); }
+      bolt.rotation.z = lift * 1.05; bolt.position.z = pull * 0.088;
+      // the hand leaves the grip for the knob; on a reload it goes on to press the clip down
+      const a = lift * 1.05, kx = KNOB.x * Math.cos(a) - KNOB.y * Math.sin(a), ky = KNOB.x * Math.sin(a) + KNOB.y * Math.cos(a);
+      hand.set(kx + 0.03, BORE + ky + 0.012, KNOB.z + pull * 0.088 + 0.03);
+      const press = r > 0 ? sm(r, 0.28, 0.4) * (1 - sm(r, 0.66, 0.76)) : 0, down = sm(r, 0.4, 0.62);
+      over.set(0.05, BORE + 0.062 - down * 0.035, 0.0);
+      hand.lerp(over, press);
+      right.position.lerpVectors(GRIPAT, hand, Math.min(1, lift * 1.6));
+      right.rotation.z = Math.min(1, lift * 1.6) * 0.45 + press * 0.35;
+      clip.visible = r > 0.26 && r < 0.72; clip.position.set(0, BORE + 0.016 - down * 0.05, -0.03);
+      // the case leaves to the right as the bolt comes back
+      const e = (c - 0.4) / 0.3; shell.visible = r === 0 && e > 0 && e < 1;
+      if (shell.visible) { shell.position.set(0.02 + e * 0.3, BORE + 0.012 + e * 0.22 - e * e * 0.5, -0.05 + e * 0.07); shell.rotation.set(e * 9, e * 5, 0); }
     },
   };
 }
@@ -193,15 +258,15 @@ function buildLever(): ViewModel {
   b.box(M.dark, 0.005, 0.02, 0.005, 0, -0.008, 0.012, 0.3);
   const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.066, 0.03);
   b.prof(M.dark, [[-0.004, -0.004], [-0.002, 0.014], [0.012, 0.024], [0.016, 0.02], [0.008, 0.01], [0.008, -0.004]], 0.01, 0.002, undefined, hammer);
-  const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.25, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.028, 0.1); hide.push(right);
-  const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.0, -0.27);
+  const right = b.add(arm(M, { pose: TRIGGER, fingers: [0, -1, -0.3], back: [1, 0.35, 0], toward: [0.35, -0.5, 1], onBar: true })); right.position.set(0, 0.016, 0.105); hide.push(right);
+  b.add(arm(M, { left: true, pose: CRADLE, fingers: [1, 0.12, 0], back: [0, -1, 0], toward: [-0.3, -0.75, 0.6], onBar: true })).position.set(0, 0.03, -0.27);
   return {
     id: 'lever', root: b.g, bow: false, hide, muzzle: new THREE.Vector3(0, 0.052, -0.72), sight: new THREE.Vector3(0, 0.0805, 0.0),
     hip: new THREE.Vector3(0.16, -0.17, -0.4), hipRot: new THREE.Euler(0.02, 0.07, 0), adsDist: 0.3,
     animate(s) {
       // cycle: 0 fired .. 1 ready; the lever swings down-forward and back in the middle of the cycle
       const c = s.cycle; const k = c > 0.2 && c < 0.85 ? Math.sin(((c - 0.2) / 0.65) * Math.PI) : 0;
-      lever.rotation.x = -k * 1.05; right.position.y = -0.028 - k * 0.06; right.position.z = 0.1 - k * 0.03; right.rotation.x = 0.25 - k * 0.7;
+      lever.rotation.x = -k * 1.05; right.position.y = 0.016 - k * 0.055; right.position.z = 0.105 - k * 0.03; right.rotation.x = -k * 0.6;
       hammer.rotation.x = c > 0.4 ? 0.6 : 0;
     },
   };
@@ -224,8 +289,8 @@ function buildPistol(): ViewModel {
   b.box(M.polymer, 0.027, 0.008, 0.046, 0, -0.106, 0.045, 0.15);
   b.box(M.dark, 0.006, 0.018, 0.006, 0, -0.003, -0.03, 0.3);
   b.box(M.dark, 0.008, 0.012, 0.01, 0, 0.04, 0.046, -0.4);
-  const right = b.add(arm(M, new THREE.Vector3(0.35, -0.5, 1), [0.35, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.045, 0.045);
-  const left = b.add(arm(M, new THREE.Vector3(-0.55, -0.5, 1), [0.3, 0, -Math.PI / 2 + 0.5])); left.position.set(-0.012, -0.06, 0.03);
+  b.add(arm(M, { pose: TRIGGER, fingers: [0, -0.22, -1], back: [1, 0, 0], toward: [0.3, -0.5, 1], onBar: true })).position.set(0, -0.056, 0.036);
+  b.add(arm(M, { left: true, pose: GRIP, fingers: [0.55, -0.1, -0.85], back: [-0.85, 0, -0.55], toward: [-0.5, -0.45, 1], onBar: true })).position.set(0.004, -0.07, 0.022);
   return {
     id: 'pistol', root: b.g, bow: false, muzzle: new THREE.Vector3(0, 0.047, -0.165), sight: new THREE.Vector3(0, 0.0715, 0.03),
     hip: new THREE.Vector3(0.125, -0.125, -0.33), hipRot: new THREE.Euler(0.02, 0.04, 0), adsDist: 0.35,
@@ -250,8 +315,8 @@ function buildCrossbow(): ViewModel {
     for (const z of [-0.15, 0.105]) b.ring(M.dark, z < 0 ? 0.02 : 0.019, 0.0022, 0, 0.1, z); }
   b.box(M.steel, 0.012, 0.03, 0.02, 0, 0.076, -0.07); b.box(M.steel, 0.012, 0.03, 0.02, 0, 0.076, 0.04);
   b.box(M.dark, 0.006, 0.024, 0.006, 0, -0.022, 0.03, 0.3);
-  const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.3, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.05, 0.08); hide.push(right);
-  const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, -0.012, -0.2);
+  const right = b.add(arm(M, { pose: TRIGGER, fingers: [0, -0.3, -1], back: [1, 0, 0], toward: [0.35, -0.5, 1], onBar: true })); right.position.set(0, -0.06, 0.078); hide.push(right);
+  const left = b.add(arm(M, { left: true, pose: CRADLE, fingers: [1, 0.12, 0], back: [0, -1, 0], toward: [-0.3, -0.75, 0.6], onBar: true })); left.position.set(0, 0.012, -0.2);
   return {
     id: 'crossbow', root: b.g, bow: false, hide, muzzle: new THREE.Vector3(0, 0.06, -0.36), sight: new THREE.Vector3(0, 0.1, 0.11),
     hip: new THREE.Vector3(0.15, -0.19, -0.42), hipRot: new THREE.Euler(0.02, 0.06, 0), adsDist: 0.2,
@@ -289,8 +354,8 @@ function buildAR(): ViewModel {
   b.box(M.dark, 0.026, 0.02, 0.05, 0, 0.09, -0.03);
   b.mesh(new THREE.CircleGeometry(0.0011, 8), M.dot, 0, 0.115, -0.03);
   const bolt = b.box(M.steel, 0.006, 0.014, 0.05, 0.021, 0.052, -0.02);
-  const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.4, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.05, 0.065); hide.push(right);
-  const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.012, -0.3);
+  const right = b.add(arm(M, { pose: TRIGGER, fingers: [0, -0.4, -1], back: [1, 0, 0], toward: [0.35, -0.5, 1], onBar: true })); right.position.set(0, -0.052, 0.04); hide.push(right);
+  const left = b.add(arm(M, { left: true, pose: CRADLE, fingers: [1, 0.12, 0], back: [0, -1, 0], toward: [-0.3, -0.75, 0.6], onBar: true })); left.position.set(0, 0.04, -0.3);
   return {
     id: 'ar15', root: b.g, bow: false, hide, muzzle: new THREE.Vector3(0, 0.05, -0.645), sight: new THREE.Vector3(0, 0.115, 0.0),
     hip: new THREE.Vector3(0.14, -0.2, -0.36), hipRot: new THREE.Euler(0.02, 0.06, 0), adsDist: 0.2,
@@ -298,7 +363,7 @@ function buildAR(): ViewModel {
       bolt.position.z = -0.02 + (s.cycle < 0.6 ? Math.sin((s.cycle / 0.6) * Math.PI) * 0.03 : 0);
       const r = s.reload; const out = r > 0.12 && r < 0.62 ? Math.sin(((r - 0.12) / 0.5) * Math.PI) : 0;
       mag.position.y = -0.075 - out * 0.16; mag.visible = !(r > 0.3 && r < 0.42);
-      left.position.set(-0.004, 0.012 - out * 0.2, -0.3 + out * 0.2);
+      left.position.set(0, 0.04 - out * 0.2, -0.3 + out * 0.2);
     },
   };
 }
@@ -322,8 +387,8 @@ function buildThunderbore(): ViewModel {
     b.prof(M.brass, [[0.384, 0.042], [0.396, 0.04], [0.404, -0.103], [0.392, -0.107]], 0.052, 0.003),
   ];
   b.box(M.iron, 0.006, 0.03, 0.006, 0, 0.11, -0.6); b.ring(M.iron, 0.014, 0.003, 0, 0.112, -0.1);
-  const right = b.add(arm(M, new THREE.Vector3(0.4, -0.5, 1), [0.25, 0, Math.PI / 2 - 0.1])); right.position.set(0.004, -0.03, 0.11); hide.push(right);
-  const left = b.add(arm(M, new THREE.Vector3(-0.22, -0.8, 0.62), [0, 0, -Math.PI / 2 + 0.25])); left.position.set(-0.004, 0.0, -0.3);
+  const right = b.add(arm(M, { pose: TRIGGER, fingers: [0, -1, -0.3], back: [1, 0.35, 0], toward: [0.35, -0.5, 1], onBar: true })); right.position.set(0, 0.012, 0.105); hide.push(right);
+  b.add(arm(M, { left: true, pose: CRADLE, fingers: [1, 0.12, 0], back: [0, -1, 0], toward: [-0.3, -0.75, 0.6], onBar: true })).position.set(0, 0.036, -0.3);
   return {
     id: 'thunderbore', root: b.g, bow: false, hide, muzzle: new THREE.Vector3(0, 0.055, -0.65), sight: new THREE.Vector3(0, 0.112, 0.0),
     hip: new THREE.Vector3(0.15, -0.2, -0.38), hipRot: new THREE.Euler(0.02, 0.07, 0), adsDist: 0.28,
@@ -336,6 +401,7 @@ function buildThunderbore(): ViewModel {
 
 export function buildViewModel(id: WeaponId): ViewModel {
   switch (id) {
+    case 'rifle': return buildRifle();
     case 'bow': return buildBow('bow', false);
     case 'starstring': return buildBow('starstring', true);
     case 'revolver': return buildRevolver();

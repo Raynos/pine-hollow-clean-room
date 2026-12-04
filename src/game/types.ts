@@ -14,7 +14,7 @@ export interface ZoneDef { id: ZoneId; name: string; levels: [number, number]; b
 
 // ------------------------------------------------------------------------------------------------
 // Weapons
-export type WeaponId = 'bow' | 'revolver' | 'lever' | 'crossbow' | 'pistol' | 'ar15' | 'thunderbore' | 'starstring';
+export type WeaponId = 'rifle' | 'bow' | 'revolver' | 'lever' | 'crossbow' | 'pistol' | 'ar15' | 'thunderbore' | 'starstring';
 export type WeaponClass = 'bow' | 'crossbow' | 'rifle' | 'auto' | 'pistol' | 'revolver' | 'dwarven' | 'elven';
 export type FireMode = 'draw' /* hold to draw, release to loose */ | 'semi' | 'auto' | 'charge';
 export type Rarity = 'common' | 'fine' | 'rare' | 'epic' | 'legendary';

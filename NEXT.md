@@ -39,6 +39,17 @@ What that rests on:
    The heartwood and canopy buildings do not yet use the baked lantern light
    that the mines and forest buildings have.
 
+## V2: where the bible had no entry
+
+- **First-person weapon and hands.** The graphics bible has no entry
+  for a weapon held in first person (hands, sights, a reload, how the
+  layer is lit). V2 built them from this room's code: jointed gloved
+  hands (`src/game/hands.ts`), the Lodge Rifle, and a weapon layer
+  lit by the world's sun and shade (`Gfx.lightView`). Owed: the
+  aimed view in portrait shows too much stock; the lever rifle's
+  aimed view is still a flat brass block; the pistol's hands sit
+  under the HUD bar on desktop.
+
 ## Running it
 
 - `pnpm dev` takes the first free port from 5600 up and prints it. There is

@@ -14,6 +14,7 @@ export const ITEMS: Record<string, ItemDef> = {
   // ---------------------------------------------------------------- Weapons
   w_bow: { id: 'w_bow', name: 'Ashwood Hunting Bow', kind: 'weapon', weapon: 'bow', rarity: 'common', icon: 'bow', value: 20, desc: 'Your ranger\'s longbow. Quiet and true.' },
   w_revolver: { id: 'w_revolver', name: 'Marshal\'s Six', kind: 'weapon', weapon: 'revolver', rarity: 'common', icon: 'gun', value: 60, desc: 'Six heavy rounds and a slow, steady reload.' },
+  w_rifle: { id: 'w_rifle', name: 'Lodge Rifle', kind: 'weapon', weapon: 'rifle', rarity: 'common', icon: 'rifle', value: 40, desc: 'The Lodge\'s bolt-action. Every hunter starts with one.' },
   w_lever: { id: 'w_lever', name: 'Holt\'s Lever Rifle', kind: 'weapon', weapon: 'lever', rarity: 'fine', icon: 'rifle', value: 140, desc: 'The warden\'s old lever-action. Long reach, honest kick.' },
   w_pistol: { id: 'w_pistol', name: 'Barrow Service Pistol', kind: 'weapon', weapon: 'pistol', rarity: 'fine', icon: 'pistol', value: 180, desc: 'Fourteen rounds, a fast magazine and a light trigger.' },
   w_crossbow: { id: 'w_crossbow', name: 'Vane\'s Windlass Crossbow', kind: 'weapon', weapon: 'crossbow', rarity: 'rare', icon: 'crossbow', value: 320, desc: 'Steel limbs and heavy bolts that pass through one beast into the next.' },

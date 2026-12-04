@@ -53,4 +53,20 @@ before its first light or atmosphere change.
 One block per lane and area: the bible entry, the API, the values it
 starts from.
 
-(none yet)
+### Main session, the first-person weapon and hands
+
+- **§2.10 / §7.9 wrap light and a grey fill for cloth and skin.** The
+  weapon layer is its own scene with stock materials, so the entry's
+  shader term is not used; the same end is met with lights. The
+  layer's sun now copies the world's direction each frame and takes
+  0.10 to 0.72 of the world sun's intensity by the baked canopy shade
+  where the hunter stands; its hemisphere light copies the world's
+  sky and ground colours at 1.45 to 1.8 of the world's intensity, so
+  dark gloves and the green sleeve keep their colour in shade.
+  Starting values before this: a fixed sun of 3.6 from the upper
+  left and a fixed fill of 2.6, whatever the place.
+- **§4.1 rounded normals.** Not needed: every part is a smooth
+  primitive or a bevelled extrusion, no faceted mesh.
+- **No entry.** The bible has nothing on a first-person weapon,
+  hands, sights or a reload. Built from the room's own code and
+  judged by frame; said in `NEXT.md`.

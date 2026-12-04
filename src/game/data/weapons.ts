@@ -2,6 +2,7 @@
 // Balance reference: a normal enemy has H(L) = 100 * 1.13^(L-1) hp. Every weapon lands near
 // 0.45-0.75 H/s of burst DPS at its level; the rhythm is what differs.
 //   weapon      lvl  dmg   hits/normal  cycle          burst DPS (H/s)
+//   rifle        1    52   1.9          0.80 s         0.65  (5, one clip; flat and fast, the easy first gun)
 //   bow          1    42   2.4          0.86 s draw    0.49  (no reload, silent, big crit)
 //   revolver     2    45   2.5          0.50 s         0.80  (6 then a slow per-round reload)
 //   lever        4    72   2.0          0.75 s         0.67  (8, per-round reload)
@@ -12,9 +13,19 @@
 //   starstring  12   145   2.6          0.55 s         0.69  (fast draw, pierces 3)
 import type { WeaponDef, WeaponId } from '../types';
 
-export const WEAPON_ORDER: WeaponId[] = ['bow', 'revolver', 'lever', 'pistol', 'crossbow', 'ar15', 'thunderbore', 'starstring'];
+export const WEAPON_ORDER: WeaponId[] = ['rifle', 'bow', 'revolver', 'lever', 'pistol', 'crossbow', 'ar15', 'thunderbore', 'starstring'];
 
 export const WEAPONS: Record<WeaponId, WeaponDef> = {
+  rifle: {
+    id: 'rifle', name: 'Lodge Rifle', cls: 'rifle', mode: 'semi', rarity: 'common',
+    desc: 'The short bolt-action the Lodge hands every hunter it signs on. Light, flat-shooting and easy to aim: set the bead in the ring and squeeze.',
+    level: 1, damage: 52, rpm: 75, mag: 5, reload: 1.9,
+    velocity: 640, gravity: 0.12, spreadHip: 1.3, spreadAds: 0.08,
+    recoil: { kick: 3.0, rise: 1.5, side: 0.3, recover: 9 },
+    adsZoom: 0.7, adsTime: 0.2, critMult: 2.0, stagger: 0.5,
+    falloff: [50, 120],
+    sfx: { fire: 'lever_fire', reload: 'reload_mag_in', cycle: 'reload_bolt' },
+  },
   bow: {
     id: 'bow', name: 'Ashwood Hunting Bow', cls: 'bow', mode: 'draw', rarity: 'common',
     desc: 'A plain ranger\'s longbow of seasoned ash. Quiet, honest, and deadly to anything that shows its head.',

@@ -46,7 +46,7 @@ export class RealmEnv {
     for (const key of NUM) (c[key] as number) += ((t[key] as number) - (c[key] as number)) * k;
     for (let i = 0; i < 3; i++) { c.sky[i] += (t.sky[i] - c.sky[i]) * k; c.ground[i] += (t.ground[i] - c.ground[i]) * k; c.fog[i] += (t.fog[i] - c.fog[i]) * k; }
     this.sat += ((t.sat ?? 1) - this.sat) * k;
-    this.lanternK += ((t.surface ? 0 : id === 'mines' ? 1 : 0.5) - this.lanternK) * k; this.lantern.intensity = 7.5 * this.lanternK;
+    this.lanternK += ((t.surface ? 0 : id === 'mines' ? 1 : 0.5) - this.lanternK) * k; this.lantern.intensity = 7.5 * this.lanternK; this.gfx.viewLamp.intensity = 0.55 * this.lanternK;
     const g = this.gfx;
     const wr = t.surface ? this.rain : 0, wm = t.surface ? this.mist : 0;
     (g.sun as unknown as THREE.Light).intensity = c.sun * (1 - 0.6 * wr) * (1 - 0.12 * wm); if (this.fill) this.fill.intensity = this.fill0 * c.fill;
