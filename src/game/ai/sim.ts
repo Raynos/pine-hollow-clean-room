@@ -279,6 +279,18 @@ export class EnemySim {
     for (let i = this.cones.length - 1; i >= 0; i--) { const c = this.cones[i]; c.t += dt; if (c.t > c.dur + 0.25) this.cones.splice(i, 1); }
   }
 
+  /** An encounter can retain aggro during leash grace after its bar has gone. */
+  encounter(): Enemy | null {
+    if (!this.alive) return null;
+    let elite: Enemy | null = null;
+    for (const m of this.mobs) {
+      if (!(m.boss || m.elite) || !m.aggro || m.hp <= 0 || this.beyondLeash(m)) continue;
+      if (m.boss && m.bossActive) return m;
+      if (m.elite && !elite) elite = m;
+    }
+    return elite;
+  }
+
   /** ray vs enemy hit volumes (capsule body + weak-point sphere), nearest first; ignores dying/dead */
   raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, radius = 0): ShotHit | null {
     const l = hypot(dx, dy, dz);

@@ -35,6 +35,19 @@ async function arena() {
   return { sim, player, boss, run, shoot, adds, ev, SIM, R: BOSSES.bs_chief.arenaRadius + 10 };
 }
 
+test('Vane releases the boss bar on retreat and on victory', async () => {
+  const a = await arena();
+  a.player.pos.z = 5; a.shoot(1); a.run(2);
+  assert.equal(a.sim.encounter(), a.boss);
+  a.player.pos.z = a.R + 5; a.run(0.2);
+  assert.equal(a.ev.end, 0, 'the encounter still has leash grace');
+  assert.equal(a.sim.encounter(), null, 'no remote boss bar');
+  a.player.pos.z = 5; a.run(0.2);
+  assert.equal(a.sim.encounter(), a.boss);
+  a.shoot(a.boss.hp + 1);
+  assert.equal(a.sim.encounter(), null, 'victory clears it in the killing frame');
+});
+
 test('a short step out of the arena keeps the fight, its adds and its wounds', async () => {
   const a = await arena();
   a.player.pos.z = 12; a.shoot(1); a.run(2);
