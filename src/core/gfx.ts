@@ -188,7 +188,7 @@ function makeEnv(r: THREE.WebGLRenderer): void {
   const pm = new THREE.PMREMGenerator(r); const sc = new THREE.Scene();
   const mat = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
     fragmentShader: /* glsl */ `varying vec3 vD; void main() { vec3 d = normalize( vD ); float up = d.y;
-      vec3 sky = mix( vec3( 0.5, 0.58, 0.62 ), vec3( 0.2, 0.36, 0.66 ), smoothstep( 0.0, 0.9, up ) );
+      vec3 sky = mix( vec3( 0.52, 0.57, 0.58 ), vec3( 0.36, 0.44, 0.52 ), smoothstep( 0.0, 0.9, up ) );   // a misty morning under trees, not a blue noon
       vec3 c = mix( vec3( 0.08, 0.066, 0.045 ), vec3( 0.03, 0.05, 0.028 ), smoothstep( -0.25, 0.0, up ) );
       c = mix( c, sky, smoothstep( 0.1, 0.42, up + 0.1 * sin( d.x * 14.0 ) * sin( d.z * 11.0 ) ) );
       float sun = max( dot( d, normalize( vec3( 0.5, 0.42, -0.6 ) ) ), 0.0 );
