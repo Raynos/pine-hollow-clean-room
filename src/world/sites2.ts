@@ -250,15 +250,19 @@ function listeningStones(physics: Physics, lamps: Lamps): THREE.Group {
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * 6.283 + 0.2 + RING; const r = 9.2 + (i % 2) * 0.5; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 4.2 + rnd() * 2.4, w = 1.3 + rnd() * 0.6; const lean = (rnd() - 0.5) * 0.24;
     const fallen = i === 7;
-    if (fallen) { k.box('rock', x, 0.5, z, 1.4, 1.0, 5.2, { yaw: a + 1.2, roll: 0.1 }); continue; }
-    k.box('rock', x, h / 2 - 0.5, z, w, h, 0.85, { yaw: a, pitch: lean, roll: lean * 0.6 });
-    k.box('rock', x + Math.sin(a) * 0.05, h - 0.35, z + Math.cos(a) * 0.05, w * 0.78, 0.9, 0.7, { yaw: a + 0.2, pitch: lean, solid: false });
-    // runes facing inward
-    for (let j = 0; j < 3; j++) k.box('moon', x - Math.sin(a) * 0.45, 1.2 + j * 0.7, z - Math.cos(a) * 0.45, 0.07 + (j % 2) * 0.2, 0.34, 0.03, { yaw: a, pitch: lean, solid: false });
+    // (each was a box with a second box on top, and its runes three lit cards: a stone is a rough pillar narrowing
+    // to a broken top, and a rune is a stave with two branches, cut a hand wide)
+    if (fallen) { const ya = a + 1.2; k.menhir('rock', x - Math.sin(ya) * 2.6, 0.45, z - Math.cos(ya) * 2.6, 1.4, 5.2, 1.0, { yaw: ya, pitch: Math.PI / 2, roll: 0.1, draws: 2 }); continue; }
+    k.menhir('rock', x, -0.5, z, w, h, 0.9, { yaw: a, pitch: lean, roll: lean * 0.6 });
+    // a rune facing inward: where the face is at that height, a finger clear of its lumps
+    { const y0 = 1.95, t = (y0 + 0.5) / h, face = 0.45 * (1 - 0.34 * t * t - 0.08 * t) * 1.13 + 0.012, fx = x - Math.sin(a) * face, fz = z - Math.cos(a) * face, ux = Math.cos(a), uz = -Math.sin(a);
+      const br: [number, number][] = i % 3 === 0 ? [[2.3, -0.8], [1.9, -0.8]] : i % 3 === 1 ? [[2.0, -0.75], [2.0, 0.75]] : [[2.4, -2.3], [2.4, 2.3]];
+      k.box('moon', fx, y0, fz, 0.05, 1.0, 0.03, { yaw: a, pitch: lean, solid: false });
+      for (const [by, ro] of br) { const L = 0.42, ox = -Math.sin(ro) * L / 2, oy = Math.cos(ro) * L / 2; k.box('moon', fx + ux * ox, by + oy, fz + uz * ox, 0.05, L, 0.03, { yaw: a, pitch: lean, roll: ro, solid: false }); } }
     if (i % 3 === 0) k.lamp(x - Math.sin(a) * 1.2, 2.2, z - Math.cos(a) * 1.2, 0x7fe8ff, 7, 12, 0.08);
   }
   // lintels across two pairs
-  k.box('rock', Math.sin(0.55 + RING) * 9.4, 5.6, Math.cos(0.55 + RING) * 9.4, 6.4, 0.8, 1.0, { yaw: 0.55 + RING + Math.PI / 2, roll: 0.03, solid: false });
+  { const ya = 0.55 + RING + Math.PI; k.menhir('rock', Math.sin(0.55 + RING) * 9.4 - Math.sin(ya) * 3.2, 5.6, Math.cos(0.55 + RING) * 9.4 - Math.cos(ya) * 3.2, 1.0, 6.4, 0.8, { yaw: ya, pitch: Math.PI / 2, taper: 0.06, draws: 2, solid: false }); }
   k.log('rock', 0, -0.2, 0, 0, 0.9, 0, 1.5, { seg: 9, r2: 1.3, solid: true }); k.box('moon', 0, 0.92, 0, 1.2, 0.03, 0.08, { yaw: 0.4, solid: false }); k.box('moon', 0, 0.92, 0, 0.08, 0.03, 0.9, { yaw: 0.4, solid: false });
   k.lamp(0, 1.6, 0, 0x7fe8ff, 12, 16, 0.1);
   lamps.add(k.lamps, k.fires, k.smokes);
