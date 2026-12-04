@@ -26,9 +26,9 @@ function build(): void {
   g('greywood_w', -112, -208); g('greywood_n', 34, -226); g('greywood_e', 62, -166); g('river_bend', 164, -46); g('old_bridge', -150, 197);
   g('cragfoot', -104, -98); g('rootdoor', 0, 30, Math.PI);
   // camps re-sited clear of the settlements, roads, water and ride exits (tests/placement.test.mjs)
-  g('dock_reeds', -27, 150); g('amber_reeds', -106, 128); g('tanner_brake', 90, 158); g('cabin_hollow', 90, 128);
+  g('dock_reeds', -19, 178); g('amber_reeds', -122, 124); g('tanner_brake', 90, 154); g('cabin_hollow', 94, 128);
   g('den_trail', -60, 205); g('wallow_n', -150, 105); g('weir_bank', 114, 106); g('weir_wood', 140, 105);
-  g('stag_glade', 222, 7); g('alder_bank', 186, -46); g('alder_wood', 190, -70); g('mill_wood', 88, 16);
+  g('stag_glade', 222, 7); g('alder_bank', 186, -46); g('alder_wood', 190, -70); g('mill_wood', 80, 28);
   g('birch_hollow', 38, 134); g('hound_hollow', -224, -6); g('ash_pens', -84, -72); g('bridge_wood', -180, 146);
   g('crag_scree', -74, -94); g('mossfall_pool', 138, -158); g('gate_wood', 101, -148); g('maw_rim', -50, -182);
   g('hush_track', -13, -218); g('greywood_edge', -76, -228); g('greybark_walk', 26, -186); g('hart_glade', -12, -132);

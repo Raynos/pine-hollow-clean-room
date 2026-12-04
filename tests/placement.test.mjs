@@ -1,7 +1,8 @@
 // Where camps may sit (docs/V2-PLAN.md, lane D step 5). The rules live in tests/camps.mjs:
 //   no camp's centre steeper than 35 degrees or in water; beasts 8 m off a road; no camp within 30 m
 //   of where a ride sets the hunter down; nothing two level bands above a hub or quest step within
-//   120 m on the same storey. Elites are held to the same rules as a small camp.
+//   120 m on the same storey; a camp's disc 8 m outside every settlement's safe ground. Elites are
+//   held to the same rules as a small camp.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { unload, load } from './load.mjs';

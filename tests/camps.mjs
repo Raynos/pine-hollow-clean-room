@@ -12,6 +12,8 @@ export const ROAD_CLEAR = 8;
 export const RIDE_CLEAR = 30;
 /** Nothing two level bands above a hub or a quest step within this distance. */
 export const BAND_CLEAR = 120;
+/** A camp's disc stays this far outside a settlement's safe ground (src/game/ai/safe.ts). */
+export const SAFE_CLEAR = 8;
 /** ...on the same storey: a mine gallery 80 m under a hub is not beside it. */
 export const BAND_STOREY = 25;
 
@@ -26,9 +28,10 @@ export async function zone() {
   (await load('/src/world/heartwood.ts')).placeHeartLocs();
   const layout = await load('/src/world/layout.ts');
   const data = await load('/src/game/data/index.ts');
+  const safe = (await load('/src/game/ai/safe.ts')).SAFE;
   const npcs = Object.values(data.NPCS);
   const quests = Object.values(data.QUESTS);
-  cached = { locs, layout, data, npcs, quests };
+  cached = { locs, layout, data, npcs, quests, safe };
   return cached;
 }
 
@@ -36,7 +39,7 @@ export const band = (level) => Math.floor((level - 1) / 3);
 const d3 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 export async function rules() {
-  const { locs, layout, data, npcs, quests } = await zone();
+  const { locs, layout, data, npcs, quests, safe } = await zone();
   const { loc } = locs;
   const { ENEMIES, RIDES, ZONES, FOREST_ZONES, DEEP_MINE_Y } = data;
   const zoneOf = (id) => {
@@ -80,6 +83,12 @@ export async function rules() {
         if (a.realm !== l.realm) continue;
         const gap = d3(p, a.pos) - c.radius - aggro;
         if (gap < NPC_MARGIN) out.push(`${c.id}: ${n.name} (${n.loc}) clear by ${gap.toFixed(0)} m`);
+      }
+      for (const z of safe) {
+        const a = loc(z.loc);
+        if (a.realm !== l.realm || Math.abs(a.pos.y - p.y) > z.h + 6) continue;
+        const gap = Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - c.radius - z.r;
+        if (gap < SAFE_CLEAR) out.push(`${c.id}: ${gap.toFixed(0)} m outside ${z.loc}'s safe ground`);
       }
       if (l.realm === 'forest') {
         const n = { x: 0, y: 1, z: 0 }; layout.groundNormal(p.x, p.z, n);
