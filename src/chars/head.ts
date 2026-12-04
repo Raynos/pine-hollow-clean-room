@@ -10,13 +10,13 @@ export interface FaceLook {
 }
 export const FACE0: FaceLook = { eye: 1.08, jaw: 1, nose: 1, lips: 1, brow: 1, cheek: 1, asym: 0.02 };
 /** The landmarks the shader also reads (material.ts uEyeA, uEyeB): one source for mesh and paint. */
-export const FACE = { eyeX: 0.031, eyeW: 0.0138, hu: 0.0051, hl: 0.0038, tilt: 0.0012, mouthY: -0.0758, lipHalf: 0.0255, browY: 0.0195, eyeR: 0.012, eyeLine: 0.075 };
+export const FACE = { eyeX: 0.031, eyeW: 0.0149, hu: 0.0052, hl: 0.0044, tilt: 0.0012, mouthY: -0.0758, lipHalf: 0.0255, browY: 0.0195, eyeR: 0.012, eyeLine: 0.075 };
 
 // y, half width, front depth, back depth, squareness
 const SECT = [
   [0.108, 0.02, 0.026, 0.03, 2], [0.1, 0.04, 0.05, 0.054, 2], [0.086, 0.056, 0.07, 0.074, 2.1], [0.066, 0.066, 0.084, 0.09, 2.2], [0.044, 0.0715, 0.0895, 0.097, 2.25],
-  [0.022, 0.074, 0.091, 0.1, 2.25], [0, 0.074, 0.0885, 0.098, 2.2], [-0.02, 0.073, 0.088, 0.092, 2.15], [-0.04, 0.069, 0.0885, 0.085, 2.05], [-0.06, 0.063, 0.0885, 0.075, 1.95],
-  [-0.075, 0.057, 0.0875, 0.068, 1.9], [-0.09, 0.049, 0.084, 0.06, 1.85], [-0.1, 0.04, 0.078, 0.052, 1.85], [-0.108, 0.03, 0.066, 0.045, 1.9], [-0.115, 0.024, 0.046, 0.04, 2],
+  [0.022, 0.074, 0.091, 0.1, 2.25], [0, 0.074, 0.0885, 0.098, 2.2], [-0.02, 0.073, 0.088, 0.092, 2.15], [-0.04, 0.069, 0.0885, 0.085, 2.05], [-0.06, 0.061, 0.0885, 0.075, 1.95],
+  [-0.075, 0.0535, 0.0875, 0.068, 1.9], [-0.09, 0.0445, 0.084, 0.06, 1.85], [-0.1, 0.0355, 0.078, 0.052, 1.85], [-0.108, 0.027, 0.066, 0.045, 1.9], [-0.115, 0.024, 0.046, 0.04, 2],
 ];
 const NOSE = [[0.014, 0.001, 0.0055], [0.002, 0.0048, 0.0056], [-0.016, 0.0112, 0.0064], [-0.031, 0.0195, 0.0082], [-0.041, 0.0258, 0.0112], [-0.046, 0.0238, 0.0122], [-0.051, 0.013, 0.0112], [-0.055, 0.004, 0.01], [-0.06, 0, 0.009]];
 
@@ -33,19 +33,19 @@ export class Face {
   /** upper and lower lid edge at dx from the eye centre; `out` is +1 toward the temple */
   lid(dx: number, out: number): [number, number] {
     const w = FACE.eyeW * this.f.eye, q = clamp(1 - (dx / w) ** 2, 0, 1), t = FACE.tilt * (dx / w) * out;
-    return [FACE.hu * this.f.eye * q ** 0.8 + t, -FACE.hl * this.f.eye * q ** 0.65 + t];
+    return [FACE.hu * this.f.eye * q ** 0.62 + t, -FACE.hl * this.f.eye * q ** 0.55 + t];   // (fuller toward the corners: at 0.8 the opening was a slit for a third of its width)
   }
   /** forward relief of the face at (x, y), metres */
   relief(x: number, y: number): number {
     const f = this.f, ax = Math.abs(x) * (1 + (x > 0 ? f.asym : -f.asym)); let d = 0;
-    d += 0.0042 * f.brow * G(y, 0.021, 0.0085) * sm(0.003, 0.013, ax) * (1 - sm(0.044, 0.064, ax)) + 0.002 * G(y, 0.024, 0.01) * G(ax, 0, 0.012);
-    d -= 0.0105 * G(ax, FACE.eyeX, 0.0175) * G(y, 0.001, 0.0125);
+    d += 0.0062 * f.brow * G(y, 0.0205, 0.0072) * sm(0.003, 0.013, ax) * (1 - sm(0.044, 0.064, ax)) + 0.002 * G(y, 0.024, 0.01) * G(ax, 0, 0.012);
+    d -= 0.0138 * G(ax, FACE.eyeX, 0.0175) * G(y, 0.0005, 0.0118) + 0.003 * G(ax, 0.0135, 0.006) * G(y, 0.002, 0.012);   // (and the hollow beside the bridge of the nose)
     d -= 0.004 * G(ax, 0.058, 0.014) * G(y, 0.004, 0.02);                       // the temple side of the socket
     const n = samp(NOSE, clamp(y, -0.06, 0.014)); d += n[1] * f.nose * Math.exp(-Math.pow(ax / n[2], 2.05));
     d += 0.0068 * G(ax, 0.0142, 0.0052) * G(y, -0.0462, 0.0056);                 // the wings of the nose
     d -= 0.0022 * G(ax, 0.022, 0.006) * G(y, -0.05, 0.008);                      // the crease beside them
-    d += 0.004 * f.cheek * G(ax, 0.05, 0.019) * G(y, -0.017, 0.016) + 0.0028 * G(ax, 0.031, 0.016) * G(y, -0.04, 0.015);
-    d -= 0.0026 * G(ax, 0.045, 0.014) * G(y, -0.062, 0.02);                      // the hollow under the cheekbone
+    d += 0.0056 * f.cheek * G(ax, 0.051, 0.017) * G(y, -0.018, 0.013) + 0.0028 * G(ax, 0.031, 0.016) * G(y, -0.04, 0.015);
+    d -= 0.0042 * G(ax, 0.047, 0.014) * G(y, -0.058, 0.02);                      // the hollow under the cheekbone
     d += 0.0042 * G(x, 0, 0.027) * G(y, -0.071, 0.018);                          // the teeth behind the lips
     const lw = 1 - sm(0.011, 0.027, ax), my = FACE.mouthY + 0.0012 * (1 - clamp(1 - (x / FACE.lipHalf) ** 2, 0, 1));
     d += 0.0032 * f.lips * G(y, my + 0.0052, 0.0042) * lw - 0.0012 * G(x, 0, 0.004) * G(y, -0.063, 0.006);
@@ -218,6 +218,9 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
     }
     rings.push(per);
     for (let r = 0; r < rings.length - 1; r++) for (let i = 0; i < P; i++) { const i2 = (i + 1) % P; B.quad(rings[r][i2], rings[r][i], rings[r + 1][i2], rings[r + 1][i]); }
+    // the corners: past the ball's own width there is nothing behind the lids, and the wood showed through. A
+    // dark wet fan from the inner rim to a point inside the ball closes them (the ball hides its middle).
+    B.cap(rings[0], v3(origin.x + E.x, origin.y + E.y, origin.z + E.z + 0.003), w1(head), v3(0, 0, 1), { c: mul(o.skin, 0.42), m: MAT.skin, ao: 0.5, hood: o.hood ? 0.35 : 0, fx: E.x, fy: 0 });
     // the ball: rings round the gaze axis, coloured pupil, iris, limbal ring, white
     const al = [5, 9, 11, 15, 20, 25, 28, 30.5, 36, 46, 60, 78, 96].map((d) => d * Math.PI / 180), NS = det >= 1 ? 14 : 10, eo = v3(origin.x + E.x, origin.y + E.y, origin.z + E.z);
     const white: RGB = [0.6, 0.57, 0.53], pupil: RGB = [0.008, 0.008, 0.01];
@@ -225,7 +228,7 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
       const pts: V3[] = [], rr = FACE.eyeR + (a < 0.52 ? 0.0007 * (1 - (a / 0.52) ** 2) : 0);
       for (let i = 0; i < NS; i++) { const b = (i / NS) * Math.PI * 2; pts.push(v3(eo.x + rr * Math.sin(a) * Math.cos(b), eo.y + rr * Math.sin(a) * Math.sin(b), eo.z + rr * Math.cos(a))); }
       return B.ring(pts, w1(eyeB), (p, i) => {
-        const c: RGB = ri <= 1 ? pupil : ri <= 5 ? mul(o.iris, (ri === 2 ? 1.5 : 1.15) * (0.75 + 0.5 * hash3(i, ri, side))) : ri === 6 ? mul(o.iris, 0.45) : ri === 7 ? mul(white, 0.8) : mul(white, 1 - 0.3 * sm(0.8, 1.6, a));
+        const c: RGB = ri <= 1 ? pupil : ri <= 5 ? mul(o.iris, (ri === 2 ? 1.25 : 0.95) * (0.75 + 0.5 * hash3(i, ri, side))) : ri === 6 ? mul(o.iris, 0.45) : ri === 7 ? mul(white, 0.8) : mul(white, 1 - 0.3 * sm(0.8, 1.6, a));
         return { c, m: MAT.eye, ao: o.hood ? 0.75 : 1, hood: o.hood ? 0.35 : 0, fx: p.x - origin.x, fy: p.y - origin.y };
       });
     });
