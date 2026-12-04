@@ -99,7 +99,7 @@ export class Fight {
     if (top === PLAYER) return null;
     if (top) { const fi = this.f.get(top); return fi && this.able(fi) ? fi.foe : null; }
     // nobody has hurt it yet: a roused animal goes for whoever is nearer, the player or a hunter in the fight
-    if (!e.aggro) return null;
+    if (!e.aggro || this.quest(e)) return null;   // the player's quarry stays on the player
     const pd = this.playerD(e);
     let best: Fighter | null = null, bd = Math.min(18, pd * 0.7);
     for (const fi of this.f.values()) {

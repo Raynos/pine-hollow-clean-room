@@ -12,6 +12,8 @@ test('a hunter finishes only what they started', async () => {
   const c = new Claims();
   // nobody has touched it: the hunter may start it
   assert.equal(c.mayShoot('tamsin', 1, false), true);
+  // ...but never starts on an animal one of the player's quests wants killed (it stays the player's)
+  assert.equal(c.mayShoot('tamsin', 1, true), false, 'a hunter leaves the player\'s quarry alone');
   // the player started it: no hunter may shoot it, quest target or not
   c.hit(2, PLAYER, 30);
   assert.equal(c.mayShoot('tamsin', 2, false), false);

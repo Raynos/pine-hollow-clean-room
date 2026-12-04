@@ -32,7 +32,7 @@ export class Claims {
   /** May this hunter shoot this enemy? `quest`: the enemy is a target of one of the player's quests. */
   mayShoot(hunter: string, enemy: number, quest: boolean): boolean {
     const e = this.t.get(enemy);
-    if (!e) return true;                          // nobody has started it: the hunter may
+    if (!e) return !quest;                        // nobody has started it: the hunter may, unless a quest of the player's wants it
     if (e.first !== hunter) return false;         // somebody else started it
     if (quest && this.harm(enemy, PLAYER) > 0) return false;   // the player has a part in a quest kill
     return true;
