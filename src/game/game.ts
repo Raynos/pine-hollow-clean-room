@@ -197,7 +197,7 @@ export class Game {
     this.beaten.clear();
     for (const id of d.beaten ?? Object.keys(d.defeated)) this.beaten.add(id);
     this.player.fromJSON(d.player);
-    this.quests.fromJSON(d.quests);
+    this.quests.fromJSON(d.quests,this.beaten);
     this.happenings.fromJSON(d.happenings);
     this.collected.clear();
     for (const c of d.collected) this.collected.add(c);

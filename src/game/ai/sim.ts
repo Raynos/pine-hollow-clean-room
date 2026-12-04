@@ -38,7 +38,7 @@ const KNOCK: Record<AttackDef['kind'], [number, number]> = {
   shot: [1, 0], burst: [0.6, 0], lob: [4, 3], beam: [2, 0.5], summon: [0, 0],
 };
 
-interface Slot { def: string; enemy: Mob | null; respawnAt: number; killed: boolean }
+interface Slot { def: string; enemy: Mob | null; respawnAt: number; killed: boolean; openingRare?: boolean }
 interface Group {
   loc: string; radius: number; center: Vec3 | null; active: boolean; respawn: number;
   camp?: CampDef; elite?: EliteDef; boss?: BossDef; slots: Slot[];
@@ -129,6 +129,7 @@ export class EnemySim {
   /** called when an enemy hit lands on the player. `from` and `knock` are scratch vectors: copy them if kept. */
   onPlayerHit: PlayerHitFn = () => {};
   /** predicate used for CampDef.requires ("questId:stepId"); default always true */
+  openingHunt: () => boolean = () => true;
   campEnabled: (camp: CampDef) => boolean = () => true;
   /** elites/bosses: lead decides when they are available; default always true */
   uniqueEnabled: (id: string) => boolean = () => true;
@@ -200,6 +201,8 @@ export class EnemySim {
     for (const c of opts.camps ?? CAMPS) {
       const slots: Slot[] = [];
       for (const e of c.enemies) for (let i = 0; i < e.count; i++) slots.push({ def: e.def, enemy: null, respawnAt: 0, killed: false });
+      // One named bristle boar lives where the tanner sends the new hunter.
+      if (c.id === 'c_sw_camp1' && slots[0]) slots[0].openingRare = true;
       this.groups.push({ loc: c.loc, radius: c.radius, center: null, active: false, respawn: c.respawn, camp: c, slots });
     }
     for (const id in this.eliteDefs) {
@@ -456,7 +459,7 @@ export class EnemySim {
     for (let i = 0; i < this.mobs.length; i++) {
       const m = this.mobs[i];
       if (m.id !== id) continue;
-      if (m.seat) { m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
+      if (m.seat) { m.seat.openingRare = false; m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
       if (m.boss && m.bossActive) this.bossReset(m);
       this.removeAt(i);
       return;
@@ -613,7 +616,7 @@ export class EnemySim {
       if (!this.scatter(c, g.radius, s.def)) return false;
       const [lo, hi] = g.camp.level;
       const level = lo + Math.floor(rng() * (hi - lo + 1));
-      m = this.spawn(s.def, this.sp, level, { rare: rng() < g.camp.rareChance, camp: g.camp.id }) as Mob;
+      m = this.spawn(s.def, this.sp, level, { rare: rng() < g.camp.rareChance || !!s.openingRare && this.openingHunt(), camp: g.camp.id }) as Mob;
       m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
       m.leashR = Math.max(m.def.leash, g.radius + 15);
     } else if (g.elite) {
@@ -1876,7 +1879,7 @@ export class EnemySim {
     if (m.boss) ev.boss = m.boss.id;
     if (m.camp !== undefined) ev.camp = m.camp;
     if (by) ev.by = by; // lane F hook
-    if (m.seat) { m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
+    if (m.seat) { m.seat.openingRare = false; m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
     this.bus.emit('enemyKilled', ev);
     if (m.boss) {
       // A wounded boss can die to the first shot after the hunter returns.

@@ -371,7 +371,7 @@ export class QuestLog {
     return { active: this.runs.map((r) => ({ id: r.def.id, step: r.step, have: [...r.have] })), done, tracked: this.tracked };
   }
 
-  fromJSON(raw: unknown): void {
+  fromJSON(raw: unknown, beaten?: ReadonlySet<string>): void {
     this.reset();
     if (!raw || typeof raw !== 'object') return;
     const j = raw as Partial<Record<keyof QuestLogJSON, unknown>>;
@@ -397,7 +397,17 @@ export class QuestLog {
           const v = Array.isArray(have) ? (have as unknown[])[i] : 0;
           return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(needOf(o), Math.floor(v))) : 0;
         });
-        this.runs.push({ def, step: s, have: h });
+        // Older checkpoint writers saved the next step with the preceding
+        // step's completed counters. A live step can never be fully satisfied.
+        let current = s;
+        if (objs.length && objs.every((o,i) => h[i] >= needOf(o))) {
+          const first = objs[0];
+          if (objs.length === 1 && first.kind === 'boss' && beaten?.has(first.boss) && s+1 < def.steps.length)
+            current++;
+          h.length = def.steps[current].objectives.length;
+          h.fill(0);
+        }
+        this.runs.push({ def, step: current, have: h });
       }
     }
     this.tracked = typeof j.tracked === 'string' && this.run(j.tracked) ? j.tracked : this.pickTracked();

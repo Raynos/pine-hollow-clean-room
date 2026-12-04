@@ -214,6 +214,7 @@ export class Director {
       const dealt = g.player.damage(amount, from, source);
       if (dealt > 0) this.onPlayerHit?.(dealt, from, knock);
     };
+    this.sim.openingHunt = () => !q.isDone('mq2_tanner');
     this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
     // one rule for every boss: it is in its arena only once the story sends the hunter to it (a story
     // boss from the step of its quest that names it, on for re-runs after; a world boss once the main
