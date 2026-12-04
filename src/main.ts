@@ -106,6 +106,7 @@ async function boot(): Promise<void> {
   const fx = new Fx();
   gfx.scene.add(fx.group);
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
+  arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
   const game = new Game({});
   game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)

@@ -14,6 +14,17 @@ interface View { rig: RigInst; pose: Pose; key: string; enemy: Enemy | null; see
 
 const ZONE_GLOW: Record<string, number> = { stillwater: 0xff9a2a, ashridge: 0xff7a22, brakkenhold: 0xff5a18, silverbough: 0x58e8d0, hush: 0xc8ff5a };
 const _v = new THREE.Vector3(), _c = new THREE.Color();
+/** seconds over which a shot drawn from the muzzle eases onto its flight */
+export const SHOT_EASE = 0.15;
+/**
+ * Where an enemy's shot is drawn: its sim position `pos` plus `off` (the drawn muzzle less the sim's
+ * start), the offset fading out over SHOT_EASE seconds of its `age`. At 0 it leaves the barrel.
+ */
+export function shotDrawn(out: THREE.Vector3, pos: { x: number; y: number; z: number }, off: THREE.Vector3 | undefined, age: number): THREE.Vector3 {
+  out.set(pos.x, pos.y, pos.z);
+  if (off) { const k = Math.max(0, 1 - age / SHOT_EASE); out.addScaledVector(off, k * k); }
+  return out;
+}
 /** pooled views kept per kind: a person is a group of meshes, so fewer of those */
 const POOL = { rig: 6, world: 2 };
 function castShadow(r: RigInst, on: boolean): void { if (r.shadow) r.shadow(on); else r.mesh.castShadow = on; }
@@ -26,6 +37,12 @@ export class Creatures {
   private readonly tele: THREE.Mesh[] = [];
   private readonly teleMat: THREE.ShaderMaterial;
   private readonly shotMeshes: THREE.Mesh[] = [];
+  /**
+   * A shot from a gun in someone's hands is drawn from the drawn muzzle, then eased onto its flight:
+   * the sim starts it at the body's own aim point, 0.7 m behind the barrel's end (lane K's note).
+   * Shot id: the offset from the sim's start to the muzzle.
+   */
+  private readonly shotOff = new Map<number, THREE.Vector3>();
   private readonly shotGeo = new THREE.SphereGeometry(1, 10, 8);
   private readonly discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   private readonly lineGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
@@ -170,12 +187,21 @@ export class Creatures {
       if (!mesh) { mesh = new THREE.Mesh(this.shotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff })); mesh.frustumCulled = false; this.shotMeshes[i] = mesh; this.group.add(mesh); }
       const s = S[i]; const owner = this.views.get(s.owner);
       // a new shot from a gun in someone's hands: a flash at its muzzle
-      if (s.id > seen) { this.shotSeen = Math.max(this.shotSeen, s.id); if (owner?.rig.muzzle?.(_v) && s.kind !== 'lob') { this.fx.glow(_v, 0.35, 0.05, 0.07, [7, 4.2, 1.8]); this.fx.burst(_v, 5, 3, 0.1, 0.025, [4, 2.4, 1]); } }
+      if (s.id > seen) {
+        this.shotSeen = Math.max(this.shotSeen, s.id);
+        if (owner?.rig.muzzle?.(_v) && s.kind !== 'lob') {
+          this.fx.glow(_v, 0.35, 0.05, 0.07, [7, 4.2, 1.8]); this.fx.burst(_v, 5, 3, 0.1, 0.025, [4, 2.4, 1]);
+          const off = new THREE.Vector3(_v.x - (s.pos.x - s.vel.x * s.age), _v.y - (s.pos.y - s.vel.y * s.age), _v.z - (s.pos.z - s.vel.z * s.age));
+          if (off.length() < 2) this.shotOff.set(s.id, off);
+        }
+      }
       _c.copy(owner ? owner.glow : _c.setHex(0xff8a30));
       const lob = s.kind === 'lob' || s.splash > 0;
       (mesh.material as THREE.MeshBasicMaterial).color.setRGB(2 + _c.r * 5, 2 + _c.g * 5, 2 + _c.b * 5);
-      mesh.visible = s.alive; mesh.position.set(s.pos.x, s.pos.y, s.pos.z); mesh.scale.setScalar(Math.max(0.06, s.radius * (lob ? 0.9 : 0.55)));
-      _v.set(s.pos.x, s.pos.y, s.pos.z);
+      const off = this.shotOff.get(s.id);
+      shotDrawn(_v, s.pos, off, s.age);
+      if (off && (!s.alive || s.age >= SHOT_EASE)) this.shotOff.delete(s.id);
+      mesh.visible = s.alive; mesh.position.copy(_v); mesh.scale.setScalar(Math.max(0.06, s.radius * (lob ? 0.9 : 0.55)));
       if (s.alive) this.fx.glow(_v, s.radius * (lob ? 3.2 : 2.2), 0.02, lob ? 0.3 : 0.16, [_c.r * 2.2, _c.g * 2.2, _c.b * 2.2]);
       else { this.fx.burst(_v, lob ? 18 : 6, lob ? 6 : 3, 0.35, 0.08, [_c.r * 3, _c.g * 3, _c.b * 3]); if (lob) this.fx.glow(_v, 0.6, s.splash * 2.4, 0.22, [_c.r * 2, _c.g * 2, _c.b * 2]); }
     }
