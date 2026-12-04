@@ -171,9 +171,10 @@
   const best = () => { let b = null, bs = 0; for (const w of P.owned) { const d = WEAPONS[w]; if (!d || d.level > P.level) continue; const s = (d.damage * (d.pellets || 1) * d.mag) / ((d.mag * 60) / d.rpm + d.reload); if (s > bs) { bs = s; b = w; } } return b; };
   const live = (e) => e.state !== 'dying' && e.state !== 'dead' && e.hp > 0;
   const nearest = (pred) => { const f = feet(); let best = null, bd = 1e9; for (const e of p.sim.enemies) { if (!live(e) || !pred(e)) continue; const d = Math.hypot(e.pos.x - f.x, e.pos.y - f.y, e.pos.z - f.z); if (d < bd) { bd = d; best = e; } } return best; };
+  const hands = window.__starter ? (await import('/scripts/starterhands.mjs')).starterHands(p, timer, bot) : null;
   const fight = (pred, home) => {
     const f = feet();
-    if (home && Math.hypot(home.x - f.x, home.y - f.y, home.z - f.z) > 48) {
+    if (!hands && home && Math.hypot(home.x - f.x, home.y - f.y, home.z - f.z) > 48) {
       target = null;
       goNear(home, 8);
       return;
@@ -181,8 +182,8 @@
     const relevant = e => pred(e) && (!home || Math.hypot(e.pos.x - home.x, e.pos.y - home.y, e.pos.z - home.z) < 60);
     const visible = e => Math.hypot(e.pos.x - f.x, e.pos.z - f.z) < 32 &&
       p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + e.def.height * 0.55, e.pos.z);
-    const e = nearest(e => relevant(e) && visible(e)) ?? nearest(relevant);
-    if (!e) { target = null; if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 14) goNear(home, 8); return; }
+    const e = nearest(e => relevant(e) && visible(e)) ?? (hands ? null : nearest(relevant));
+    if (!e) { target = null; if (!hands && home && Math.hypot(home.x - feet().x, home.z - feet().z) > 14) goNear(home, 8); return; }
     const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z);
     if (!W && home && Math.abs(f.y - home.y) > 7 && Math.hypot(home.x - f.x, home.z - f.z) < 40) { tp(home.x, home.y, home.z); return; }   // strayed onto a ledge or a roof: back to the floor of the fight
     const sees = p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + (e.def.flies ? 0.5 : 1), e.pos.z);
@@ -214,7 +215,7 @@
   const done = (id) => 'DONE ' + id + ' L' + P.level + ' t' + Math.round(bot.clock()) + ' deaths' + deaths + (W ? ' walked' + Math.round(W.metres) + 'm tps' + W.tps : '');
   p.bus.on('questDone', ({ quest }) => {
     log.push(done(quest));
-    if (quest === (side?.id ?? 'mq9_king')) { log.push('THE_END'); bot.stop(); }
+    if (quest === (hands ? 'mq2_tanner' : side?.id ?? 'mq9_king')) { log.push('THE_END'); bot.stop(); }
   });
   const a = timer.every(() => {
     if (bot.paused) return;   // a test drives the walker itself (bot.nav.go)
@@ -253,7 +254,7 @@
       case 'reach': { const l = D.resolve(o.loc); if (l) { if (W) goNear(l, Math.max(1.5, Math.min(5, (o.radius ?? 14) * 0.3))); else tp(l.x + 1.5, l.y, l.z + 1.5); } break; }
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
-      case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id) && (!o.camp || e.camp === o.camp), home); if (!target && W && home) goNear(home, 6); break; }
+      case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id) && (!o.camp || e.camp === o.camp), home); if (!target && W && home) { if (hands) hands.search(home, go); else goNear(home, 6); } break; }
       case 'boss': {
         // A boss moving overhead is not a destination. Finish the stairs to its
         // arena before aiming, even when a gap in the decking gives a sightline.
@@ -273,11 +274,12 @@
   const b = timer.every(() => {
     const e = target;
     p.dbg.aim = !!e && live(e) && !W?.route;
+    if (hands) { hands.aim(p.dbg.aim ? e : null); return; }
     if (!p.dbg.aim) return;
     const c = p.gfx.camera.position; const dx = e.pos.x - c.x, dy = e.pos.y + (e.def.height || 1.2) * 0.55 * ((e.scale || 1) / (e.def.scale || 1)) - c.y, dz = e.pos.z - c.z;
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.01;
   }, 30);
-  let on = false, ft = 0; const c = timer.every(() => { ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route); p.dbg.fire = on; }, 30);
+  let on = false, ft = 0; const c = timer.every(() => { if (hands) return; ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route); p.dbg.fire = on; }, 30);
   // Steer with the stick. Try a local detour before recording a failed walk.
   let lastF = null;
   const s = W ? timer.every(() => {

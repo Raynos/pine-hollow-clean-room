@@ -80,3 +80,13 @@ test('the rifle holds for every level 1-3 Stillwater beast, hunter level 1-3', a
     }
   }
 });
+
+test('a level-one rifle wolf takes 4-9 seconds at beginner accuracy and cadence', async () => {
+  const { WEAPONS } = await load('/src/game/data/weapons.ts');
+  const rifle = WEAPONS.rifle, hits = await shots('sw_wolf', 1, 1, 'body');
+  const attempts = hits / 0.60;
+  const seconds = attempts * 60 / rifle.rpm / 0.5;
+  assert.ok(seconds >= 4 && seconds <= 9, seconds + ' s');
+  assert.ok(Math.ceil(attempts) <= rifle.mag, 'one clip covers the expected misses');
+  assert.ok(rifle.reload <= 2.5, 'reload fits in the rest window');
+});
