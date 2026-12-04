@@ -1,7 +1,7 @@
 // The built places of the forest floor, authored with the construction kit.
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
-import { Kit, type MatId } from './kit';
+import { Kit, kitBurn, kitHold, type MatId } from './kit';
 import { SITE_YAW, building } from './plan';
 import { logShell } from './shell';
 import { furnish } from './rooms';
@@ -43,11 +43,39 @@ export function stall(k: Kit, x: number, y: number, z: number, yaw: number, clot
   y = onGround(k, x, y, z, 1.6);
   const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number): [number, number, number] => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
   for (const [px, pz, ph] of [[-1.4, -0.9, 2.5], [1.4, -0.9, 2.5], [-1.4, 0.9, 2.1], [1.4, 0.9, 2.1]]) { const a = P(px, 0, pz), b = P(px, ph, pz); k.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.06, { seg: 6, solid: true }); }
-  k.quad(cloth, [P(-1.7, 2.02, 1.3), P(1.7, 2.02, 1.3), P(1.7, 2.62, -1.2), P(-1.7, 2.62, -1.2)], true);
+  // (the awning was one flat board of cloth: it is a sheet that sags between its rails, with a valance cut to points)
+  kitHold(() => {
+    const X0 = -1.7, X1 = 1.7, ZB = -1.2, ZF = 1.3, NS = 8, NV = 3, L = (a: number, b: number, t: number): number => a + (b - a) * t;
+    const ay = (u: number, v: number): number => L(2.62, 2.02, v) - 0.1 * Math.sin(u * Math.PI) * (0.35 + 0.65 * v) - 0.07 * Math.sin(v * Math.PI);
+    const A = (u: number, v: number): number[] => P(L(X0, X1, u), ay(u, v), L(ZB, ZF, v));
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NV; j++) k.quad(cloth, [A(i / NS, j / NV), A((i + 1) / NS, j / NV), A((i + 1) / NS, (j + 1) / NV), A(i / NS, (j + 1) / NV)], true);
+    for (let i = 0; i < 10; i++) { const u0 = i / 10, u1 = (i + 1) / 10, um = (u0 + u1) / 2; k.tri(cloth, [A(u0, 1), A(u1, 1), P(L(X0, X1, um), ay(um, 1) - 0.24, ZF + 0.02)]); }
+    for (const [lz, ly] of [[0.9, 2.08], [-0.9, 2.48]]) { const a = P(-1.4, ly, lz), b = P(1.4, ly, lz); k.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.035, { seg: 5 }); }
+    for (const lx of [-1.4, 1.4]) { const a = P(lx, 2.48, -0.9), b = P(lx, 2.08, 0.9); k.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.03, { seg: 5 }); }
+  });
   const ct = P(0, 0.5, 0.75); k.box('planks', ct[0], ct[1], ct[2], 2.9, 1.0, 0.6, { yaw });
   const top = P(0, 1.03, 0.75); k.box('old', top[0], top[1], top[2], 3.1, 0.07, 0.8, { yaw, solid: false });
   const sh = P(0, 1.3, -0.85); k.box('old', sh[0], sh[1], sh[2], 2.7, 0.06, 0.4, { yaw, solid: false });
-  for (let i = 0; i < 5; i++) { const q = P(-1.1 + i * 0.55, 1.14 + (i % 2) * 0.04, 0.72 + (i % 3) * 0.06); k.box(i % 2 ? 'hide' : 'old', q[0], q[1], q[2], 0.3, 0.16, 0.3, { yaw: yaw + i, solid: false }); }
+  // (its goods were five plain blocks: a trader in the woods sells sacks, jugs, cartridges in boxes, hides folded and hung)
+  kitBurn(10);
+  kitHold(() => {
+    const T = 1.065;
+    for (const [lx, lz, sz] of [[-1.15, 0.7, 0.36], [-0.78, 0.84, 0.3]]) { const q = P(lx, T + sz * 0.36, lz); k.stone('canvas', q[0], q[1], q[2], sz, sz * 0.95, sz * 0.9, yaw + lx); const n = P(lx, T + sz * 0.8, lz); k.log('rope', n[0], n[1], n[2], n[0], n[1] + 0.03, n[2], sz * 0.16, { seg: 6 }); }
+    for (let i = 0; i < 3; i++) { const q = P(-0.3 + i * 0.2, T, 0.62 + (i % 2) * 0.12), r = 0.06 + (i % 2) * 0.012; k.log('rust', q[0], q[1], q[2], q[0], q[1] + 0.16, q[2], r, { seg: 9, r2: r * 1.2 }); k.log('rust', q[0], q[1] + 0.16, q[2], q[0], q[1] + 0.25, q[2], r * 1.2, { seg: 9, r2: r * 0.45 }); k.log('old', q[0], q[1] + 0.25, q[2], q[0], q[1] + 0.275, q[2], r * 0.4, { seg: 6 }); }
+    for (let i = 0; i < 3; i++) { const q = P(0.52 + (i % 2) * 0.03, T + 0.055 + i * 0.11, 0.76); k.box('planks', q[0], q[1], q[2], 0.3, 0.11, 0.2, { yaw: yaw + (i - 1) * 0.12, solid: false }); k.box('black', q[0], q[1], q[2], 0.305, 0.03, 0.205, { yaw: yaw + (i - 1) * 0.12, solid: false }); }
+    for (let i = 0; i < 4; i++) { const q = P(1.08, T + 0.02 + i * 0.045, 0.74); k.box('hide', q[0], q[1], q[2], 0.44 - i * 0.02, 0.045, 0.32, { yaw: yaw + (i % 2 ? 0.1 : -0.06), solid: false }); }
+    // the back shelf: tins and small jars
+    for (let i = 0; i < 7; i++) { const q = P(-1.1 + i * 0.36, 1.33, -0.85), r = 0.045 + (i % 3) * 0.008, h = 0.12 + (i % 2) * 0.06; k.log(i % 3 === 0 ? 'black' : i % 3 === 1 ? 'rust' : 'old', q[0], q[1], q[2], q[0], q[1] + h, q[2], r, { seg: 8, r2: r * (i % 2 ? 0.7 : 1) }); }
+    // hung from the front rail: two pelts and a brace of smoked sausage
+    for (const [lx, kind] of [[0.2, 0], [0.75, 1], [1.2, 0]] as const) { const q = P(lx, 2.05, 0.9); k.log('black', q[0], q[1], q[2], q[0], q[1] - 0.12, q[2], 0.006, { seg: 3 });
+      if (kind === 0) k.stone('hide', q[0], q[1] - 0.44, q[2], 0.42, 0.66, 0.07, yaw); else for (const dx of [-0.04, 0.04]) { const e = P(lx + dx, 1.93, 0.9); k.log('rust', e[0], e[1], e[2], e[0], e[1] - 0.3, e[2], 0.03, { seg: 6 }); } }
+    // crates beside it, banded in iron at their corners
+    for (const [lx, ly, lz, sz, yw] of [[2.05, 0.36, -0.45, 0.72, 0.1], [2.0, 0.98, -0.5, 0.52, -0.25], [2.1, 0.28, 0.42, 0.56, 0.5]]) {
+      const q = P(lx, ly, lz), cy = Math.cos(yaw + yw), sy = Math.sin(yaw + yw); k.box('planks', q[0], q[1], q[2], sz, sz, sz, { yaw: yaw + yw });
+      for (const [ex, ez] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const hx = ex * sz * 0.5, hz = ez * sz * 0.5; k.box('black', q[0] + hx * cy + hz * sy, q[1], q[2] - hx * sy + hz * cy, 0.05, sz + 0.012, 0.05, { yaw: yaw + yw, solid: false }); }
+      k.box('black', q[0], q[1] + sz * 0.5, q[2], sz + 0.012, 0.012, 0.06, { yaw: yaw + yw, solid: false });
+    }
+  });
   const l = P(-1.3, 2.0, 1.1); k.lantern(l[0], l[1], l[2], { intensity: 6, dist: 9 });
 }
 export function lampPost(k: Kit, x: number, y: number, z: number, yaw = 0, h = 2.6): void {
