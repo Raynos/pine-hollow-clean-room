@@ -40,6 +40,8 @@ export interface BeastSpec {
   mane?: number;
   /** long hair hanging from the dock of the tail: strand length, metres */
   tailHair?: number;
+  /** no coat but hanging lichen of this colour: a beard under the neck and a thin line down the spine */
+  lichen?: RGB;
   /** a riding animal: no bark, no amber, a dark eye; saddled and bridled */
   tame?: boolean;
   /** how high the tail lifts at a run, and how far the head hangs at rest */
@@ -113,8 +115,9 @@ export const KING: BeastSpec = {
   tail: { at: [1.17, -0.69], len: 0.18, r: 0.034, droop: 1.2 },
   ears: { at: [0.07, 1.66, 0.85], h: 0.13, w: 0.07, out: 0.9 },
   eye: [0.072, 1.625, 0.955], eyeR: 0.016,
-  fur: { body: 0.06, ruff: 0.22, ridge: 0.13, tail: 0.07 },
-  coat: { back: 0.62, pale: [0.8, 0.74, 0.6], under: 0.35, legs: -0.3, mask: 0.3 },
+  fur: { body: 0, ruff: 0.26, ridge: 0.07, tail: 0.07 },   // (a coat of pale tufts all over read as a straw doll: he is bare wood, bearded with lichen)
+  coat: { back: 0.62, pale: [0.8, 0.78, 0.7], under: 0.35, legs: -0.3, mask: 0.3 },
+  lichen: [0.2, 0.36, 0.14],
   antlers: 1.5, amberAntlers: 0.55, heart: [0.98, 0.58, 0.085], skin: 'pale', tailUp: 1.4, headLow: 0.02,
 };
 
@@ -358,7 +361,7 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
       _f.set(C(a) * (s1[2] - s0[2]), s1[1] - s0[1] + S(a) * (s1[3] - s0[3]), -0.04).normalize();   // back along the skin
       _n.set(C(a) / st[2], S(a) / st[3], 0).normalize(); _n.addScaledVector(_f, -_n.dot(_f)).normalize();
       _f.y -= down * (1 - Math.max(0, up)); _f.normalize();
-      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.007 + L * 0.11, bone(zz), coat(up));
+      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.007 + L * 0.11, bone(zz), s.lichen ? mul(s.lichen, 0.6 + 0.7 * rnd()) : coat(up));
     }
   };
   const F = s.fur;
@@ -418,9 +421,9 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
   }
   const belly = (up: number): number => 1 + (F.belly ?? 0) * sm(-up, 0.1, 0.8);
   cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 44, big, (up, z) => plated && up > 0.12 && z > pz0 - span * 0.02 && z < pz1 ? 0 : (F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98)) * belly(up), (z) => trunkW(z), 0.45);
-  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => F.ruff * (up > 0.8 && F.body ? F.ridge / F.body * 0.8 : 1), (z) => { const t = c01((z - s.neck[0][0]) / (s.neck[s.neck.length - 1][0] - s.neck[0][0])); return t < 0.5 ? ['chest', 'neck', t * 2] : ['neck', 'head', (t - 0.5) * 1.2]; }, 0.7);
+  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => s.lichen ? (up < 0.1 ? F.ruff * (0.5 - 0.5 * up) : up > 0.9 ? F.ridge : 0) : F.ruff * (up > 0.8 && F.body ? F.ridge / F.body * 0.8 : 1), (z) => { const t = c01((z - s.neck[0][0]) / (s.neck[s.neck.length - 1][0] - s.neck[0][0])); return t < 0.5 ? ['chest', 'neck', t * 2] : ['neck', 'head', (t - 0.5) * 1.2]; }, 0.7);
   // cheek ruff
-  cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
+  cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => !s.lichen && up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
   if (F.tail > 0) for (let i = 0; i < 300; i++) {   // a brush: many narrow locks lying close along it
     const t = 0.12 + 0.86 * rnd(), a = rnd() * PI * 2, seg = Math.min(2, Math.floor(t * 3)), r = T.r * (0.6 + 0.5 * S(t * PI));
     _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize();

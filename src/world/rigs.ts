@@ -145,7 +145,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin6-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin7-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
     fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
@@ -171,6 +171,13 @@ ${skin === 'fur' ? `
         diffuseColor.rgb = mix( fur * mix( 1.55, 2.4, uSleek ), bark, phBark );   // a coat in full sun is still a dark coat
         // a bark plate built as its own piece (aGlow below zero marks it): grooved along its length, lichen-pale in patches
         if ( vGlow < -0.5 ) { phBark = 1.0; phSeam = 0.0; float gr = phN( vec3( vRest.x * 150.0, vRest.y * 150.0, vRest.z * 26.0 ) ), bl = phN( vRest * 31.0 + 2.0 ); float fis = smoothstep( 0.05, 0.0, abs( phN( vRest * vec3( 85.0, 85.0, 30.0 ) + 5.0 ) - 0.5 ) ) + smoothstep( 0.035, 0.0, abs( phN( vRest * vec3( 210.0, 210.0, 60.0 ) + 9.0 ) - 0.5 ) ) * 0.6; diffuseColor.rgb = vColor.rgb * ( 0.5 + 1.2 * gr ) * ( 0.7 + 0.6 * bl ) * ( 1.0 - 0.72 * min( fis, 1.0 ) ) + vec3( 0.05, 0.055, 0.045 ) * smoothstep( 0.62, 0.8, phN( vRest * 60.0 ) ); }
+      }` : skin === 'pale' ? /* glsl */ `
+      {
+        // pale heartwood is weathered silver, not straw: the bark texture gives its grain and none of its orange,
+        // and long checks run with the grain, dark where the wood has opened
+        float lum = dot( diffuseColor.rgb, vec3( 0.3333 ) );
+        float chk = smoothstep( 0.07, 0.0, abs( phN( vec3( vRest.x * 54.0, vRest.y * 54.0, vRest.z * 6.0 ) ) - 0.5 ) ) * smoothstep( 0.35, 0.6, phN( vRest * 3.1 + 2.0 ) );
+        diffuseColor.rgb = mix( vec3( lum ), diffuseColor.rgb, vGlow > 0.01 ? 1.0 : 0.3 ) * 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) ) * ( 1.0 - 0.62 * chk * step( vGlow, 0.01 ) );
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
     fragmentEnd: /* glsl */ `
       {
@@ -179,7 +186,11 @@ ${skin === 'fur' ? `
         ${skin === 'fur' ? 'veins = smoothstep( 0.1, 0.0, abs( phBark - 0.5 ) ) * 0.3 * uVein;' : ''}
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
-        outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + max( vGlow, 0.0 ) * 3.0 * uGlowAmt + edge * 9.0 );
+        // (lit amber keeps its colour as it brightens: past the knee the glow would clip to cream, and a king's antlers were pale sticks)
+        { float gl = veins * pulse * 2.6 * uGlowAmt + max( vGlow, 0.0 ) * 3.0 * uGlowAmt;
+          ${skin === 'spirit' ? 'gl *= 0.22 + 0.95 * pow( abs( dot( normal, normalize( vViewPosition ) ) ), 2.5 );   // a ball of light is hot at its heart and thin at its edge, not a flat disc' : ''}
+          vec3 gc = pow( uGlow, vec3( 1.0 + 0.3 * min( gl, 3.0 ) ) ) * gl; gc *= min( 1.0, 1.3 / max( gc.r, max( gc.g, max( gc.b, 0.001 ) ) ) );
+          outgoingLight += gc + uGlow * edge * 9.0; }
         // black hair and black points on a groomed coat take no shine: a sunlit mane went pale as the coat
         ${skin === 'fur' ? '{ float dk = uSleek * smoothstep( 0.02, 0.008, dot( diffuseColor.rgb, vec3( 0.3333 ) ) ); outgoingLight = mix( outgoingLight, min( outgoingLight, diffuseColor.rgb * 6.0 + 0.003 ), dk ); }' : ''}
         float rim = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
@@ -435,7 +446,7 @@ export function buildFlyer(base: RGB, skin: Skin, owl: boolean): SkinRig {
 export function buildWisp(base: RGB): SkinRig {
   const R = new RigBuilder(); R.color = [0.05, 0.05, 0.05];
   R.bone('root', null, 0, 0, 0); R.bone('head', 'root', 0, 0, 0); R.bone('ring', 'root', 0, 0, 0); R.bone('ring2', 'root', 0, 0, 0);
-  R.blob('head', V(0, -0.2, 0), V(0, 0.2, 0), [[0, 0.02], [0.2, 0.15], [0.5, 0.2], [0.8, 0.15], [1, 0.02]], { seg: 10, g: 1.4 });
+  R.blob('head', V(0, -0.2, 0), V(0, 0.2, 0), [[0, 0.01], [0.07, 0.1], [0.2, 0.16], [0.35, 0.19], [0.5, 0.2], [0.65, 0.19], [0.8, 0.16], [0.93, 0.1], [1, 0.01]], { seg: 18, g: 1.4 });   // (an octagon of five rings read as a paper lantern)
   for (let i = 0; i < 7; i++) { const a = (i / 7) * 6.283, r = 0.42; const p = V(C(a) * r, S(a * 2) * 0.1, S(a) * r);
     R.panel([[p.clone().add(V(0, 0.13, 0)), i % 2 ? 'ring' : 'ring2'], [p.clone().add(V(C(a + 1.5) * 0.06, 0, S(a + 1.5) * 0.06)), i % 2 ? 'ring' : 'ring2'], [p.clone().add(V(0, -0.15, 0)), i % 2 ? 'ring' : 'ring2']], [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5], 0.35); }
   const { mat, u } = skinMaterial('spirit'); u.uVein.value = 0; const mesh = R.build(mat); const B = R.by; mesh.castShadow = false;

@@ -139,10 +139,12 @@ test('a beast\'s fur locks thin by a stable shuffle beyond 35 m, never below a s
   const locks = new Set(); for (let i = 6; i < idx.array.length; i += 9) { const s = idx.array[i]; locks.add(s); for (let k = 1; k < 9; k++) assert.equal(idx.array[i + k], s + k); }
   assert.equal(locks.size, 50);
   // every wild beast's coat is whole locks (so it can thin), and is most of its triangles
-  for (const k of ['WOLF', 'BOAR', 'STAG', 'KING', 'BEAR']) {
+  for (const k of ['WOLF', 'BOAR', 'STAG', 'BEAR']) {
     const r = B.buildBeast(B[k], [0.3, 0.25, 0.2]);
     assert.ok(r.mesh.userData.furLocks * 9 > tris(r.mesh.geometry) * 3 * 0.5, `${k}: ${r.mesh.userData.furLocks} locks`);
   }
+  // the King is bare wood with a beard of lichen: few locks, still whole ones
+  { const r = B.buildBeast(B.KING, [0.3, 0.25, 0.2]); assert.ok(r.mesh.userData.furLocks > 200 && r.mesh.userData.furLocks * 9 < tris(r.mesh.geometry) * 3 * 0.5, `KING: ${r.mesh.userData.furLocks} locks`); }
 });
 
 test('far ground is a quarter of the triangles, and the near ground slides onto exactly that surface', async () => {
