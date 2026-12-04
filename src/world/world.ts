@@ -9,7 +9,8 @@ import { Forest } from './forest';
 import { giantShell } from './treegen';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
-import { installCulling } from './lod';   // lane P
+import { CanopyOcclusion } from './canopyocclusion';
+import { cullOff, installCulling } from './lod';   // lane P
 import { batchStatic } from './batch';   // lane T
 import { Heartpine, trunkShell } from './heartpine';
 import { buildHeartwood, placeHeartLocs, prepareHeart } from './heartwood';
@@ -79,6 +80,8 @@ export class World {
     this.onRealmReady?.(realm,group);
   }
 
+  canopyOcclusion?: CanopyOcclusion;
+
   async build(initial?: ReadonlySet<Realm>): Promise<void> {
     // load timings per stage (ms), read from the console as __load
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
@@ -101,7 +104,12 @@ export class World {
     if (!initial || initial.has('mines')) await this.ensureRealm('mines');
     await lap('mines');
     this.physics.label = 'canopy';
-    { const c = buildCanopy(this.physics, this.lamps); this.gfx.scene.add(c, batchStatic([c], 'canopy:batch', { chunk: CANOPY_CHUNK })); } await lap('canopy');
+    { const c = buildCanopy(this.physics, this.lamps);
+      const occlusion = this.canopyOcclusion = new CanopyOcclusion();
+      occlusion.enabled = !cullOff('canopyocc');
+      this.gfx.scene.add(c,batchStatic([c], 'canopy:batch', {chunk: CANOPY_CHUNK, occlusion}));
+      occlusion.finish(); this.gfx.afterWorld = (r,cam) => occlusion.afterWorld(r,cam);
+    } await lap('canopy');
     await Promise.all(pending); await lap('textures');
     this.forest.finish(this.gfx.renderer); await lap('forest');
     installCulling(this.gfx, [this.forest.group, this.scatter.group]);   // lane P: per-instance view and shadow culling (src/world/lod.ts)

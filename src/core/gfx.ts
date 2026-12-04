@@ -472,6 +472,8 @@ export class Gfx {
     this.render(0);
   }
 
+  afterWorld?: (renderer: THREE.WebGLRenderer,camera: THREE.Camera) => void;
+
   render(dt: number): void {
     const r = this.renderer;
     r.info.reset();
@@ -489,6 +491,7 @@ export class Gfx {
     r.setClearColor(0x000000, 1);
     r.clear(true, true, false);
     r.render(this.scene, this.camera);
+    this.afterWorld?.(r,this.camera);
     if (this.viewScene.children.length > 3 && this.viewVisible) {
       this.lightView();
       r.clearDepth();

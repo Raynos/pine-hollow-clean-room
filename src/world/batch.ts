@@ -13,6 +13,7 @@
 // Left alone: anything animated or placed by a transform (door leaves, the mill wheel), transparent materials,
 // skinned and instanced meshes. Colliders and walk surfaces are physics bodies, built before this; untouched.
 import * as THREE from 'three';
+import type { CanopyOcclusion, TownCell } from './canopyocclusion';
 import { chunkGeometry, cullOff, shadowReaches, sunCascade } from './lod';
 
 /** attributes a part may have; a part without the lamp bake gets zeros, which is what the shader reads when it is unset */
@@ -37,6 +38,7 @@ function batchable(m: THREE.Mesh): boolean {
 }
 
 export interface BatchOpts {
+  occlusion?: CanopyOcclusion;
   /** cut a mesh of at least `min` triangles into chunks `cell` metres a side (lod.ts chunkGeometry) */
   chunk?: { cell: number; min: number };
 }
@@ -76,32 +78,56 @@ export function batchStatic(roots: THREE.Object3D[], name: string, o: BatchOpts 
     bm.castShadow = s.cast; bm.receiveShadow = s.recv; bm.renderOrder = s.order;
     bm.name = name + ':' + s.label;
     const spheres: THREE.Sphere[] = [];
+    const boxes: THREE.Box3[] = [];
+    const cells: (TownCell | null)[] = [];
     for (const g of ok) {
       const gid = bm.addGeometry(g), id = bm.addInstance(gid);
       bm.setMatrixAt(id, _id);
+      if (o.occlusion) { if (!g.boundingBox) g.computeBoundingBox(); boxes[id] = g.boundingBox!; cells[id] = o.occlusion.add(boxes[id]); }
       spheres.push(bm.getBoundingSphereAt(gid, new THREE.Sphere()) ?? new THREE.Sphere(new THREE.Vector3(), 1e5));
     }
     bm.computeBoundingBox(); bm.computeBoundingSphere();
     bm.userData.parts = ok.length; bm.userData.laneT = true;
-    shadowCull(bm, spheres);
+    shadowCull(bm, spheres, boxes, o.occlusion, cells);
     out.add(bm);
   }
   return out;
 }
 
 /** In the main render's sun pass a part casts into a cascade only when its shadow can reach that cascade's slice of the view. */
-function shadowCull(bm: THREE.BatchedMesh, spheres: THREE.Sphere[]): void {
+function shadowCull(bm: THREE.BatchedMesh, spheres: THREE.Sphere[], boxes: THREE.Box3[], occ: CanopyOcclusion | undefined, cells: (TownCell | null)[]): void {
   const proto = THREE.BatchedMesh.prototype, n = spheres.length;
+  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4();
+  function project(camera: THREE.Camera): void {
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+      camera.coordinateSystem, camera.reversedDepth);
+  }
   let shown = true;
   const all = (): void => { if (!shown) { for (let i = 0; i < n; i++) bm.setVisibleAt(i, true); shown = true; } };
   bm.onBeforeShadow = function (r, ob, cam, sc, g, dm, gr) {
     const ci = sunCascade(cam, sc);
     if (ci < 0) all();
-    else { for (let i = 0; i < n; i++) bm.setVisibleAt(i, shadowReaches(spheres[i], ci)); shown = false; }
+    else {
+      if (occ?.enabled) project(sc);
+      for (let i = 0; i < n; i++) bm.setVisibleAt(i, shadowReaches(spheres[i], ci) && (!occ?.enabled || frustum.intersectsBox(boxes[i])));
+      shown = false;
+    }
     proto.onBeforeShadow.call(this, r, ob, cam, sc, g, dm, gr);
   };
   bm.onBeforeRender = function (r, sc, cam, g, m, gr) {
     all();
+    if (occ?.enabled) {
+      project(cam);
+      const current = occ.valid(cam);
+      for (let i = 0; i < n; i++) {
+        if (!frustum.intersectsBox(boxes[i]) || (current && cells[i]?.hidden)) {
+          bm.setVisibleAt(i, false); shown = false;
+        }
+      }
+    }
     proto.onBeforeRender.call(this, r, sc, cam, g, m, gr);
   };
+  // Temporary visibility may never affect shooting rays or another pass.
+  bm.onAfterRender = all;
+  bm.onAfterShadow = all;
 }
