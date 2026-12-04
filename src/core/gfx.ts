@@ -210,7 +210,9 @@ export class Gfx {
   private sunScreen = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
-    const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
+    // ?tier=phone|desktop forces the tier: a headless browser has no coarse pointer, so a phone-sized shot would run the desktop tier
+    const tierQ = new URLSearchParams(location.search).get('tier');
+    const phone = tierQ ? tierQ === 'phone' : matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
     this.quality = phone
       ? { pixelRatioCap: 2.0, msaa: 4, shadowSize: 1024, shadowFar: 70, bloomLevels: 5, phone }
       : { pixelRatioCap: 1.5, msaa: 4, shadowSize: 2048, shadowFar: 110, bloomLevels: 6, phone };
