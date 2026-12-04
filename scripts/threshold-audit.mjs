@@ -27,10 +27,13 @@ try {
     await b.wait(`(()=>{const p=__ph;return ${label}})()`,15000);
     await b.evaluate('__ph.hud.onUse()');
     await b.wait(`__ph.director.area.realm==='${realm}' && __ph.gfx.fx.fade<0.01`,45000);
+    const terrainVisible = await b.evaluate('__ph.world.terrain.group.visible');
+    const expectedSurface = realm === 'forest' || realm === 'canopy';
+    if (terrainVisible !== expectedSurface) throw Error('Wrong terrain visibility at '+id);
     const t = await b.evaluate('performance.now()');
     await b.wait('performance.now()>'+String(t+10000));
     const data = await b.evaluate(`({frames:__audit.frames.filter(f=>f.start>=${t}&&f.start<${t+10000}),intervals:__audit.intervals.filter(f=>f.start>=${t}&&f.start<${t+10000})})`);
-    rows.push({id,realm,...data});writeFileSync(output,JSON.stringify(rows));
+    rows.push({id,realm,terrainVisible,...data});writeFileSync(output,JSON.stringify(rows));
     console.log(id,realm,data.frames.filter(f=>f.ms>50).length,data.intervals.filter(f=>f.ms>50).length);
     if(lift)await b.wait('!__ph.director.ride',30000);
   }

@@ -1,4 +1,4 @@
-// PH_PORT=... node scripts/entry-audit.mjs story-saves.json result.json [windows]
+// PH_PORT=... node scripts/entry-audit.mjs story-saves.json result.json [windows|new]
 import {readFileSync, writeFileSync} from 'node:fs';
 import {browserSession} from './browser-session.mjs';
 
@@ -8,7 +8,7 @@ const snapshots=Object.values(JSON.parse(readFileSync(saveFile,'utf8')));
 const audit=readFileSync(new URL('./frame-audit.js',import.meta.url),'utf8')
   .replace("fn.name==='frame'?t=>frame(fn,t):fn","t=>window.__ph?frame(fn,t):fn(t)");
 const rows=[];
-for(const tier of mode==='windows'?['desktop']:['desktop','phone']){
+for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone']){
   const b=await browserSession(port,'entry-'+tier+'-'+(mode??'load'));
   try{
     await b.call('Page.enable'); await b.call('Network.enable');
@@ -17,7 +17,7 @@ for(const tier of mode==='windows'?['desktop']:['desktop','phone']){
       deviceScaleFactor:1,mobile:phone,screenWidth:phone?390:1280,screenHeight:phone?844:720});
     await b.call('Emulation.setTouchEmulationEnabled',{enabled:phone});
     if(mode==='windows') await b.call('Page.addScriptToEvaluateOnNewDocument',{source:audit});
-    for(const realm of mode==='windows'?['new']:['new','forest','mines','canopy','heartwood']){
+    for(const realm of mode==='windows' || mode==='new'?['new']:['new','forest','mines','canopy','heartwood']){
       const safe={mines:'market',canopy:'plaza',heartwood:'crown'};
       const slot=realm==='new'?null:snapshots.find(f=>f.realm===realm && f.slot.at &&
         (!safe[realm] || f.slot.player.safeLoc===safe[realm]))?.slot;
@@ -25,9 +25,17 @@ for(const tier of mode==='windows'?['desktop']:['desktop','phone']){
       const source=`if (location.protocol==='http:') {
         const slot=${JSON.stringify(slot)}; if(slot)localStorage.setItem('ph.save.v1',JSON.stringify(slot));
         else localStorage.removeItem('ph.save.v1');
+        // An unloading tab can flush the previous journey after the fixture is
+        // installed. Pin this navigation's slot until the title takes input.
+        const nativeGet=Storage.prototype.getItem, fixture=slot ? JSON.stringify(slot) : null;
+        Storage.prototype.getItem=function(key){
+          if(this===localStorage && key==='ph.save.v1')return fixture;
+          return nativeGet.call(this,key);
+        };
         const observer=new MutationObserver(()=>{
           const button=document.querySelector('#title.ready [data-go="${slot?'continue':'new'}"].show');
           if(!button||window.entryClick)return;
+          Storage.prototype.getItem=nativeGet;
           window.entryClick=performance.now();button.click();observer.disconnect();
           requestAnimationFrame(()=>requestAnimationFrame(()=>window.entryTime=performance.now()));
         });observer.observe(document,{subtree:true,attributes:true,childList:true});
