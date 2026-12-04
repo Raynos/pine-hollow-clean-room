@@ -104,6 +104,13 @@
 .ph-banner p { margin: 4px 0 0; color: var(--gold); letter-spacing: 0.24em; text-transform: uppercase; font-size: 11px; }
 .ph-banner::before, .ph-banner::after { content: ""; display: block; margin: 6px auto; width: 190px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 .ph-banner.go { animation: ph-banner 3.6s ease-out forwards; }
+/* the reward card under "Quest complete" (src/ui/reward.ts), on the hint's dark band */
+.ph-banner .rw { display: none; }
+.ph-banner.reward .rw { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 8px; padding: 6px 26px; max-width: min(86vw, 520px); background: linear-gradient(90deg, transparent, var(--ink) 12%, var(--ink) 88%, transparent); font-size: 13px; color: var(--text); letter-spacing: 0.03em; text-shadow: 0 1px 2px #000; }
+.ph-banner .rw b { font-weight: 600; color: var(--gold); } .ph-banner .rw .xp b { color: var(--xp); }
+.ph-banner .rw .fine { color: var(--fine); } .ph-banner .rw .rare { color: var(--rare); } .ph-banner .rw .epic { color: var(--epic); } .ph-banner .rw .legendary { color: var(--legend); }
+#ui[data-layout="desktop"] .ph-banner.reward .rw { font-size: 15px; }
+#ui[data-layout="portrait"] .ph-banner.reward .rw { font-size: 12px; padding: 5px 18px; gap: 2px 12px; }
 @keyframes ph-banner { 0% { opacity: 0; transform: translateY(8px) scale(0.97); letter-spacing: 0.3em; } 12% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 .ph-feed { position: absolute; left: calc(12px + var(--sl)); bottom: calc(318px + var(--sb)); display: flex; flex-direction: column-reverse; gap: 3px; max-width: 62vw; }
 .ph-feed div { padding: 3px 9px 3px 7px; background: linear-gradient(90deg, var(--ink), transparent); border-left: 2px solid var(--gold-dim); font-size: 11.5px; animation: ph-feed 0.3s ease-out both; white-space: nowrap; }
@@ -191,7 +198,7 @@
 #ui[data-layout="landscape"] .ph-btn.use { right: calc(34px + var(--sr)); bottom: calc(46px + var(--sb)); width: 76px; height: 76px; }
 #ui[data-layout="landscape"] .ph-feed { bottom: calc(150px + var(--sb)); left: calc(190px + var(--sl)); }
 #ui[data-layout="landscape"] .ph-prompt { bottom: calc(96px + var(--sb)); }
-#ui[data-layout="landscape"] .ph-banner { top: 16%; left: calc(350px + var(--sl)); right: calc(24px + var(--sr)); }   /* right of the tracker, which it covered when centred */ #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
+#ui[data-layout="landscape"] .ph-banner { top: 16%; left: calc(350px + var(--sl)); right: calc(110px + var(--sr)); }   /* between the tracker, which it covered when centred, and the fire buttons */ #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
 #ui[data-layout="portrait"] .ph-boss { top: calc(214px + var(--st)); width: 78vw; }
 #ui[data-layout="landscape"] .ph-boss { top: calc(12px + var(--st)); width: min(44vw, 520px); }
 

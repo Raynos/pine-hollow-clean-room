@@ -16,6 +16,7 @@ import { icon } from './icons';
 import { drawMinimap } from './mapview';
 import { NAV, navUpdate, realmOf, fogStep } from './atlas';
 import { Hints, hintText, type FireKind } from './hints';
+import { rewardCard } from './reward';
 
 export type Layout = 'portrait' | 'landscape' | 'desktop';
 /** A labelled thing in the world: NPCs, interactables. `mark` is the quest glyph above the head. */
@@ -68,7 +69,7 @@ export class Hud {
   private readonly tonicCt: HTMLElement; private readonly tonicCd: HTMLElement;
   private readonly nums: Num[] = []; private numI = 0;
   private readonly plateEls: Plate[] = [];
-  private readonly bannerQ: [string, string][] = []; private bannerT = 0;
+  private readonly bannerQ: [string, string, string?][] = []; private bannerT = 0;
   private lines: DialogueLine[] = []; private lineI = 0; private lineT = 0; private modal = false; private typed = 0;
   private aimToggle = false; private slow = 0; private mapT = 0; private dmgT = 0; private dmgFrom: Vec3 | null = null;
   private questHtml = ''; private slotKey = ''; private ammoKey = ''; private zoneKey = ''; private bossId = -1; private promptKey = '';
@@ -120,7 +121,7 @@ export class Hud {
     // boss
     this.boss = el('div', 'ph-boss hide', '<h3></h3><small></small><div class="bb"><i class="lag"></i><i class="f"></i></div>', r);
     this.bossName = this.boss.querySelector('h3')!; this.bossSub = this.boss.querySelector('small')!; this.bossLag = this.boss.querySelector('.lag')!; this.bossFill = this.boss.querySelector('.f')!;
-    this.banner = el('div', 'ph-banner', '<h2 class="serif"></h2><p></p>', r);
+    this.banner = el('div', 'ph-banner', '<h2 class="serif"></h2><p></p><div class="rw"></div>', r);
     this.feed = el('div', 'ph-feed', '', r);
     this.sub = el('div', 'ph-sub hide', '', r);
     // weapons + ammo
@@ -222,7 +223,7 @@ export class Hud {
     bus.on('toast', ({ text, kind }) => { if (kind === 'area' && text.length <= 30) this.announce(text, ''); else this.line(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : ''); });
     bus.on('levelUp', ({ level }) => this.announce(`Level ${level}`, 'Level up'));
     bus.on('questStarted', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, q.kind === 'main' ? 'Main quest' : q.kind === 'hunt' ? 'Hunt accepted' : 'Quest accepted'); });
-    bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, 'Quest complete'); });
+    bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.bannerQ.unshift([q.name, 'Quest complete', rewardCard(q.reward)]); });   // ahead of the level-up its xp set off
     bus.on('zoneEntered', ({ zone }) => { const z = ZONES[zone]; this.announce(z.name, `Levels ${z.levels[0]} – ${z.levels[1]}`); });
     bus.on('discover', ({ name }) => { if (this.playT > 3) this.line(`Discovered: ${name}`, 'good'); });   // lane R: the first frame has the place title
     bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
@@ -452,9 +453,11 @@ export class Hud {
     // ---- banner queue
     this.bannerT -= dt;
     if (this.bannerT <= 0 && this.bannerQ.length && !this.talking && this.boss.classList.contains('hide')) {   // a zone's name waits its turn under a boss bar
-      const [t, s] = this.bannerQ.shift()!; const b = this.banner;
-      (b.firstElementChild as HTMLElement).textContent = t; (b.lastElementChild as HTMLElement).textContent = s;
-      b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); this.bannerT = 3.0;
+      const [t, s, rw] = this.bannerQ.shift()!; const b = this.banner;
+      (b.children[0] as HTMLElement).textContent = t; (b.children[1] as HTMLElement).textContent = s; (b.children[2] as HTMLElement).innerHTML = rw ?? '';
+      // a reward card stays long enough to read its lines
+      b.style.animationDuration = rw ? '5.4s' : ''; b.classList.toggle('reward', !!rw);
+      b.classList.remove('go'); void b.offsetWidth; b.classList.add('go'); this.bannerT = rw ? 4.8 : 3.0;
     }
 
     // ---- dialogue
@@ -496,7 +499,8 @@ export class Hud {
     if (arsenal.reloading) H.done('reload');
     if (this.playT > 150) H.want('map');
     // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0);
+    // (nor over a reward card, which would cover it on a phone)
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')));
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;

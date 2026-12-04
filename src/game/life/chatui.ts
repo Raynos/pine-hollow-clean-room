@@ -25,7 +25,8 @@ const CSS = `
 .lf-chat .lf-rep button{background:rgba(60,50,30,.85);color:#f3e6c4;border:1px solid rgba(230,200,140,.4);border-radius:5px;padding:4px 8px;font:12px system-ui,sans-serif;cursor:pointer}
 .lf-chat .lf-rep button kbd{font:600 10px system-ui;color:#e8cf98;margin-right:5px}
 .lf-chat .lf-rep button.down{background:rgba(120,90,40,.95)}
-[data-layout=portrait] .lf-chat{top:31%;left:10px;width:62%}
+/* portrait: under the zone band and the reward card, which ran over it at 31% */
+[data-layout=portrait] .lf-chat{top:47%;left:10px;width:62%}
 [data-layout=landscape] .lf-chat{top:46%;left:10px;width:34%}
 .lf-chat{transition:opacity .8s}
 .lf-chat.quiet{opacity:0;pointer-events:none}
