@@ -49,7 +49,7 @@ export function hintText(id: HintId, touch: boolean, toggle: boolean, fire: Fire
 export class Hints {
   private readonly el: HTMLElement;
   private readonly seen = new Set<HintId>();
-  private readonly queue: HintId[] = [];
+  private readonly queue: HintId[] = []; private readonly again = new Set<HintId>();
   private cur: HintId | null = null; private t = 0;
 
   constructor(root: HTMLElement, private readonly text: (id: HintId) => string) {
@@ -74,15 +74,21 @@ export class Hints {
   /** Forget every hint (new game). */
   reset(): void { this.seen.clear(); this.save(); }
 
-  update(dt: number, blocked: boolean): void {
+  /**
+   * `blocked`: the HUD is hidden or taken (talk, a menu, the fall); a hint showing is taken down.
+   * `busy`: a prompt or a blow just taken; no new hint starts, but one showing stays up. A hint taken
+   * down by a blow came back after the fight, so "X to dodge" showed twice (docs/REVIEW-R3-INTERIM.md).
+   */
+  update(dt: number, blocked: boolean, busy = false): void {
     if (this.cur) {
       this.t -= dt;
-      if (blocked && this.t > 4) { this.el.classList.remove('on'); this.queue.unshift(this.cur); this.cur = null; this.t = -0.5; return; }   // barely seen: again later
+      // barely seen: again later, but only once
+      if (blocked && this.t > 4 && !this.again.has(this.cur)) { this.again.add(this.cur); this.el.classList.remove('on'); this.queue.unshift(this.cur); this.cur = null; this.t = -0.5; return; }
       if (this.t <= 0 || blocked) { this.el.classList.remove('on'); this.seen.add(this.cur); this.save(); this.cur = null; this.t = -0.5; }
       return;
     }
     if (this.t < 0) { this.t += dt; return; }
-    if (blocked || !this.queue.length) return;
+    if (blocked || busy || !this.queue.length) return;
     this.cur = this.queue.shift()!; this.t = 7;
     this.el.innerHTML = this.text(this.cur); this.el.classList.add('on');
   }

@@ -484,7 +484,7 @@ export class Hud {
     if (arsenal.reloading) H.done('reload');
     if (this.playT > 150) H.want('map');
     // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || !!pk || this.lineI < this.lines.length || this.hurtT > 0);
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0);
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;
