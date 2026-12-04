@@ -39,6 +39,13 @@
     }
     const roads = N.length;
     for (let i = 0; i < roads; i++) for (let j = i + 1; j < roads; j++) if (N[i].path !== N[j].path && Math.hypot(N[i].x - N[j].x, N[i].z - N[j].z) < 4 && Math.abs(N[i].y - N[j].y) < 2) link(i, j);
+    // a track's end that stops short of the road it meets (the north and east tracks end 8 m off the ring): joined to the nearest point of another within 10 m
+    for (let i = 0; i < roads; i++) {
+      const ends = adj[i].filter(([j]) => N[j].path === N[i].path).length < 2;
+      if (!ends) continue;
+      let bj = -1, bd = 10; for (let j = 0; j < roads; j++) { if (N[j].path === N[i].path) continue; const d = Math.hypot(N[i].x - N[j].x, N[i].z - N[j].z); if (d < bd && Math.abs(N[i].y - N[j].y) < 3) { bd = d; bj = j; } }
+      if (bj >= 0 && !adj[i].some(([j]) => j === bj)) link(i, bj);
+    }
     // Cinder Lookout (src/world/sites2.ts lookout): in under the south face between the mid post and a brace, up
     // four flights, across each landing along its far edge to the next, and out onto the top beside the cab
     const C = L.CRAG, top = L.groundHeight(C.x, C.z), LV = 5.2;
