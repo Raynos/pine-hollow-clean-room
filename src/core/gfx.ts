@@ -62,7 +62,10 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
   /float shadow = 1\.0;(\s*\/\/ walk the cascades)/,
   'float shadow = PH_FAR_SHADE;$1',
-).replace('#if NUM_SUN_LIGHT_SHADOWS > 0', '#ifndef PH_FAR_SHADE\n#define PH_FAR_SHADE 1.0\n#endif\n#if NUM_SUN_LIGHT_SHADOWS > 0');
+).replace('#if NUM_SUN_LIGHT_SHADOWS > 0', '#ifndef PH_FAR_SHADE\n#define PH_FAR_SHADE 1.0\n#endif\n#ifndef PH_DAPPLE\n#define PH_DAPPLE 1.0\n#endif\n#if NUM_SUN_LIGHT_SHADOWS > 0')
+  // the sun's shadow, near or far, is then broken by the boughs overhead where a realm has them (phDapple)
+  .replace(/(smoothstep\( cascade\.z, cascade\.y, viewDepth \) \);[\s\S]*?)return shadow;/, '$1return shadow * PH_DAPPLE;');
+if (!THREE.ShaderChunk.shadowmap_pars_fragment.includes('return shadow * PH_DAPPLE;')) throw new Error('gfx: the sun shadow chunk changed shape');
 
 /** Uniforms shared by every patched material. */
 export const shared = {
@@ -112,14 +115,24 @@ uniform sampler2D uCanopy;
 uniform vec4 uCanopyScale;
 varying vec3 vPhWorld;
 const vec3 phSunDir = ${glv(SUN_DIR)};
-${o.canopy ? '#define PH_CANOPY\n#define PH_FAR_SHADE phCanopyShade()' : ''}
+${o.canopy ? '#define PH_CANOPY\n#define PH_FAR_SHADE phCanopyShade()\n#define PH_DAPPLE phDapple()' : ''}
 ${o.fragmentPars ?? ''}`,
     );
     if (o.canopy) {
       fs = fs.replace('#include <shadowmap_pars_fragment>', `
+float phDapH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+float phDapN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( phDapH( i ), phDapH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( phDapH( i + vec2( 0.0, 1.0 ) ), phDapH( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }
 float phCanopyShade() {
   vec2 uv = vPhWorld.xz * uCanopyScale.x + uCanopyScale.y;
   return texture2D( uCanopy, uv ).r;
+}
+// In the treetops the canopy map is clear (it is the crowns seen from below), but boughs overhead still break
+// the sun into streaks that lie along it. uCanopyScale.z is how much of the light they take; .w is unused.
+float phDapple() {
+  if ( uCanopyScale.z <= 0.0 ) return 1.0;
+  vec2 w = vPhWorld.xz + vPhWorld.y * vec2( 0.45, 0.3 ), q = vec2( dot( w, vec2( 0.83, 0.56 ) ) * 0.42, dot( w, vec2( - 0.56, 0.83 ) ) );
+  float d = phDapN( q * 0.75 ) * 0.55 + phDapN( q * 1.9 + 17.0 ) * 0.3 + phDapN( q * 5.3 + 5.0 ) * 0.15;
+  return 1.0 - uCanopyScale.z * ( 1.0 - smoothstep( 0.4, 0.6, d ) );
 }
 #include <shadowmap_pars_fragment>`);
     }

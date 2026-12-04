@@ -174,7 +174,7 @@ function molten(): THREE.Material {
 }
 /** Silverbough's wood: the pale plank texture bleached to weathered silver-grey once it has loaded. */
 function silverWood(): THREE.Material {
-  const m = pbr('wood_pale', { color: 0xbcb5a6, roughness: 0.7 });   // (0xe8e3d8 burned out to cream in the canopy's sun)
+  const m = pbr('wood_pale', { color: 0xaaa090, roughness: 0.74 });   // (0xe8e3d8, then 0xbcb5a6, burned out to cream in the canopy's sun)
   const img = new Image();
   img.onload = (): void => {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
