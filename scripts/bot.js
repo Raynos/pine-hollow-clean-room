@@ -11,9 +11,10 @@
   const { QUESTS, WEAPONS } = await import('/src/game/data/index.ts');
   const { realmAt } = await import('/src/game/director.ts');
   const q = p.game.quests, P = p.game.player, D = p.director;
-  let blind = 0, deaths = 0; const log = []; const t0 = performance.now();
+  const timer = window.__botClock ?? { now: () => performance.now(), every: setInterval.bind(window), clear: clearInterval.bind(window) };
+  let blind = 0, deaths = 0; const log = []; const t0 = timer.now();
   const W = window.__walk ? { route: null, key: '', i: 0, arrive: 2, metres: 0, tps: 0, stuckT: 0, tries: 0, last: null, mx: 0, mxT: 0 } : null;
-  const bot = (window.__bot = { log, god: !!window.__god, slot: window.__slot || 0, walk: W, clock: () => (performance.now() - t0) / 1000, deaths: () => deaths, stop: () => { clearInterval(a); clearInterval(b); clearInterval(c); if (s) clearInterval(s); p.dbg.fire = false; p.dbg.my = 0; p.dbg.mx = 0; } });
+  const bot = (window.__bot = { log, god: !!window.__god, slot: window.__slot || 0, walk: W, clock: () => (timer.now() - t0) / 1000, deaths: () => deaths, stop: () => { timer.clear(a); timer.clear(b); timer.clear(c); if (s) timer.clear(s); p.dbg.fire = false; p.dbg.my = 0; p.dbg.mx = 0; } });
   p.bus.on('playerDied', () => { deaths++; });
   const feet = () => p.player.body.position;
   const floor = (x, y, z) => p.world.floorY(x, y + 1.5, z) ?? p.world.floorY(x, y + 6, z) ?? y;
@@ -151,7 +152,11 @@
   };
   const use = (it, d) => { if (D.focus && D.focus.id === it.id) { if (W) W.route = null; p.hud.onUse(); wait = 3; } else if (W) goNear(it.pos, 1.2); else stand(it.pos, d); };
   const done = (id) => 'DONE ' + id + ' L' + P.level + ' t' + Math.round(bot.clock()) + ' deaths' + deaths + (W ? ' walked' + Math.round(W.metres) + 'm tps' + W.tps : '');
-  const a = setInterval(() => {
+  p.bus.on('questDone', ({ quest }) => {
+    log.push(done(quest));
+    if (quest === 'mq9_king') { log.push('THE_END'); bot.stop(); }
+  });
+  const a = timer.every(() => {
     if (bot.paused) return;   // a test drives the walker itself (bot.nav.go)
     if (bot.god) P.hp = P.maxHp; else if (P.hp < P.maxHp * 0.4) p.hud.useTonic();
     if (wait > 0) { wait--; return; }
@@ -161,9 +166,9 @@
     if (p.panels.open) p.panels.close();
     if (D.ride) { target = null; if (W) W.route = null; return; }
     const id = q.tracked;
-    if (!id) { const g = D.interactables.find((i) => i.kind === 'npc' && i.mark === '!'); if (g) { if (!W && g.realm !== D.area.realm) tp(g.pos.x, g.pos.y, g.pos.z); use(g, 2); } else if (last !== 'idle') { if (last && q.isDone(last.split(':')[0])) log.push(done(last.split(':')[0])); last = 'idle'; log.push('idle L' + P.level + ' t' + Math.round(bot.clock())); } return; }
+    if (!id) { const g = D.interactables.find((i) => i.kind === 'npc' && i.mark === '!'); if (g) { if (!W && g.realm !== D.area.realm) tp(g.pos.x, g.pos.y, g.pos.z); use(g, 2); } else if (last !== 'idle') { last = 'idle'; log.push('idle L' + P.level + ' t' + Math.round(bot.clock())); } return; }
     const run = q.toJSON().active.find((r) => r.id === id); const def = QUESTS[id]; const step = def.steps[run.step];
-    const key = id + ':' + step.id; if (key !== last) { if (last && !last.startsWith(id + ':') && q.isDone(last.split(':')[0])) log.push(done(last.split(':')[0])); last = key; stuck = 0; log.push(key + ' L' + P.level + ' t' + Math.round(bot.clock())); }
+    const key = id + ':' + step.id; if (key !== last) { last = key; stuck = 0; log.push(key + ' L' + P.level + ' t' + Math.round(bot.clock())); }
     const o0 = step.objectives[0];
     if (++stuck === 600) log.push('slow ' + key + ' at ' + at()); else if (stuck === (o0 && o0.kind === 'boss' ? 9000 : 3000)) log.push('STUCK ' + key + ' at ' + at());   // 2 min on a step is slow, 10 is stuck
     const oi = step.objectives.findIndex((o, i) => q.objectiveOpen(id, i)); if (oi < 0) return; const o = step.objectives[oi];
@@ -180,15 +185,15 @@
     }
   }, 200);
   // aim: not while walking a route (the stick follows the route then)
-  const b = setInterval(() => {
+  const b = timer.every(() => {
     const e = target; if (!e || !live(e) || (W && W.route)) return;
     const c = p.gfx.camera.position; const dx = e.pos.x - c.x, dy = e.pos.y + (e.def.height || 1.2) * 0.55 * ((e.scale || 1) / (e.def.scale || 1)) - c.y, dz = e.pos.z - c.z;
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.01;
   }, 30);
-  let on = false, ft = 0; const c = setInterval(() => { ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route); p.dbg.fire = on; }, 30);
+  let on = false, ft = 0; const c = timer.every(() => { ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route); p.dbg.fire = on; }, 30);
   // the stick: steer along the route, a few metres ahead; stuck (under 0.6 m in 3 s) jumps, then sidesteps, then after 24 s is teleported on
   let lastF = null;
-  const s = W ? setInterval(() => {
+  const s = W ? timer.every(() => {
     const f = feet();
     if (lastF) { const m = Math.hypot(f.x - lastF.x, f.z - lastF.z); if (m < 5) W.metres += m; }
     lastF = { x: f.x, z: f.z };
