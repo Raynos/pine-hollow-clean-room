@@ -431,6 +431,43 @@ function sapDrop(r: number): THREE.BufferGeometry {
   return g;
 }
 
+/** The Heart-Seed: a seed standing on its foot, drawn up to a point, seven ribs from foot to point. Its shell is
+ *  deep amber and nearly brown where it turns from the eye; the light is inside it and moves in slow bands. */
+function heartSeed(x: number, y: number, z: number, rx: number, ry: number): THREE.Mesh {
+  const g = new THREE.SphereGeometry(1, 56, 36), P = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < P.count; i++) {
+    let px = P.getX(i), py = P.getY(i), pz = P.getZ(i);
+    const a = Math.atan2(pz, px), k = (py > 0 ? 1 - 0.62 * Math.pow(py, 1.7) : 1 - 0.1 * py * py) * (1 + 0.04 * Math.cos(a * 7 + py * 0.9) * (1 - py * py));
+    px *= k; pz *= k; py = py > 0 ? py * 1.32 : py * 0.92;
+    P.setXYZ(i, px * rx, py * ry, pz * rx);
+  }
+  g.computeVertexNormals();
+  const m = patchMaterial(new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), {
+    key: 'heartseed8',
+    vertexPars: 'varying vec3 vSdN; varying vec3 vSdV; varying vec3 vSdP;', vertexMain: 'vSdN = normalMatrix * normal; vSdV = - ( modelViewMatrix * vec4( position, 1.0 ) ).xyz; vSdP = position;', fragmentPars: 'varying vec3 vSdN; varying vec3 vSdV; varying vec3 vSdP;',
+    fragmentEnd: /* glsl */ `
+      { vec3 q = vSdP; float t = uTime;
+        float fc = clamp( dot( normalize( vSdN ), normalize( vSdV ) ), 0.0, 1.0 );
+        float ang = atan( q.z, q.x ), h = q.y;
+        // the husk's seams: seven thin dark lines from foot to point, turning a little as they rise
+        float seam = smoothstep( 0.0, 0.085, abs( sin( ang * 3.5 + h * 0.45 ) ) );
+        // what moves inside: slow bright bands of sap, bent by each other
+        float b1 = sin( h * 3.6 + sin( ang * 2.0 + t * 0.22 ) * 1.9 + sin( q.x * 2.3 - t * 0.17 ) * 1.4 );
+        float b2 = sin( h * 8.0 - ang * 3.0 + sin( q.z * 3.1 + t * 0.27 ) * 2.1 );
+        float fil = pow( 0.5 + 0.5 * b1, 6.0 ) * 0.85 + pow( 0.5 + 0.5 * b2, 10.0 ) * 0.5;
+        float pulse = 0.86 + 0.14 * sin( t * 1.15 );
+        vec3 c = mix( vec3( 0.13, 0.018, 0.003 ), vec3( 0.85, 0.15, 0.01 ), smoothstep( 0.1, 0.95, fc ) );
+        c = mix( c, vec3( 1.5, 0.42, 0.045 ), pow( fc, 7.0 ) * 0.6 * pulse );         // the light inside
+        c += vec3( 1.3, 0.36, 0.035 ) * fil * ( 0.15 + 0.85 * fc ) * pulse;
+        c *= mix( 0.34, 1.0, seam );
+        c *= 0.5 + 0.5 * smoothstep( -1.15, -0.15, h );                              // its foot sits in the cradle's shade
+        c += vec3( 0.8, 0.16, 0.012 ) * pow( 1.0 - fc, 3.0 ) * 0.4;                  // the shell is thin at its edge
+        outgoingLight = c * 0.4; }   // (the hollow is seen dark-adapted: anything brighter washes out to cream)`,
+  });
+  const mesh = new THREE.Mesh(g, m); mesh.position.set(x, y, z); mesh.name = 'heartwood:seed';
+  return mesh;
+}
+
 let GLOW: THREE.MeshBasicMaterial | null = null;
 function glowMaterial(): THREE.MeshBasicMaterial {
   if (GLOW) return GLOW;
@@ -460,6 +497,8 @@ function glowMaterial(): THREE.MeshBasicMaterial {
 class Props {
   readonly wood = new Geo();
   readonly glow: THREE.BufferGeometry[] = [];
+  /** meshes with a material of their own (the Heart-Seed) */
+  readonly extra: THREE.Object3D[] = [];
   /** brightness of the glow pieces added next */
   bright = 1;
   readonly lamps: Lamp[] = [];
@@ -505,8 +544,8 @@ class Props {
     q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(q.getAttribute('position').count * 3).fill(this.bright), 3));
     this.glow.push(q);
   }
-  lamp(x: number, y: number, z: number, intensity: number, dist: number, flicker = 0.05, color = 0xffc080): void {
-    this.lamps.push({ x, y, z, color, intensity, dist, flicker });
+  lamp(x: number, y: number, z: number, intensity: number, dist: number, flicker = 0.05, color = 0xffc080, bare = false): void {
+    this.lamps.push({ x, y, z, color, intensity, dist, flicker, ...(bare ? { bare: true } : {}) });
   }
   /** a sap drop hanging from a root strand anchored at `top` */
   lantern(top: P3, drop: number, lamp = true): void {
@@ -644,7 +683,7 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
     const pb = q.build();
     const wood = new THREE.Mesh(pb.wood, mat); wood.castShadow = true; wood.receiveShadow = true;
     const glow = new THREE.Mesh(pb.glow, glowMaterial());
-    into.add(wood, glow);
+    into.add(wood, glow, ...q.extra);
     for (const w of q.walls) addRibbon(physics, w.pts, w.lo, w.hi);
     lamps.add(q.lamps);
     propTris += (pb.wood.index ? pb.wood.index.count : 0) / 3 + pb.glow.getAttribute('position').count / 3;
@@ -743,13 +782,18 @@ function buildProps(pr: Props, p: Plan, pc: Props): void {
   const cc = p.chamber.c, Fc = p.Fc;
   {
     const [x, , z] = p.cradle, top = Fc + 0.55;
-    pr.glowMesh(new THREE.SphereGeometry(0.75, 28, 18), x, top + 1.25, z, 1.45, 1.55, 1.45);
+    pr.extra.push(heartSeed(x, top + 1.3, z, 1.06, 1.12));
+    // the husk it stands in: nine bark scales that rise from the dais and grip its foot
+    for (let i = 0; i < 9; i++) {
+      const a = (i / 9) * TAU + 0.1, at = (r: number, y: number, da = 0): P3 => [x + Math.cos(a + da) * r, top + y, z + Math.sin(a + da) * r];
+      pr.root([at(0.6, 0.0), at(1.02, 0.38, 0.06), at(1.13, 0.86, 0.1), at(0.98, 1.22 + (i % 3) * 0.1, 0.12)], [0.22, 0.19, 0.12, 0.035], 0.03);
+    }
     pr.bright = 0.9; pr.glowMesh(new THREE.TorusGeometry(1.9, 0.06, 6, 48).rotateX(-Math.PI / 2), x, top + 0.01, z); pr.bright = 1;
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU + 0.2;
       pr.claw(x, z, top, 2.05, a, 2.9, 0.34);
     }
-    pr.lamp(x, top + 1.3, z, 38, 28, 0.1, 0xff9a48);
+    pr.lamp(x, top + 1.3, z, 38, 28, 0.1, 0xff9a48, true);   // no halo: the seed is the light, and a halo hid it
     // root tendrils from the dais out across the floor
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5, L = 4 + R() * 4; pr.root([[x + Math.cos(a) * 2.0, Fc + 0.2, z + Math.sin(a) * 2.0], [x + Math.cos(a + 0.1) * (2 + L * 0.5), Fc + 0.12, z + Math.sin(a + 0.1) * (2 + L * 0.5)], [x + Math.cos(a + 0.2) * (2 + L), Fc + 0.02, z + Math.sin(a + 0.2) * (2 + L)]], [0.22, 0.16, 0.06], 0.05); }
   }
