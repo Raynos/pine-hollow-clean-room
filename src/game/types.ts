@@ -131,6 +131,8 @@ export interface HitInfo { weapon: WeaponId; damage: number; crit: boolean; kill
 /** A shot that landed (or nearly): where, on what part, for how much. `missNear` with counted: true is the near-miss allowance turning a miss into a body hit; counted: false is a clean miss that passed close by (a whiz). */
 export interface ShotEvent { enemyId: number; pos: Vec3; part: 'body' | 'weak'; damage: number; weapon: WeaponId | null; dir: Vec3 }
 export interface GameEvents {
+  puzzleSolved: { id: string; piece: number; pos: Vec3 };
+  treasureOpened: { id: string; kind: 'cache' | 'chest'; pos: Vec3 };
   enemyKilled: { enemyId: number; def: string; level: number; rare: boolean; elite?: string; boss?: string; pos: Vec3; zone: ZoneId; camp?: string; /** lane F: killed by a lodge hunter (their id): counts for no quest, xp or loot */ by?: string };
   enemyHit: { enemyId: number; info: HitInfo };
   campAssist: { camp: string; helpers: {id:string;eta:number}[] };

@@ -290,3 +290,29 @@ test('full bags leave gatherings and one-time treasure available for another vis
   p.inventory.shift();
   assert.ok(h.harvest(node, 2, p).length);
 });
+test('each world puzzle names its last piece and emits one solve and one open at their locations', async () => {
+  const {HobbyView} = await load('/src/game/hobby/view.ts');
+  const {pieceLabel} = await load('/src/game/hobby/puzzles.ts');
+  const {game,bus,h,D}=await setup(), view=Object.create(HobbyView.prototype);
+  Object.assign(view,{d:{game,bus},refresh(){},marks(){}});
+  const solved=[],opened=[],toasts=[];
+  bus.on('puzzleSolved',e=>solved.push(e));bus.on('treasureOpened',e=>opened.push(e));
+  bus.on('toast',e=>toasts.push(e.text));
+  for(const def of D.PUZZLES){
+    const puzzle={def}, spot={x:12,y:3,z:4,puzzle,id:def.id};
+    const turn=i=>{view.near={...spot,kind:'piece',piece:i};view.use();};
+    if(def.kind==='order')def.target.forEach(turn);
+    else for(let i=0;i<def.target.length;i++)while(h.puzzle(def.id).s[i]!==def.target[i])turn(i);
+    const st=h.puzzle(def.id),piece=view.near.piece;
+    assert.ok(toasts.at(-1).includes(pieceLabel(def,st,piece)),def.name+': '+toasts.at(-1));
+    assert.ok(toasts.at(-1).includes('solved'));
+    view.use();
+    assert.deepEqual(solved.at(-1),{id:def.id,piece,pos:{x:12,y:3,z:4}});
+    view.near={...spot,x:15,kind:'chest'};view.use();view.use();
+    assert.deepEqual(opened.at(-1),{id:def.id,kind:'chest',pos:{x:15,y:3,z:4}});
+  }
+  const cache=D.CACHES[0];
+  view.near={id:cache.id,kind:'cache',cache:{def:cache},x:-4,y:2,z:7};view.use();view.use();
+  assert.deepEqual(opened.at(-1),{id:cache.id,kind:'cache',pos:{x:-4,y:2,z:7}});
+  assert.equal(solved.length,4);assert.equal(opened.length,5);
+});
