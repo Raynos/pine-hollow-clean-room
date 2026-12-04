@@ -29,6 +29,7 @@ import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
+import { HERE, roomAt } from './world/plan';
 import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
@@ -245,7 +246,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -292,6 +293,7 @@ async function boot(): Promise<void> {
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
+    HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
     const speed = Math.hypot(v.x, v.z);
     stride += speed * dt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
@@ -313,6 +315,8 @@ async function boot(): Promise<void> {
     fi.aim = input.down('aim') || dbg.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.update(dt, fi);
+    // a room too tight for the arm (under 3.2 m across inside) is seen in first person
+    if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
@@ -331,7 +335,10 @@ async function boot(): Promise<void> {
       let want = q.has('rain') ? 1 : 0;
       if (wx.t > wx.next) { if (!wx.len) wx.len = 80 + Math.random() * 50; want = 1; if (wx.t > wx.next + wx.len) { wx.next = wx.t + 280 + Math.random() * 260; wx.len = 0; want = 0; } }
       wx.rain += (want - wx.rain) * Math.min(1, dt * 0.08);
-      env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open ? wx.rain : 0;
+      // indoors (src/world/plan.ts): no rain falls, the haze thins, the room sounds like a room, and the
+      // camera arm comes in to a tight over-the-shoulder view
+      env.indoors = !!HERE.room; rig.distScale = HERE.room ? 0.62 : 1;
+      env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open && !HERE.room ? wx.rain : 0;
     }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
     { const c = gfx.camera.position, dx = c.x - feet.x, dz = c.z - feet.z, l = Math.hypot(dx, dz) || 1, r = Math.min(1.3, l * 0.6); env.lantern.position.set(feet.x + (dx / l) * r, feet.y + 1.9, feet.z + (dz / l) * r); }

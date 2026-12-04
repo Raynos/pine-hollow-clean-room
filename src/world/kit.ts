@@ -81,6 +81,7 @@ export class Kit {
   private readonly acc = new Map<MatId, Acc>();
   private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string }[] = [];
   private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string }[] = [];
+  private readonly hulls: { pts: Float32Array; tag: string }[] = [];
   private readonly base = new THREE.Matrix4();
   private readonly baseQ = new THREE.Quaternion();
 
@@ -265,6 +266,11 @@ export class Kit {
     this.hinges.push({ id, hx, y: c.y, hz, yaw: phi, w: lw, h: h - 0.04, ward: o.ward ?? true, wall: o.wall ?? 0.3, cx: c.x, cz: c.z });
     return this;
   }
+  /** Convex collider with no geometry: the hull of local points (a gable end, a wedge). */
+  hull(pts: number[][], tag = 'wood'): this {
+    const out = new Float32Array(pts.length * 3); pts.forEach((q, i) => { const w = this.world(q[0], q[1], q[2]); out.set([w.x, w.y, w.z], i * 3); });
+    this.hulls.push({ pts: out, tag }); return this;
+  }
   /** Extra collider with no geometry (invisible floor, blocker). */
   collider(x: number, y: number, z: number, sx: number, sy: number, sz: number, tag = 'wood', yaw = 0, pitch = 0): this {
     const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag }); return this;
@@ -286,6 +292,8 @@ export class Kit {
       for (const b of this.boxes) { b.m.decompose(_p, _q, _s); physics.addBox(_p.x, _p.y, _p.z, b.hx, b.hy, b.hz, { x: _q.x, y: _q.y, z: _q.z, w: _q.w }, b.tag, Layer.World); }
       physics.label = name + ':post';
       for (const c of this.cyls) physics.addCylinder(c.x, c.y, c.z, c.hh, c.r, c.tag);
+      physics.label = name + ':hull';
+      for (const h of this.hulls) physics.addHull(h.pts, h.tag, Layer.World);
       physics.label = was;
     }
     for (const d of this.hinges) {

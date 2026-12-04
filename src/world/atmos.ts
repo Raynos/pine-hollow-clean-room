@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { SUN_DIR, shared } from '../core/gfx';
 import { groundHeight, heightfield, GRID_HALF } from './layout';
 import { mulberry32 } from '../core/noise';
+import { keepOut } from './plan';
 
 export class Atmos {
   readonly group = new THREE.Group();
@@ -27,6 +28,7 @@ export class Atmos {
       // favour paths, banks and clearings where the canopy opens
       const open = (hf.pathDist[k] < 9 ? 0.5 : 0) + (hf.riverDist[k] < 12 ? 0.5 : 0) + hf.clear[k] * 0.6 + 0.12;
       if (rnd() > open) continue;
+      if (keepOut(x, z, 4)) continue; // no shaft of sun stands inside a building (src/world/plan.ts)
       base[n * 4] = x; base[n * 4 + 1] = groundHeight(x, z) - 0.5; base[n * 4 + 2] = z; base[n * 4 + 3] = rnd() * 100;
       dims[n * 4] = 1.6 + rnd() * 4.2; dims[n * 4 + 1] = 42 + rnd() * 40; dims[n * 4 + 2] = 0.45 + rnd() * 0.55; dims[n * 4 + 3] = rnd();
       n++;

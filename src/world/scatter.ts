@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadModel, type Part } from '../core/models';
 import { patchMaterial, tex, texPair } from '../core/gfx';
 import { heightfield, groundHeight, groundNormal, GRID_HALF, CRAG, MANA, POIS } from './layout';
+import { keepOut } from './plan';
 import { mulberry32, noise2, smoothstep, fbm2 } from '../core/noise';
 
 interface Kind { mesh: THREE.InstancedMesh; radius: number; cap: number; items: Float32Array; cells: Map<number, number[]>; count: number }
@@ -115,6 +116,7 @@ export class Scatter {
     const rnd = mulberry32(909);
     const lists = new Map<Part | string, number[]>();
     const push = (key: Part | string, x: number, z: number, yaw: number, scale: number, sink = 0, align = 0) => {
+      if (keepOut(x, z, 1.0)) return; // nothing grows in a building or in front of its door (src/world/plan.ts)
       let l = lists.get(key); if (!l) lists.set(key, (l = []));
       let tx = 0, tz = 0;
       if (align > 0) { const nn = { x: 0, y: 1, z: 0 }; groundNormal(x, z, nn); tx = (nn.x / nn.y) * align; tz = (nn.z / nn.y) * align; }

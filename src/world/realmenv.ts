@@ -27,6 +27,10 @@ export class RealmEnv {
   private first = true;
   /** weather under open sky: 0..1 soft rain, 0..1 dawn mist */
   rain = 0; mist = 0;
+  /** the hunter is indoors (src/world/plan.ts roomAt): no rain, mist or sun shafts, thin haze, the
+   *  interior's sound. Set each frame; eased here. */
+  indoors = false;
+  private ind = 0; private soundIn = false;
   /** colour saturation the realm wants (lamp-lit stone runs red without it) */
   sat = 1;
   /** the hunter's belt lantern: a soft warm light carried underground, so the hunter and whatever is close never read as black cut-outs */
@@ -48,18 +52,21 @@ export class RealmEnv {
     this.sat += ((t.sat ?? 1) - this.sat) * k;
     this.lanternK += ((t.surface ? 0 : id === 'mines' ? 1 : 0.5) - this.lanternK) * k; this.lantern.intensity = 7.5 * this.lanternK; this.gfx.viewLamp.intensity = 0.55 * this.lanternK;
     const g = this.gfx;
-    const wr = t.surface ? this.rain : 0, wm = t.surface ? this.mist : 0;
+    this.ind += ((this.indoors ? 1 : 0) - this.ind) * Math.min(1, dt * 3);
+    const out = 1 - this.ind, wr = t.surface ? this.rain * out : 0, wm = t.surface ? this.mist * out : 0;
     (g.sun as unknown as THREE.Light).intensity = c.sun * (1 - 0.6 * wr) * (1 - 0.12 * wm); if (this.fill) this.fill.intensity = this.fill0 * c.fill;
     g.hemi.intensity = c.hemi * (1 - 0.12 * wr); g.hemi.color.setRGB(c.sky[0], c.sky[1], c.sky[2]); g.hemi.groundColor.setRGB(c.ground[0], c.ground[1], c.ground[2]);
     const fk = wr * 0.75;
     g.fog.color.setRGB(c.fog[0] + (0.4 - c.fog[0]) * fk, c.fog[1] + (0.45 - c.fog[1]) * fk, c.fog[2] + (0.49 - c.fog[2]) * fk);
-    g.fog.near = c.scatter * (1 - 0.55 * wr + 0.3 * wm); g.fog.far = c.density * (1 + 1.2 * wr + 0.5 * wm);
-    g.exposure = c.exposure; g.fx.rays = c.rays * (1 - 0.75 * wr + 0.6 * wm); g.fx.bloom = c.bloom;
+    g.fog.near = c.scatter * (1 - 0.55 * wr + 0.3 * wm); g.fog.far = c.density * (1 + 1.2 * wr + 0.5 * wm) * (1 - 0.75 * this.ind);
+    g.exposure = c.exposure; g.fx.rays = c.rays * (1 - 0.75 * wr + 0.6 * wm) * out; g.fx.bloom = c.bloom;
+    const soundIn = this.indoors && t.surface;
+    if (soundIn !== this.soundIn) { this.soundIn = soundIn; if (!changed) audio.setEnvironment(soundIn ? 'interior' : id === 'forest' ? 'forest' : 'canopy'); }
     if (changed) {
       const surf = t.surface;
       for (const o of this.surface) o.visible = surf;
       for (const r of ['mines', 'heartwood'] as const) for (const o of this.only[r] ?? []) o.visible = id === r || (r === 'heartwood' && id === 'crown');
-      audio.setEnvironment(id === 'mines' ? 'cave' : id === 'heartwood' ? 'interior' : id === 'forest' ? 'forest' : 'canopy');
+      audio.setEnvironment(id === 'mines' ? 'cave' : id === 'heartwood' || this.soundIn ? 'interior' : id === 'forest' ? 'forest' : 'canopy');
     }
   }
 }
