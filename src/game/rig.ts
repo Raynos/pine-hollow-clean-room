@@ -165,7 +165,7 @@ export class CameraRig {
     // the hunter fades out when the lens is in the hood
     this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
     // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
-    let viewPitch = pitch;
+    let viewPitch = pitch - (i.mounted ? 0.14 : 0);
     if (this.crane > 0 && fp < 1) {
       const elev = Math.atan2(this.pivot.y - 0.55 - this.tp.y, Math.max(0.2, Math.hypot(this.tp.x - this.pivot.x, this.tp.z - this.pivot.z)));
       viewPitch += (keepPitch(pitch, elev, cam.fov * Math.PI / 360) - pitch) * Math.min(1, this.crane / ARM.cranes[0]) * (1 - fp);

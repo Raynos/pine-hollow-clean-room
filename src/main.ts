@@ -219,6 +219,7 @@ async function boot(): Promise<void> {
   const mountAction = () => {
     if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
     const message = stable.action(rig.yaw);
+    if (mount.state === 'mounting') { input.clearAim(); audio.play('rope_creak', { volume: 0.32 }); }
     if (message) hud.line(message, '');
   };
   hud.setMountOwned(game.mounts.size > 0);
@@ -317,7 +318,9 @@ async function boot(): Promise<void> {
     stride += speed * dt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
     const ev = player.events;
-    if (ev.footstep) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
+    const hoofstep = mount.hoofstep;
+    if (hoofstep) audio.play(hoofstep, { pos: mount.position, pitch: 0.78, volume: 0.6 });
+    if (ev.footstep && !mount.aboard) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
@@ -329,13 +332,14 @@ async function boot(): Promise<void> {
     if ((!arsenal.current && !mount.aboard) || game.player.dead) input.clearAim();
     const trigger = mountedCombat.trigger(arsenal, latch, rig.fp, input.down('fire') || dbg.fire,
       input.pressed('fire') || (dbg.fire && !wasFire), input.down('aim') || dbg.aim,
-      input.toggles && !dbg.fire, input.uiMode || game.player.dead || !!going || !!director.ride || attract || ending);
+      input.toggles && !dbg.fire, wdef?.mode ?? 'semi', input.uiMode || game.player.dead || !!going || !!director.ride || attract || ending);
     const fire = trigger.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
     fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
+    if (!mount.aboard && mountedCombat.pending) rig.fp = 1;
     rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard
       ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }

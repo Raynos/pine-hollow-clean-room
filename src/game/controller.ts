@@ -18,6 +18,8 @@ export interface MoveIntent {
   aiming: boolean;
   /** Smoothed speed from the mount's steering model. */
   mountSpeed?: number;
+  /** The forest river has no water below its bed in the mines. */
+  dry?: boolean;
 }
 
 export type FootSurface = 'ground' | 'water' | 'wood' | 'stone';
@@ -155,7 +157,7 @@ export class PlayerController {
     }
 
     // ---- water
-    const surface = this.waterLevel(pos.x, pos.z);
+    const surface = intent.dry ? -Infinity : this.waterLevel(pos.x, pos.z);
     const depth = surface > -Infinity ? Math.max(0, surface - pos.y) : 0;
     this.waterDepth = depth;
     const wasSwimming = this.swimming;

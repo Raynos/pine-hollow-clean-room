@@ -46,9 +46,11 @@ export class Stable {
     }
     const def = MOUNTS.find(d => d.realm === realm && owned.has(d.id));
     if (def && this.current.def !== def) {
-      this.current.stable(); this.current.animal.mesh.visible = false;
+      this.current.park();
       this.current = this.get(def);
-    } else if (this.current.def.realm !== realm) this.current.stable();
+    }
+    if (this.current.inRealm && this.current.def.realm !== realm) this.current.park();
+    this.current.inRealm = this.current.def.realm === realm;
     return this.current;
   }
 
