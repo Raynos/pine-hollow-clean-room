@@ -198,9 +198,44 @@ export class Heartpine {
       tube(bark, tp, tr, { segs: 10, uRep: 2, vScale: 1 / 7, cap: true, color: (_j, _y, c) => { c[0] = 0.8; c[1] = 0.79; c[2] = 0.76; } });
       this.limbTips.push(lp[7].clone());
       const shade = lerp(0.6, 1.0, t);
+      // From the Crown a rim limb is a tree standing on the arena's edge, and it was a bare tapered pole under
+      // foliage cards the size of a house. It gets a foot of roots that grip the rim and whorls of boughs with
+      // needle sprays laid along them, as the forest's firs have. (Dice of its own: nothing else moves.)
+      if (rim) {
+        const D = mulberry32(900 + i * 17), bc = (_j: number, _y: number, c: number[]): void => { c[0] = 0.8; c[1] = 0.79; c[2] = 0.76; };
+        const foot = lp[0], o1 = new THREE.Vector3(), sd = new THREE.Vector3(), up1 = new THREE.Vector3(0, 1, 0), nUp = new THREE.Vector3(0, 1, 0);
+        for (let b = 0; b < 6; b++) {
+          const ba = az + (b / 6) * 6.283 + 0.4 + D() * 0.3; o1.set(Math.sin(ba), 0, Math.cos(ba));
+          const reach = lr[0] * (2.2 + D() * 0.9) * (o1.dot(radial) < -0.3 ? 0.55 : 1);   // short on the arena's side
+          tube(bark, [foot.clone().addScaledVector(up1, 3.4 + D()).addScaledVector(o1, lr[0] * 0.6), foot.clone().addScaledVector(up1, 1.3).addScaledVector(o1, lr[0] * 1.35), foot.clone().addScaledVector(up1, -0.5).addScaledVector(o1, reach)], [lr[0] * 0.5, lr[0] * 0.44, lr[0] * 0.2], { segs: 7, uRep: 1, vScale: 1 / 4, color: bc });
+        }
+        for (let w = 0; w < 12; w++) {
+          const f = (0.05 + w * 0.05) * 7, k0 = Math.floor(f), ft = f - k0;
+          const c = lp[k0].clone().lerp(lp[k0 + 1], ft), rr = lerp(lr[k0], lr[k0 + 1], ft);
+          for (let b = 0; b < 5; b++) {
+            const ba = w * 1.3 + (b / 5) * 6.283 + D() * 0.5; o1.set(Math.sin(ba), 0, Math.cos(ba));
+            const bl = lerp(12, 6, w / 11) * (0.8 + D() * 0.4);
+            const p0 = c.clone().addScaledVector(o1, rr * 0.8), p1 = p0.clone().addScaledVector(o1, bl * 0.5), p2 = p0.clone().addScaledVector(o1, bl);
+            p1.y -= bl * 0.1; p2.y -= bl * 0.04;                                   // a bough sags from its weight and lifts at the tip
+            if (Math.hypot(p2.x - rx, p2.z - rz) < HEART.rimR - 4 && p2.y < HEART.rimY + 4.5) continue;   // not across the arena at head height
+            tube(bark, [p0, p1, p2], [rr * 0.2 + 0.09, 0.15, 0.05], { segs: 5, uRep: 1, vScale: 1 / 4, color: bc });
+            sd.crossVectors(up1, o1).normalize();
+            for (let q = 0; q < 4; q++) {
+              const uu = 0.28 + q * 0.22, pc = p0.clone().lerp(p2, uu); pc.y -= Math.sin(uu * Math.PI) * bl * 0.07;
+              for (const sg of [-1, 1]) {
+                dir.copy(o1).multiplyScalar(0.55).addScaledVector(sd, sg * 0.8); dir.y -= 0.12; dir.normalize();
+                side.crossVectors(up1, dir).normalize();
+                card(leaf, pc, dir, side, { cell: CELL.spruce, len: bl * 0.42, width: bl * 0.34, bend: 0.25, segs: 2, nrm: nUp, tint, ao0: 0.5 * shade, ao1: shade, wind: 0.5 });
+              }
+            }
+            dir.copy(o1); dir.y -= 0.1; dir.normalize(); side.crossVectors(up1, dir).normalize();
+            card(leaf, p0.clone().lerp(p2, 0.82), dir, side, { cell: CELL.spruce, len: bl * 0.5, width: bl * 0.4, bend: 0.25, segs: 2, nrm: nUp, tint, ao0: 0.5 * shade, ao1: shade, wind: 0.5 });
+          }
+        }
+      }
       for (let k = 2; k <= 7; k++) {
         const u = k / 7;
-        const size = lerp(15, 21, u) * (0.8 + rnd() * 0.4);
+        const size = lerp(15, 21, u) * (0.8 + rnd() * 0.4) * (rim && k <= 4 ? 0.5 : 1);   // (a rim limb's low foliage is its boughs, below)
         cloud(lp[k].clone().add(new THREE.Vector3(0, 1.5, 0)), size, shade, k === 7 ? 9 : 6);
         // secondary branchlets
         for (const sgn of [-1, 1]) {
