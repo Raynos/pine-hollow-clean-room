@@ -515,6 +515,7 @@ export class EnemySim {
       const c = this.world.loc(g.loc);
       if (!c) return;
       g.center = v3(c.x, c.y, c.z);
+      if (!g.boss) this.openCenter(g.center);
     }
     const c = g.center;
     const dx = c.x - this.px, dy = c.y - this.py, dz = c.z - this.pz;
@@ -579,6 +580,23 @@ export class EnemySim {
    * A spawn point inside a disc → this.sp: on walkable ground (never a roof, rock or prop), out of
    * deep water and safe ground, in view of the camp centre, and at least respawnMinDist from the hunter.
    */
+  /**
+   * A camp's centre is where its enemies spawn round, wander from and walk home to: when a location
+   * point lands on a prop, a trunk or a roof, move it to the nearest open walkable ground (up to 8 m).
+   */
+  private openCenter(c: Vec3): void {
+    const w = this.world, gh = this.gh;
+    if (!w.ground || !w.clear) return;
+    for (let k = 0; k < 40; k++) {
+      const a = k * 2.39996, r = k === 0 ? 0 : 1 + Math.sqrt(k / 40) * 7;
+      const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
+      if (!w.ground(x, c.y + 2.5, z, 6, 0.4, gh) || !gh.walkable || gh.ny < SLOPE_COS) continue;
+      if (!w.clear(x, gh.y, z, 0.6, 0.3, 2.2)) continue;
+      c.x = x; c.y = gh.y; c.z = z;
+      return;
+    }
+  }
+
   private scatter(c: Vec3, radius: number, defId: string): boolean {
     const rng = this.rng, gh = this.gh, w = this.world, def = this.defs[defId];
     const flies = !!def.flies, step = stepFor(def.height), br = Math.min(def.radius, step * 3.2), top = Math.max(def.height, step + 2 * br + 0.05);
