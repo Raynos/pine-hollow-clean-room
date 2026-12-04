@@ -533,6 +533,44 @@ export class CharacterBody {
     return true;
   }
 
+  /** Plan a short vault only when both feet can land on dry support beyond it. */
+  vault(dx: number, dz: number, water: (x: number,z: number) => number, dry: boolean,
+    out: { up: number; fwd: number; landing: number }): boolean {
+    const p = this.position, r = this.radius, mask = Layer.World | Layer.Prop;
+    const face = this.physics.raycast(this.roomO.set(p.x,p.y+.28,p.z), this.roomD.set(dx,0,dz), r+.45, mask, this.collider);
+    if (!face || face.collider === this.physics.ground?.handle || this.physics.noStand.has(face.collider)) return false;
+    const obstacle = face.collider, start = face.dist;
+    const floor = (d: number, lateral = 0) => this.physics.raycast(
+      this.roomO.set(p.x+dx*d-dz*lateral,p.y+1.45,p.z+dz*d+dx*lateral),
+      this.down,1.85,mask,this.collider);
+    let top = -Infinity, edge = 0;
+    for (let d=start+.02; d<=2.8; d+=.08) {
+      const hit = floor(d);
+      if (!hit || this.physics.noStand.has(hit.collider)) return false;
+      if (hit.collider !== obstacle && hit.point.y <= p.y+.32) { edge=d; break; }
+      top = Math.max(top,hit.point.y-p.y);
+    }
+    // The foot sits on the controller skin and a curved crown is sampled.
+    if (!edge || top < .497 || top > 1.101) return false;
+    const fwd = edge + r + .12, landing = floor(fwd);
+    if (!landing) return false;
+    const endY = landing.point.y;
+    for (const [d,side] of [[fwd-r,0],[fwd+r,0],[fwd,-r],[fwd,r],[fwd,0]]) {
+      const h = floor(d,side);
+      if (!h || h.collider===obstacle || this.physics.noStand.has(h.collider) ||
+        h.normal.y<Math.cos(CHARACTER.maxSlope) || Math.abs(h.point.y-p.y)>.35 ||
+        Math.abs(h.point.y-endY)>.18 || (!dry && water(h.point.x,h.point.z)>h.point.y+.02)) return false;
+    }
+    const up=top+.08;
+    if (this.physics.sphereCast(this.roomO.set(p.x,p.y+this.height-r,p.z),this.upV,r,up,mask,this.collider)) return false;
+    if (this.clearAlong(p.x,p.y+up,p.z,dx,dz,fwd)<fwd-.01) return false;
+    // Check headroom at touchdown as well as on the approach and over the crown.
+    if (this.physics.sphereCast(this.roomO.set(p.x+dx*fwd,endY+this.height-r,p.z+dz*fwd),
+      this.upV,r,up+p.y-endY,mask,this.collider)) return false;
+    out.up=up; out.fwd=fwd; out.landing=endY-p.y;
+    return true;
+  }
+
   private readonly upV = new THREE.Vector3(0, 1, 0);
   /** How far on the top found by the last `ledge` lies (m from the body's centre). */
   ledgeReach = 0;
@@ -548,6 +586,7 @@ export class CharacterBody {
     for (let d = this.radius + 0.1; d <= reach + 1e-3; d += 0.15) {
       const h = this.physics.raycast(this.roomO.set(p.x + dx * d, p.y + from, p.z + dz * d), this.down, from, Layer.World | Layer.Prop, this.collider);
       if (!h || h.collider === g) continue;
+      if (this.physics.noStand.has(h.collider)) return -1;
       if (h.dist < 0.05) return -1; // taller than can be climbed
       if (h.normal.y >= Math.cos(CHARACTER.maxSlope)) { hit = h; this.ledgeReach = d; break; }
     }
@@ -557,6 +596,13 @@ export class CharacterBody {
     // headroom to rise where it stands, then room across the top at the climbed height
     if (this.physics.sphereCast(this.roomO.set(p.x, p.y + this.height - r, p.z), this.upV, r, up + 0.05, Layer.World | Layer.Prop, this.collider)) return -1;
     if (this.clearAlong(p.x, p.y + up, p.z, dx, dz, reach) < reach - 0.02) return -1;
+    // A broad ledge can still be climbed onto. A narrow ridge must pass
+    // the separate vault landing checks instead.
+    const beyond=reach+this.radius*2+.12;
+    const ledge=this.physics.raycast(this.roomO.set(p.x+dx*beyond,p.y+from,p.z+dz*beyond),
+      this.down,from,Layer.World|Layer.Prop,this.collider);
+    if (!ledge || this.physics.noStand.has(ledge.collider) ||
+      Math.abs(ledge.point.y-(p.y+up))>.12 || ledge.normal.y<Math.cos(CHARACTER.maxSlope)) return -1;
     return up;
   }
 

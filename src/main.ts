@@ -451,7 +451,7 @@ async function boot(): Promise<void> {
   }
 
   const sight = {yaw:0,origin:gfx.camera.position,direction:new THREE.Vector3()};
-  const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
+  const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, jumpHeld: false, crouch: false, aiming: false };
   const up = new THREE.Vector3(0, 1, 0);
   let stride = 0, moveYaw = 0, crouch = false;
   rig.snap(player.body.position);
@@ -507,7 +507,7 @@ async function boot(): Promise<void> {
     if (!changingSeat && input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
-    intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
+    intent.sprint = input.down('sprint') || dbg.sprint; intent.jumpHeld = input.down('jump') || dbg.jump; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
     player.frozen = game.player.dead || !!director.ride || !!going || attract || ending || hold;
