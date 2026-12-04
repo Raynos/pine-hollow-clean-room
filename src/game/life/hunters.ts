@@ -186,7 +186,7 @@ export class HunterSim {
     const dx=ex-px,dz=ez-pz,len=Math.hypot(dx,dz)||1;
     const free=this.hunters.filter(h=>!h.answering && h.leg.kind!=='down')
       .sort((a,b)=>d2(a.x,a.z,px,pz)-d2(b.x,b.z,px,pz));
-    const chosen: {h:Hunter;route:{pts:P2[];len:number};speed:number;x:number;z:number}[]=[];
+    const chosen: {h:Hunter;route:{pts:P2[];len:number};speed:number;x:number;z:number;entry?:P2}[]=[];
     for(const h of free){
       const side=((h.x-px)*dz-(h.z-pz)*dx)>=0?1:-1;
       const spread=7+chosen.length*2;
@@ -205,13 +205,13 @@ export class HunterSim {
         const x=px+side*dz/len*9-dx/len*4,z=pz-side*dx/len*9-dz/len*4;
         const sx=x-dx/len*20,sz=z-dz/len*20;
         const pts:P2[]=[[sx,sz],[x,z]];
-        this.placeAt(h,sx,sz,'hunt');
-        chosen.push({h,route:{pts,len:20},speed:SPEED.run,x,z});
+        chosen.push({h,route:{pts,len:20},speed:SPEED.run,x,z,entry:[sx,sz]});
         if(chosen.length===2)break;
       }
     }
     if(chosen.length<2)return [];
-    return chosen.map(({h,route,speed,x,z})=>{
+    return chosen.map(({h,route,speed,x,z,entry})=>{
+      if(entry)this.placeAt(h,entry[0],entry[1],'hunt');
       h.answering=camp;
       h.leg=this.walkLeg(route,camp,speed,h.def.rides,x,z,1,'answer');
       return {id:h.def.id,eta:route.len/speed};

@@ -119,3 +119,13 @@ test('camp partners run to flanks within twenty seconds and leave together', asy
   sim.release('c_sw_camp1');
   assert.ok(sim.hunters.every(h=>!h.answering));
 });
+
+test('a responder moves off the current shot when the player changes targets',async()=>{
+  const {firingFlank}=await load('/src/game/life/crowd.ts');
+  const feet={x:0,z:0},hunter={x:1,z:8};
+  assert.equal(firingFlank(feet,{x:14,z:0},hunter),null);
+  const flank=firingFlank(feet,{x:0,z:16},hunter);
+  assert.ok(flank.x>hunter.x+3);
+  assert.equal(firingFlank(feet,{x:0,z:16},flank),null);
+  assert.equal(firingFlank(feet,{x:0,z:16},{x:0,z:-4}),null);
+});

@@ -81,17 +81,18 @@ export class Fight {
         shield: { id: h.def.id, get x() { return pos.x; }, get y() { return pos.y; }, get z() { return pos.z; }, r: 0.35, h: 1.75, hurt: (n, _from, enemy) => this.hurt(fi, n, enemy) } };
       this.f.set(h.def.id, fi);
     }
+    this.crowd.shotTarget=h=>h.answering&&h.answering===this.helpCamp&&this.helpTarget?.hp ? this.helpTarget.pos : undefined;
     // every hit on an enemy, the player's and the hunters', goes on its tally
     this.offs.push(d.bus.on('enemyHit', ({ enemyId, info }) => { if (info.damage <= 0) return;
       this.claims.hit(enemyId, info.by ?? PLAYER, info.damage);
       if (info.by) return;
       const e=d.sim.enemies.find(e=>e.id===enemyId);
       if(!e?.camp?.startsWith('c_')||!['stillwater','ashridge'].includes(e.def.zone))return;
-      if(e.camp===this.helpCamp){this.helpHit=e.id;this.helpUntil=this.time+12;return;}
+      if(e.camp===this.helpCamp){this.helpTarget=e;this.helpUntil=this.time+12;return;}
       if(this.helpCamp||this.time<this.helpAgain)return;
       this.helpAgain=this.time+5;
       const helpers=hs.assist(e.camp,this.px,this.pz,e.pos.x,e.pos.z);
-      if(helpers.length){this.helpCamp=e.camp;this.helpHit=e.id;this.helpUntil=this.time+22;
+      if(helpers.length){this.helpCamp=e.camp;this.helpTarget=e;this.helpUntil=this.time+22;
         d.bus.emit('campAssist',{camp:e.camp,helpers});} }));
     this.offs.push(d.bus.on('enemyKilled', ({ enemyId }) => this.claims.forget(enemyId)));
     // lane F hook in src/game/ai/sim.ts: an enemy fights the hunter who hurt it most
@@ -137,7 +138,7 @@ export class Fight {
     }
     return best ? best.foe : null;
   }
-  private helpCamp = ''; private helpHit = -1; private helpUntil = 0; private helpAgain = 0;
+  private helpCamp = ''; private helpTarget?:Enemy; private helpUntil = 0; private helpAgain = 0;
   private px = 0; private pz = 0;
   private playerD(e: Enemy): number { return Math.hypot(this.px - e.pos.x, this.pz - e.pos.z); }
 
@@ -247,7 +248,7 @@ export class Fight {
     if (this.d.sim.enemies.indexOf(e) < 0) return false;
     const p = fi.foe.pos, dd = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
     if (dd > range) return false;
-    if (this.helpCamp && fi.h.answering===this.helpCamp && (e.id===this.helpHit || e.camp!==this.helpCamp || this.quest(e))) return false;
+    if (this.helpCamp && fi.h.answering===this.helpCamp && (e===this.helpTarget || e.camp!==this.helpCamp || this.quest(e))) return false;
     if (!this.claims.mayShoot(fi.h.def.id, e.id, this.quest(e))) return false;
     return this.d.los(p.x, p.y + 1.45, p.z, e.pos.x, e.pos.y + e.def.height * e.scale * 0.6, e.pos.z);
   }

@@ -26,6 +26,19 @@ const KEEP_PLAYER = 1.25, KEEP_EACH = 1.0;
 /** how far below the feet the seat pose's feet go, so a sitting hunter's hips rest on the ground */
 const SIT_DROP = 0.42;
 
+type PointXZ={x:number;z:number};
+
+/** A body approaching the current shot segment peels off to its own side. */
+export function firingFlank(feet:PointXZ,target:PointXZ,body:PointXZ):PointXZ|null{
+  const dx=target.x-feet.x,dz=target.z-feet.z,length=Math.hypot(dx,dz);
+  if(length<1)return null;
+  const ux=dx/length,uz=dz/length,x=body.x-feet.x,z=body.z-feet.z;
+  const forward=x*ux+z*uz,side=x*uz-z*ux;
+  if(forward<0||forward>length+1||Math.abs(side)>=3)return null;
+  const step=(side<0?-1:1)*5;
+  return {x:body.x+uz*step-ux,z:body.z-ux*step-uz};
+}
+
 export interface CrowdWorld {
   sweep(x: number, y: number, z: number, r: number, y0: number, y1: number, dx: number, dz: number, dist: number): number;
   waterY(x: number, z: number): number;
@@ -57,6 +70,7 @@ interface Body {
 const _v = new THREE.Vector3(), _n = new THREE.Vector3();
 
 export class Crowd {
+  shotTarget?:(h:Hunter)=>PointXZ|undefined;
   readonly group = new THREE.Group();
   readonly bodies = new Map<string, Body>();
   /** live plate positions for the HUD (a Vec3 per hunter with a body) */
@@ -164,16 +178,18 @@ export class Crowd {
   /** Follow the hunter's point at a real pace: around the player and the others, never through walls or into water. */
   private steer(b: Body, dt: number, feet: THREE.Vector3, cam: THREE.Vector3): void {
     const h = b.h, p = b.pos;
-    let dx = h.x - p.x, dz = h.z - p.z;
+    const target=this.shotTarget?.(h);
+    const goal=target ? firingFlank(feet,target,p)??h : h;
+    let dx = goal.x - p.x, dz = goal.z - p.z;
     const dist = Math.hypot(dx, dz);
     // far behind its point and out of the player's sight: catch up unseen
-    if (dist > 10 && !this.world.los(cam.x, cam.y, cam.z, p.x, p.y + 1.4, p.z)) { const [ax, az] = this.fit(h.x, h.z); p.set(ax, this.ground(ax, az, this.ground(ax, az, -1e4) + 1.2), az); b.speed = 0; b.path = null; return; }
+    if (dist > 10 && !this.world.los(cam.x, cam.y, cam.z, p.x, p.y + 1.4, p.z)) { const [ax, az] = this.fit(goal.x, goal.z); p.set(ax, this.ground(ax, az, this.ground(ax, az, -1e4) + 1.2), az); b.speed = 0; b.path = null; return; }
     if (h.leg.kind === 'down') { b.speed = 0; return; }
     // on foot where the walk grid is baked: its paths, no physics casts (lane N)
     const nav = this.nav;
     if (nav && !(h.leg.mounted && h.leg.kind === 'walk')) {
-      nav.want(p.x, p.z, 8); nav.want(h.x, h.z, 4);
-      if (nav.known(p.x, p.z) && nav.known(h.x, h.z)) { this.walkGrid(b, dt, feet, nav); return; }
+      nav.want(p.x, p.z, 8); nav.want(goal.x, goal.z, 4);
+      if (nav.known(p.x, p.z) && nav.known(goal.x, goal.z)) { this.walkGrid(b, dt, feet, nav,goal); return; }
     }
     this.steps.sweep++;
     const pace = h.speed > 0.05 ? h.speed * 1.12 + 0.25 : 1.7;
@@ -209,13 +225,13 @@ export class Crowd {
 
   /** Follow the hunter's point by the walk grid: a path round what stands there, kept clear of the
    *  player, the other bodies and the townsfolk; a body stood in its way waits or goes round. */
-  private walkGrid(b: Body, dt: number, feet: THREE.Vector3, nav: WalkGrid): void {
+  private walkGrid(b: Body, dt: number, feet: THREE.Vector3, nav: WalkGrid,goal:PointXZ): void {
     const h = b.h, p = b.pos;
     this.steps.grid++;
     // the goal: the hunter's point, or the nearest spot a body fits; a new path once it moves on
-    if (!b.path || Math.hypot(h.x - b.px, h.z - b.pz) > 1.2) {
-      b.px = h.x; b.pz = h.z; b.pi = 0;
-      const g = nav.nearest(h.x, h.z, NEED, 4);
+    if (!b.path || Math.hypot(goal.x - b.px, goal.z - b.pz) > 1.2) {
+      b.px = goal.x; b.pz = goal.z; b.pi = 0;
+      const g = nav.nearest(goal.x, goal.z, NEED, 4);
       b.path = g ? nav.path(p.x, p.z, g[0], g[1], NEED, 2) : null;
     }
     let vx = 0, vz = 0;
