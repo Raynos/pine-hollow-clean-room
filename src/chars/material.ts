@@ -55,7 +55,7 @@ export function charMaterial(o: { double?: boolean; canopy?: boolean; fx?: CharF
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
   const fx = o.fx;
   patchMaterial(mat, {
-    key: 'char6' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
+    key: 'char7' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
@@ -94,6 +94,8 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
       } else if ( cm < 2.5 ) {
         roughnessFactor = 0.6;
         diffuseColor.rgb *= 0.96 + 0.08 * chN2;
+        // skin is paler and pinker than its flat colour says: part of it goes to its own grey, tinted rose
+        diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) * vec3( 1.16, 0.98, 0.92 ), 0.34 );
         if ( vMsk.w > -0.5 ) {
           float ax = abs( vMsk.z ), fy = vMsk.w, dx = ax - uEyeA.x;
           float q = clamp( 1.0 - ( dx / uEyeA.y ) * ( dx / uEyeA.y ), 0.0, 1.0 );
@@ -132,6 +134,17 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
           diffuseColor.rgb *= 0.95 + 0.08 * blot + 0.06 * ( pore - 0.5 );
           chH = ( pore - 0.5 ) * 0.00022;
           roughnessFactor = 0.58 - 0.3 * chLip - 0.16 * min( 1.0, nose + 0.5 * brow0 ) + 0.12 * ( pore - 0.5 );
+          // what a face's own shape shadows, painted in (there is no ambient occlusion this fine): the nostrils,
+          // under the nose, the crease beside its wings, the fold down to the mouth, under the lower lip
+          float nostril = exp( - pow( ( ax - 0.0085 ) / 0.0042, 2.0 ) - pow( ( fy + 0.0545 ) / 0.0028, 2.0 ) );
+          float underNose = exp( - pow( ax / 0.016, 2.0 ) - pow( ( fy + 0.0605 ) / 0.0045, 2.0 ) );
+          float alar = exp( - pow( ( ax - 0.0205 ) / 0.004, 2.0 ) - pow( ( fy + 0.049 ) / 0.008, 2.0 ) );
+          float fold = exp( - pow( ( ax - ( 0.022 + ( - 0.05 - fy ) * 0.35 ) ) / 0.0035, 2.0 ) ) * smoothstep( - 0.085, - 0.07, fy ) * ( 1.0 - smoothstep( - 0.056, - 0.048, fy ) );
+          float underLip = exp( - pow( ax / 0.014, 2.0 ) - pow( ( fy + 0.0895 ) / 0.004, 2.0 ) );
+          float shade = clamp( 0.75 * nostril + 0.3 * underNose + 0.28 * alar + 0.14 * fold + 0.22 * underLip, 0.0, 1.0 );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.42, 0.22, 0.18 ), shade );   // shadow in skin is red, never grey
+          float frk = smoothstep( 0.66, 0.78, phN( rp * 640.0 + 11.0 ) ) * ( 0.2 + 0.8 * min( 1.0, cheek + 0.9 * nose + 0.3 * brow0 ) ) * ( 1.0 - chLip );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.74, 0.58, 0.48 ), 0.34 * frk );
           chMask = vec3( sock + lash, chLip, brow );
         }
       } else if ( cm < 3.5 ) {
@@ -141,7 +154,7 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
         diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.6 + 0.02, mw * 0.4 );
       } else if ( cm < 4.5 ) {
         roughnessFactor = 0.06;
-        diffuseColor.rgb *= 1.0 - 0.5 * smoothstep( 0.0005, 0.0062, vMsk.w );   // the lid shades the top of the ball
+        diffuseColor.rgb *= 1.0 - 0.7 * smoothstep( - 0.0005, 0.0048, vMsk.w );   // the lid shades the top of the ball
       } else if ( cm < 5.5 ) {
         float st = phN( vec3( rp.x * 420.0, rp.y * 46.0, rp.z * 420.0 ) );
         diffuseColor.rgb *= 0.55 + 0.9 * st; chH = ( st - 0.5 ) * 0.0008; roughnessFactor = 0.5;
