@@ -769,3 +769,42 @@ the build keeps going.
   the lit mark drawn; drawn poses for town activities; a lunge
   with weight for bear and boar; reversed smoothsteps in the
   creature material. Then review R4 once lane X is merged.
+- 2026-12-04, session closed at Jake's call (weekly usage limit).
+  Review R4 scored 6.07 (G 6.33, W 6.33, M 5.73, A 4.88, U 7.00,
+  P 5.86); the bar of 8 in every group is not met, and R5 has not
+  been run. Main is `632b0cd`, 349 tests, boots.
+- Merged from R4's fix round: Astra batch 8 (`04e7519`), lane
+  R4-B combat feel (`dff3538`), lane R4-A camera (`9aa818e`,
+  stopped early), lane R4-C town life (`f786da8`, stopped early;
+  write-up in `docs/R4C-TOWNS.md`). Every number in those merge
+  messages is the lane's own measurement.
+- Shipped by the lead since R4: Vane, treant, bear, boar, wolf,
+  brass automaton and Engine, abatis, Crown rim foliage, hood,
+  earth road, Market Hall tables and floor (`716dd36`,
+  `632b0cd`), hall stone and braziers (`6a3fcd5`), window lamps
+  bake-only (`986eb90`), chest lids and turning stones
+  (`d1f04c9`).
+- Next, in order:
+  1. Run blind review R5 on main. Nothing since R4 is scored.
+  2. Camera: 8 frames on the walk loop with the lens in a
+     solid, 14 bad talk scenes of 102, the last talk change not
+     re-measured, `scripts/thin.sh` and the canopy wall audit not
+     rerun, foliage fade untouched (`scripts/lens.sh`).
+  3. Draw lane R4-B's hooks: a flinch and stagger pose per
+     creature (`flinch`, `staggerT`, `enemyStagger`), a marker
+     for `bossWave`, an effect for `fx.impact(…, 'flesh')`,
+     metal distinct from stone.
+  4. Draw lane R4-C's hooks: a carried load, a broom, `sit`
+     landing on the seat point, a log stack at the lodge
+     woodlot; move the ore node 7.8 m behind Old Durn's post.
+  5. Phone cost in hubs: lodge 677 and Market Hall 354 draw
+     calls against 330; no before number exists.
+  6. A vault pose: `PlayerController.vaultPhase` exists, the
+     avatar still plays the two-handed climb for it.
+  7. Lead's look list: cloak sway by speed, bear head, treant
+     bough undersides, far Crown limbs, the pistol hand and the
+     Taproot hall against their targets, wet hall floors, the
+     rebuilt creatures checked in a real fight.
+  8. One unbroken story run from `?new`: the bot stalls on
+     walking at the Ashcloak palisade, a Glimmerdeep ledge, the
+     Silverbough heart tree, and "Ride the sap down".
