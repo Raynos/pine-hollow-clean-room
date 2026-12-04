@@ -1,0 +1,293 @@
+// A person: a skeleton, a body and its clothes as one skinned mesh (one draw). The hunter is one
+// `Look`; townsfolk and the other hunters are other rows of the same numbers. Faces +Z, y up, the
+// person's left is +x, metres; bones rest world-aligned. Clothes are layers with edges: a tunic under a
+// leather jerkin, belt and pouches, bracers, trousers tucked into cuffed boots, a hood whose cowl runs
+// out into a mantle over the shoulders. The cloak is cloth (cloth.ts); weapons and charms are gear.ts.
+import * as THREE from 'three';
+import { AX, AY, AZ, G, MAT, MeshB, Skel, clamp, ell, lerp, mul, rgb, samp, sm, v3, vnoise, w1, wJoint, wmix, type RGB, type V3, type W } from './build';
+import { FACE, FACE0, Face, buildHead, type FaceLook } from './head';
+import { charMaterial, type CharU } from './material';
+
+export interface Look {
+  skin: number; hair: number; eyes: number;
+  cloak: number; tunic: number; jerkin: number; trousers: number; boots: number; belt: number; metal: number;
+  hood: boolean; face: FaceLook;
+}
+export const HUNTER: Look = {
+  skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
+  cloak: 0x3f4632, tunic: 0x746a55, jerkin: 0x4c3324, trousers: 0x38322a, boots: 0x30241b, belt: 0x2a1e16, metal: 0xa08040,
+  hood: true, face: FACE0,
+};
+
+export interface Person {
+  root: THREE.Group; mesh: THREE.SkinnedMesh; skel: Skel; bone: Record<string, THREE.Bone>; look: Look; face: Face;
+  mat: THREE.MeshStandardMaterial; u: CharU; tris: number; detail: number;
+  /** a point on the jerkin at height y and angle a from the front (toward the left), pushed out by `off` */
+  torso(y: number, a: number, off?: number): V3;
+  /** the weights the jerkin has at a point, for straps and anything else worn on the trunk */
+  torsoW(p: V3): W;
+  /** limb lengths for the leg and arm solves */
+  dim: { thigh: number; shin: number; upper: number; fore: number; hipY: number; ankle: number };
+}
+
+// y, half width, front depth, back depth, centre z: the jerkin over the tunic
+const TORSO = [[0.755, 0.2, 0.15, 0.15, 0], [0.8, 0.196, 0.146, 0.148, 0], [0.86, 0.187, 0.138, 0.142, 0], [0.93, 0.176, 0.128, 0.134, 0], [0.985, 0.157, 0.114, 0.12, 0], [1.02, 0.144, 0.106, 0.11, 0],
+  [1.06, 0.14, 0.105, 0.107, 0.002], [1.12, 0.146, 0.113, 0.11, 0.004], [1.2, 0.161, 0.131, 0.116, 0.006], [1.28, 0.173, 0.141, 0.121, 0.008], [1.34, 0.178, 0.134, 0.123, 0.006], [1.39, 0.176, 0.12, 0.118, 0.002], [1.43, 0.16, 0.105, 0.108, 0], [1.465, 0.1, 0.085, 0.09, -0.004]];
+function hpt(y: number, a: number, cz: number, rx: number, rzF: number, rzB: number, p = 2.3, k = 1): V3 {
+  const e = 2 / p, sa = Math.sin(a), ca = Math.cos(a);
+  return v3(Math.sign(sa) * Math.abs(sa) ** e * rx * k, y, cz + Math.sign(ca) * Math.abs(ca) ** e * (ca > 0 ? rzF : rzB) * k);
+}
+function torsoPt(y: number, a: number, off = 0): V3 {
+  const r = samp(TORSO, clamp(y, 0.755, 1.465)), p = hpt(y, a, r[4], r[1] + off, r[2] + off, r[3] + off);
+  return p;
+}
+const thin = <T>(a: T[], det: number): T[] => det >= 1 ? a : a.filter((_, i) => i === 0 || i === a.length - 1 || i % 2 === 0);
+const sides = (n: number, det: number): number => det >= 1 ? n : Math.max(6, Math.round(n * 0.6 / 2) * 2);
+
+export function skeleton(F: Face): Skel {
+  const S = new Skel();
+  S.add('root', null, 0, 0, 0); S.add('hips', 'root', 0, 0.985, 0); S.add('spine', 'hips', 0, 1.1, -0.004); S.add('chest', 'spine', 0, 1.25, -0.008);
+  S.add('neck', 'chest', 0, 1.47, -0.012); S.add('head', 'neck', 0, 1.555, 0);
+  const ey = 1.555 + FACE.eyeLine;
+  for (const [n, e] of [['L', F.eye[0]], ['R', F.eye[1]]] as [string, V3][]) { S.add('eye' + n, 'head', e.x, ey + e.y, 0.004 + e.z); S.add('lid' + n, 'head', e.x, ey + e.y, 0.004 + e.z); }
+  S.add('hoodTip', 'head', 0, 1.65, -0.11);
+  S.add('prop', 'chest', 0, 1.47, 0.28);
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R';
+    S.add('clav' + n, 'chest', 0.03 * s, 1.435, 0); S.add('upper' + n, 'clav' + n, 0.178 * s, 1.425, -0.012);
+    S.add('elbow' + n, 'upper' + n, 0.212 * s, 1.145, -0.02); S.add('fore' + n, 'upper' + n, 0.212 * s, 1.145, -0.02); S.add('hand' + n, 'fore' + n, 0.24 * s, 0.895, 0);
+    const hx = 0.24 * s, ky = 0.895 - 0.088;
+    S.add('thumb1' + n, 'hand' + n, hx - 0.004 * s, 0.865, 0.028); S.add('thumb2' + n, 'thumb1' + n, hx - 0.012 * s, 0.845, 0.052);
+    S.add('index1' + n, 'hand' + n, hx, ky, 0.03); S.add('index2' + n, 'index1' + n, hx, ky - 0.027, 0.03);
+    S.add('grip1' + n, 'hand' + n, hx, ky, 0.0); S.add('grip2' + n, 'grip1' + n, hx, ky - 0.03, 0.0);
+    S.add('thigh' + n, 'hips', 0.092 * s, 0.93, 0); S.add('knee' + n, 'thigh' + n, 0.097 * s, 0.5, 0.012); S.add('shin' + n, 'thigh' + n, 0.097 * s, 0.5, 0.012);
+    S.add('foot' + n, 'shin' + n, 0.1 * s, 0.085, -0.015); S.add('toe' + n, 'foot' + n, 0.1 * s, 0.02, 0.105);
+  }
+  return S;
+}
+
+export function buildPerson(look: Look = HUNTER, detail = 1): Person {
+  const F = new Face(look.face), S = skeleton(F), B = new MeshB(), det = detail;
+  const skin = rgb(look.skin), tunic = rgb(look.tunic), jerkin = rgb(look.jerkin), trousers = rgb(look.trousers), boots = rgb(look.boots), belt = rgb(look.belt), metal = rgb(look.metal), cloak = rgb(look.cloak), hair = rgb(look.hair);
+  const hips = S.i('hips'), spine = S.i('spine'), chest = S.i('chest'), neck = S.i('neck'), head = S.i('head');
+  const fold = (a: number, y: number, seed: number, amp: number) => 1 + amp * (vnoise(a * 1.7 + seed, y * 21, seed) - 0.5) * 2;
+
+  // ---- legs: trousers into boots
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', thigh = S.i('thigh' + n), kneeB = S.i('knee' + n), shin = S.i('shin' + n), foot = S.i('foot' + n), toe = S.i('toe' + n);
+    const H = S.at('thigh' + n), K = S.at('shin' + n), A = S.at('foot' + n), nl = sides(12, det);
+    const cx = (y: number) => y > K.y ? lerp(K.x, H.x, (y - K.y) / (H.y - K.y)) : lerp(A.x, K.x, (y - A.y) / (K.y - A.y));
+    const cz = (y: number) => y > K.y ? lerp(K.z, H.z, (y - K.y) / (H.y - K.y)) : lerp(A.z, K.z, (y - A.y) / (K.y - A.y));
+    const wLeg = (y: number, x: number): W => {
+      if (y > 0.84) { const k = sm(0.84, 0.97, y) * (0.45 + 0.4 * sm(0.07, 0.0, Math.abs(x))); return wmix([hips, k], [thigh, 1 - k]); }
+      return wJoint(thigh, kneeB, shin, K.y - y, 0.075);
+    };
+    // trousers: y, rx, rz, forward shift
+    const TR = [[0.95, 0.094, 0.108, 0], [0.86, 0.089, 0.1, 0], [0.74, 0.081, 0.089, 0.004], [0.62, 0.07, 0.076, 0.006], [0.545, 0.063, 0.067, 0.006], [0.5, 0.06, 0.064, 0.004], [0.455, 0.057, 0.061, 0], [0.4, 0.054, 0.06, -0.004]];
+    B.c = trousers; B.m = MAT.cloth; B.ao = 1;
+    const tr = thin([0.95, 0.9, 0.86, 0.8, 0.74, 0.68, 0.62, 0.58, 0.555, 0.535, 0.515, 0.5, 0.485, 0.465, 0.445, 0.42, 0.4], det).map((y) => {
+      const r = samp(TR, y), amp = 0.02 + 0.045 * G(y, 0.46, 0.05) + 0.035 * G(y, 0.56, 0.04) + 0.03 * G(y, 0.88, 0.07);
+      return B.ring(ell(v3(cx(y), y, cz(y) + r[3]), AX, AZ, r[1], r[2], nl, 2, (a) => fold(a, y, s * 3 + 9, amp)), (p) => wLeg(y, p.x), { ao: y > 0.74 ? 0.55 : y < 0.47 ? 0.75 : 1 });
+    });
+    B.loft(tr);
+    // boots: a turned-down cuff, the shaft, then the foot as its own loft toward the toe
+    B.c = boots; B.m = MAT.leather;
+    const BS = [[0.33, 0.055, 0.061, -0.006], [0.24, 0.048, 0.054, -0.004], [0.16, 0.043, 0.05, 0], [0.1, 0.042, 0.053, 0.004]];
+    const wSh = (y: number): W => { const k = sm(0.135, 0.06, y); return wmix([shin, 1 - k], [foot, k]); };
+    const br = (y: number, rx: number, rz: number, dz: number, o?: { c?: RGB; ao?: number }) => B.ring(ell(v3(cx(y), y, cz(y) + dz), AX, AZ, rx, rz, nl, 2, (a) => fold(a, y, s * 5 + 2, 0.012 + 0.03 * G(y, 0.13, 0.04))), wSh(y), o);
+    B.loft([br(0.415, 0.058, 0.063, -0.004, { ao: 0.45 }), br(0.449, 0.061, 0.066, -0.004, { ao: 0.6 }), br(0.452, 0.0685, 0.0735, -0.004, { c: mul(boots, 1.25) }), br(0.392, 0.0665, 0.072, -0.005, { c: mul(boots, 1.15) }), br(0.386, 0.062, 0.067, -0.005, { ao: 0.6 })], { flip: true });
+    B.loft([br(0.392, 0.0585, 0.0645, -0.006, { ao: 0.55 }), ...thin([0.33, 0.28, 0.24, 0.2, 0.16, 0.13, 0.1], det).map((y) => { const r = samp(BS, y); return br(y, r[1], r[2], r[3]); })]);
+    // z, half width, top; the sole is flat
+    const FT = [[-0.078, 0.022, 0.07], [-0.066, 0.034, 0.112], [-0.03, 0.041, 0.132], [0.01, 0.0435, 0.122], [0.05, 0.046, 0.094], [0.09, 0.0495, 0.071], [0.13, 0.048, 0.057], [0.163, 0.04, 0.047], [0.183, 0.026, 0.036]];
+    const fr = thin(FT, det).map(([z, hw, top]) => {
+      const pts: V3[] = [], nf = sides(12, det);
+      for (let i = 0; i < nf; i++) {
+        const a = (i / nf) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), up = sa >= 0;
+        const sole = !up && sa < -0.35;
+        pts.push(v3(A.x + Math.sign(ca) * Math.abs(ca) ** 0.8 * hw * (sole ? 1.05 : 1), up ? 0.022 + sa ** 0.9 * (top - 0.022) : Math.max(0, 0.022 + sa * 0.06), A.z + 0.015 + z));
+      }
+      return B.ring(pts, (p) => { const k = sm(0.095, 0.135, p.z - A.z - 0.015); return wmix([foot, 1 - k], [toe, k]); }, (p) => p.y < 0.016 ? { c: mul(boots, 0.45), ao: 0.6 } : p.y > 0.05 && z > 0.06 ? { c: mul(boots, 1.2) } : undefined);
+    });
+    B.loft(fr); B.cap(fr[0], v3(A.x, 0.04, A.z + 0.015 - 0.084), w1(foot), v3(0, 0, -1)); B.cap(fr[fr.length - 1], v3(A.x, 0.022, A.z + 0.015 + 0.192), w1(toe), v3(0, 0, 1));
+  }
+
+  // ---- the tunic's skirt under the jerkin, then the jerkin
+  const nt = sides(24, det);
+  const wSkirt = (p: V3): W => {
+    if (p.y > 1.0) return wTorso(p);
+    const t = sm(1.0, 0.8, p.y) * 0.72, l = t * sm(-0.07, 0.09, p.x), r = t * sm(0.07, -0.09, p.x);
+    return wmix([S.i('thighL'), l], [S.i('thighR'), r], [hips, 1 - l - r]);
+  };
+  const wTorso = (p: V3): W => {
+    const y = p.y;
+    if (y < 1.04) return w1(hips);
+    if (y < 1.16) { const k = sm(1.04, 1.16, y); return wmix([hips, 1 - k], [spine, k]); }
+    if (y < 1.3) { const k = sm(1.16, 1.3, y); return wmix([spine, 1 - k], [chest, k]); }
+    const sh = sm(0.13, 0.2, Math.abs(p.x)) * sm(1.33, 1.42, y) * 0.5;
+    return wmix([chest, 1 - sh], [S.i(p.x > 0 ? 'clavL' : 'clavR'), sh]);
+  };
+  const tring = (y: number, off: number, wf: (p: V3) => W, o?: { c?: RGB; ao?: number; m?: number }, amp = 0) => {
+    const pts: V3[] = []; for (let i = 0; i < nt; i++) { const a = (i / nt) * Math.PI * 2; const p = torsoPt(y, a, off); if (amp) { const k = fold(a, y, 4, amp); p.x *= k; p.z *= k; } pts.push(p); }
+    return B.ring(pts, wf, o);
+  };
+  B.c = tunic; B.m = MAT.cloth;
+  B.loft([tring(0.77, -0.022, wSkirt, { ao: 0.4 }), tring(0.706, -0.012, wSkirt, { ao: 0.5 }), tring(0.7, -0.002, wSkirt, undefined, 0.03), tring(0.76, -0.006, wSkirt, undefined, 0.02), tring(0.8, -0.008, wSkirt, { ao: 0.6 })], { flip: true });
+  B.c = jerkin; B.m = MAT.leather;
+  const jys = thin([0.8, 0.86, 0.93, 0.985, 1.02, 1.06, 1.12, 1.2, 1.28, 1.34, 1.39, 1.43, 1.465], det);
+  B.loft([tring(0.775, -0.012, wSkirt, { ao: 0.45 }), tring(0.757, -0.004, wSkirt, { c: mul(jerkin, 0.8) }), tring(0.755, 0.002, wSkirt, { c: mul(jerkin, 1.2) }, 0.012), ...jys.map((y) => tring(y, 0, y < 1.0 ? wSkirt : wTorso, { ao: y > 1.3 ? 0.6 : 1 }, 0.01))], { flip: true });
+  // ---- belt, buckle, pouches
+  B.c = belt;
+  const bl = (y: number, off: number, c?: RGB) => tring(y, off, wTorso, c ? { c } : undefined);
+  B.loft([bl(0.998, 0.001), bl(1.002, 0.0075, mul(belt, 1.35)), bl(1.041, 0.0075, mul(belt, 1.35)), bl(1.045, 0.001)]);
+  { // the buckle: a brass loop, and the belt's tail through it
+    const c = torsoPt(1.0215, 0, 0.012), path: V3[] = [];
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); path.push(v3(c.x + Math.sign(ca) * Math.abs(ca) ** 0.6 * 0.027, c.y + Math.sign(sa) * Math.abs(sa) ** 0.6 * 0.025, c.z + 0.002)); }
+    B.tube(path, () => [0.0042, 0.0042], 5, w1(hips), { closed: true, up: AZ, of: { c: metal, m: MAT.metal } });
+    B.tube([v3(c.x - 0.02, c.y, c.z), v3(c.x + 0.022, c.y, c.z + 0.001)], () => [0.0025, 0.0025], 4, w1(hips), { up: AZ, caps: true, of: { c: metal, m: MAT.metal } });
+    const tail = [0.02, 0.05, 0.085, 0.11].map((a, i) => { const p = torsoPt(1.0215 - i * i * 0.004, a * 4.2, 0.011 - i * 0.001); return p; });
+    B.tube(tail, (t) => [0.0028, 0.016 * (1 - 0.4 * t * t)], 6, w1(hips), { up: AZ, caps: true, of: { c: mul(belt, 1.2), m: MAT.leather } });
+  }
+  for (const [a, w, h, d] of [[-0.95, 0.052, 0.085, 0.034], [2.25, 0.046, 0.075, 0.03], [0.9, 0.034, 0.06, 0.024]]) {
+    // a pouch: a rounded bag under a flap, hung from the belt
+    const at = torsoPt(0.985, a, 0.004), nrm = v3(Math.sin(a), 0, Math.cos(a)), tan = v3(Math.cos(a), 0, -Math.sin(a)), np = sides(10, det);
+    const bag = [[0.012, 0.55, 0.5], [0.0, 0.92, 0.9], [-0.035, 1, 1], [-0.07, 0.96, 1.05], [-0.086, 0.7, 0.8]].map(([dy, kw, kd]) =>
+      B.ring(ell(v3(at.x, at.y + dy * (h / 0.085), at.z).addScaledVector(nrm, d * kd * 0.55), tan, nrm, w * kw, d * kd, np, 3), w1(hips), { c: mul(jerkin, 0.9), m: MAT.leather, ao: dy > 0 ? 0.6 : 1 }));
+    B.loft(bag); B.cap(bag[0], v3(at.x, at.y + 0.016, at.z).addScaledVector(nrm, d * 0.3), w1(hips), AY); B.cap(bag[bag.length - 1], v3(at.x, at.y - 0.094 * (h / 0.085), at.z).addScaledVector(nrm, d * 0.5), w1(hips), v3(0, -1, 0));
+    const flap = [[0.016, 0.5, 0.3], [0.004, 0.98, 1.0], [-0.02, 1.04, 1.1], [-0.042, 0.8, 1.14]].map(([dy, kw, kd]) =>
+      B.ring(ell(v3(at.x, at.y + dy * (h / 0.085), at.z).addScaledVector(nrm, d * 0.55 * kd), tan, nrm, w * kw * 1.04, d * kd * 1.06, np, 3), w1(hips), { c: mul(jerkin, 1.2), m: MAT.leather }));
+    B.loft(flap); B.cap(flap[flap.length - 1], v3(at.x, at.y - 0.05 * (h / 0.085), at.z).addScaledVector(nrm, d * 1.6), w1(hips), nrm, { c: mul(jerkin, 1.2), m: MAT.leather });
+  }
+
+  // ---- arms: sleeve, bracer, hand
+  for (const s of [1, -1]) {
+    const n = s > 0 ? 'L' : 'R', clav = S.i('clav' + n), upper = S.i('upper' + n), elbow = S.i('elbow' + n), fore = S.i('fore' + n), hand = S.i('hand' + n);
+    const Sh = S.at('upper' + n), E = S.at('fore' + n), Wr = S.at('hand' + n), Lu = Sh.distanceTo(E), Lf = E.distanceTo(Wr), na = sides(12, det);
+    const du = E.clone().sub(Sh).normalize(), df = Wr.clone().sub(E).normalize();
+    // distance from the shoulder, radius sideways, radius fore and aft (sleeve over the arm)
+    const AR = [[-0.05, 0.022, 0.024], [-0.035, 0.044, 0.048], [-0.015, 0.056, 0.06], [0.02, 0.06, 0.064], [0.08, 0.057, 0.062], [0.16, 0.051, 0.054], [0.23, 0.047, 0.049], [Lu, 0.045, 0.046], [Lu + 0.04, 0.046, 0.047], [Lu + 0.09, 0.045, 0.046], [Lu + 0.16, 0.039, 0.038], [Lu + 0.215, 0.03, 0.032], [Lu + Lf, 0.0235, 0.03]];
+    const at = (u: number) => u <= Lu ? Sh.clone().addScaledVector(du, u) : E.clone().addScaledVector(df, u - Lu);
+    const wArm = (u: number): W => {
+      if (u < 0.04) { const k = sm(-0.07, 0.04, u); return wmix([clav, 1 - k], [upper, k]); }
+      if (u > Lu + Lf - 0.03) { const k = sm(Lu + Lf - 0.03, Lu + Lf + 0.012, u); return wmix([fore, 1 - k], [hand, k]); }
+      return wJoint(upper, elbow, fore, u - Lu, 0.055);
+    };
+    const aring = (u: number, off: number, o?: { c?: RGB; ao?: number; m?: number }, amp = 0) => {
+      const r = samp(AR, u), T = u <= Lu ? du : df, U = v3(s, 0, 0).addScaledVector(T, -T.x * s).normalize(), Vv = v3().crossVectors(T, U);
+      return B.ring(ell(at(u), U, Vv, r[1] + off, r[2] + off, na, 2, amp ? (a) => fold(a, u * 1.3, s * 7 + 1, amp) : undefined), wArm(u), o);
+    };
+    B.c = tunic; B.m = MAT.cloth;
+    const us = thin([-0.035, -0.015, 0.02, 0.06, 0.1, 0.14, 0.18, 0.21, 0.235, 0.255, 0.27, Lu, Lu + 0.015, Lu + 0.03, Lu + 0.045, Lu + 0.062], det);
+    const sl = us.map((u) => aring(u, 0, { ao: u < 0.03 ? 0.6 : 1 }, 0.02 + 0.05 * G(u, Lu, 0.05) + 0.03 * G(u, 0.1, 0.05)));
+    B.loft(sl); B.cap(sl[0], at(-0.052), wArm(-0.05), du.clone().negate());
+    B.loft([aring(Lu + 0.04, 0.004, { ao: 0.6 }), aring(Lu + 0.07, 0.003, undefined, 0.05), aring(Lu + 0.075, -0.004, { ao: 0.5 })]);   // the sleeve bunched over the bracer
+    B.c = jerkin; B.m = MAT.leather;
+    const bu = thin([0.07, 0.1, 0.135, 0.17, 0.205, 0.232], det), bt = (u: number, off: number, o?: { c?: RGB; ao?: number }) => aring(Lu + u, off, o);
+    B.loft([bt(0.062, -0.002, { ao: 0.5 }), bt(0.064, 0.0045, { c: mul(jerkin, 1.25) }), ...bu.map((u) => bt(u, 0.0055)), bt(0.236, 0.0045, { c: mul(jerkin, 1.25) }), bt(0.238, -0.002, { ao: 0.5 })]);
+    for (const u of [0.09, 0.15, 0.21]) B.loft([bt(u - 0.008, 0.0055, { c: belt }), bt(u - 0.006, 0.0085, { c: belt }), bt(u + 0.006, 0.0085, { c: belt }), bt(u + 0.008, 0.0055, { c: belt })]);
+    B.c = tunic; B.m = MAT.cloth;
+    B.loft([bt(0.232, 0.001, { ao: 0.6 }), bt(0.246, 0.003), bt(0.2505, 0.002), bt(0.2515, -0.004, { ao: 0.4 })]);
+    // the hand: palm, four fingers, thumb
+    B.c = skin; B.m = MAT.skin;
+    const PA = [[0, 0.0125, 0.0255, 0], [0.02, 0.0135, 0.031, 0.003], [0.05, 0.014, 0.039, 0.004], [0.078, 0.0122, 0.041, 0.002], [0.09, 0.0085, 0.038, 0.001]];
+    const wH = w1(hand), np = sides(10, det);
+    const palm = [B.ring(ell(v3(Wr.x, Wr.y + 0.014, Wr.z), AX, AZ, 0.012, 0.0235, np), wmix([hand, 0.5], [fore, 0.5])), ...PA.map(([d, hx, hz, zc]) => B.ring(ell(v3(Wr.x, Wr.y - d, Wr.z + zc), AX, AZ, hx, hz, np, 2.6), wH))];
+    B.loft(palm); B.cap(palm[palm.length - 1], v3(Wr.x, Wr.y - 0.094, Wr.z), wH, v3(0, -1, 0));
+    const ky = Wr.y - 0.088, nfg = sides(6, det);
+    for (const [zo, len, r0, b1, b2, jo] of [[0.03, 0.068, 0.0088, 'index1', 'index2', 0.027], [0.0105, 0.077, 0.009, 'grip1', 'grip2', 0.03], [-0.0095, 0.071, 0.0086, 'grip1', 'grip2', 0.03], [-0.028, 0.055, 0.0075, 'grip1', 'grip2', 0.03]] as [number, number, number, string, string, number][]) {
+      const i1 = S.i(b1 + n), i2 = S.i(b2 + n), path: V3[] = [], m = det >= 1 ? 8 : 5;
+      for (let i = 0; i <= m; i++) path.push(v3(Wr.x, ky + 0.006 - (len + 0.006) * (i / m), Wr.z + zo * (1 + 0.1 * (i / m))));
+      const wf = (p: V3): W => { const d = ky - p.y; if (d < 0.008) { const k = sm(-0.008, 0.008, d); return wmix([hand, 1 - k], [i1, k]); } const k = sm(jo - 0.008, jo + 0.008, d); return wmix([i1, 1 - k], [i2, k]); };
+      B.tube(path, (t) => { const r = r0 * (1 - 0.26 * t) * (1 + 0.08 * G(t, 0.42, 0.06) + 0.06 * G(t, 0.72, 0.05)); return [r * 0.92, r]; }, nfg, wf, { up: AX, caps: true });
+    }
+    { const t1 = S.i('thumb1' + n), t2 = S.i('thumb2' + n), a = S.at('thumb1' + n), dir = v3(-0.26 * s, -0.6, 0.76).normalize(), path: V3[] = [];
+      for (let i = 0; i <= 6; i++) path.push(a.clone().addScaledVector(dir, -0.012 + 0.07 * (i / 6)));
+      B.tube(path, (t) => { const r = 0.0112 * (1 - 0.28 * t) * (1 + 0.1 * G(t, 0.55, 0.08)); return [r * 0.9, r]; }, nfg, (p) => { const d = p.clone().sub(a).dot(dir); if (d < 0.006) { const k = sm(-0.012, 0.006, d); return wmix([hand, 1 - k], [t1, k]); } const k = sm(0.024, 0.04, d); return wmix([t1, 1 - k], [t2, k]); }, { up: AX, caps: true });
+    }
+  }
+
+  // ---- neck, head
+  B.c = skin; B.m = MAT.skin; B.ao = 0.6; B.hood = look.hood ? 0.6 : 0;
+  B.loft([[1.45, 0.056, -0.012], [1.49, 0.051, -0.01], [1.53, 0.048, -0.006], [1.565, 0.05, -0.002]].map(([y, r, z]) => B.ring(ell(v3(0, y, z), AZ, AX, r * 1.02, r, sides(12, det)), wmix([chest, sm(1.5, 1.45, y)], [neck, 1], [head, sm(1.5, 1.565, y) * 1.4]))));
+  B.ao = 1; B.hood = 0;
+  const HO = v3(0, 1.555 + FACE.eyeLine, 0.004);
+  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det }, HO);
+
+  // ---- the hood, its cowl and the mantle over the shoulders: one cloth shell with an opening for the face
+  if (look.hood) {
+    // y, half width, front depth, back depth, centre z
+    const HR = [[1.275, 0.262, 0.158, 0.172, -0.004], [1.325, 0.262, 0.154, 0.167, -0.004], [1.385, 0.258, 0.145, 0.156, -0.004], [1.43, 0.25, 0.132, 0.144, -0.004], [1.467, 0.215, 0.114, 0.126, -0.003], [1.492, 0.14, 0.101, 0.109, -0.002], [1.512, 0.098, 0.101, 0.104, 0],
+      [1.528, 0.092, 0.1, 0.11, 0.002], [1.55, 0.094, 0.103, 0.118, 0.002], [1.575, 0.098, 0.107, 0.125, 0.002], [1.605, 0.103, 0.112, 0.131, 0.002], [1.635, 0.106, 0.117, 0.134, 0.002], [1.665, 0.107, 0.122, 0.134, 0.002], [1.695, 0.106, 0.127, 0.13, 0.002], [1.72, 0.102, 0.131, 0.124, 0.002], [1.742, 0.096, 0.133, 0.116, 0.002],
+      [1.762, 0.085, 0.118, 0.104, 0], [1.778, 0.066, 0.092, 0.085, -0.004], [1.789, 0.04, 0.058, 0.055, -0.008]];
+    const jb = 7, jt = 15, nh = det >= 1 ? 28 : 18, half = nh / 2, m = det >= 1 ? 3 : 2, uni = (m / half) * Math.PI;
+    const psi = (y: number) => 0.733 * Math.sqrt(Math.max(0.01, 1 - ((y - 1.632) / 0.118) ** 2));
+    const rowPsi = (j: number) => j < jb ? lerp(uni, psi(HR[jb][0]), sm(jb - 4, jb, j)) : j > jt ? lerp(psi(HR[jt][0]), uni * 0.7, sm(jt, jt + 3, j)) : psi(HR[j][0]);
+    const hoodTip = S.i('hoodTip');
+    const wHood = (p: V3): W => {
+      const y = p.y;
+      if (y >= 1.56) { const t = sm(-0.05, -0.125, p.z) * sm(1.56, 1.62, y) * (1 - sm(1.73, 1.79, y)) * 0.75; return wmix([head, 1 - t], [hoodTip, t]); }
+      if (y >= 1.5) { const k = sm(1.5, 1.56, y); return wmix([neck, 1 - k], [head, k]); }
+      if (y >= 1.45) { const k = sm(1.45, 1.5, y); return wmix([chest, 1 - k], [neck, k]); }
+      const sd = p.x > 0 ? 'L' : 'R', ax = Math.abs(p.x), cl = sm(0.13, 0.21, ax) * 0.55, up = sm(0.15, 0.25, ax) * sm(1.45, 1.3, y) * 0.62;
+      return wmix([chest, 1 - cl - up], [S.i('clav' + sd), cl], [S.i('upper' + sd), up]);
+    };
+    const shell = (inner: boolean): number[][] => {
+      const rows: number[][] = [];
+      for (let j = inner ? jb - 1 : 0; j < HR.length; j++) {
+        const [y0, rx, rzF, rzB, cz] = HR[j], ps = rowPsi(j), row: number[] = [], off = inner ? -0.009 : 0;
+        for (let i = 0; i < nh; i++) {
+          const k = i <= half ? i : i - nh, ak = Math.abs(k);
+          if (j > jb && j < jt && ak < m) { row.push(-1); continue; }
+          const a = Math.sign(k) * (ak <= m ? ps * ak / m : ps + ((ak - m) / (half - m)) * (Math.PI - ps));
+          const mant = j < 5, kf = mant ? 1 + 0.035 * Math.sin(a * 9 + j * 1.7) * sm(1.46, 1.3, y0) : j < jb ? fold(a, y0, 5, 0.04) : fold(a, y0, 8, 0.012);
+          const y = y0 - (j === 0 ? 0.022 * Math.sin(a) ** 2 + 0.008 * Math.sin(a * 9) : 0) - (j >= jt - 1 && j <= jt ? 0.012 * sm(0.5, 0, Math.abs(a)) : 0);
+          const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a))), lerp(3.1, 2.2, sm(1.43, 1.5, y0)), kf);
+          row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.85 : 1), ao: j < 2 ? 0.9 : 1 }));
+        }
+        rows.push(row);
+      }
+      for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < nh; i++) {
+        const i2 = (i + 1) % nh, a = rows[j][i], b = rows[j][i2], c = rows[j + 1][i], d = rows[j + 1][i2];
+        if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+        if (inner) B.quad(a, c, b, d); else B.quad(b, d, a, c);
+      }
+      return rows;
+    };
+    B.c = cloak; B.m = MAT.cloth;
+    const out = shell(false), inn = shell(true), top = HR.length - 1;
+    B.cap(out[top], v3(0, 1.796, -0.012), w1(head), AY); B.cap(inn[inn.length - 1], v3(0, 1.787, -0.012), w1(head), v3(0, -1, 0), { c: mul(cloak, 0.5), ao: 0.4 });
+    // the rim: outer to inner shell round the opening, a rolled edge
+    const loopOf = (rows: number[][], j0: number): number[] => {
+      const l: number[] = [], at = (j: number, k: number) => rows[j - j0][(k + nh) % nh];
+      for (let k = -m; k <= m; k++) l.push(at(jb, k));
+      for (let j = jb + 1; j < jt; j++) l.push(at(j, m));
+      for (let k = m; k >= -m; k--) l.push(at(jt, k));
+      for (let j = jt - 1; j > jb; j--) l.push(at(j, -m));
+      return l;
+    };
+    const lo = loopOf(out, 0), li = loopOf(inn, jb - 1), tmp = v3(), tmp2 = v3();
+    const mid = lo.map((a, i) => { B.p(a, tmp); B.p(li[i], tmp2); const c = tmp.clone().add(tmp2).multiplyScalar(0.5); c.z += 0.008; return B.v(c, wHood(c), { c: mul(cloak, 0.9), ao: 0.8 }); });
+    for (let i = 0; i < lo.length; i++) { const i2 = (i + 1) % lo.length; B.quad(lo[i], lo[i2], mid[i], mid[i2]); B.quad(mid[i], mid[i2], li[i], li[i2]); }
+    // the clasp at the throat
+    { const c = hpt(1.452, 0, -0.003, 0.16, 0.112, 0.118), rr = [[0.02, 0], [0.0185, 0.004], [0.012, 0.0075]].map(([r, z]) => B.ring(ell(v3(c.x, c.y, c.z + z), AX, AY, r, r, 10), w1(chest), { c: metal, m: MAT.metal }));
+      B.loft(rr); B.cap(rr[2], v3(c.x, c.y, c.z + 0.0095), w1(chest), AZ, { c: metal, m: MAT.metal }); }
+  }
+
+  { // the canoe paddle rides a prop bone and is folded away to a point until the river
+    const pb = S.i('prop'), o = S.at('prop'), wood: RGB = [0.1, 0.065, 0.04], of = { c: wood, m: MAT.wood };
+    B.tube([0.3, 0.1, -0.3, -0.7, -0.97].map((y) => v3(o.x, o.y + y, o.z)), () => [0.015, 0.015], 6, w1(pb), { caps: true, of });
+    B.tube([0.285, 0.3, 0.315].map((y) => v3(o.x, o.y + y, o.z)), (t) => [0.016 + 0.014 * Math.sin(t * Math.PI), 0.02 + 0.03 * Math.sin(t * Math.PI)], 6, w1(pb), { caps: true, of });
+    B.tube([-0.93, -1.0, -1.12, -1.3, -1.4, -1.43].map((y) => v3(o.x, o.y + y, o.z)), (t) => [0.02 + 0.058 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5) * (t > 0.92 ? 0.8 : 1), 0.012 - 0.006 * t], 8, w1(pb), { caps: true, of });
+  }
+  const { mat, u } = charMaterial();
+  u.uHair.value.setRGB(hair[0], hair[1], hair[2]);
+  u.uEyeA.value.set(FACE.eyeX, FACE.eyeW * look.face.eye, FACE.hu * look.face.eye, FACE.hl * look.face.eye);
+  u.uEyeB.value.set(FACE.tilt, FACE.mouthY, FACE.lipHalf, FACE.browY);
+  const mesh = new THREE.SkinnedMesh(B.geometry(), mat);
+  mesh.add(S.bones[0]); mesh.bind(new THREE.Skeleton(S.bones));
+  mesh.castShadow = true; mesh.receiveShadow = true; mesh.frustumCulled = false;
+  const root = new THREE.Group(); root.add(mesh);
+  return {
+    root, mesh, skel: S, bone: S.by, look, face: F, mat, u, tris: B.tris, detail: det, torso: torsoPt, torsoW: wTorso,
+    dim: { thigh: S.at('thighL').distanceTo(S.at('shinL')), shin: S.at('shinL').distanceTo(S.at('footL')), upper: S.at('upperL').distanceTo(S.at('foreL')), fore: S.at('foreL').distanceTo(S.at('handL')), hipY: S.at('thighL').y, ankle: S.at('footL').y },
+  };
+}

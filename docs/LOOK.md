@@ -88,3 +88,82 @@ starts from.
 - **No entry.** The bible has nothing on a first-person weapon,
   hands, sights or a reload. Built from the room's own code and
   judged by frame; said in `NEXT.md`.
+
+### Lane B, the hunter
+
+Written 2026-12-03 before any build. Bodies in code are unproven
+(§7.11), so the whole hunter is reached first and then judged in at
+most three rounds. Everything is geometry, a skeleton and bone poses
+on the CPU; shading stays in patched `MeshStandardMaterial`s, so the
+renderer decision does not touch it.
+
+- **§7.1 one face model.** One parametric head (`src/chars/head.ts`)
+  for every person: a person is a row of numbers (`Look`). No atlas:
+  skin regions are vertex attributes baked at build. Start: head
+  0.225 m tall on a 1.74 m body (7.7 heads), eye spacing one eye
+  width, nose base halfway brow to chin, 2% asymmetry.
+- **§7.2 silhouette rings.** Lofted rings, shared vertices round
+  each ring. Start: limbs 12 sides, torso 20, shoulder cap 6 rings,
+  elbow and knee 8 rings in the blend band, hood rim 24 points.
+  The phone level keeps every second side and ring.
+- **§7.3 weights before pose.** Weights are analytic along each bone
+  chain (blend band 15% of the limb), with a half-angle helper bone
+  at elbows and knees so a bent joint keeps its volume. Checked with
+  a large test pose and a weights debug view before any animation.
+- **§7.4, §7.6 eyes.** Own vertex material id, never found by
+  roughness. Iris dark brown `0x3a2a1c`, eye scale 1.08; glint
+  `pow(N·H, 260)` toward the real sun (and the sky when shaded),
+  not a fixed view direction; whites -26%; upper lid shade 50%
+  to mid-iris. Lids are shells that wrap the ball (§7.12) and turn
+  on a lid bone for the blink.
+- **§7.5 face regions.** Lips, sockets, under-nose, cheeks as
+  per-vertex masks written where the mesh is made (the bible's own
+  fix: no analytic mask that can drift). Socket ×0.56; lips
+  ×(0.9, 0.66, 0.64) and roughness -0.3. Debug: `?zoo=hunter&dbg=mask`.
+- **§7.7 hood shade.** Not a painted band: a cone occluder in the
+  skin shader (untried in §7.12). Each face vertex carries its depth
+  inside the hood; the sun is cut by the angle between the sun and
+  the hood's opening axis (a per-frame uniform), and the eyes take
+  the same shade. Ambient under the hood ×0.55.
+- **§7.9 and §2.10 wrap and a grey fill.** `uWrap` 0.45 for cloth
+  and skin, 0.25 leather; fill = hemisphere sky ×0.55 + ground ×0.6,
+  50% toward its own grey, ×wrap ×1.7, on `mix(base, sqrt(base),
+  0.5)`; sun round term ×0.35. Replaces the old emissive `setFill`.
+- **§4.1 rounded normals beside facets.** Smooth normals from welded
+  rings; hems, belt edges, the boot welt and blade edges are split
+  rings (hard creases). No per-facet decisions in the shader.
+- **§8.1 gaze.** Head takes 0.86 of the angle to the camera's look
+  point, clamp ±0.8 rad, ease `dt*6`; eyes 0.8 of the rest, clamp
+  ±0.4, ease `dt*36`; a glance every 1.5 to 5 s; blink on a timer.
+  Aimed from this frame's pose (`updateWorldMatrix(true, false)`).
+- **§8.2 planted feet.** `Stride` in the body frame: cadence
+  `0.86 + 0.13*min(v, 7.5) + 0.12*sprint` Hz, duty
+  `clamp(reach*hz/v, 0.2, 0.62)`, reach `0.86 - 0.07*run`, heel
+  lands `(0.38 - 0.08*run)*S` ahead; a down foot is carried back by
+  the ground and holds through a turn; standing foot re-steps past
+  0.09 m in 0.22 s; travel is the median of three frames. Closed-form
+  `twoBone` per leg. Slide is measured (share of body speed) and
+  shown on the turntable.
+- **§8.4 feet on slopes (untried).** A ground height and normal per
+  foot from `groundHeight`/`groundNormal` (or a ray on decks), the
+  pelvis lowered to the lower foot (at most 0.25 m), the foot
+  pitched and rolled to the normal, clamp 30°.
+- **§8.4 weight (untried), four-pose-walk note.** Lean = velocity
+  ×0.5 + smoothed acceleration; landing spring stiffness 120,
+  damping ratio 0.64, kicked by impact speed; run bounce from
+  gravity `T = 0.5/max(hz, 2)`; pelvis yaw and roll with the
+  shoulders countering; idle breath 1.7 rad/s and a weight shift
+  about every 9 s. Pose changes ease through critically damped
+  springs (half-life 0.08 to 0.15 s), not `lerp`.
+- **§7.12 cape (untried).** A CPU Verlet sheet, 11 by 13 points,
+  damping 0.02, 5 constraint passes at a fixed 60 Hz, pinned to the
+  shoulder bones, pushed out of capsules (torso, hips, both legs,
+  the weapon on the back), wind from `shared.uWind`. The hood tip is
+  one spring bone.
+- **§7.10 bone-sphere culling.** The body's `boundingSphere` set
+  each frame from the bones, pad `max(1, 0.35 r) + 0.5`.
+- **§2.4 contact.** A soft dark disc under each planted foot and the
+  body (one draw), opacity 0.78 in shade and 0.35 in sun, gone by
+  2.5 m off the ground: the phone has no GTAO.
+- **Budget.** At most 25k triangles and four draws near (body, cloak,
+  gear, contact disc); a phone level under half of that.

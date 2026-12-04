@@ -1,0 +1,150 @@
+// The character material: one patched MeshStandardMaterial for every person. Cloth, leather, skin,
+// metal, eyes, hair and wood are a per-vertex id; the shader adds grain and wear from the rest
+// position, the face's lips, brows and lash line from coordinates baked where the face is made
+// (bible 7.5), wrap light with a grey fill (2.10), the hood as an occluder of the sun (7.7), and an
+// eye glint that follows the sun. Light comes from the scene's own lights; nothing is renderer-specific
+// beyond the patch hooks of src/core/gfx.ts.
+import * as THREE from 'three';
+import { envMap, patchMaterial } from '../core/gfx';
+
+/** The room's sky, ground and sun as the fill sees them; `syncCharLight` copies them from the live lights. */
+export const charLight = {
+  uCharSky: { value: new THREE.Color(0.65, 0.83, 1.07) }, uCharGround: { value: new THREE.Color(0.25, 0.21, 0.14) }, uCharSun: { value: new THREE.Color(5.2, 4.0, 2.7) },
+};
+export function syncCharLight(hemi: THREE.HemisphereLight, sun: THREE.Light): void {
+  charLight.uCharSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
+  charLight.uCharGround.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
+  charLight.uCharSun.value.copy(sun.color).multiplyScalar(sun.visible ? sun.intensity : 0);
+}
+export interface CharU {
+  uHoodAxis: { value: THREE.Vector3 }; uHair: { value: THREE.Color }; uDbg: { value: number };
+  /** eye centre x, half width, upper height, lower height */ uEyeA: { value: THREE.Vector4 };
+  /** corner tilt, mouth line y, lip half width, brow y */ uEyeB: { value: THREE.Vector4 };
+}
+const NOISE = /* glsl */ `
+  float phH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+  float phN( vec3 x ) { vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
+    return mix( mix( mix( phH( i ), phH( i + vec3( 1, 0, 0 ) ), f.x ), mix( phH( i + vec3( 0, 1, 0 ) ), phH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+                mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
+
+export function charMaterial(o: { double?: boolean; canopy?: boolean } = {}): { mat: THREE.MeshStandardMaterial; u: CharU } {
+  const u: CharU = {
+    uHoodAxis: { value: new THREE.Vector3(0, 0, 1) }, uHair: { value: new THREE.Color(0x2a1c12) }, uDbg: { value: 0 },
+    uEyeA: { value: new THREE.Vector4(0.031, 0.0138, 0.0058, 0.004) }, uEyeB: { value: new THREE.Vector4(0.0012, -0.0758, 0.0255, 0.0195) },
+  };
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
+  patchMaterial(mat, {
+    key: 'char4' + (o.double ? 'd' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>) },
+    vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
+    vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
+#ifdef USE_SKINNING
+      for ( int k = 0; k < 4; k ++ ) { float b = skinIndex[ k ]; vDbg += skinWeight[ k ] * ( 0.5 + 0.5 * cos( b * 2.4 + vec3( 0.0, 2.1, 4.2 ) ) ); }
+#endif`,
+    fragmentPars: `uniform vec3 uCharSky; uniform vec3 uCharGround; uniform vec3 uCharSun; uniform vec3 uHoodAxis; uniform vec3 uHair; uniform float uDbg; uniform vec4 uEyeA; uniform vec4 uEyeB;
+varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n${NOISE}`,
+    fragmentNormal: /* glsl */ `
+      float cm = vMat; vec3 rp = vRest;
+      float chN1 = phN( rp * 11.0 ), chN2 = phN( rp * 43.0 );
+      float chPx = length( fwidth( rp ) );
+      float chFine = 1.0 - smoothstep( 0.0012, 0.004, chPx );   // grain only where it is several pixels wide
+      float chH = 0.0, chLip = 0.0; vec3 chMask = vec3( 0.0 );
+      if ( cm < 0.5 ) {
+        float weave = phN( rp * vec3( 700.0, 260.0, 700.0 ) );
+        diffuseColor.rgb *= ( 0.80 + 0.34 * chN1 ) * ( 0.93 + 0.14 * chN2 ) * mix( 1.0, 0.82 + 0.36 * weave, chFine ) * ( 1.0 - 0.3 * uWet );
+        chH = ( chN1 - 0.5 ) * 0.004 + ( chN2 - 0.5 ) * 0.0015 + ( weave - 0.5 ) * 0.0005 * chFine;
+        roughnessFactor = 0.95 - 0.3 * uWet;
+      } else if ( cm < 1.5 ) {
+        float scuff = smoothstep( 0.55, 0.8, phN( rp * 27.0 + 3.7 ) ), grain = phN( rp * 520.0 );
+        diffuseColor.rgb *= ( 0.86 + 0.24 * chN1 ) * mix( 1.0, 0.86 + 0.28 * grain, chFine );
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.008, scuff * 0.22 );
+        chH = ( chN2 - 0.5 ) * 0.0012 + ( grain - 0.5 ) * 0.0004 * chFine;
+        roughnessFactor = 0.66 - 0.16 * scuff - 0.2 * uWet;
+      } else if ( cm < 2.5 ) {
+        roughnessFactor = 0.6;
+        diffuseColor.rgb *= 0.96 + 0.08 * chN2;
+        if ( vMsk.w > -0.5 ) {
+          float ax = abs( vMsk.z ), fy = vMsk.w, dx = ax - uEyeA.x;
+          float q = clamp( 1.0 - ( dx / uEyeA.y ) * ( dx / uEyeA.y ), 0.0, 1.0 );
+          float yu = uEyeA.z * pow( q, 0.8 ) + uEyeB.x * dx / uEyeA.y, yl = - uEyeA.w * pow( q, 0.65 ) + uEyeB.x * dx / uEyeA.y;
+          float lash = ( 1.0 - smoothstep( 0.0003, 0.0017, abs( fy - yu - 0.0004 ) ) ) * smoothstep( 0.0, 0.25, q );
+          float lowl = ( 1.0 - smoothstep( 0.0002, 0.0012, abs( fy - yl ) ) ) * smoothstep( 0.0, 0.3, q );
+          diffuseColor.rgb *= ( 1.0 - 0.8 * lash ) * ( 1.0 - 0.28 * lowl );
+          float sock = exp( - pow( dx / 0.021, 2.0 ) - pow( ( fy - 0.004 ) / 0.013, 2.0 ) );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.58, 0.58 ), 0.55 * sock );
+          float by = uEyeB.w + 0.0045 * smoothstep( 0.008, 0.034, ax ) - 0.0055 * smoothstep( 0.034, 0.054, ax );
+          float bth = mix( 0.0036, 0.0016, smoothstep( 0.02, 0.052, ax ) );
+          float brow = ( 1.0 - smoothstep( bth * 0.55, bth, abs( fy - by ) ) ) * smoothstep( 0.007, 0.013, ax ) * ( 1.0 - smoothstep( 0.047, 0.054, ax ) );
+          brow *= 0.6 + 0.4 * phN( vec3( vMsk.z * 1400.0, fy * 500.0, 1.0 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, uHair * 0.7, 0.86 * brow );
+          float lq = clamp( 1.0 - ( vMsk.z / uEyeB.z ) * ( vMsk.z / uEyeB.z ), 0.0, 1.0 );
+          float my = uEyeB.y + 0.0012 * ( 1.0 - lq );
+          float up = 0.0064 * pow( lq, 0.6 ) - 0.0013 * exp( - pow( vMsk.z / 0.0045, 2.0 ) ), lo = 0.0088 * pow( lq, 0.75 );
+          float lipU = smoothstep( my - 0.0003, my + 0.0006, fy ) * ( 1.0 - smoothstep( my + up - 0.0012, my + up + 0.0004, fy ) );
+          float lipL = ( 1.0 - smoothstep( my - 0.0006, my + 0.0003, fy ) ) * smoothstep( my - lo - 0.0004, my - lo + 0.0016, fy );
+          chLip = ( lipU + lipL ) * step( 0.001, lq );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.52, 0.50 ), 0.8 * chLip );
+          float part = ( 1.0 - smoothstep( 0.0, 0.0011, abs( fy - my ) ) ) * smoothstep( 0.0, 0.2, lq );
+          diffuseColor.rgb *= 1.0 - 0.55 * part;
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.07, 0.93, 0.9 ), 0.5 * exp( - pow( ( ax - 0.045 ) / 0.02, 2.0 ) - pow( ( fy + 0.03 ) / 0.02, 2.0 ) ) );
+          roughnessFactor = 0.6 - 0.28 * chLip - 0.1 * exp( - pow( ax / 0.014, 2.0 ) - pow( ( fy + 0.03 ) / 0.03, 2.0 ) );
+          chMask = vec3( sock + lash, chLip, brow );
+        }
+      } else if ( cm < 3.5 ) {
+        roughnessFactor = 0.34 + 0.22 * chN2; metalnessFactor = 0.92; diffuseColor.rgb *= 0.8 + 0.3 * chN1;
+      } else if ( cm < 4.5 ) {
+        roughnessFactor = 0.06;
+        diffuseColor.rgb *= 1.0 - 0.5 * smoothstep( 0.0005, 0.0062, vMsk.w );   // the lid shades the top of the ball
+      } else if ( cm < 5.5 ) {
+        float st = phN( vec3( rp.x * 420.0, rp.y * 46.0, rp.z * 420.0 ) );
+        diffuseColor.rgb *= 0.55 + 0.9 * st; chH = ( st - 0.5 ) * 0.0008; roughnessFactor = 0.5;
+      } else {
+        float gr = phN( vec3( rp.x * 40.0, rp.y * 40.0, rp.z * 40.0 ) + phN( rp * 9.0 ) * 3.0 );
+        diffuseColor.rgb *= 0.7 + 0.5 * gr; roughnessFactor = 0.58;
+      }
+      {
+        vec3 dp1 = dFdx( - vViewPosition ), dp2 = dFdy( - vViewPosition ); float d1 = dFdx( chH ), d2 = dFdy( chH );
+        vec3 r1 = cross( dp2, normal ), r2 = cross( normal, dp1 ); float det = dot( dp1, r1 );
+        vec3 gr = sign( det ) * ( d1 * r1 + d2 * r2 );
+        normal = normalize( abs( det ) * normal - gr * ( gl_FrontFacing ? 1.0 : -1.0 ) );
+      }`,
+    fragmentEnd: /* glsl */ `
+      {
+        float wrap = cm < 0.5 ? 0.45 : cm < 1.5 ? 0.25 : cm < 2.5 ? 0.45 : ( cm > 4.5 && cm < 5.5 ) ? 0.4 : 0.0;
+        float hs = 1.0;
+        if ( vMsk.y > 0.001 ) {
+          // the hood is a cone round its opening: a point deep inside sees the sun only near the axis
+          float al = mix( 1.48, 0.62, vMsk.y );
+          hs = smoothstep( cos( al + 0.17 ), cos( max( al - 0.17, 0.0 ) ), dot( phSunDir, uHoodAxis ) );
+          outgoingLight -= ( reflectedLight.directDiffuse + reflectedLight.directSpecular ) * ( 1.0 - hs );
+        }
+        outgoingLight -= reflectedLight.indirectDiffuse * ( 1.0 - vMsk.x );
+        vec3 sunV = normalize( mat3( viewMatrix ) * phSunDir );
+        float ndl = dot( normal, sunV );
+        float rnd = clamp( ( ndl + wrap ) / ( wrap + 1.0 ), 0.0, 1.0 ) - max( ndl, 0.0 );
+        vec3 fill0 = uCharSky * 0.55 + uCharGround * 0.6;
+        vec3 fill = mix( fill0, vec3( dot( fill0, vec3( 0.3, 0.5, 0.2 ) ) ), 0.7 ) * wrap * 0.75;
+        vec3 base = diffuseColor.rgb, lift = mix( base, sqrt( base ), 0.22 );
+#ifdef PH_CANOPY
+        float open = smoothstep( 0.5, 0.9, phCanopyShade() );
+#else
+        float open = 1.0;
+#endif
+        outgoingLight += ( base * uCharSun * rnd * 0.35 * open * hs + lift * fill * vMsk.x ) * RECIPROCAL_PI;
+        if ( cm > 1.5 && cm < 2.5 ) outgoingLight += base * vec3( 0.5, 0.12, 0.06 ) * uCharSun * rnd * 0.25 * open * hs * RECIPROCAL_PI;
+        vec3 vdir = normalize( vViewPosition );
+        float rim = pow( 1.0 - saturate( dot( normal, vdir ) ), 3.0 );
+        if ( cm < 0.5 ) outgoingLight += rim * uCharSky * 0.05 * vMsk.x;
+        if ( cm > 3.5 && cm < 4.5 ) {
+          float sky = dot( uCharSky, vec3( 0.3333 ) );
+          vec3 lw = normalize( mat3( viewMatrix ) * normalize( phSunDir + vec3( 0.0, 0.7, 0.0 ) ) );
+          float gl = pow( max( dot( normal, normalize( lw + vdir ) ), 0.0 ), 260.0 );
+          outgoingLight += vec3( 0.95, 0.93, 0.9 ) * gl * 0.65 * ( 0.35 + 0.65 * hs ) * sky + base * 0.3 * sky * RECIPROCAL_PI;
+        }
+        if ( uDbg > 3.5 ) outgoingLight = vDbg * 0.6;
+        else if ( uDbg > 2.5 ) outgoingLight = mix( vec3( 0.12 ), vec3( 0.9, 0.1, 0.8 ), chMask.x ) + vec3( 0.0, 0.8, 0.0 ) * chMask.y + vec3( 0.0, 0.2, 1.0 ) * chMask.z + vec3( 0.7, 0.2, 0.0 ) * vMsk.y;
+        else if ( uDbg > 1.5 ) outgoingLight = outgoingLight / max( base, vec3( 0.02 ) ) * 0.18;
+        else if ( uDbg > 0.5 ) outgoingLight = ( normal * 0.5 + 0.5 ) * 0.6;
+      }`,
+  });
+  return { mat, u };
+}
