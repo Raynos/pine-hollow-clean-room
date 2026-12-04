@@ -4,7 +4,7 @@ import { buildMount } from '../world/beasts';
 import { FOOTPRINTS } from '../world/kit';
 import type { World } from '../world/world';
 import type { MoveIntent, PlayerController } from './controller';
-import { DEEP, HORSE_SPEED, rideStep, transition, type MountState } from './mountlogic';
+import { DEEP, HORSE_SPEED, QUICK_EXIT, rideStep, transition, type MountState } from './mountlogic';
 import type { Pose } from '../world/rigs';
 
 const down = new THREE.Vector3(0, -1, 0);
@@ -54,6 +54,8 @@ export class Mount {
   private timer = 0;
   private duration = 0;
   cruise = 0;
+  private thrown = false;
+  stumble = 0;
 
   get nearby() {
     return this.state === 'waiting' && this.position.distanceTo(this.player.body.position) < 2.9;
@@ -124,10 +126,32 @@ export class Mount {
     return 'You whistle for your mount';
   }
 
+  throwRider() {
+    if (!this.aboard || this.state === 'dismounting') return;
+    this.thrown = true;
+    this.leave(QUICK_EXIT);
+  }
+
+  private bolt() {
+    this.thrown = false;
+    this.stumble = 0.35;
+    for (const dist of [6, 3, 1.5]) {
+      for (const angle of [0, 0.8, -0.8, Math.PI]) {
+        const a = this.yaw + angle, p = this.position;
+        const end = this.path(p, p.x-dist*Math.sin(a), p.z-dist*Math.cos(a));
+        if (!end) continue;
+        this.destination.copy(end);
+        this.state = transition(transition(this.state, 'call'), 'approach');
+        return;
+      }
+    }
+    this.stable();
+  }
+
   leave(duration: number) {
     const end = this.beside(this.position, this.yaw);
-    if (!end) return false;
-    this.shore.copy(end); this.timer = this.speed = this.cruise = this.lean = 0;
+    if (!end && !this.thrown) return false;
+    this.shore.copy(end ?? this.position); this.timer = this.speed = this.cruise = this.lean = 0;
     this.duration = duration; this.state = transition(this.state, 'leave');
     return true;
   }
@@ -154,8 +178,13 @@ export class Mount {
         const p = this.state === 'mounting' ? this.position : this.shore;
         this.player.teleport(p.x, p.y + 0.015, p.z);
         this.state = transition(this.state, 'finish');
+        if (this.thrown) this.bolt();
       }
       return;
+    }
+    if (this.stumble > 0) {
+      this.stumble = Math.max(0, this.stumble - dt);
+      intent.x = intent.y = 0; intent.jump = false; intent.crouch = true;
     }
     if (this.state !== 'ridden') { this.player.update(dt, intent); return; }
     const p = this.player.body.position, normal = this.player.body.groundNormal;
@@ -214,6 +243,7 @@ export class Mount {
 
   stable() {
     this.state = transition(this.state, 'stable');
+    this.thrown = false;
     this.cruise = this.speed = this.lean = 0;
   }
 }

@@ -36,6 +36,7 @@ import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
+import { MountCombat } from './game/mountcombat';
 import { Mount } from './game/mount';
 import { TriggerLatch } from './game/trigger';
 import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } from './ui/atlas';
@@ -89,6 +90,8 @@ async function boot(): Promise<void> {
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
   arsenal.warm();
+  const mountedCombat = new MountCombat(mount);
+  bus.on('playerHurt', ({ amount }) => mountedCombat.hurt(amount, game.player.maxHp));
   const sim = new EnemySim(world);
   const creatures = new Creatures(sim, fx);
   gfx.scene.add(creatures.group);
@@ -304,6 +307,7 @@ async function boot(): Promise<void> {
     if (player.frozen && mount.aboard) mount.stable();
     mount.move(dt, intent);
     mount.draw(dt);
+    hud.mounted = mount.aboard;
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     const speed = Math.hypot(v.x, v.z);
@@ -319,10 +323,13 @@ async function boot(): Promise<void> {
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
     if (arsenal.current !== latchW || input.uiMode || !wdef || game.player.dead) { if (latch.on) { latch.cancel(); arsenal.cancelDraw(); } latchW = arsenal.current; }
     if (wdef?.mode === 'auto' && (arsenal.reloading || (arsenal.ammo[wdef.id] ?? 1) <= 0)) latch.cancel();
-    if (!arsenal.current || game.player.dead) input.clearAim();
-    const fire = latch.step(input.down('fire'), input.pressed('fire'), input.toggles, wdef?.mode ?? 'semi') || dbg.fire;
+    if ((!arsenal.current && !mount.aboard) || game.player.dead) input.clearAim();
+    const trigger = mountedCombat.trigger(arsenal, latch, rig.fp, input.down('fire') || dbg.fire,
+      input.pressed('fire') || (dbg.fire && !wasFire), input.down('aim') || dbg.aim,
+      input.toggles && !dbg.fire, input.uiMode || game.player.dead || !!going || !!director.ride || attract || ending);
+    const fire = trigger.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
-    fi.aim = input.down('aim') || dbg.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
+    fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));

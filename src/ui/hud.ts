@@ -73,6 +73,7 @@ export class Hud {
   private readonly seen = new Map<number, number>(); private frame = 0; private plateCut = 60; private plateN = 0;
   /** first-use hints (shown once each) */
   readonly hints: Hints;
+  mounted = false;
   setMountOwned(owned: boolean): void {
     this.btn.mount.classList.toggle('hide', !owned);
     if (owned) this.hints.want('mount');
@@ -310,11 +311,12 @@ export class Hud {
       this.btn.swap.classList.toggle('hide', p.loadout.filter(Boolean).length < 2);
     }
     // touch buttons depend on what is in hand
-    if (this.set('arm2', armed ? 1 : 0)) {
-      for (const k of ['fire', 'fire2', 'aim', 'reload']) this.btn[k].classList.toggle('hide', !armed);
+    if (this.set('arm2', Number(armed) + 2*Number(this.mounted))) {
+      for (const k of ['fire', 'fire2', 'aim']) this.btn[k].classList.toggle('hide', !armed && !this.mounted);
+      this.btn.reload.classList.toggle('hide', !armed);
       this.btn.draw.innerHTML = icon(armed ? 'holster' : 'draw');
       this.btn.draw.classList.toggle('on', !armed);
-      if (!armed && this.aimToggle) { this.aimToggle = false; input.setButton('aim', false); }
+      if (!armed && !this.mounted && this.aimToggle) { this.aimToggle = false; input.setButton('aim', false); }
     }
     if (this.set('aimT', this.aimToggle ? 1 : 0)) this.btn.aim.classList.toggle('on', this.aimToggle);
 
