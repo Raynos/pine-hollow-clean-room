@@ -27,7 +27,10 @@ const FOG_COMMON = /* glsl */ `
     float hf = exp( - max( wp.y - 4.0, 0.0 ) * 0.02 );
     float dens = fogFar * mix( 0.14, 1.0, 0.5 * ( hc + hf ) );
     float far = dist * fogFar * 0.5;   // aerial perspective: the far distance hazes over whatever its height
-    float f = 1.0 - exp( - dist * dens - far * far );
+    // the air is clear at arm's length: the first metres carry a third of the haze their length would, so near
+    // trunks and boughs keep their darks (the targets' depth: crisp and dark near, pale far)
+    float near = dist * dist / ( dist + 24.0 ) * 1.22;
+    float f = 1.0 - exp( - near * dens - far * far );
     float s = max( dot( rd, PH_SUN_DIR ), 0.0 );
     float s2 = s * s; float s8 = s2 * s2 * s2 * s2;
     vec3 c = fogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.5 + s8 * s8 * s8 * s8 * 0.8 ) * fogNear;
@@ -515,14 +518,22 @@ export function pbr(name: string, o: { repeat?: number; color?: number; roughnes
   return patchMaterial(m, { nra: true, canopy: o.canopy ?? true, key: name + ((o.metalness ?? 0) >= 0.5 ? ':env' : '') });
 }
 
-/** Two-sided leaf lighting: the viewed side takes sky/ground ambient, and sun arriving on the far side glows through. */
+/** Leaf lighting. Needles and leaves are thin: a spray seen from below is lit by the sky through it, not by the
+ *  ground under it; sun arriving on the far side glows through; and the photo's own light and dark (pale needle
+ *  tips over dark gaps) is widened so a bough reads as needles, not as one dark card. */
 export const LEAF_LIGHT = /* glsl */ `
   {
     vec3 sunV = normalize( mat3( viewMatrix ) * phSunDir );
+    vec3 upV = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );
+    normal = normalize( normal + upV * max( 0.5 - dot( normal, upV ), 0.0 ) );
     float ndl = dot( normal, sunV );
     if ( ndl < 0.0 ) {
       normal = normalize( normal - 2.0 * ndl * sunV );
       diffuseColor.rgb *= vec3( 1.0, 0.96, 0.42 ) * 0.78;
     }
+    #ifdef USE_MAP
+      float phTl = dot( texture2D( map, vMapUv ).rgb, vec3( 0.3, 0.59, 0.11 ) );
+      diffuseColor.rgb *= min( 0.62 + 11.0 * phTl, 1.5 );
+    #endif
   }
 `;

@@ -25,6 +25,15 @@ const windMain = (leaf: boolean) => /* glsl */ `
   }
 `;
 const LEAF_NORMAL = LEAF_LIGHT;
+// Bark in forest shade is lit almost evenly, so its relief has to be in its colour: the fissures between the
+// plates (the occlusion map, widened, and the photo's own darks) go near black and the plates stay light.
+const BARK_RELIEF = /* glsl */ `
+  {
+    float phCav = smoothstep( 0.66, 0.93, phNRA.a );
+    float phBl = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
+    diffuseColor.rgb *= mix( 0.42, 1.2, phCav ) * ( 0.7 + 2.2 * min( phBl, 0.25 ) );
+  }
+`;
 
 function birchBark(): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 256; c.height = 512;
@@ -106,7 +115,8 @@ export class Forest {
       const m = pbr(name, { canopy: true });
       m.vertexColors = true;
       const orig = m.onBeforeCompile;
-      patchMaterial(m, { nra: true, canopy: true, key: 'bark' + name + h, vertexPars: WIND_PARS, vertexMain: windMain(false), uniforms: { uTreeH: { value: h } } });
+      m.normalScale.setScalar(1.8);
+      patchMaterial(m, { nra: true, canopy: true, key: 'bark' + name + h, vertexPars: WIND_PARS, vertexMain: windMain(false), fragmentNormal: BARK_RELIEF, uniforms: { uTreeH: { value: h } } });
       void orig;
       this.barkMats.push(m);
       return m;
