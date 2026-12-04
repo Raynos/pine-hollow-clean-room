@@ -547,4 +547,18 @@ the build keeps going.
   flinch and cover poses for townsfolk; the chat panel's place on
   the desktop HUD. The quest marker draws over the hunter's back in
   the first frame of a new game.
+- People (`fa65e31`): every named NPC is the person rig in a
+  trade's clothes (NPC_LOOKS, varyLook), not the old biped. Owed:
+  beards for dwarves, hats, the enemy 'human' kind, work poses.
+- Light: the forest's air and grade (`92a42cd`); the mines'
+  stone, melt, furnace, light pools and lamp halos (`05ae836`);
+  crystals and their coloured light (`b24ecd9`); canopy wood,
+  rope and the Heartpine's bark (`04c24fd`). Round 2 loops have
+  run once on the forge, Glimmerdeep, the plaza, the crown and the
+  Heartpine; not yet on the gate, Mossfall or the Heartchamber.
+  `scratchpad/g2.sh <name>` shoots a round 2 camera beside its
+  target (tools/media/shoot.mjs golden/<name>).
+- Seen and owed: far tree impostors have blocky outlines; grass
+  grows through the lift's deck; the horse's coat is too orange
+  under the new grade; hair on bare heads is a cap with two locks.
 
