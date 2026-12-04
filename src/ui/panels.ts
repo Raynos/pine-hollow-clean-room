@@ -17,7 +17,7 @@ import { icon } from './icons';
 import { GLYPH, itemIcon } from './itemicons';
 import { forestSheet, SHEET_HALF, drawDiamond, drawFog, drawLinkIcon, drawPlayer, drawRoute, drawSheet, INK } from './mapview';
 import { LAYERS, LINKS, NAV, layerMetres as layerMetresOf, layerVersion, layerXY, realmOf, registerMapLayer, seenAt, type MapBounds } from './atlas';
-import { cluster, placeLabels, type Box, type Mark } from './mapmarks';
+import { cluster, overlaps, placeLabels, type Box, type Mark } from './mapmarks';
 import { BENCHES, RECIPE_BY_ID, type BenchId } from '../game/hobby/data';   // lane V: the hobbies' pages
 import { buybackHtml, craftHtml, notebookHtml, notebookRow, stockHtml } from './hobbyui';
 import { HOBBY_MARKS, drawHobbyMark } from './hobbymarks';
@@ -817,6 +817,9 @@ class MapPane {
       for (let gz = Math.ceil(b.minZ / 50) * 50; gz <= b.maxZ; gz += 50) { const y = Math.round(Y(gz)) + 0.5; ctx.moveTo(x0, y); ctx.lineTo(x0 + bw, y); }
       ctx.stroke();
     }
+    const controls = this.chrome();
+    const underControl = (x: number, y: number, width: number, height: number) =>
+      controls.some(box => overlaps(box, { x, y, w: width, h: height }));
     if(realm==='forest' && s>=2.3){
       ctx.save();ctx.font='12px '+SERIF;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillStyle=INK.cream;ctx.strokeStyle=INK.dark;ctx.lineWidth=3;
@@ -826,6 +829,8 @@ class MapPane {
         const i=Math.floor(road.pts.length/2),a=road.pts[i-1],b=road.pts[i];
         const x=X((a[0]+b[0])/2),y=Y((a[1]+b[1])/2);
         let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);if(Math.abs(angle)>Math.PI/2)angle+=Math.PI;
+        const width = ctx.measureText(name).width + 4;
+        if (underControl(x, y, Math.abs(Math.cos(angle))*width + 16, Math.abs(Math.sin(angle))*width + 16)) continue;
         ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.strokeText(name,0,0);ctx.fillText(name,0,0);ctx.restore();
       }
       ctx.restore();
@@ -836,7 +841,9 @@ class MapPane {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const big = Math.max(12, Math.min(28, 12 * Math.sqrt(s) + 3));
     ctx.font = `italic 500 ${big.toFixed(1)}px ${SERIF}`; if ('letterSpacing' in ls) ls.letterSpacing = `${(big * 0.3).toFixed(1)}px`;
-    for (const r of REGION_LABELS[realm]) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,22,10,0.35)'; ctx.strokeText(r.text.toUpperCase(), X(r.x), Y(r.z)); ctx.fillStyle = 'rgba(250,236,200,0.5)'; ctx.fillText(r.text.toUpperCase(), X(r.x), Y(r.z)); }
+    for (const r of REGION_LABELS[realm]) {
+      if (underControl(X(r.x), Y(r.z), ctx.measureText(r.text.toUpperCase()).width + 4, big * 1.4)) continue;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,22,10,0.35)'; ctx.strokeText(r.text.toUpperCase(), X(r.x), Y(r.z)); ctx.fillStyle = 'rgba(250,236,200,0.5)'; ctx.fillText(r.text.toUpperCase(), X(r.x), Y(r.z)); }
     if ('letterSpacing' in ls) ls.letterSpacing = '0px';
     // the route to the tracked quest
     if (NAV.route && NAV.realm === realm) drawRoute(ctx, NAV.route.pts, X, Y, 3.2, this.t);
@@ -896,7 +903,7 @@ class MapPane {
     }
     // gather by overlap (a group shows its lead with a count)
     const groups = cluster(marks, 1.15);
-    const blocked: Box[] = this.chrome();
+    const blocked: Box[] = controls.slice();
     for (const g of groups) blocked.push({ x: g.x, y: g.y, w: g.r * 1.7, h: g.r * 1.7 });
     for (const g of groups) {
       (g.lead as M).draw(g.x, g.y, g.n);

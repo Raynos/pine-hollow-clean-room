@@ -52,10 +52,12 @@ async function exercise(touch){
   tap(horn.querySelector('.lf-head'));chatUI.update(false);
   check('dismissed horn stays folded',!horn.classList.contains('open'));
   chat.post({from:'warden',name:'Warden',text:'The path is clear.',replies:[]});chatUI.update(false);
-  check('next call reopens horn',horn.classList.contains('open'));
+  check('next call waits',!horn.classList.contains('open')&&horn.querySelector('.lf-n').textContent==='1');
+  chat.reply('thanks');chatUI.update(false);
+  check('next call opens when first clears',horn.classList.contains('open'));
   const deadline=performance.now()+10300;
   while(performance.now()<deadline)await new Promise(r=>setTimeout(r,250));
   chatUI.update(false);
-  check('horn folds after reading',!horn.classList.contains('open')&&horn.classList.contains('quiet'));
+  check('horn folds after reading',!horn.classList.contains('open')&&horn.classList.contains('empty'));
   return rows;
 }

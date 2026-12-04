@@ -371,6 +371,7 @@
 .pp-vfoot { flex: none; display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 10.5px; letter-spacing: 0.06em; color: var(--mute); }
 .pp-vfoot b { color: var(--ptext); }
 .ph-panel[data-l="desktop"] .pp-vlist, .ph-panel[data-l="landscape"] .pp-vlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-content: start; grid-auto-flow: row dense; }
+.ph-panel[data-l="landscape"] .pp-vlist { padding-bottom: 10px; scroll-padding-bottom: 10px; }
 .pp-vlist > .pp-empty { grid-column: 1 / -1; }
 .ph-panel[data-l="desktop"] .pp-vrow .tx b, .ph-panel[data-l="desktop"] .pp-qrow b { font-size: 16.5px; }
 .ph-panel[data-l="desktop"] .pp-vrow .tx small, .ph-panel[data-l="desktop"] .pp-qrow small { font-size: 12.5px; }

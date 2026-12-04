@@ -159,6 +159,8 @@
 .ph-btn.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(227, 194, 122, 0.45); }
 .ph-btn small { position: absolute; bottom: -15px; left: -10px; right: -10px; text-align: center; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); }
 
+/* Prompt text sits above both thumb clusters, including the offhand shot. */
+#ui[data-layout="portrait"] .ph-prompt { bottom: calc(326px + var(--sb)); max-width: 88vw; white-space: normal; }
 /* portrait cluster (right thumb) */
 #ui[data-layout="portrait"] .ph-btn.fire { right: calc(22px + var(--sr)); bottom: calc(106px + var(--sb)); }
 #ui[data-layout="portrait"] .ph-btn.fire2 { left: calc(18px + var(--sl)); bottom: calc(250px + var(--sb)); width: 58px; height: 58px; opacity: 0.8; }
@@ -177,11 +179,11 @@
 #ui[data-layout="portrait"] .ph-slot kbd { display: none; }
 
 /* landscape phone */
-#ui[data-layout="landscape"] .ph-vitals { left: 50%; top: auto; bottom: calc(10px + var(--sb)); transform: translateX(-50%); }
+#ui[data-layout="landscape"] .ph-vitals { left: auto; right: calc(14px + var(--sr)); top: calc(52px + var(--st)); bottom: auto; transform: none; }
 #ui[data-layout="landscape"] .ph-bar { width: 200px; } #ui[data-layout="landscape"] .ph-bar.xp { width: 184px; }
-#ui[data-layout="landscape"] .ph-mini { left: calc(14px + var(--sl)); right: auto; top: calc(10px + var(--st)); width: 92px; height: 92px; }
-#ui[data-layout="landscape"] .ph-zone { left: calc(112px + var(--sl)); right: auto; top: calc(12px + var(--st)); text-align: left; width: 180px; }
-#ui[data-layout="landscape"] .ph-quest { left: calc(114px + var(--sl)); top: calc(54px + var(--st)); width: 230px; }
+#ui[data-layout="landscape"] .ph-mini { left: calc(14px + var(--sl)); right: auto; top: calc(10px + var(--st)); width: 110.4px; height: 110.4px; }
+#ui[data-layout="landscape"] .ph-zone { left: calc(134px + var(--sl)); right: auto; top: calc(12px + var(--st)); text-align: left; width: 180px; }
+#ui[data-layout="landscape"] .ph-quest { left: calc(134px + var(--sl)); top: calc(54px + var(--st)); width: 230px; }
 #ui[data-layout="landscape"] .ph-menu { top: calc(10px + var(--st)); right: calc(14px + var(--sr)); }
 #ui[data-layout="landscape"] .ph-weap { left: auto; right: calc(212px + var(--sr)); bottom: calc(8px + var(--sb)); transform: none; }
 #ui[data-layout="landscape"] .ph-slot { width: 38px; height: 38px; } #ui[data-layout="landscape"] .ph-slot svg { width: 25px; height: 25px; } #ui[data-layout="landscape"] .ph-slot kbd { display: none; }
@@ -258,11 +260,11 @@
 @keyframes ph-feed-out { to { opacity: 0; transform: translateY(6px); } }
 
 /* portrait: a larger minimap */
-#ui[data-layout="portrait"] .ph-mini { width: 132px; height: 132px; }
-#ui[data-layout="portrait"] .ph-zone { top: calc(148px + var(--st)); width: 156px; }
-#ui[data-layout="portrait"] .ph-menu { top: calc(182px + var(--st)); right: calc(22px + var(--sr)); }
-#ui[data-layout="portrait"] .ph-boss { top: calc(240px + var(--st)); }
-#ui[data-layout="portrait"] .ph-banner { top: calc(226px + var(--st)); }   /* under the menu buttons, which a band at 23% ran through */
+#ui[data-layout="portrait"] .ph-mini { width: 158.4px; height: 158.4px; }
+#ui[data-layout="portrait"] .ph-zone { top: calc(174px + var(--st)); width: 180px; }
+#ui[data-layout="portrait"] .ph-menu { top: calc(208px + var(--st)); right: calc(22px + var(--sr)); }
+#ui[data-layout="portrait"] .ph-boss { top: calc(266px + var(--st)); }
+#ui[data-layout="portrait"] .ph-banner { top: calc(252px + var(--st)); }   /* under the menu buttons, which a band at 23% ran through */
 
 /* hide combat chrome while cinematic / in menus */
 #ui.cine > :not(.ph-talk):not(.ph-catch):not(.ph-banner):not(.ph-fade):not(.ph-panel) { opacity: 0; pointer-events: none; }

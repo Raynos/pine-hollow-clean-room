@@ -668,7 +668,7 @@ async function boot(): Promise<void> {
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);
     gfx.render(dt);
-    if (firstDraw) { firstDraw = false; if (attract) titleEl?.classList.add('ready'); }
+    if (firstDraw) { firstDraw = false; document.getElementById('ui')!.dataset.drawn = ''; if (attract) titleEl?.classList.add('ready'); }
     input.endFrame();
     requestAnimationFrame(frame);
   };

@@ -213,11 +213,11 @@ export class Input {
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    this._isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    this._isTouch = (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+      (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
     this.promptTouch = this._isTouch;
     if (typeof window !== 'undefined') {
-      window.addEventListener('pointerdown', e => { this.promptTouch = e.pointerType === 'touch'; }, {capture:true,signal:this.abort.signal});
-      window.addEventListener('keydown', () => { this.promptTouch = false; }, {capture:true,signal:this.abort.signal});
+      window.addEventListener('pointerdown', e => { this._isTouch ||= e.pointerType === 'touch'; this.promptTouch = this._isTouch; }, {capture:true,signal:this.abort.signal});
     }
     this.sensitivity = this.makeSensitivity();
     try { if (localStorage.getItem(HOLD_KEY) === 'hold') this._holdMode = 'hold'; } catch { /* storage unavailable */ }
