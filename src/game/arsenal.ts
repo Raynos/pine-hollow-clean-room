@@ -26,9 +26,9 @@ export interface Targets {
 }
 export interface FireIntent { fire: boolean; firePressed: boolean; fireReleased: boolean; aim: boolean; reload: boolean; sprinting: boolean; speed: number; grounded: boolean; vy: number; lookX: number; lookY: number; touch: boolean }
 
-interface Shot { alive: boolean; def: WeaponDef; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D | null; age: number; mult: number; pierce: number; visOff: THREE.Vector3; last: unknown; stuck: number; glow: boolean; clear: number; nearE: unknown; nearAt: number; nearPt: Vec3 }
+interface Shot { alive: boolean; def: WeaponDef; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D | null; age: number; mult: number; pierce: number; visOff: THREE.Vector3; last: unknown; stuck: number; glow: boolean; clear: number; nearE: unknown; nearAt: number; nearPt: Vec3; wet: boolean }
 
-const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Vector3(), _e = new THREE.Euler(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
+const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Vector3(), _e = new THREE.Euler(), _r = new THREE.Vector3(), _u = new THREE.Vector3(), _w = new THREE.Vector3();
 const NEG_Z = new THREE.Vector3(0, 0, -1);
 const HOT: Record<string, [number, number, number]> = { def: [1, 0.72, 0.36], dwarven: [1, 0.45, 0.12], elven: [0.5, 0.9, 1] };
 
@@ -53,7 +53,14 @@ export class Arsenal {
   /** fight over the shoulder (third person) instead of in first person (Settings, ?tp) */
   thirdPerson = false;
   onShot?: (def: WeaponDef) => void;
-  onWorldHit?: (pos: THREE.Vector3, surface: Surface) => void;
+  /**
+   * Every place a shot strikes, by surface (lane R4-B): the world's wood, stone, metal, leaf and
+   * ground (earth), a water surface it goes into, and a creature's body ('flesh'), each with the
+   * point and the face's normal (for flesh, back along the shot). The same three reach fx.impact.
+   */
+  onWorldHit?: (pos: THREE.Vector3, surface: Surface, normal: THREE.Vector3) => void;
+  /** the water surface's height at (x, z), -Infinity where there is none (main: world.waterY) */
+  waterY: ((x: number, z: number) => number) | null = null;
 
   private readonly vms = new Map<WeaponId, ViewModel>();
   private readonly holder = new THREE.Group();
@@ -83,7 +90,7 @@ export class Arsenal {
   constructor(private readonly gfx: Gfx, private readonly physics: Physics, private readonly rig: CameraRig, private readonly fx: Fx, private readonly defs: Record<WeaponId, WeaponDef>, private readonly surfaceOf: (tag: unknown) => Surface,
     readonly ammo: Partial<Record<WeaponId, number>> = {}) {
     gfx.viewScene.add(this.holder, fx.viewGroup);
-    for (let i = 0; i < 24; i++) this.shots.push({ alive: false, def: defs.bow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), mesh: null, age: 0, mult: 1, pierce: 0, visOff: new THREE.Vector3(), last: null, stuck: 0, glow: false, clear: 0, nearE: null, nearAt: 0, nearPt: { x: 0, y: 0, z: 0 } });
+    for (let i = 0; i < 24; i++) this.shots.push({ alive: false, def: defs.bow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), mesh: null, age: 0, mult: 1, pierce: 0, visOff: new THREE.Vector3(), last: null, stuck: 0, glow: false, clear: 0, nearE: null, nearAt: 0, nearPt: { x: 0, y: 0, z: 0 }, wet: false });
   }
 
   def(): WeaponDef | null { return this.shown ? this.defs[this.shown] : null; }
@@ -300,24 +307,55 @@ export class Arsenal {
       wall = w2;
     }
     let dist = wall ? wall.dist : reach;
+    // a shot into a river or a pond strikes its surface, not the bed under it (a creature wading in
+    // it is still hit where the shot meets it)
+    const wet = this.waterAt(eye, d, dist, _w);
+    if (wet >= 0) wall = null;
     let th = T ? T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, dist) : null;
     if (!th && T?.nearMiss) th = T.nearMiss(eye.x, eye.y, eye.z, d.x, d.y, d.z, dist, 0);
+    const power = 0.7 + def.recoil.kick * 0.08;
     if (th && th.dist < dist) {
       dist = th.dist; _p.set(th.point.x, th.point.y, th.point.z);
       this.nearShot = !!th.near; T!.damage(th.enemy, def, dist, th.part, th.point, d, mult); this.nearShot = false;
+      this.struck(_p, _n.copy(d).negate(), 'flesh', power);
     } else if (wall) {
       _p.copy(wall.point); const s = this.surfaceOf(wall.tag);
-      this.fx.impact(_p, wall.normal, s, 0.7 + def.recoil.kick * 0.08);
       audio.play(s === 'wood' ? 'bullet_hit_wood' : s === 'stone' ? 'bullet_hit_stone' : s === 'metal' ? 'bullet_hit_metal' : 'bullet_hit_dirt', { pos: _p, volume: 0.8 });
-      this.onWorldHit?.(_p, s);
+      this.struck(_p, wall.normal, s, power);
+    } else if (wet >= 0) {
+      _p.copy(_w);
+      audio.play('bullet_hit_water', { pos: _p, volume: 0.8 });
+      this.struck(_p, _n.set(0, 1, 0), 'water', power);
     } else _p.copy(eye).addScaledVector(d, dist);
     this.fx.tracerLine(this.drawnFrom, _p, hot[0] * 2.2, hot[1] * 2.2, hot[2] * 2.2, 0.02, 520, 16);
+  }
+
+  /** A shot strikes a surface: the fx call and the hook, with the point, the face's normal and the tag. */
+  private struck(pos: THREE.Vector3, normal: THREE.Vector3, s: Surface, power: number): void {
+    this.fx.impact(pos, normal, s, power);
+    this.onWorldHit?.(pos, s, normal);
+  }
+
+  /**
+   * How far along unit d from o, within len, the shot goes into water (main's waterY): -1 when it
+   * does not (no water there, the far end above the surface, or the shot fired from under it). The
+   * point is left in out.
+   */
+  private waterAt(o: THREE.Vector3, d: THREE.Vector3, len: number, out: THREE.Vector3): number {
+    const W = this.waterY;
+    if (!W) return -1;
+    const under = (t: number): boolean => o.y + d.y * t < W(o.x + d.x * t, o.z + d.z * t);
+    if (under(0) || !under(len)) return -1;
+    let a = 0, b = len;
+    for (let i = 0; i < 14; i++) { const m = (a + b) / 2; if (under(m)) b = m; else a = m; }
+    out.copy(o).addScaledVector(d, b);
+    return b;
   }
 
   private launch(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, velMult: number): void {
     const s = this.shots.find((x) => !x.alive && x.stuck <= 0) ?? this.shots.find((x) => !x.alive) ?? this.shots[0];
     if (s.mesh) { this.gfx.scene.remove(s.mesh); s.mesh = null; }
-    s.alive = true; s.def = def; s.age = 0; s.mult = mult; s.pierce = def.pierce ?? 0; s.last = null; s.stuck = 0; s.clear = this.clearTo; s.nearE = null;
+    s.alive = true; s.def = def; s.age = 0; s.mult = mult; s.pierce = def.pierce ?? 0; s.last = null; s.stuck = 0; s.clear = this.clearTo; s.nearE = null; s.wet = false;
     s.pos.copy(eye); s.vel.copy(d).multiplyScalar(def.velocity * velMult);
     s.visOff.copy(this.drawnFrom).sub(eye);   // drawn from the muzzle on screen, onto its flight within 0.18 s
     s.glow = def.cls === 'elven' || def.cls === 'dwarven';
@@ -357,10 +395,17 @@ export class Arsenal {
         if (!th && s.nearE && (flown + dist > s.nearAt + BALLISTICS.nearPass || wall)) {
           th = { enemy: s.nearE, part: 'body', dist: 0, point: s.nearPt, near: true }; s.nearE = null;
         }
+        // going into a river or a pond: its surface is struck once (the shot flies on, and a bed it
+        // sticks in under the water is not struck again)
+        if (!s.wet && !def.splash) {
+          const wet = this.waterAt(s.pos, _d, th && th.dist <= dist ? th.dist : dist, _w);
+          if (wet >= 0) { s.wet = true; audio.play('bullet_hit_water', { pos: _w, volume: 0.6 }); this.struck(_w, _n.set(0, 1, 0), 'water', 0.6); }
+        }
         if (th && th.enemy !== s.last && th.dist <= dist) {
           dist = th.dist; s.last = th.enemy;
           const travelled = s.age * def.velocity;
           this.nearShot = !!th.near; T!.damage(th.enemy, def, travelled, th.part, th.point, _d, s.mult); this.nearShot = false;
+          if (!def.splash) this.struck(_p.set(th.point.x, th.point.y, th.point.z), _n.copy(_d).negate(), 'flesh', 0.6);
           if (def.splash) { this.explode(s, _p.set(th.point.x, th.point.y, th.point.z)); break; }
           if (s.pierce > 0) { s.pierce--; s.mult *= 0.8; s.pos.addScaledVector(_d, dist + 0.05); continue; }
           this.kill(s, false); break;
@@ -369,9 +414,10 @@ export class Arsenal {
           s.pos.copy(wall.point);
           const surf = this.surfaceOf(wall.tag);
           if (def.splash) { this.explode(s, s.pos); break; }
-          this.fx.impact(s.pos, wall.normal, surf, 0.6);
-          audio.play(surf === 'wood' ? 'arrow_hit_wood' : surf === 'stone' ? 'bullet_hit_stone' : 'bullet_hit_dirt', { pos: s.pos, volume: 0.8 });
-          this.onWorldHit?.(s.pos, surf);
+          if (!s.wet) {
+            audio.play(surf === 'wood' ? 'arrow_hit_wood' : surf === 'stone' ? 'bullet_hit_stone' : 'bullet_hit_dirt', { pos: s.pos, volume: 0.8 });
+            this.struck(s.pos, wall.normal, surf, 0.6);
+          }
           // stay stuck in the world for a while
           s.alive = false; s.stuck = 14;
           if (s.mesh) { s.mesh.position.copy(s.pos).addScaledVector(_d, -0.12); s.mesh.quaternion.setFromUnitVectors(NEG_Z, _d); }

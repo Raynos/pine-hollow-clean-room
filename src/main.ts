@@ -130,6 +130,7 @@ async function boot(): Promise<void> {
   const game = new Game({});
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, t => world.surfaceOf(t), game.player.ammo);
   arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
+  arsenal.waterY = (x, z) => world.waterY(x, z);   // a shot into a river or a pond strikes its surface (fx.impact 'water')
   game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
   if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
