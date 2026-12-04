@@ -104,7 +104,7 @@ export interface LootTable { id: string; coins: [number, number]; rolls: LootEnt
 // ------------------------------------------------------------------------------------------------
 // NPCs, dialogue, quests
 export interface NpcDef { id: string; name: string; title: string; people: 'human' | 'dwarf' | 'elf'; loc: LocId; look: string; vendor?: string[]; barks: string[] }
-export interface DialogueLine { who: string; text: string }
+export interface DialogueLine { who: string; text: string; reply?: { scene: string; npc: string } }
 export type Objective =
   | { kind: 'talk'; npc: string; text: string; lines: DialogueLine[] }
   | { kind: 'kill'; enemy: string | string[]; count: number; text: string; zone?: ZoneId; camp?: string }

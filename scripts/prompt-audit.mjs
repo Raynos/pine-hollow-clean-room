@@ -37,6 +37,15 @@ async function exercise(touch){
   advance();advance();advance();const s=box.getBoundingClientRect();
   check('fixed bounds through longest line',r.height===s.height&&r.top===s.top&&box.querySelector('p').textContent===lines[1].text,[r.height,s.height,r.top,s.top,box.querySelector('p').textContent.length]);
   advance();check('conversation releases movement',!hud.talking&&!input.still);
+  for (const select of ['key','click','skip']) {
+    const scene='trial/'+select+'/warden';
+    hud.say([{who:'You',text:'',reply:{scene,npc:'warden'}}],true);
+    if(select==='key')window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit2',key:'2',bubbles:true}));
+    if(select==='click')box.querySelector('button').click();
+    if(select==='skip')advance();
+    check('reply '+select,game.quests.replies.get(scene)===({key:1,click:0,skip:undefined})[select]);
+    if(select!=='skip'){advance();check('speaker answers '+select,!!box.querySelector('p').textContent);advance();}
+  }
   const {chat,chatUI}=life, horn=chatUI.el;
   chatUI.update(false);chat.post({from:'warden',name:'Warden',text:'Back at the lodge.',replies:[]});chatUI.update(false);
   check('new call opens horn',horn.classList.contains('open'));
