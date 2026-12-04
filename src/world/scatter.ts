@@ -222,6 +222,19 @@ export class Scatter {
         push(ferns[(pick * ferns.length) | 0], px, pz, yaw, sc, 0.02, 0.6);
       }
     }
+    // --- grass in drifts through the woods, low and close-set, so the floor is not bare between the tufts of
+    // the clearings. Its own seed too.
+    {
+      const r3 = mulberry32(7331);
+      for (let z = -E; z < E; z += 1.05) for (let x = -E; x < E; x += 1.05) {
+        const px = x + r3() * 1.05, pz = z + r3() * 1.05, dice = r3(), sc = 0.36 + r3() * 0.5, yaw = r3() * 6.283;
+        const pd = at(hf.pathDist, px, pz), rd = at(hf.riverDist, px, pz);
+        const drift = noise2(px * 0.06 + 20, pz * 0.06 + 9) * 0.6 + noise2(px * 0.19 - 4, pz * 0.19 + 31) * 0.3;
+        const grow = 0.34 + drift + smoothstep(6, 1, pd) * 0.25 + inClear(px, pz) * 0.2;
+        if (grow < dice || pd < 0.35 || rd < 0.3) continue;
+        push('grass', px, pz, yaw, sc, 0.02, 1);
+      }
+    }
     for (const [key, list] of lists) {
       if (key === 'grass') continue;
       const part = key as Part;
@@ -230,12 +243,12 @@ export class Scatter {
       let mat: THREE.Material = part.material;
       if (isFern) {
         const fm = part.material;
-        fm.side = THREE.DoubleSide; fm.roughness = 0.7; fm.color.setRGB(0.62, 0.78, 0.5);
+        fm.side = THREE.DoubleSide; fm.roughness = 0.7; fm.color.setRGB(0.86, 1.0, 0.58);
         patchMaterial(fm, { canopy: true, key: 'fern', vertexMain: PLANT_WIND });
       }
       if (isCliff) mat = cliffMat;
       const radius = isFern ? (phone ? 42 : 60) : isCliff ? 260 : isRock ? 130 : 95;
-      const cap = Math.min(n, isFern ? (phone ? 340 : 1200) : isCliff ? n : isRock ? 360 : 260);
+      const cap = Math.min(n, isFern ? (phone ? 340 : 1600) : isCliff ? n : isRock ? 360 : 260);
       const k = this.addKind(part.geometry, mat, radius, cap, !isFern && (isCliff || isRock || part.size.y > 0.3));
       this.fill(k, list);
       const kind = isRock ? 'rock' : part === stumpA[0] || part === stumpB[0] ? 'stump' : part === logA[0] || part === logB[0] ? 'log' : null;
@@ -257,15 +270,15 @@ export class Scatter {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
       const gt = tex('tex/grass.webp', true, false);
-      const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.78, 0.86, 0.6) });
+      const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.44, 0.5, 0.33) });
       gm.alphaToCoverage = true;
-      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass2', vertexMain: PLANT_WIND,
+      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass3', vertexMain: PLANT_WIND,
         // dark where the blades crowd at the root, pale at the tips; one tuft in a few is dry
         fragmentColor: `{ float gv = fract( vMapUv.y * 2.0 ); float gh = fract( sin( dot( floor( vPhWorld.xz * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-          diffuseColor.rgb *= mix( vec3( 0.46, 0.52, 0.38 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.08, 0.85, gv ) ); }`,
+          diffuseColor.rgb *= mix( vec3( 0.6, 0.66, 0.44 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.04, 0.8, gv ) ); }`,
         fragmentNormal: `normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );` });
       const list = lists.get('grass') ?? [];
-      const k = this.addKind(g, gm, phone ? 30 : 46, Math.min(list.length / 7, phone ? 2400 : 4000), false);
+      const k = this.addKind(g, gm, phone ? 30 : 46, Math.min(list.length / 7, phone ? 3200 : 9000), false);
       this.fill(k, list);
     }
     this.lastX = 1e9;
