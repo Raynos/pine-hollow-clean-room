@@ -211,9 +211,12 @@ async function boot(): Promise<void> {
       void showEnding({ level: game.player.level, quests: Object.keys(QUESTS).filter((id) => game.quests.isDone(id)).length, legends: Object.keys(ELITES).length }).then(() => { ending = false; input.uiMode = false; ui.style.opacity = '1'; hud.line('The legends of the forest still roam. The hunting board has new marks.', 'good'); });
     }, 5200);
   });
-  const actors = new Actors(director, fx);
+  const actors = new Actors(director, fx, physics);
   gfx.scene.add(actors.group);
-  if (q.has('props')) { const g = propRing(q.get('props')!.split(',')); g.position.set(at[0], groundHeight(at[0], at[1]), at[1]); gfx.scene.add(g); }
+  if (q.has('props')) {
+    const origin = new THREE.Vector3(at[0], groundHeight(at[0], at[1]), at[1]);
+    gfx.scene.add(propRing(q.get('props')!.split(','), 1.7, physics, origin));
+  }
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
   actors.walk = (ref) => life.walkOf(ref);
