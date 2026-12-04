@@ -4,6 +4,7 @@
 import type { DialogueLine, GameEvents, LocId, Objective, QuestDef, Vec3, WeaponId } from './types';
 import { bus as defaultBus, type EventBus } from './events';
 import { BOSSES, CAMPS, ELITES, HAPPENINGS, ITEMS, MAIN_QUEST_ORDER, NPCS, QUESTS, WEAPONS } from './data';
+import { REPLIES } from './data/replies';
 import type { PlayerState } from './player';
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'done';
@@ -13,7 +14,7 @@ export interface DefendRef { quest: string; objective: number; loc: LocId; waves
 export type LocLookup = (id: LocId) => Vec3 | undefined;
 
 interface Run { def: QuestDef; step: number; have: number[] }
-export interface QuestLogJSON { active: { id: string; step: number; have: number[] }[]; done: Record<string, number>; tracked: string | null }
+export interface QuestLogJSON { replies?: Record<string, number>; active: { id: string; step: number; have: number[] }[]; done: Record<string, number>; tracked: string | null }
 
 export const needOf = (o: Objective): number =>
   o.kind === 'kill' || o.kind === 'collect' ? Math.max(1, o.count) : o.kind === 'interact' ? Math.max(1, o.count ?? 1) : 1;
@@ -27,6 +28,7 @@ export class QuestLog {
   private done = new Map<string, number>();
   private lines: DialogueLine[] = [];
   private talking = false;
+  readonly replies = new Map<string, number>();
   private barkIx = new Map<string, number>();
   private readonly bus: EventBus;
   private readonly offs: (() => void)[] = [];
@@ -45,7 +47,7 @@ export class QuestLog {
   dispose(): void { for (const f of this.offs) f(); this.offs.length = 0; }
 
   reset(): void {
-    this.runs.length = 0; this.done.clear(); this.barkIx.clear(); this.lines.length = 0; this.tracked = null;
+    this.runs.length = 0; this.done.clear(); this.replies.clear(); this.barkIx.clear(); this.lines.length = 0; this.tracked = null;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -194,13 +196,14 @@ export class QuestLog {
   talk(npcId: string): DialogueLine[] {
     this.talking = true;
     this.lines.length = 0;
-    let handled = false;
+    let handled = false, scene = '';
     for (let k = this.runs.length - 1; k >= 0 && !handled; k--) {
       const r = this.runs[k];
       const objs = r.def.steps[r.step].objectives;
       for (let i = 0; i < objs.length; i++) {
         const o = objs[i];
         if (o.kind !== 'talk' || o.npc !== npcId || r.have[i] >= 1) continue;
+        scene = r.def.id + '/' + r.def.steps[r.step].id + '/' + npcId;
         this.lines.push(...o.lines);
         this.progress(r, i, 1);
         handled = true;
@@ -212,6 +215,7 @@ export class QuestLog {
       // Side quests are accepted by talking; hunts are taken from the board UI via start().
       const offer = this.available(npcId).find((d) => d.kind !== 'hunt');
       if (offer) {
+        scene = offer.id + '/offer/' + npcId;
         this.lines.push({ who: npc?.name ?? npcId, text: offer.summary });
         this.bus.emit('questOffered', { quest: offer.id });
         this.start(offer.id);
@@ -223,6 +227,9 @@ export class QuestLog {
       this.barkIx.set(npcId, n + 1);
       this.lines.push({ who: npc.name, text: npc.barks[n % npc.barks.length] });
     }
+    if (!scene && npcId === 'huntmaster') scene = 'board/marks/huntmaster';
+    if (scene && REPLIES[npcId] && !this.replies.has(scene))
+      this.lines.splice(1, 0, { who: 'You', text: '', reply: { scene, npc: npcId } });
     this.talking = false;
     const out = this.lines.slice();
     this.lines.length = 0;
@@ -368,16 +375,22 @@ export class QuestLog {
   toJSON(): QuestLogJSON {
     const done: Record<string, number> = {};
     for (const [k, v] of this.done) done[k] = v;
-    return { active: this.runs.map((r) => ({ id: r.def.id, step: r.step, have: [...r.have] })), done, tracked: this.tracked };
+    return { ...(this.replies.size ? { replies: Object.fromEntries(this.replies) } : {}), active: this.runs.map((r) => ({ id: r.def.id, step: r.step, have: [...r.have] })), done, tracked: this.tracked };
   }
 
-  fromJSON(raw: unknown): void {
+  fromJSON(raw: unknown, beaten?: ReadonlySet<string>): void {
     this.reset();
     if (!raw || typeof raw !== 'object') return;
     const j = raw as Partial<Record<keyof QuestLogJSON, unknown>>;
     if (j.done && typeof j.done === 'object') {
       for (const [k, v] of Object.entries(j.done as Record<string, unknown>)) {
         if (QUESTS[k] && typeof v === 'number' && v > 0) this.done.set(k, Math.floor(v));
+      }
+    }
+    if (j.replies && typeof j.replies === 'object') {
+      for (const [key,value] of Object.entries(j.replies)) {
+        const npc = key.split('/')[2];
+        if (typeof value === 'number' && Number.isInteger(value) && REPLIES[npc]?.[value]) this.replies.set(key,value);
       }
     }
     let eventLoaded = false;
@@ -397,7 +410,17 @@ export class QuestLog {
           const v = Array.isArray(have) ? (have as unknown[])[i] : 0;
           return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(needOf(o), Math.floor(v))) : 0;
         });
-        this.runs.push({ def, step: s, have: h });
+        // Older checkpoint writers saved the next step with the preceding
+        // step's completed counters. A live step can never be fully satisfied.
+        let current = s;
+        if (objs.length && objs.every((o,i) => h[i] >= needOf(o))) {
+          const first = objs[0];
+          if (objs.length === 1 && first.kind === 'boss' && beaten?.has(first.boss) && s+1 < def.steps.length)
+            current++;
+          h.length = def.steps[current].objectives.length;
+          h.fill(0);
+        }
+        this.runs.push({ def, step: current, have: h });
       }
     }
     this.tracked = typeof j.tracked === 'string' && this.run(j.tracked) ? j.tracked : this.pickTracked();

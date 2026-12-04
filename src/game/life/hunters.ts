@@ -180,6 +180,44 @@ export class HunterSim {
     return out;
   }
 
+  /** Dispatch a pair to opposite sides of the player's shot. Use real road
+   * lengths to select partners who can arrive within twenty seconds. */
+  assist(camp: string, px: number, pz: number, ex: number, ez: number): {id:string;eta:number}[] {
+    const dx=ex-px,dz=ez-pz,len=Math.hypot(dx,dz)||1;
+    const free=this.hunters.filter(h=>!h.answering && h.leg.kind!=='down')
+      .sort((a,b)=>d2(a.x,a.z,px,pz)-d2(b.x,b.z,px,pz));
+    const chosen: {h:Hunter;route:{pts:P2[];len:number};speed:number;x:number;z:number;entry?:P2}[]=[];
+    for(const h of free){
+      const side=((h.x-px)*dz-(h.z-pz)*dx)>=0?1:-1;
+      const spread=7+chosen.length*2;
+      const x=px+side*dz/len*spread-dx/len*3,z=pz-side*dx/len*spread-dz/len*3;
+      const route=this.route(h.x,h.z,x,z),speed=h.def.rides?SPEED.gallop:SPEED.run;
+      if(route.len>speed*19)continue;
+      chosen.push({h,route,speed,x,z});
+      if(chosen.length===3)break;
+    }
+    // Off-screen partners enter from behind the firing position. Visible
+    // hunters always walk their existing road from their actual position.
+    if(chosen.length<2 && free.some(h=>d2(h.x,h.z,px,pz)<NEAR*NEAR)){
+      for(const h of free){
+        if(h.body || chosen.some(c=>c.h===h))continue;
+        const side=chosen.length%2?-1:1;
+        const x=px+side*dz/len*9-dx/len*4,z=pz-side*dx/len*9-dz/len*4;
+        const sx=x-dx/len*20,sz=z-dz/len*20;
+        const pts:P2[]=[[sx,sz],[x,z]];
+        chosen.push({h,route:{pts,len:20},speed:SPEED.run,x,z,entry:[sx,sz]});
+        if(chosen.length===2)break;
+      }
+    }
+    if(chosen.length<2)return [];
+    return chosen.map(({h,route,speed,x,z,entry})=>{
+      if(entry)this.placeAt(h,entry[0],entry[1],'hunt');
+      h.answering=camp;
+      h.leg=this.walkLeg(route,camp,speed,h.def.rides,x,z,1,'answer');
+      return {id:h.def.id,eta:route.len/speed};
+    });
+  }
+
   /** The happening is over: those who answered it go and rest at the nearest fire. */
   release(id: string): void {
     for (const h of this.hunters) {

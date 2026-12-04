@@ -116,3 +116,18 @@ test('every happening is heralded before it starts, and a lost one scars its pla
   assert.equal(coldFires(hp.scars).size, 0);
   assert.deepEqual(hp.toJSON().scars, ['hp_dock_howl'], 'saved with the game');
 });
+
+test('the shutter and cart events require the surface and break on different conditions', async () => {
+  const {Game}=await load('/src/game/game.ts'), {EventBus}=await load('/src/game/events.ts');
+  const {HAPPENINGS}=await load('/src/game/data/index.ts'), {cartRoadLength}=await load('/src/game/roadcart.ts');
+  const bus=new EventBus(),g=new Game({bus,persist:false});g.newGame(false);
+  const hp=g.happenings, gate=HAPPENINGS.findIndex(h=>h.id==='hp_mill_shutters'),cart=HAPPENINGS.findIndex(h=>h.id==='hp_road_cart');
+  hp.surfaceOpen=()=>false;assert.equal(hp.begin(gate),false);
+  hp.surfaceOpen=()=>true;bus.emit('bossStart',{boss:'bs_king'});assert.equal(hp.begin(cart),false);
+  bus.emit('bossEnd',{boss:'bs_king',win:false});assert.ok(hp.begin(gate));
+  for(let i=0;i<3;i++)g.quests.interact('mill_shutters');
+  const look=()=>({x:-54,y:0,z:121});hp.update(.1,look(),look);assert.ok(g.quests.isDone('hq_mill_shutters'));
+  assert.ok(hp.begin(cart));hp.update(2,{x:0,y:0,z:0},look);assert.equal(hp.cartMetres,0);
+  for(let i=0;i<480&&hp.active;i++)hp.update(.2,{...hp.wagon,y:0},look);
+  assert.equal(hp.cartMetres,cartRoadLength);assert.ok(g.quests.isDone('hq_road_cart'));g.dispose();
+});

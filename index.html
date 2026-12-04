@@ -60,6 +60,9 @@
         <div class="bar"><i></i></div><div class="tip">Waking the forest</div><div class="hint"></div>
         <button type="button" class="main" data-go="continue">Continue</button>
         <button type="button" data-go="new">New Journey</button>
+        <button type="button" data-go="settings">Settings</button>
+        <button type="button" data-go="cancel">Keep my journey</button>
+        <button type="button" data-go="overwrite">Erase save and begin again</button>
       </div>
     </div>
     <script>
@@ -86,6 +89,13 @@
           'Shift to run. The roads on the map are the quick way between places.',
           'M opens the map. Places fill in as you find them.',
         ];
+        try {
+          const save=JSON.parse(localStorage.getItem('ph.save.v1')||'null');
+          const done=save?.quests?.done||{};
+          if(done.mq9_king) TIPS.splice(0,TIPS.length,'The forest legends still roam. Look for marks on the hunting board.','Old roads still hold field notes and hidden trails.');
+          else if(done.mq6_forge || save?.player?.level>=10) TIPS.splice(0,TIPS.length,'The Whisper Lift carries hunters into Silverbough.','Switch map layers to follow a trail above or below you.');
+          else if(done.mq2_tanner) TIPS.splice(0,TIPS.length,'Reload while a beast recovers from its charge.','Lodge hunters answer the horn above ground.');
+        } catch {}
         let i = Math.floor(Math.random() * TIPS.length); hint.textContent = TIPS[i];
         const t = setInterval(() => {
           if (el.classList.contains('ready') || !el.isConnected) { clearInterval(t); return; }

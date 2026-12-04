@@ -41,6 +41,10 @@ export class Chat {
 
   constructor(private readonly hs: HunterSim, private readonly bus: EventBus, private readonly rng: () => number = Math.random) {
     this.offs.push(
+      bus.on('campAssist',({helpers})=>{
+        const h=this.hunter(helpers[0].id);
+        if(h)this.say(h,"We’re coming up on your flank. Keep your mark.",['thanks']);
+      }),
       bus.on('happeningHerald', (e) => this.later(1 + this.rng() * 3, () => this.callHelp(e.id, e.pos))),
       bus.on('hunterHelped', (e) => this.later(2 + this.rng() * 2, () => { const h = this.hunter(e.id); if (h) this.say(h, this.pick(THANKS), []); })),
       bus.on('happeningEnd', (e) => this.later(1.5, () => { const h = this.hs.hunters.find((q) => q.answering === e.id) ?? this.nearest(); if (h) this.say(h, this.pick(e.success ? WON : LOST), []); })),

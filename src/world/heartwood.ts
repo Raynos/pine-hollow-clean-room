@@ -10,6 +10,8 @@
 // trunk, burl and cup outside are the Heartpine's own bark (heartpine.ts). Climbs are helices whose
 // last sixth of every turn is a flat landing (300..360 deg), so fights happen on level wood.
 // Angles here are math angles in the x-z plane: theta 0 = +x (east), 90 deg = +z (south).
+import { caveLight, restoreLamp } from './cavelight';
+import {packedCave} from './cavepack';
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
 import { patchMaterial, texPair } from '../core/gfx';
@@ -596,8 +598,9 @@ export function prepareHeart(part: HeartPart, onProgress?: (f: number) => void) 
   const p = P();
   const scene = buildScene(p);
   const field = scene.build();
-  const chunks = meshField(field, { cell: 0.5, chunk: 24, ao: true,
-    heights: (bottom,top) => part === 'all' || (part === 'crown' ? top > p.Fa-1 : bottom <= p.Fa-1), onProgress: (d, t) => onProgress?.(0.75 * (d / Math.max(1, t))) });
+  const keep=(bottom:number,top:number)=>part==='all'||(part==='crown'?top>p.Fa-1:bottom<=p.Fa-1);
+  const chunks=packedCave(part==='crown'?'heartCrown':'heartwood').then(pack=>pack ? pack.filter(c=>keep(c.origin[1],c.origin[1]+12.5)) :
+    meshField(field,{cell:.5,chunk:24,ao:true,heights:keep,onProgress:(d,t)=>onProgress?.(.75*d/Math.max(1,t))}));
   return {p,field,chunks};
 }
 
@@ -606,6 +609,7 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
   const t0 = performance.now();
   placeHeartLocs();
   const {p,field} = prepared;
+  const lighting=caveLight('heartLight');
   const group = new THREE.Group(); group.name = 'heartwood';
   const inner = new THREE.Group(); inner.name = 'heartwood:inner';
   const crown = new THREE.Group(); crown.name = 'heartwood:crown';
@@ -650,7 +654,7 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
   {
     const cr = p.cradle, lit = [...pr.lamps, ...pc.lamps].map((l) => ({ ...l, intensity: l.intensity * 1.2, dist: l.dist * 1.2 }));
     lit.push({ x: cr[0], y: p.Fc + 2.4, z: cr[2], color: 0xff8a30, intensity: 30, dist: 30, flicker: 0 });
-    bakeLampLight(group, lit, { wrap: 0.35, solid: (x, y, z) => field.eval(x, y, z) > 0.25 });
+    bakeLampLight(group, lit, { restored:restoreLamp(await lighting), wrap: 0.35, solid: (x, y, z) => field.eval(x, y, z) > 0.25 });
   }
   // The realm switch hides the 'heartwood' group outside the tree; the crown is part of the tree's
   // silhouette, so it moves up beside the group as soon as the group is added to the scene.

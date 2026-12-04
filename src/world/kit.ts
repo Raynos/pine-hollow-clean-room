@@ -262,7 +262,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 /** Build something new without moving the kit's dice: every piece built after it keeps the texture offsets and lumps it had. */
-export function kitHold(f: () => void): void { const s = seed; f(); seed = s; }
+export function kitHold(f: () => void): void { const s = seed; try { f(); } finally { seed = s; } }
 /** Throw away n draws of the kit's dice: what a removed piece used to draw. */
 export function kitBurn(n: number): void { for (let i = 0; i < n; i++) rnd(); }
 
@@ -671,12 +671,12 @@ function doorLeaf(hx: number, y: number, hz: number, yaw: number, w: number, h: 
 /** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the
  *  built pieces round them though only a handful of point lights are live at once. `solid` tests for
  *  rock between a lamp and a surface; `wrap` softens the terminator on thin many-sided pieces. */
-export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[], o: { wrap?: number; solid?: (x: number, y: number, z: number) => boolean } = {}): void {
+export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[], o: { restored?: (geometry:THREE.BufferGeometry)=>boolean; wrap?: number; solid?: (x: number, y: number, z: number) => boolean } = {}): void {
   const col = new THREE.Color(), wrap = o.wrap ?? 0.15, solid = o.solid;
   root.traverse((ob) => {
     const m = ob as THREE.Mesh; if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
     const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
-    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit')) return;
+    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) return;
     if (!g.boundingBox) g.computeBoundingBox();
     const b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array, out = new Float32Array(P.count * 3);
     let any = false;

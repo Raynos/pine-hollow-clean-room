@@ -196,3 +196,30 @@ test('a save taken in the step notification contains the new counters', async ()
   assert.deepEqual(step.have, [0]);
   g.dispose();
 });
+
+test('Continue reopens the unfinished King objective from an older step checkpoint', async () => {
+  const m=await mods(), g=new m.Game({bus:new m.EventBus(),persist:false});
+  g.newGame(false);
+  const d=g.snapshot();
+  d.quests={active:[{id:'mq9_king',step:8,have:[1]}],done:{},tracked:'mq9_king'};
+  g.restore(d);
+  assert.equal(g.quests.objectiveOpen('mq9_king',0),true);
+  g.restore({...d,beaten:['bs_king']});
+  assert.equal(g.quests.stepIndex('mq9_king'),9);
+  assert.equal(g.quests.objectiveOpen('mq9_king',0),true);
+  g.dispose();
+});
+
+test('quest replies survive Continue and a skipped reply leaves the scene unmarked', async () => {
+  const m=await mods(), g=new m.Game({bus:new m.EventBus(),persist:false});
+  g.newGame(false);
+  g.quests.notifyReach('lodge');
+  const reply=g.talk('warden').find(l=>l.reply)?.reply;
+  assert.ok(reply);
+  const skip=g.snapshot();assert.equal(skip.quests.replies,undefined);
+  g.quests.replies.set(reply.scene,1);
+  const saved=g.snapshot();g.restore(saved);
+  assert.equal(g.quests.replies.get(reply.scene),1);
+  g.restore(skip);assert.equal(g.quests.replies.size,0);
+  g.dispose();
+});

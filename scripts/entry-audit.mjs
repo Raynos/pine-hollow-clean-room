@@ -16,8 +16,8 @@ for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone
     await b.call('Emulation.setDeviceMetricsOverride',{width:phone?390:1280,height:phone?844:720,
       deviceScaleFactor:1,mobile:phone,screenWidth:phone?390:1280,screenHeight:phone?844:720});
     await b.call('Emulation.setTouchEmulationEnabled',{enabled:phone});
-    if(mode==='windows') await b.call('Page.addScriptToEvaluateOnNewDocument',{source:audit});
-    for(const realm of mode==='windows' || mode==='new'?['new']:['new','forest','mines','canopy','heartwood']){
+    if(mode==='windows'||mode==='interiors') await b.call('Page.addScriptToEvaluateOnNewDocument',{source:audit});
+    for(const realm of mode==='windows' || mode==='new'?['new']:mode==='interiors'?['mines','heartwood']:['new','forest','mines','canopy','heartwood']){
       const safe={mines:'market',canopy:'plaza',heartwood:'crown'};
       const slot=realm==='new'?null:snapshots.find(f=>f.realm===realm && f.slot.at &&
         (!safe[realm] || f.slot.player.safeLoc===safe[realm]))?.slot;
@@ -36,6 +36,7 @@ for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone
           const button=document.querySelector('#title.ready [data-go="${slot?'continue':'new'}"].show');
           if(!button||window.entryClick)return;
           Storage.prototype.getItem=nativeGet;
+          if(window.__audit)window.__audit.reveal={realm:'${realm}',start:null};
           window.entryClick=performance.now();button.click();observer.disconnect();
           requestAnimationFrame(()=>requestAnimationFrame(()=>window.entryTime=performance.now()));
         });observer.observe(document,{subtree:true,attributes:true,childList:true});
@@ -50,6 +51,13 @@ for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone
         if(row.phone!==phone)throw Error('Wrong device tier');
         if(realm!=='new' && row.realm!==realm)throw Error('Continue entered '+row.realm+' for '+realm);
         Object.assign(row,{tier,cache,entry:realm});
+        if(mode==='interiors'){
+          await b.wait('__audit.reveal.start!==null');
+          const start=await b.evaluate('__audit.reveal.start');
+          row.meshWorkers=await b.evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('cavemesh.worker')).length");
+          await b.wait('performance.now()>'+String(start+10000));
+          row.afterFade=await b.evaluate(`({frames:__audit.frames.filter(f=>f.start>=${start}&&f.start<${start+10000}),intervals:__audit.intervals.filter(f=>f.start>=${start}&&f.start<${start+10000})})`);
+        }
         if(mode==='windows'){
           row.windows=[];
           for(const name of ['forest','mines','forest','canopy','heartwood','forest']){

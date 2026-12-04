@@ -9,9 +9,10 @@ import type { Arsenal } from '../game/arsenal';
 import type { EnemySim } from '../game/ai/sim';
 
 import type { Creatures } from '../world/creatures';
+import { REPLIES } from '../game/data/replies';
 import type { DialogueLine, Vec3, WeaponId } from '../game/types';
 import { bus } from '../game/events';
-import { ITEMS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
+import { ITEMS, NPCS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
 import { icon } from './icons';
 import { drawMinimap } from './mapview';
 import { NAV, navUpdate, realmOf, fogStep } from './atlas';
@@ -145,6 +146,12 @@ export class Hud {
     this.caption = el('div', 'ph-caption', '', r);
     this.hints = new Hints(r, (id) => hintText(id, d.input.promptTouch, d.input.toggles, this.fireKind()));
     addEventListener('keydown', (e) => {
+      const reply = this.lines[this.lineI]?.reply;
+      if (reply && /^[1-3]$/.test(e.key)) {
+        if (!e.repeat) this.chooseReply(Number(e.key)-1);
+        e.preventDefault(); return;
+      }
+      if (e.repeat && this.talking) return;
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
       else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
@@ -258,15 +265,23 @@ export class Hud {
     if (modal) this.sizeConversation();
   }
   private sizeConversation(): void {
-    const text = this.talkText.textContent;
+    const content = Array.from(this.talkText.childNodes);
     this.talkText.style.minHeight = '';
     let height = this.talkText.offsetHeight;
     for (const line of this.lines) {
+      if (line.reply) {
+        this.talkText.replaceChildren(); this.replyButtons(line.reply.npc);
+        height = Math.max(height,this.talkText.offsetHeight);
+        for (const [,answer] of REPLIES[line.reply.npc]) {
+          this.talkText.textContent=answer;
+          height=Math.max(height,this.talkText.offsetHeight);
+        }
+      }
       this.talkText.textContent = line.text;
       height = Math.max(height,Math.ceil(this.talkText.getBoundingClientRect().height));
     }
     this.talkText.style.minHeight = height + 'px';
-    this.talkText.textContent = text;
+    this.talkText.replaceChildren(...content);
   }
 
   private show(): void {
@@ -277,9 +292,31 @@ export class Hud {
       this.more.textContent = this.d.input.promptTouch ? 'Tap' : 'E';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
+      if (l.reply) this.replyButtons(l.reply.npc);
     } else {
       this.sub.classList.remove('hide'); this.sub.innerHTML = ''; const b = el('b', '', '', this.sub); b.textContent = l.who; this.sub.append(' ' + l.text);
     }
+  }
+  private replyButtons(npc: string): void {
+    const choices = REPLIES[npc];
+    choices.forEach(([text], index) => {
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'pp-btn sm';
+      button.textContent = (index + 1) + '. ' + text;
+      button.onpointerdown = e => e.stopPropagation();
+      button.onclick = e => { e.stopPropagation(); this.chooseReply(index); };
+      this.talkText.append(button, ' ');
+    });
+  }
+  private chooseReply(index: number): void {
+    const reply = this.lines[this.lineI]?.reply;
+    if (!reply) return;
+    const pair = REPLIES[reply.npc]?.[index];
+    if (!pair) return;
+    this.d.game.quests.replies.set(reply.scene,index);
+    this.d.game.touch();
+    this.lines.splice(this.lineI+1,0,{ who: NPCS[reply.npc].name, text: pair[1] });
+    this.advance();
   }
   private advance(): void {
     if (!this.lines.length) return;

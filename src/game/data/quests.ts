@@ -573,6 +573,10 @@ function happeningQuest(id: string, name: string, level: number, zone: QuestDef[
 }
 
 const HAPPENING_QUESTS: QuestDef[] = [
+  happeningQuest('hq_mill_shutters','Bar the Mill',3,'stillwater','Something is coming along the millrace.',
+    use('mill_shutters','Bar the three millrace shutters before the pack arrives',3),'mill',190,38),
+  happeningQuest('hq_road_cart','The Wounded Carter',2,'stillwater','Walk beside the wounded carter until he reaches the South Track.',
+    use('road_cart','Escort the cart from the lodge trail to the South Track'),'lodge',160,32),
   // lane F: the first happening, on the way from Hollow Lodge to the first hunt (src/game/life/herald.ts)
   happeningQuest('hq_first_howl', 'Wolves at the Reed Turn', 1, 'stillwater', 'A hollowed pack has come up from the reeds onto the lodge road.',
     defend('reed_turn', [['sw_wolf', 2, 1], ['sw_wolf', 3, 1]], 'Hold the reed turn with the lodge\'s hunters'), 'reed_turn', 25, 20),
@@ -603,6 +607,8 @@ export const HAPPENINGS: HappeningDef[] = [
   { id: 'hp_glimmer_swarm', name: 'The Glimmer Swarm', zone: 'brakkenhold', loc: 'glimmer', radius: 40, minLevel: 8, duration: 180, cooldown: 840, quest: 'hq_glimmer_swarm', announce: 'Bells in the deep! A crawler swarm is boiling up through Glimmerdeep.' },
   { id: 'hp_cart_siege', name: 'Cart Station Siege', zone: 'brakkenhold', loc: 'cartstation', radius: 32, minLevel: 9, duration: 210, cooldown: 840, quest: 'hq_cart_siege', announce: 'Rogue haulers are marching on the cart station. Nim needs every gun.' },
   { id: 'hp_wisp_bloom', name: 'Wisp Bloom', zone: 'silverbough', loc: 'moonwell', radius: 32, minLevel: 11, duration: 210, cooldown: 900, quest: 'hq_wisp_bloom', announce: 'The moonwell is boiling with amber. Guard it from the gathering wisps!' },
+  { id:'hp_mill_shutters',name:'Bar the Mill',zone:'stillwater',loc:'mill',radius:38,minLevel:3,duration:75,cooldown:660,quest:'hq_mill_shutters',announce:'Three shutters along the millrace. Bar them before the pack gets here.' },
+  { id:'hp_road_cart',name:'The Wounded Carter',zone:'stillwater',loc:'lodge',radius:48,minLevel:2,duration:125,cooldown:660,quest:'hq_road_cart',announce:'A wounded carter needs company from the lodge to the South Track.' },
   { id: 'hp_greywood_stirs', name: 'The Greywood Stirs', zone: 'hush', loc: 'greywood_n', radius: 45, minLevel: 13, duration: 240, cooldown: 900, quest: 'hq_greywood_stirs', announce: 'The Greywood is walking. Stop the old trees before they reach the Heartpine.' },
 ];
 

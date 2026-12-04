@@ -62,6 +62,7 @@ export class World {
   onRealmReady?: (realm: Realm, group: THREE.Group) => void;
   ready(realm: Realm): boolean { return this.loaded.has(realm); }
   ensureRealm(realm: Realm): Promise<void> {
+    if(this.finishSurface&&(realm==='forest'||realm==='canopy'))return this.completeSurface();
     if (this.ready(realm)) return Promise.resolve();
     let work = this.builds.get(realm);
     if (!work) {
@@ -82,7 +83,23 @@ export class World {
 
   canopyOcclusion?: CanopyOcclusion;
 
-  async build(initial?: ReadonlySet<Realm>): Promise<void> {
+  private finishSurface?: ()=>Promise<void>;
+  private surfaceWork?:Promise<void>;
+  private completeSurface():Promise<void>{
+    return this.surfaceWork??=this.finishSurface!().catch(error=>{this.surfaceWork=undefined;throw error;});
+  }
+  readyAt(realm:Realm,y:number):boolean{
+    const outdoor=realm==='forest'||realm==='canopy'||(realm==='heartwood'&&y>204);
+    return this.ready(realm)&&!(outdoor&&this.finishSurface);
+  }
+  async ensureAt(realm:Realm,y:number):Promise<void>{
+    if(this.finishSurface&&(realm==='forest'||realm==='canopy'||(realm==='heartwood'&&y>204))){
+      await this.completeSurface();
+    }
+    await this.ensureRealm(realm);
+  }
+
+  async build(initial?: ReadonlySet<Realm>, underground=false): Promise<void> {
     // load timings per stage (ms), read from the console as __load
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
     // each stage also tells the loading screen it is done, and gives the page one frame to draw that
@@ -91,7 +108,8 @@ export class World {
     const heartPart = !initial || initial.has('heartwood') ? 'all' : 'crown';
     // Workers mesh the crown while the main thread builds the surface.
     const heart = prepareHeart(heartPart);
-    await this.scatter.build(this.gfx.quality.phone); await lap('scatter');
+    if(!underground)await this.scatter.build(this.gfx.quality.phone);
+    await lap('scatter');
     this.physics.label = 'site';
     { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites);
       this.gfx.scene.add(batchStatic(sites, 'sites:batch')); } await lap('sites');   // lane T: one draw per material (batch.ts)
@@ -112,9 +130,24 @@ export class World {
       this.gfx.afterWorld = (r,cam) => occlusion.afterWorld(r, cam, town.visible);
     } await lap('canopy');
     await Promise.all(pending); await lap('textures');
-    this.forest.finish(this.gfx.renderer); await lap('forest');
-    installCulling(this.gfx, [this.forest.group, this.scatter.group]);   // lane P: per-instance view and shadow culling (src/world/lod.ts)
-    this.colliders(); await lap('colliders');
+    const finish=async()=>{
+      if(underground){await this.scatter.build(this.gfx.quality.phone);await Promise.all(pending);}
+      this.forest.finish(this.gfx.renderer); await lap('forest');
+      installCulling(this.gfx,[this.forest.group,this.scatter.group]);
+      this.colliders(); await lap('colliders');
+      if(underground){
+        this.finishSurface=undefined;
+        for(const realm of ['forest','canopy'] as const){
+          this.loaded.add(realm);
+          this.onRealmReady?.(realm,this.forest.group);
+        }
+      }
+    };
+    // The surface's doors, ride paths, posts and decks already exist. Build
+    // its hidden trees, scatter and ground collision under the first exit fade.
+    if(underground){
+      this.loaded.delete('forest'); this.loaded.delete('canopy'); this.finishSurface=finish;
+    }else await finish();
   }
 
   private colliders(): void {
@@ -161,8 +194,7 @@ export class World {
     for (const s of this.spinners) s.group.rotation[s.axis] += s.speed * dt;
     this.sky.mesh.position.copy(cam.position);
     this.sky.update(this.gfx.fog);
-    this.forest.update(cam.position);
-    this.scatter.update(cam.position);
+    if(!this.finishSurface){this.forest.update(cam.position);this.scatter.update(cam.position);}
     this.atmos.update(this.gfx.height * this.gfx.pixelRatio, 1);
   }
 

@@ -1,6 +1,7 @@
 // Happenings: timed world events that pop up near the player (one at a time, with cooldowns), and
 // the wave runner for every `defend` objective (happening quests and story quests alike).
 // The world layer spawns enemies through a HappeningHost; this file never touches three.js.
+import {cartPoint,cartRoadLength} from './roadcart';
 import type { LocId, Vec3 } from './types';
 import { bus as defaultBus, type EventBus } from './events';
 import { HAPPENINGS, QUESTS, ZONES } from './data';
@@ -21,7 +22,7 @@ export interface ActiveHappening { id: string; name: string; loc: LocId; timeLef
 export interface DefenseStatus { running: boolean; quest: string; wave: number; waves: number; alive: number }
 export interface HappeningsJSON {
   cooldowns: Record<string, number>; gap: number; scars?: string[];
-  active?: { id: string; remaining: number };
+  active?: { id: string; remaining: number; metres?:number };
 }
 
 /** Seconds after (re)loading before the first happening may start. */
@@ -70,6 +71,12 @@ export class Happenings {
   private readonly rng: Rng;
 
   private inBoss = false;
+  surfaceOpen:()=>boolean = ()=>true;
+  cartMetres=0;
+  readonly wagon={x:0,z:0};
+  private roadAllowed(id:string):boolean {
+    return (id!=='hp_mill_shutters' && id!=='hp_road_cart')||this.surfaceOpen()&&!this.inBoss;
+  }
   private readonly offs: (() => void)[] = [];
 
   constructor(private readonly player: PlayerState, private readonly quests: QuestLog, o: { bus?: EventBus; rng?: Rng } = {}) {
@@ -115,7 +122,7 @@ export class Happenings {
   /** lane F: herald a happening now; it begins `inS` seconds later. False if one is running or heralded. */
   warn(i: number, pos: Vec3, inS = HERALD): boolean {
     const d = HAPPENINGS[i];
-    if (!d || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest]) return false;
+    if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest]) return false;
     this.hI = i; this.hT = inS; this.hPos.x = pos.x; this.hPos.y = pos.y; this.hPos.z = pos.z;
     this.bus.emit('happeningHerald', { id: d.id, pos: { x: pos.x, y: pos.y, z: pos.z }, inS });
     return true;
@@ -139,6 +146,11 @@ export class Happenings {
       // left far behind (another level, the far side of the zone): the happening passes without the hunter
       const lp = look(HAPPENINGS[this.cur].loc);
       if (lp && (Math.abs(lp.y - pos.y) > 45 || (lp.x - pos.x) ** 2 + (lp.z - pos.z) ** 2 > 150 * 150)) { if ((this.gone += dt) > 10) { this.gone = 0; this.quests.abandon(HAPPENINGS[this.cur].quest); this.end(false); return; } } else this.gone = 0;
+      if(HAPPENINGS[this.cur].id==='hp_road_cart' && Math.hypot(pos.x-this.wagon.x,pos.z-this.wagon.z)<7 &&
+        lp && Math.abs(pos.y-lp.y)<12 && !this.player.dead){
+        this.cartMetres=Math.min(cartRoadLength,this.cartMetres+1.7*dt);cartPoint(this.cartMetres,this.wagon);
+        if(this.cartMetres===cartRoadLength)this.quests.interact('road_cart');
+      }
       this.tickActive(dt);
     }
     else if ((this.gap -= dt) <= 0 && (this.scan -= dt) <= 0 && !this.inBoss && !this.defense.running && !this.player.dead) {
@@ -151,11 +163,11 @@ export class Happenings {
   /** Start a specific happening now (debug / scripted). */
   begin(i: number): boolean {
     const d = HAPPENINGS[i];
-    if (!d || this.cur >= 0 || !QUESTS[d.quest]) return false;
+    if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || !QUESTS[d.quest]) return false;
     this.doneAtStart = this.quests.timesDone(d.quest);
     if (!this.quests.start(d.quest, true)) return false;
     this.cur = i;
-    this.timeLeft = d.duration;
+    this.timeLeft = d.duration; this.cartMetres=0;cartPoint(0,this.wagon);
     this.bus.emit('happeningStart', { id: d.id });
     this.bus.emit('toast', { text: d.announce, kind: 'area' });
     return true;
@@ -165,7 +177,7 @@ export class Happenings {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < HAPPENINGS.length; i++) {
       const d = HAPPENINGS[i];
-      if (this.cooldowns[i] > 0 || this.player.level < d.minLevel || d.scripted) continue;
+      if (!this.roadAllowed(d.id) || this.cooldowns[i] > 0 || this.player.level < d.minLevel || d.scripted) continue;
       const z = ZONES[d.zone];
       if (z && (this.player.level < z.levels[0] || this.player.level > z.levels[1] + OUTGROWN)) continue;
       if (this.quests.status(d.quest) === 'active') continue;
@@ -187,13 +199,18 @@ export class Happenings {
 
   private end(success: boolean): void {
     const d = HAPPENINGS[this.cur];
+    if (!success && d.id==='hp_mill_shutters' && this.timeLeft<=0 && this.roadAllowed(d.id))
+      this.host?.spawnWave('mill_wood','sw_wolf',3,3);
     this.cooldowns[this.cur] = d.cooldown;
     this.cur = -1;
     this.gap = GAP[0] + this.rng() * (GAP[1] - GAP[0]);
     if (this.defense.quest === d.quest) this.stopDefense();
     if (success) this.scars.delete(d.id); else this.scars.add(d.id); // lane F: a loss marks the place till won back
     this.bus.emit('happeningEnd', { id: d.id, success });
-    this.bus.emit('toast', { text: success ? `${d.name}: success!` : `${d.name}: failed`, kind: success ? 'good' : 'warn' });
+    const result=d.id==='hp_road_cart' ? (success?'The carter has reached the South Track. He raises a hand in thanks.':'The road went quiet. The carter turned back for shelter.')
+      :d.id==='hp_mill_shutters' ? (success?'The pack breaks against the barred shutters. The mill is safe.':'The pack came through the open millrace. The flour is lost.')
+      : success ? `${d.name}: success!` : `${d.name}: failed`;
+    this.bus.emit('toast', { text: result, kind: success ? 'good' : 'warn' });
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -261,7 +278,7 @@ export class Happenings {
   toJSON(): HappeningsJSON {
     const cooldowns: Record<string, number> = {};
     for (let i = 0; i < HAPPENINGS.length; i++) if (this.cooldowns[i] > 0) cooldowns[HAPPENINGS[i].id] = Math.round(this.cooldowns[i]);
-    const active = this.cur < 0 ? undefined : { id: HAPPENINGS[this.cur].id, remaining: this.timeLeft };
+    const active = this.cur < 0 ? undefined : { id: HAPPENINGS[this.cur].id, remaining: this.timeLeft, metres:this.cartMetres };
     return { cooldowns, active, gap: Math.round(Math.max(this.gap, 0)), scars: [...this.scars] };
   }
 
@@ -272,6 +289,7 @@ export class Happenings {
     this.cur = HAPPENINGS.findIndex(h => this.quests.status(h.quest) === 'active');
     if (this.cur >= 0) {
       const d = HAPPENINGS[this.cur], a = j.active;
+      this.cartMetres=Math.min(cartRoadLength,Math.max(0,Number(a?.metres)||0));cartPoint(this.cartMetres,this.wagon);
       this.doneAtStart = this.quests.timesDone(d.quest);
       this.timeLeft = a?.id === d.id && Number.isFinite(a.remaining)
         ? Math.max(0, Math.min(d.duration, a.remaining)) : d.duration;

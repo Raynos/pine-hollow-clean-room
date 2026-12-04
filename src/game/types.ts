@@ -104,7 +104,7 @@ export interface LootTable { id: string; coins: [number, number]; rolls: LootEnt
 // ------------------------------------------------------------------------------------------------
 // NPCs, dialogue, quests
 export interface NpcDef { id: string; name: string; title: string; people: 'human' | 'dwarf' | 'elf'; loc: LocId; look: string; vendor?: string[]; barks: string[] }
-export interface DialogueLine { who: string; text: string }
+export interface DialogueLine { who: string; text: string; reply?: { scene: string; npc: string } }
 export type Objective =
   | { kind: 'talk'; npc: string; text: string; lines: DialogueLine[] }
   | { kind: 'kill'; enemy: string | string[]; count: number; text: string; zone?: ZoneId; camp?: string }
@@ -133,6 +133,7 @@ export interface ShotEvent { enemyId: number; pos: Vec3; part: 'body' | 'weak'; 
 export interface GameEvents {
   enemyKilled: { enemyId: number; def: string; level: number; rare: boolean; elite?: string; boss?: string; pos: Vec3; zone: ZoneId; camp?: string; /** lane F: killed by a lodge hunter (their id): counts for no quest, xp or loot */ by?: string };
   enemyHit: { enemyId: number; info: HitInfo };
+  campAssist: { camp: string; helpers: {id:string;eta:number}[] };
   enemyAlert: { enemyId: number; def: string; pos: Vec3 };
   enemyAttack: { enemyId: number; def: string; attack: string; pos: Vec3 };
   bossStart: { boss: string }; bossPhase: { boss: string; phase: number; say?: string }; bossEnd: { boss: string; win: boolean };

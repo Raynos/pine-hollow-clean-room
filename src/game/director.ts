@@ -209,11 +209,13 @@ export class Director {
     const g = this.game, q = g.quests;
     const host: HappeningHost = { spawnWave: (l, def, n, lvl) => this.spawnWave(l, def, n, lvl), alive: (ids) => this.alive(ids), despawn: (ids) => { for (const id of ids) this.sim.despawn(id); } };
     g.happenings.setHost(host);
+    g.happenings.surfaceOpen=()=>this.area.realm==='forest';
     this.sim.onPlayerHit = (amount, from, source, knock) => {
       if (this.riding) return; // rides are safe passage
       const dealt = g.player.damage(amount, from, source);
       if (dealt > 0) this.onPlayerHit?.(dealt, from, knock);
     };
+    this.sim.openingHunt = () => !q.isDone('mq2_tanner');
     this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
     // one rule for every boss: it is in its arena only once the story sends the hunter to it (a story
     // boss from the step of its quest that names it, on for re-runs after; a world boss once the main
@@ -239,6 +241,7 @@ export class Director {
     if (this.game.happenings.host) this.game.happenings.setHost(null);
   }
 
+  get happeningId(): string|undefined { return this.game.happenings.active?.id; }
   get focus(): Interactable | null { return this.focusE ? this.focusE.it : null; }
   get ride(): RideState | null { return this.riding ? this.rs : null; }
   get respawnIn(): number { return this.dead; }
@@ -634,6 +637,13 @@ export class Director {
     p.x = playerPos.x; p.y = playerPos.y; p.z = playerPos.z;
     const g = this.game;
 
+    const cart=this.byId.get('road_cart#1')?.it;
+    if(cart && g.happenings.active?.id==='hp_road_cart'){
+      const w=g.happenings.wagon;
+      if(cart.pos.x!==w.x||cart.pos.z!==w.z){
+        cart.pos.x=w.x;cart.pos.z=w.z;cart.pos.y=this.world.floorY(w.x,cart.pos.y+2,w.z)??cart.pos.y;
+      }
+    }
     if (this.dead > 0) {
       this.dead -= dt;
       if (this.dead <= 0) {
@@ -734,6 +744,7 @@ export class Director {
       }
       case 'board': return { kind: 'board' };
       case 'target': {
+        if(it.ref==='road_cart')return null;
         const grp = e.group!, k = e.k!;
         if (!it.active) return { kind: 'target', target: grp.id, done: false };
         const q = g.quests;

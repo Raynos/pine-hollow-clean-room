@@ -48,6 +48,7 @@ import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges'
 import { HERE, doorOf, roomAt } from './world/plan';
 import { DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mineplan';
 import { CART_PATH } from './world/minerail';
+import {prefetchCaveAssets} from './world/caveasset';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
 import { sheet } from './ui/mapview';
@@ -78,20 +79,24 @@ async function boot(): Promise<void> {
   let attract = !!titleEl && ([...q0.keys()].length === 0 || attractAt !== null);
   if (attractAt !== null && titleEl) titleEl.style.display = 'none';
   if (!attract) titleEl?.remove();
+  const saved = q0.has('new') ? null : Save.peek();
+  const entryRealm=saved?.at ? realmAt(saved.at.x,saved.at.y+1,saved.at.z) : saved?.safeLoc && loc(saved.safeLoc)?.realm;
+  if(entryRealm==='mines')prefetchCaveAssets(['mines','minesLight','heartCrown','heartLight']);
+  else if(entryRealm==='heartwood')prefetchCaveAssets(['heartwood','heartLight']);
+  const startingPhysics=Physics.create();
   const gfx = new Gfx(canvas);
   setMaxAnisotropy(Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()));
   const bootT = performance.now();
-  const physics = await Physics.create();
+  const physics = await startingPhysics;
   const world = new World(gfx, physics);
   { const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); L.boot = Math.round(bootT); L.world = Math.round(performance.now() - bootT); }
   (globalThis as unknown as { __stage?: (n: string) => void }).__stage?.('start');
   const initial = new Set<Realm>();
-  const saved = q0.has('new') ? null : Save.peek();
   if (saved?.at) initial.add(realmAt(saved.at.x,saved.at.y+1,saved.at.z));
   if (saved?.safeLoc) initial.add(loc(saved.safeLoc)?.realm ?? 'forest');
   if (saved?.journey?.ride) initial.add(loc(RIDE_BY_ID[saved.journey.ride.id]?.from)?.realm ?? 'forest');
   const inspection = [...q0.keys()].some(k => !['new','go','ui','tier','continue'].includes(k));
-  await world.build(inspection ? undefined : initial);
+  await world.build(inspection ? undefined : initial,!inspection&&entryRealm==='mines'&&!!saved?.at&&!saved.journey?.ride);
   (globalThis as unknown as { __load: Record<string, number> }).__load.built = Math.round(performance.now());
 
   const input = new Input(canvas);
@@ -231,7 +236,7 @@ async function boot(): Promise<void> {
       env.only[realm] = [interior]; interior.visible = env.id === realm;
     }
     for (const [id,a] of Object.entries(ANCHORS))
-      if (realmAt(a.x,a.y+1,a.z) === realm) director.place(id,a.x,a.y,a.z);
+      if (realmAt(a.x,a.y+1,a.z) === realm) director.place(id,a.x,a.ground?groundHeight(a.x,a.z):a.y,a.z);
     director.placeRealm(realm);
     actors.placeRealm(realm);
   };
@@ -305,6 +310,7 @@ async function boot(): Promise<void> {
   const panels = new Panels({
     root: document.getElementById('ui')!, input, game, layout: () => hud.layout, playerPos: () => player.body.position, playerYaw: () => rig.yaw,
     markers: () => hud.markers, equip: (w) => arsenal.equip(w),
+    onClose: () => { if(attract && titleEl){titleEl.style.display='';document.getElementById('ui')!.style.display='none';} },
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
   const canOpenPanel = () => !mount.changingSeat && !game.player.dead && !hud.talking && !going && !attract && !ending;
@@ -344,11 +350,22 @@ async function boot(): Promise<void> {
     const has = game.hasSave();
     titleEl.querySelector<HTMLElement>('[data-go="continue"]')!.classList.toggle('show', has);
     const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) nw.classList.add('main');
+    const buttons=Array.from(titleEl.querySelectorAll<HTMLButtonElement>('[data-go]'));
+    const choices=(confirm:boolean):void=>{
+      for(const b of buttons){
+        const choice=b.dataset.go;
+        b.classList.toggle('show',confirm ? choice==='cancel'||choice==='overwrite' : choice==='settings'||choice==='new'||choice==='continue'&&has);
+      }
+    };
+    choices(false);
     // The painted title stays up until the render passes have warmed.
     titleEl.addEventListener('click', (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
       audio.unlock(); audio.play('ui_open');
-      if (go === 'new' && has) { game.newGame(); location.search = '?go'; return; }
+      if(go==='settings'){ titleEl.style.display='none';document.getElementById('ui')!.style.display='';panels.show('gear','title');return; }
+      if(go==='cancel'){ choices(false);return; }
+      if(go==='new' && has){ choices(true);return; }
+      if (go === 'overwrite' && has) { game.newGame(); location.search = '?go'; return; }
       game.quiet = false;
       if (has) resumeTravel();
       if (!has) game.saveNow();   // the first save: from here a reload continues this journey
@@ -429,7 +446,7 @@ async function boot(): Promise<void> {
     if (realm === 'forest') life.crowd.warm(feet);
     const pooled = new THREE.Group(); pooled.visible = false;
     creatures.warm(feet, pooled); gfx.scene.add(pooled);
-    try { await gfx.warm(); }
+    try { await gfx.warm(env.id==='mines'||env.id==='heartwood' ? env.surface : undefined); }
     finally { pooled.removeFromParent(); pooled.clear(); }
   };
   await prepareEntry(player.body.position);
@@ -438,9 +455,9 @@ async function boot(): Promise<void> {
   let last = performance.now();
   const frame = (now: number) => {
     const pos = player.body.position, realm = realmAt(pos.x,pos.y+1,pos.z);
-    if (!world.ready(realm)) {
+    if (!world.readyAt(realm,pos.y)) {
       // A door has already painted black. Stop physics until its floor exists.
-      void world.ensureRealm(realm).then(async () => {
+      void world.ensureAt(realm,pos.y).then(async () => {
         await prepareEntry(pos); last = performance.now(); requestAnimationFrame(frame);
       }).catch(showError);
       return;
@@ -566,6 +583,7 @@ async function boot(): Promise<void> {
     if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     if (!hold) hobby.update(dt, feet, director.area.realm);
     panels.update(dt);
+    creatures.terrainVisible=world.terrain.group.visible;
     creatures.update(wdt); tellfx.update();
     audio.watch(dt, sim.enemies, game.player.hp, game.player.maxHp);
     hurtFx = Math.max(0, hurtFx - dt * 1.6);
@@ -574,7 +592,7 @@ async function boot(): Promise<void> {
     if (going) {
       going.t += sdt; gfx.fx.fade = Math.min(1, going.t / 0.4);
       if (!going.done && going.t >= 0.45) { going.done = true; const crossing = going, d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position);
-        if (world.ready(realmAt(d.x,d.y+1,d.z)) && realmAt(d.x,d.y+1,d.z) !== director.area.realm) {
+        if (world.readyAt(realmAt(d.x,d.y+1,d.z),d.y) && realmAt(d.x,d.y+1,d.z) !== director.area.realm) {
           crossing.warming = true;
           void prepareEntry(player.body.position).finally(() => { crossing.warming = false; });
         }

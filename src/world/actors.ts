@@ -144,7 +144,7 @@ export class Actors {
   private readonly rides: { it: Interactable; obj: THREE.Group }[] = [];
   private t = 0; private moteT = 0;
   /** lane F hook: an NPC on its rounds (src/game/life/town.ts) gives its facing and pace here */
-  walk: ((ref: string) => { yaw: number; speed: number } | null) | null = null;
+  walk: ((ref: string) => import('../game/life/stations').WorkPose | null) | null = null;
   /** lane R: the NPC the player is talking with (ref): faces the player and talks with a hand */
   talking: string | null = null;
   private talkK = 0;
@@ -175,7 +175,7 @@ export class Actors {
       } else if (it.kind === 'ride') {
         const obj = vehicle(it.prop, it.id.includes('deep')); obj.visible = false; this.group.add(obj); this.rides.push({ it, obj });
       } else if (it.kind !== 'board') {
-        let src = cache.get(it.prop); if (!src) { src = prop(it.prop); cache.set(it.prop, src); }
+        let src = cache.get(it.prop); if (!src) { src = it.prop==='roadcart'?vehicle('cart'):prop(it.prop); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);
         if (it.kind !== 'collectible' && ready(it.realm)) placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
         this.things.push({ it, obj, float: it.kind === 'collectible' });
@@ -248,13 +248,28 @@ export class Actors {
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
       if (!moving) P.face = n.yaw + Math.PI;
       if (talk) P.post = this.gesture;
+      else if (w && (w.serving || w.pose==='work' || w.pose==='talk' || w.activity==='carry' && moving)) {
+        P.post = b => {
+          const beat=Math.sin(w.phase*2.5);
+          switch(w.activity) {
+            case 'carry': b.upperL.rotateX(-.55);b.upperR.rotateX(-.55);b.foreL.rotateX(-1);b.foreR.rotateX(-1);break;
+            case 'bench': b.chest.rotateX(.17);b.upperR.rotateX(-.65);b.foreR.rotateX(-.75+.32*beat);break;
+            case 'fire': b.chest.rotateX(.22);b.upperL.rotateX(-.64);b.upperR.rotateX(-.68+.14*beat);break;
+            case 'sweep': b.chest.rotateY(.24*beat);b.upperR.rotateX(-.63);b.foreL.rotateX(-.8);break;
+            case 'sit': b.hips.position.y-=.23;b.thighL.rotateX(-.85);b.thighR.rotateX(-.85);b.shinL.rotateX(1.12);b.shinR.rotateX(1.12);break;
+            case 'lean': b.chest.rotateZ(.14);b.foreL.rotateX(-.8);break;
+            case 'talk': b.foreR.rotateX(-.61+.2*beat);b.head.rotateX(.07*beat);break;
+          }
+        };
+      }
       a.update(n.seen ? dt * step : 0.016, n.feet, look + Math.PI, P, false);
       n.seen = true;
     }
     for (const th of this.things) {
       const it = th.it, p = it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
-      const vis = it.realm === realm && d2 < 80 * 80 && !(th.float && it.spent); th.obj.visible = vis; if (!vis) continue;
-      th.obj.position.set(p.x, p.y + (th.float ? Math.sin(this.t * 1.8 + p.x) * 0.12 : 0), p.z);
+      const event = it.ref==='road_cart'?'hp_road_cart':it.ref==='mill_shutters'?'hp_mill_shutters':null;
+      const vis = (!event || this.director.happeningId===event) && it.realm === realm && d2 < 80 * 80 && !(th.float && it.spent); th.obj.visible = vis; if (!vis) continue;
+      th.obj.position.set(p.x, p.y - (it.ref==='mill_shutters' && it.spent ? .65 : 0) + (th.float ? Math.sin(this.t * 1.8 + p.x) * 0.12 : 0), p.z);
       if (th.float) th.obj.rotation.y += dt * 1.2;
       if (mote && it.active && !it.spent && d2 < 45 * 45) this.fx.glow(_p.set(p.x + (Math.random() - 0.5) * 0.7, p.y + 0.3 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.7), 0.16, 0.02, 1.5, th.float ? [0.7, 1.6, 2.2] : [2.4, 1.5, 0.45], 0.7);
     }

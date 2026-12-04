@@ -180,30 +180,32 @@ export class Terrain {
       return g;
     };
     const alloc = (nv: number, idx: Uint32Array): Part => ({ pos: new Float32Array(nv * 3), nor: new Float32Array(nv * 3), spl: new Float32Array(nv * 4), my: new Float32Array(nv), mn: new Float32Array(nv * 3), ms: new Float32Array(nv * 4), idx });
-    // one vertex, and the mean of two, at grid indices
-    const two = alloc(2, new Uint32Array(0));
     const fine: THREE.BufferGeometry[] = [], coarse: THREE.BufferGeometry[] = [], box: number[][] = [];
     for (let cz = 0; cz < total; cz += CH) for (let cx = 0; cx < total; cx += CH) {
       const nx = Math.min(CH, total - cx), nz = Math.min(CH, total - cz), vx = nx + 1, vz = nz + 1;
       // full density, with where each vertex lies on the half-density surface
       const f = alloc(vx * vz, Terrain.gridIndices(nx, nz));
-      for (let j = 0, k = 0; j < vz; j++) for (let i = 0; i < vx; i++, k++) {
-        const gi = cx + i, gj = cz + j, oi = gi & 1, oj = gj & 1;
-        Terrain.vertex(gi, gj, f.pos, f.nor, f.spl, k);
-        if (!oi && !oj) Terrain.vertex(gi, gj, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi, gj, two.pos, two.nor, two.spl, 1);
-        else if (oi && !oj) Terrain.vertex(gi - 1, gj, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi + 1, gj, two.pos, two.nor, two.spl, 1);
-        else if (!oi && oj) Terrain.vertex(gi, gj - 1, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi, gj + 1, two.pos, two.nor, two.spl, 1);
-        else Terrain.vertex(gi + 1, gj - 1, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi - 1, gj + 1, two.pos, two.nor, two.spl, 1);   // the b-c diagonal
-        f.my[k] = (two.pos[1] + two.pos[4]) / 2;
-        for (let c = 0; c < 3; c++) f.mn[k * 3 + c] = (two.nor[c] + two.nor[3 + c]) / 2;
-        for (let c = 0; c < 4; c++) f.ms[k * 4 + c] = (two.spl[c] + two.spl[4 + c]) / 2;
+      for(let j=0,k=0;j<vz;j++)for(let i=0;i<vx;i++,k++){
+        Terrain.vertex(cx+i,cz+j,f.pos,f.nor,f.spl,k);
+      }
+      // Each chunk is even-sized. The two source endpoints of every morph
+      // lie in this same fine grid, including its shared boundary vertices.
+      for(let j=0,k=0;j<vz;j++)for(let i=0;i<vx;i++,k++){
+        const diagonal=(i&1)-vx*(j&1), a=k+diagonal, b=k-diagonal;
+        f.my[k]=(f.pos[3*a+1]+f.pos[3*b+1])/2;
+        for(let c=0;c<3;c++)f.mn[3*k+c]=(f.nor[3*a+c]+f.nor[3*b+c])/2;
+        for(let c=0;c<4;c++)f.ms[4*k+c]=(f.spl[4*a+c]+f.spl[4*b+c])/2;
       }
       // half density, every second vertex (chunks start on even indices; LOD_CH is even), and a skirt round it
       const hx = nx / 2, hz = nz / 2, hvx = hx + 1, hvz = hz + 1, rim = 2 * (hx + hz), nv = hvx * hvz;
       const grid = Terrain.gridIndices(hx, hz), idx = new Uint32Array(grid.length + rim * 6);
       idx.set(grid);
       const h = alloc(nv + rim * 2, idx);
-      for (let j = 0, k = 0; j < hvz; j++) for (let i = 0; i < hvx; i++, k++) Terrain.vertex(cx + 2 * i, cz + 2 * j, h.pos, h.nor, h.spl, k);
+      for (let j=0,k=0;j<hvz;j++)for(let i=0;i<hvx;i++,k++){
+        const v=2*(j*vx+i);
+        for(let c=0;c<3;c++){h.pos[3*k+c]=f.pos[3*v+c];h.nor[3*k+c]=f.nor[3*v+c];}
+        for(let c=0;c<4;c++)h.spl[4*k+c]=f.spl[4*v+c];
+      }
       // the rim, walked round the edge: each rim vertex again, and once SKIRT metres below it
       const ring: number[] = [];
       for (let i = 0; i < hx; i++) ring.push(i);
@@ -276,6 +278,26 @@ export class Terrain {
     const ha = H(x0, z0), hb = H(x0 + STEP, z0), hc = H(x0, z0 + STEP), hd = H(x0 + STEP, z0 + STEP);
     // triangle a-c-b holds u + v <= 1; b-c-d the rest
     return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+  }
+
+  /** Match a grounded body's render origin to the same three morphed vertices
+   * as the terrain shader. Simulation and nearby foot placement stay exact. */
+  static footOffset(x:number,y:number,z:number,cx:number,cz:number):number{
+    const dx=x-cx,dz=z-cz,inner=LOD_NEAR-STEP*Math.SQRT2;
+    if(dx*dx+dz*dz<=inner*inner || cullOff('terrain'))return 0;
+    if(Math.abs(x)>GRID_HALF||Math.abs(z)>GRID_HALF||Math.abs(y-Terrain.heightAt(x,z))>.12)return 0;
+    const delta=(vx:number,vz:number)=>{
+      const oddX=((vx+GRID_HALF)/STEP)&1,oddZ=((vz+GRID_HALF)/STEP)&1;
+      if(!oddX&&!oddZ)return 0;
+      const sx=oddX*STEP,sz=oddZ*STEP;
+      const y0=Terrain.heightAt(vx,vz);
+      const coarse=(Terrain.heightAt(vx+sx,vz-sz)+Terrain.heightAt(vx-sx,vz+sz))*.5;
+      return (coarse-y0)*clamp((Math.hypot(vx-cx,vz-cz)-LOD_NEAR)/(LOD_FAR-LOD_NEAR),0,1);
+    };
+    const x0=Math.floor(x/STEP)*STEP,z0=Math.floor(z/STEP)*STEP;
+    const u=(x-x0)/STEP,v=(z-z0)/STEP;
+    if(u+v<=1)return (1-u-v)*delta(x0,z0)+u*delta(x0+STEP,z0)+v*delta(x0,z0+STEP);
+    return (u+v-1)*delta(x0+STEP,z0+STEP)+(1-u)*delta(x0,z0+STEP)+(1-v)*delta(x0+STEP,z0);
   }
 
   /** Triangle soup of the walkable area for the physics trimesh. */
