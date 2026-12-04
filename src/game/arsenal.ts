@@ -174,7 +174,7 @@ export class Arsenal {
     const base = lerp(def.spreadHip, def.spreadAds, ads);
     this.spread = (base + this.bloom + move * def.spreadHip * 0.6 * (1 - ads * 0.7)) * (drawn ? 1.6 - this.draw * 0.75 : 1);
 
-    this.assist(def, i.touch, i.aim);
+    this.assist(def, i.touch, i.aim, dt);
     this.present(dt, def, vm, i, ammo);
   }
 
@@ -188,12 +188,12 @@ export class Arsenal {
   nearShot = false;
   /** Aim help on (Settings > Aim help); main.ts sets it */
   aimHelp = true;
-  private assist(def: WeaponDef, touch: boolean, aimed: boolean): void {
+  private assist(def: WeaponDef, touch: boolean, aimed: boolean, dt: number): void {
     const T = this.targets; this.onTarget = false;
     if (T?.aimTargets) {
       // aimassist.ts: slow-down near a body, a gentle pull while aimed (pillar 2: aim on a trackpad)
       const list = T.aimTargets(), r = this.rig;
-      const a = assist(r.eye, r.forward, r.yaw, r.pitch, list, aimed, this.aimHelp, touch, 1 / 60, def.falloff[1] * 1.2);
+      const a = assist(r.eye, r.forward, r.yaw, r.pitch, list, aimed, this.aimHelp, touch, Math.min(dt, 0.1), def.falloff[1] * 1.2);   // the real frame time: the pull is the same per second at 30, 60 or 144 fps
       if (a.target >= 0) {
         const t = list[a.target];
         _m.set(t.x - r.eye.x, t.y - r.eye.y, t.z - r.eye.z); const l = _m.length(); _m.divideScalar(l);
