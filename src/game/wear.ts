@@ -81,10 +81,10 @@ const BODY: Record<Wear, string> = {
   float wr = wrN( vec3( p.x * 16.0, p.y * 110.0, p.z * 150.0 ) + wrN( p * 30.0 ) * 0.5 ), fold = smoothstep( 0.1, 0.0, abs( wr - 0.5 ) );   // soft creases across the part, where the noise crosses its middle
   float blot = wrN( p * 60.0 ) * 0.6 + wrN( p * 210.0 ) * 0.4;
   float scuff = clamp( edge * ( 0.3 + blot ) + smoothstep( 0.62, 0.9, blot ) * 0.55, 0.0, 1.0 );
-  diffuseColor.rgb *= ( 0.82 + 0.24 * grain ) * ( 0.8 + 0.4 * blot ) * ( 1.0 - 0.3 * crease ) * ( 1.0 - 0.3 * fold );
+  diffuseColor.rgb *= ( 0.82 + 0.24 * grain ) * ( 0.8 + 0.4 * blot ) * ( 1.0 - 0.14 * crease ) * ( 1.0 - 0.3 * fold );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.45 + vec3( 0.02, 0.016, 0.012 ), scuff * WEAR );
   roughnessFactor = clamp( roughnessFactor + ( 0.5 - grain ) * 0.3 + scuff * 0.22 - ( 1.0 - scuff ) * 0.08, 0.3, 1.0 );
-  normal = wrBump( normal, grain * 0.8 - crease * 1.4, 0.0005 * ( 1.0 - gone ) );
+  normal = wrBump( normal, grain * 0.8 - crease * 0.6, 0.0004 * ( 1.0 - gone ) );
   normal = wrBump( normal, -fold, 0.0004 );
 }`,
   cloth: /* glsl */ `{
@@ -94,8 +94,12 @@ const BODY: Record<Wear, string> = {
   float slub = wrN( vWearP * vec3( 900.0, 140.0, 140.0 ) ) * 0.6 + wrN( vWearP * 60.0 ) * 0.4;
   float fade = length( fwidth( p ) );                       // the thread is gone past its own pixel size
   weave = mix( weave, 0.5, smoothstep( 1.2, 3.0, fade ) );
-  diffuseColor.rgb *= ( 0.76 + 0.4 * weave ) * ( 0.78 + 0.44 * slub );
+  // a sleeve hangs in folds: soft rings across the arm (the part's long axis is y), deep enough to shade
+  float wr = wrN( vec3( vWearP.x * 14.0, vWearP.y * 46.0, vWearP.z * 14.0 ) + wrN( vWearP * 21.0 ) * 0.7 );
+  float fold = smoothstep( 0.3, 0.7, wr );
+  diffuseColor.rgb *= ( 0.76 + 0.4 * weave ) * ( 0.78 + 0.44 * slub ) * ( 0.62 + 0.5 * fold );
   normal = wrBump( normal, weave, 0.0003 * ( 1.0 - smoothstep( 1.2, 3.0, fade ) ) );
+  normal = wrBump( normal, fold, 0.004 );
 }`,
 };
 

@@ -37,8 +37,8 @@ function mats(): Mats {
   MATS = {
     steel: worn(std(0x4a4d51, 0.44, 0.9), 'metal', 0.6), dark: worn(std(0x1c1d20, 0.42, 0.85), 'metal'), brass: worn(std(0x94743a, 0.46, 0.8), 'metal', 0.4), oldbrass: (() => { const m = std(0x6a4c22, 0.4, 0.95); m.envMapIntensity = 0.8; return worn(m, 'metal', 0.3); })(), iron: worn(std(0x3a3632, 0.55, 0.85), 'metal'),
     wood: wood('wood_planks', 0xa8794c, 0.75), walnut: wood('wood_planks', 0x6e4226, 0.6), pale: wood('wood_planks', 0xe9e4d6, 0.5),
-    polymer: std(0x1a1b1c, 0.7, 0.1), leather: worn(std(0x49392d, 0.66, 0), 'leather'), hide: worn(std(0x524133, 0.7, 0), 'leather'), sleeve: worn(std(new THREE.Color(HUNTER_FP.sleeve).multiply(new THREE.Color(0.9, 0.8, 0.68)).getHex(), 0.95, 0), 'cloth'),   // (warmed: in the forest's green bounce the tunic's linen reads mint)
-    blue: (() => { const m = std(0x2a2a2b, 0.4, 0.75); m.envMap = envMap(); m.envMapIntensity = 0.6; return worn(m, 'metal'); })(), stock: worn(new THREE.MeshStandardMaterial({ map: grain(), color: 0xe6dccc, roughness: 0.42, metalness: 0 }), 'wood'), string: std(0xd8d0b8, 0.8, 0),
+    polymer: std(0x1a1b1c, 0.7, 0.1), leather: worn(std(0x49392d, 0.66, 0), 'leather'), hide: worn(std(0x524133, 0.7, 0), 'leather'), sleeve: worn(std(new THREE.Color(HUNTER_FP.sleeve).multiply(new THREE.Color(0.6, 0.58, 0.5)).getHex(), 0.95, 0), 'cloth'),   // (warmed: in the forest's green bounce the tunic's linen reads mint)
+    blue: (() => { const m = std(0x2a2a2b, 0.4, 0.75); m.envMap = envMap(); m.envMapIntensity = 0.6; return worn(m, 'metal'); })(), stock: worn(new THREE.MeshStandardMaterial({ map: grain(), color: 0xa8958a, roughness: 0.42, metalness: 0 }), 'wood'), string: std(0xd8d0b8, 0.8, 0),
     ember: new THREE.MeshStandardMaterial({ color: 0x1a0a04, emissive: 0xff5a14, emissiveIntensity: 1.5, roughness: 0.6 }),
     moon: new THREE.MeshStandardMaterial({ color: 0x9fd8e8, emissive: 0x7fe6ff, emissiveIntensity: 2.4, roughness: 0.4 }),
     silver: std(0xc9ccd0, 0.25, 0.95), feather: std(0xa39a88, 0.9, 0), dot: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
@@ -48,7 +48,7 @@ function mats(): Mats {
 
 /** The arm wears leather straps, where the guns' own dark parts are steel. */
 let HANDS: Mats | null = null;
-function hands(): Mats { return (HANDS ??= { ...mats(), dark: worn(new THREE.MeshStandardMaterial({ color: 0x241b14, roughness: 0.6, metalness: 0 }), 'leather') }); }
+function hands(): Mats { return (HANDS ??= { ...mats(), leather: worn(new THREE.MeshStandardMaterial({ color: 0x2c2019, roughness: 0.62, metalness: 0 }), 'leather'), hide: worn(new THREE.MeshStandardMaterial({ color: 0x382a1f, roughness: 0.68, metalness: 0 }), 'leather'), dark: worn(new THREE.MeshStandardMaterial({ color: 0x241b14, roughness: 0.6, metalness: 0 }), 'leather') }); }
 
 /** Walnut figure for a gunstock: long streaks along the grain, darker toward the core. Tiles along the grain. */
 function grain(): THREE.Texture {
