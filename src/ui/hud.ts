@@ -372,7 +372,7 @@ export class Hud {
     this.plateCut = this.plateN > 7 ? Math.max(8, this.plateCut * 0.94) : Math.min(60, this.plateCut * 1.03); this.plateN = 0;
     if (this.frame % 600 === 0) this.seen.clear();
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
-    if (this.frame % 15 === 1) this.readKeepOut();
+    if (this.frame % 6 === 1) this.readKeepOut();   // often enough to follow the horn panel opening and fading
     const em = this.layout === 'desktop' ? 4.1 : 3.4;   // px per letter of a plate's name, about
     let ep = 0;
     for (const e of sim.enemies) {
