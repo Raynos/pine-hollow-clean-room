@@ -101,7 +101,7 @@ export class Creatures {
   onSlam?: (pos: THREE.Vector3, radius: number) => void;
 
   private acquire(e: Enemy): View {
-    const tint = e.rare ? (e.def.rareTint ?? e.def.tint ?? 0x6b6052) : (e.def.tint ?? 0x6b6052);
+    const tint = e.rare ? (e.def.rareTint ?? e.def.tint ?? 0x64666a) : (e.def.tint ?? 0x64666a);
     const person = e.def.archetype === 'human';
     const key = person ? `human:${e.def.id}:${e.rare ? 1 : 0}:${e.boss ? 1 : 0}:${e.elite ? 1 : 0}` : `${e.def.archetype}:${tint}:${e.boss ? 1 : 0}`;
     const free = this.pool.get(key);

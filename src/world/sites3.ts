@@ -162,7 +162,10 @@ function lostCamp(physics: Physics, lamps: Lamps): THREE.Group {
   k.tent(5, gy(5, 2), 2, 3, 3.8, 2.1, 0.6, 'hide'); k.tent(-4.8, gy(-4.8, -3), -3, 3, 3.6, 2.0, 2.4, 'canvas');
   // a third tent, collapsed
   k.quad('canvas', [[-2, 0.15, 5], [1.6, 0.5, 5.6], [1.9, 0.2, 8.4], [-1.8, 0.1, 8]], true); k.log('old', -2.2, 0.1, 6.4, 2.2, 0.9, 7, 0.05, { seg: 5 });
-  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = 2 + rnd() * 8; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 0.12 + rnd() * 0.3; k.log('pale', x, gy(x, z), z, x, gy(x, z) + h, z, 0.03, { seg: 5 }); k.log('moon', x, gy(x, z) + h, z, x, gy(x, z) + h + 0.05, z, 0.1 + rnd() * 0.08, { seg: 7, r2: 0.02 }); }
+  for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = 2 + rnd() * 8; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 0.12 + rnd() * 0.3; const g = gy(x, z), cr = 0.05 + rnd() * 0.055;
+    // a Hush cap: a pale dome on a thin stem, lit only in its gills (a flat lit hexagon read as a plastic lid)
+    k.log('pale', x, g, z, x + 0.01, g + h, z, 0.013, { seg: 5, r2: 0.01 }); k.log('moon', x, g + h - 0.012, z, x, g + h - 0.004, z, cr * 0.5, { seg: 9, r2: cr * 0.92 });
+    k.log('pale', x, g + h - 0.004, z, x, g + h + 0.024, z, cr, { seg: 9, r2: cr * 0.74 }); k.log('pale', x, g + h + 0.024, z, x, g + h + 0.05, z, cr * 0.74, { seg: 9, r2: cr * 0.16 }); }
   crate(k, 1.2, gy(1.2, -8.5), -8.5, 0.8, 0.4); crate(k, 0.2, gy(0.2, -8.8), -8.8, 0.6, 1.0); // (clear of the ring road) barrel(k, -6.6, gy(-6.6, 2.4), 2.4);
   k.box('old', -1.5, 0.5, -7, 1.6, 0.12, 3.2, { roll: 0.3 }); k.log('dark', -2.5, 0.5, -6, -2.6, 0.5, -6, 0.5, { seg: 12 });
   k.lamp(0, 1.2, 0, 0x7fe8ff, 6, 12, 0.05); k.lamp(5, 1.4, 2, 0x7fe8ff, 5, 9, 0.05);

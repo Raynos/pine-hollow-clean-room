@@ -340,7 +340,7 @@ async function boot(): Promise<void> {
   const hz = q.get('zoo') === 'hunter' ? new HunterZoo(q, avatar, groundHeight, [at[0], at[1], Number(q.get('at')?.split(',')[2] ?? 0)]) : null;
   if (q.has('zoo') && !hz) {
     const [state, atk] = q.get('zoo')!.split(',');
-    const kinds: [Archetype, number, string?, boolean?][] = [['wolf', 0x6b6052], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x5a5148, 'ar_gunner'], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc],
+    const kinds: [Archetype, number, string?, boolean?][] = [['wolf', 0x64666a], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x5a5148, 'ar_gunner'], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc],
       ['human', 0x5a5148, 'ar_gunner'], ['human', 0x4f4a3f, 'ar_skirm'], ['human', 0x4a3f36, 'b_chief'], ['human', 0x5a5148, 'ar_gunner', true], ['human', 0x4f4a3f, 'ar_skirm', true]];
     const off = Number(q.get('zi') ?? 0), gap = Number(q.get('zg') ?? 2.2), yaw0 = Number(q.get('zy') ?? 0.6);
     kinds.slice(off, q.has('zn') ? off + Number(q.get('zn')) : undefined).forEach(([a, tint, def, rare], i) => {

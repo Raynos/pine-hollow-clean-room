@@ -60,7 +60,7 @@ export const WOLF: BeastSpec = {
   ears: { at: [0.052, 0.885, 0.745], h: 0.105, w: 0.07, out: 0.25 },
   eye: [0.052, 0.846, 0.838], eyeR: 0.0125,
   fur: { body: 0.1, ruff: 0.15, ridge: 0.1, tail: 0.2, belly: 0.5 },
-  coat: { back: 0.3, pale: [0.36, 0.33, 0.29], under: 0.5, legs: 0.12, mask: 0.6 },
+  coat: { back: 0.34, pale: [0.52, 0.51, 0.48], under: 0.62, legs: 0.5, mask: 0.6 },   // (a grey wolf: pale legs, belly and muzzle under a darker back)
   fangs: true, tailUp: 0.9, headLow: 0.1,
 };
 

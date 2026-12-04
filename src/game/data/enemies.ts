@@ -27,7 +27,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       atk('bite', 'melee', 10, [0, 2], 0.4, 0.15, 0.6, 1.2, { sfx: 'wolf_bite' }),
       atk('lunge', 'lunge', 13, [3, 8], 0.6, 0.35, 0.9, 4, { telegraph: 'line', sfx: 'wolf_growl' }),
     ],
-    xp: 8, tint: 0x6b6052, rareTint: 0xd9a441, loot: 'lt_sw_wolf',
+    xp: 8, tint: 0x64666a, rareTint: 0xd9a441, loot: 'lt_sw_wolf',
     sfx: { alert: 'wolf_howl', attack: 'wolf_bite', hurt: 'wolf_growl', death: DISSOLVE },
     lore: 'Bark has crept up their flanks like lichen, and the light behind their eyes is not their own.',
   },
