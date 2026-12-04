@@ -8,7 +8,7 @@ import type { Vec3 } from '../types';
 import { locPos } from '../../world/locs';
 import { bearing } from './herald';
 import type { Hunter, HunterSim } from './hunters';
-import { BUSY, COMING, GLAD, HELP, LOST, MARKED, NOBODY, PLURAL, QUIET, REPLY, SIGHT, THANKS, WON, cap, fill, type ReplyId } from './lines';
+import { BUSY, COMING, GLAD, HELP, MARKED, NOBODY, PLURAL, QUIET, REPLY, SIGHT, THANKS, cap, fill, type ReplyId } from './lines';
 
 export interface ChatMsg {
   n: number;
@@ -19,6 +19,8 @@ export interface ChatMsg {
   /** where it is about, if anywhere (a sighting, a happening) */
   at?: Vec3; atName?: string;
   answered?: boolean;
+  event?: string;
+  until?: number;
 }
 
 /** A place a hunter marked for the player: shown on both maps for a while. */
@@ -33,6 +35,7 @@ export class Chat {
   version = 0;
   time = 0;
   private n = 0;
+  private heraldId = '';
   private sightT = 25;
   private readonly told = new Map<string, number>();   // camp id -> when last called
   private readonly due: { at: number; run: () => void }[] = [];
@@ -45,17 +48,34 @@ export class Chat {
         const h=this.hunter(helpers[0].id);
         if(h)this.say(h,"We’re coming up on your flank. Keep your mark.",['thanks']);
       }),
-      bus.on('happeningHerald', (e) => this.later(1 + this.rng() * 3, () => this.callHelp(e.id, e.pos))),
+      bus.on('happeningHerald', e => {
+        this.heraldId = e.id;
+        this.later(1 + this.rng() * 3, () => { if (this.heraldId === e.id) this.callHelp(e.id, e.pos); });
+      }),
       bus.on('hunterHelped', (e) => this.later(2 + this.rng() * 2, () => { const h = this.hunter(e.id); if (h) this.say(h, this.pick(THANKS), []); })),
-      bus.on('happeningEnd', (e) => this.later(1.5, () => { const h = this.hs.hunters.find((q) => q.answering === e.id) ?? this.nearest(); if (h) this.say(h, this.pick(e.success ? WON : LOST), []); })),
+      bus.on('happeningEnd', e => {
+        if (this.heraldId === e.id) this.heraldId = '';
+        this.closeCalls(m => m.event === e.id);
+      }),
+      bus.on('realmChanged', () => { this.heraldId = ''; this.closeCalls(() => true); }),
     );
   }
 
   dispose(): void { for (const o of this.offs) o(); this.offs.length = 0; }
 
-  /** The replies on offer now: those of the newest message still waiting for one, else the general two. */
+  get calls(): ChatMsg[] { return this.msgs.filter(m => m.from && !m.answered); }
+
+  private closeCalls(matches: (m: ChatMsg) => boolean): void {
+    for (const m of this.msgs) if (m.from && !m.answered && matches(m)) {
+      m.answered = true;
+      this.version++;
+    }
+  }
+
+  /** Replies always belong to the call displayed at the head of the queue. */
   get replies(): ReplyId[] {
-    for (let i = this.msgs.length - 1; i >= Math.max(0, this.msgs.length - 3); i--) { const m = this.msgs[i]; if (m.from && m.replies.length && !m.answered) return m.replies; }
+    const first = this.msgs.find(m => m.from && !m.answered);
+    if (first?.replies.length) return first.replies;
     return ['hand', 'seen'];
   }
 
@@ -64,13 +84,17 @@ export class Chat {
     this.time += dt; this.px = pos.x; this.pz = pos.z;
     for (let i = this.due.length - 1; i >= 0; i--) if (this.due[i].at <= this.time) { const d = this.due[i]; this.due.splice(i, 1); d.run(); }
     for (let i = this.marks.length - 1; i >= 0; i--) if (this.marks[i].until <= this.time) { this.marks.splice(i, 1); this.version++; }
+    this.closeCalls(m => quiet || this.time >= (m.until ?? Infinity) ||
+      !!m.at && Math.hypot(pos.x - m.at.x, pos.z - m.at.z) > (m.event ? 220 : 320));
     if (quiet) return;
     if ((this.sightT -= dt) <= 0) { this.sightT = SIGHT_GAP[0] + this.rng() * (SIGHT_GAP[1] - SIGHT_GAP[0]); this.callSighting(); }
   }
 
   /** The player taps a quick reply. A hunter answers within ten seconds and acts on it. */
   reply(id: ReplyId): void {
-    const to = [...this.msgs].reverse().find((m) => m.from && m.replies.includes(id) && !m.answered);
+    const first = this.msgs.find(m => m.from && !m.answered);
+    if (first?.replies.length && !first.replies.includes(id)) return;
+    const to = first;
     if (to) to.answered = true;
     this.post({ from: '', name: 'You', text: REPLY[id], replies: [] });
     const h = to ? this.hunter(to.from) : null;
@@ -78,7 +102,7 @@ export class Chat {
     switch (id) {
       case 'mark': this.later(wait, () => { if (h && to?.at) { this.mark(to.at, to.atName ?? ''); this.say(h, this.pick(MARKED), []); } }); break;
       case 'thanks': break;
-      case 'coming': this.later(wait, () => { if (h) this.say(h, this.pick(GLAD), []); if (to?.at) this.mark(to.at, to.atName ?? ''); }); break;
+      case 'coming': if (to?.event) this.bus.emit('hornAnswer', { id: to.event }); this.later(wait, () => { if (h) this.say(h, this.pick(GLAD), []); if (to?.at) this.mark(to.at, to.atName ?? ''); }); break;
       case 'busy': this.later(wait, () => { if (h) this.say(h, this.pick(BUSY), []); }); break;
       case 'hand': this.later(wait, () => this.comeHelp()); break;
       case 'seen': this.later(wait, () => { if (!this.callSighting(true)) { const q = this.nearest(); if (q) this.say(q, this.pick(QUIET), []); } }); break;
@@ -102,7 +126,7 @@ export class Chat {
     const h = this.hs.hunters.find((q) => q.answering === id) ?? this.nearest();
     if (!h) return;
     const name = this.placeNear(pos);
-    this.say(h, fill(this.pick(HELP), { where: name }), ['coming', 'busy'], pos, name);
+    this.say(h, fill(this.pick(HELP), { where: name }), ['coming', 'busy'], pos, name, id);
   }
 
   /** A hunter out at a camp calls what is there. False if nobody has anything to tell. */
@@ -132,15 +156,15 @@ export class Chat {
     this.version++;
   }
 
-  private say(h: Hunter, text: string, replies: ReplyId[], at?: Vec3, atName?: string): void {
+  private say(h: Hunter, text: string, replies: ReplyId[], at?: Vec3, atName?: string, event?: string): void {
     // every sentence begins with a capital (a direction may lead one)
     const t = text.replace(/(^|[.!?] )([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase());
-    this.post({ from: h.def.id, name: h.def.name, text: cap(t), replies, at, atName });
+    this.post({ from: h.def.id, name: h.def.name, text: cap(t), replies, at, atName, event });
     this.bus.emit('hunterCall', { id: h.def.id, text: t, pos: { x: h.x, y: 0, z: h.z } });
   }
 
   private post(m: Omit<ChatMsg, 'n'>): void {
-    this.msgs.push({ ...m, n: ++this.n });
+    this.msgs.push({ ...m, n: ++this.n, until: this.time + (m.replies.length ? 45 : 10) });
     if (this.msgs.length > 30) this.msgs.splice(0, this.msgs.length - 30);
     this.version++;
   }

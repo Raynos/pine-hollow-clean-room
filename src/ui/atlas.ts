@@ -2,7 +2,7 @@
 // sheets, the doors and rides that join them, the fog of discovery per layer, and the route to the
 // tracked quest (src/ui/route.ts over the forest roads). No drawing here; see mapview.ts.
 import type { Realm, Vec3 } from '../game/types';
-import { PATHS, crossings, groundHeight, resample, riverDistance, waterLevel, WORLD_HALF } from '../world/layout';
+import { PATHS, crossings, groundHeight, poi, resample, riverDistance, waterLevel, WORLD_HALF } from '../world/layout';
 import { buildGraph, findRoute, pointAlong, polyLength, type P2, type Route } from './route';
 import { doorOf, footprints, roomAt, toLocal, toWorld, type Footprint } from '../world/plan';
 import { FogGrid } from './fog';
@@ -97,11 +97,34 @@ let navKey = '', navT = 0, lastX = NaN, lastY = NaN, lastZ = NaN;
 
 /** Recompute the route (cheap; call a few times a second). `target` is already the threshold when the goal is on another layer. */
 export function navUpdate(pos: Vec3, target: Vec3 | null, now: number): void {
+  // The Ashcloak camp road ends at its centre. Inside compass range the
+  // palisade has exactly one opening (the local +Z gate in sites2.ts).
+  if (target && realmOf(pos) === 'forest' && realmOf(target) === 'forest' && campApproach(pos,target)) return;
   roadUpdate(pos,target,now);
   if (NAV.realm === 'forest' && NAV.next && !bankPath.length) {
     const waypoint = buildingWaypoint(pos,NAV.next);
     if (waypoint) NAV.next = waypoint;
   }
+}
+
+const ashCamp = poi('poachers');
+function campApproach(pos: Vec3, target: Vec3): boolean {
+  if (Math.hypot(target.x-ashCamp.x,target.z-ashCamp.z)>13) return false;
+  const dx=pos.x-ashCamp.x, dz=pos.z-ashCamp.z, radius=Math.hypot(dx,dz);
+  if (radius<13 || radius>45) return false;
+  const gateYaw=1.9, bearing=Math.atan2(dx,dz);
+  const turn=Math.atan2(Math.sin(gateYaw-bearing),Math.cos(gateYaw-bearing));
+  const point=(angle: number,r: number): P2 => [ashCamp.x+r*Math.sin(angle),ashCamp.z+r*Math.cos(angle)];
+  const pts: P2[]=[[pos.x,pos.z]];
+  if (Math.abs(turn)>.18) {
+    const steps=Math.ceil(Math.abs(turn)/.42);
+    for (let i=1;i<=steps;i++) pts.push(point(bearing+turn*i/steps,18));
+  }
+  pts.push(point(gateYaw,11.5),[target.x,target.z]);
+  const [x,z]=pts[1],length=polyLength(pts);
+  NAV.route={pts,length,road:0}; NAV.next={x,y:groundHeight(x,z),z}; NAV.left=length; NAV.realm='forest';
+  navKey=''; bankPath=[]; lastBankAttempt=null;
+  return true;
 }
 
 function roadUpdate(pos: Vec3, target: Vec3 | null, now: number): void {

@@ -109,3 +109,19 @@ test('the hunters\' sighting calls wait while the hunter is away from the forest
   for (let t = 0; t < 30; t += 0.1) chat.update(0.1, me, false);
   assert.ok(chat.msgs.some((m) => m.from === 'tamsin'), 'the first call soon after she is back');
 });
+
+test('Wisp Bloom stays an invitation until answered, then hides outside its area', async () => {
+  const w = await world(), { HAPPENINGS } = await load('/src/game/data/index.ts');
+  w.free(); w.at('moonwell'); w.where.realm = 'canopy';
+  const i = HAPPENINGS.findIndex(h => h.id === 'hp_wisp_bloom');
+  assert.ok(w.hp.warn(i, w.pos, 1)); w.wait(3);
+  assert.equal(w.hp.active.id, 'hp_wisp_bloom');
+  assert.notEqual(w.game.quests.status('hq_wisp_bloom'), 'active');
+  assert.equal(w.hp.visibleQuest, null);
+  assert.ok(w.hp.join());
+  assert.equal(w.hp.visibleQuest, 'hq_wisp_bloom');
+  w.pos.x += 40; w.wait(1);
+  assert.equal(w.hp.visibleQuest, null);
+  w.at('moonwell'); w.where.realm = 'forest'; w.wait(1);
+  assert.equal(w.hp.visibleQuest, null);
+});

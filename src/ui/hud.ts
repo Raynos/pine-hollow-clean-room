@@ -9,14 +9,14 @@ import type { Arsenal } from '../game/arsenal';
 import type { EnemySim } from '../game/ai/sim';
 
 import type { Creatures } from '../world/creatures';
-import { REPLIES } from '../game/data/replies';
+import { repliesFor } from '../game/data/replies';
 import type { DialogueLine, Vec3, WeaponId } from '../game/types';
 import { bus } from '../game/events';
 import { ITEMS, NPCS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
 import { icon } from './icons';
 import { drawMinimap } from './mapview';
 import { NAV, navUpdate, realmOf, fogStep } from './atlas';
-import { Hints, hintText, type FireKind } from './hints';
+import { Hints, aimedTell, hintText, type FireKind } from './hints';
 import { rewardCard } from './reward';
 import { nextLine } from './next';
 
@@ -162,7 +162,7 @@ export class Hud {
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
       else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
-    addEventListener('mousedown', e => { if (this.modal && this.lines.length && !this.talk.contains(e.target as Node)) this.advance(); });
+    addEventListener('mousedown', e => { if (this.modal && this.lines.length && e.target instanceof Element && !e.target.closest('.ph-talk,.lf-chat,.ph-panel')) this.advance(); });
     this.listen();
     this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -277,9 +277,9 @@ export class Hud {
     let height = this.talkText.offsetHeight;
     for (const line of this.lines) {
       if (line.reply) {
-        this.talkText.replaceChildren(); this.replyButtons(line.reply.npc);
+        this.talkText.replaceChildren(); this.replyButtons(line.reply);
         height = Math.max(height,this.talkText.offsetHeight);
-        for (const [,answer] of REPLIES[line.reply.npc]) {
+        for (const [,answer] of repliesFor(line.reply.scene,line.reply.npc)) {
           this.talkText.textContent=answer;
           height=Math.max(height,this.talkText.offsetHeight);
         }
@@ -299,13 +299,13 @@ export class Hud {
       this.more.textContent = this.d.input.promptTouch ? 'Tap' : 'E';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
-      if (l.reply) this.replyButtons(l.reply.npc);
+      if (l.reply) this.replyButtons(l.reply);
     } else {
       this.sub.classList.remove('hide'); this.sub.innerHTML = ''; const b = el('b', '', '', this.sub); b.textContent = l.who; this.sub.append(' ' + l.text);
     }
   }
-  private replyButtons(npc: string): void {
-    const choices = REPLIES[npc];
+  private replyButtons(reply: NonNullable<DialogueLine['reply']>): void {
+    const choices = repliesFor(reply.scene,reply.npc);
     choices.forEach(([text], index) => {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'pp-btn sm';
@@ -318,7 +318,7 @@ export class Hud {
   private chooseReply(index: number): void {
     const reply = this.lines[this.lineI]?.reply;
     if (!reply) return;
-    const pair = REPLIES[reply.npc]?.[index];
+    const pair = repliesFor(reply.scene,reply.npc)[index];
     if (!pair) return;
     this.d.game.quests.replies.set(reply.scene,index);
     this.d.game.touch();
@@ -456,12 +456,13 @@ export class Hud {
       if (this.covered(_v.x, _v.y, hw, (e.elite ? 48 : 36) * sc)) continue;
       if (ep < this.epXY.length) { this.epXY[ep++] = _v.x; this.epXY[ep++] = _v.y; this.epXY[ep++] = hw; }
       const pl = this.plate(pi++); this.plateN++;
-      const key = 'e' + e.id;
+      const con = conOf(e.level,p.level);
+      const key = `e${e.id}:${e.level}:${con}`;
       if (pl.key !== key) {
         pl.key = key; pl.hp = -1;
         pl.nm.innerHTML = `<small>${e.level}</small>`; pl.nm.append(name);
         pl.ttl.textContent = e.elite ? 'Legend of the forest' : ''; pl.mark.textContent = '';
-        const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : '') + ' con-' + conOf(e.level, this.d.game.player.level); if (pl.cls !== cls) pl.el.className = pl.cls = cls;
+        const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : '') + ' con-' + con; if (pl.cls !== cls) pl.el.className = pl.cls = cls;
       }
       const hk = Math.round((e.hp / e.maxHp) * 64);
       if (hk !== pl.hp) { pl.hp = hk; pl.fill.style.transform = `scaleX(${(hk / 64).toFixed(3)})`; pl.hb.style.display = e.aggro || hurt ? '' : 'none'; }
@@ -493,6 +494,10 @@ export class Hud {
       this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss); if (boss) this.banner.classList.remove('go'); this.d.root.toggleAttribute('data-boss', !!boss);
       this.bossName.textContent = boss ? boss.boss?.name ?? boss.elite?.name ?? boss.def.name : '';
       this.bossSub.textContent = boss ? boss.boss?.title ?? 'Legend of the forest' : '';
+    }
+    if (boss) {
+      const con = conOf(boss.level,p.level);
+      if (this.set('bossCon',con)) this.boss.className = 'ph-boss con-' + con;
     }
     if (boss && this.set('bhp', Math.round((boss.hp / boss.maxHp) * 500))) this.bossFill.style.transform = this.bossLag.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`;
 
@@ -554,13 +559,16 @@ export class Hud {
     if (this.playT > 150) H.want('map');
     // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
     // (nor over a reward card, which would cover it on a phone)
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')));
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')),
+      (!H.has('dodge') || H.showing === 'dodge') && aimedTell(sim,pos,this.d.los));
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;
     if (this.slow <= 0) {
       this.slow = 0.2;
-      const qid = game.quests.tracked ?? game.quests.active()[0];
+      const showQuest = (id: string) => QUESTS[id]?.kind !== 'happening' || game.happenings.visibleQuest === id;
+      const tracked = game.quests.tracked;
+      const qid = tracked && showQuest(tracked) ? tracked : game.quests.active().find(showQuest);
       let html = ''; this.hasMarker = false;
       if (qid && QUESTS[qid]) {
         const q = QUESTS[qid]; const objs = game.quests.objectiveText(qid);
@@ -572,10 +580,10 @@ export class Hud {
       if (nx) html += `<p class="next">${nx}</p>`;
       navUpdate(pos, this.hasMarker ? this.markerPos : null, performance.now());
       fogStep(pos, realmOf(pos));
-      const hp2 = game.happenings.active;
+      const hp2 = game.happenings.visibleQuest ? game.happenings.active : null;
       if (hp2) html += `<div class="ph-happen"><h4><small>Happening · ${Math.ceil(hp2.timeLeft)}s</small>${hp2.name}</h4>${hp2.waves > 0 ? `<p>Wave ${Math.min(hp2.wave + 1, hp2.waves)} of ${hp2.waves} · ${hp2.alive} left</p>` : ''}</div>`;
       const df = game.happenings.defense;
-      if (df.running && !hp2) html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
+      if (df.running && !hp2 && QUESTS[df.quest]?.kind !== 'happening') html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
       if (html !== this.questHtml) { this.questHtml = html; this.quest.innerHTML = html; }
       let tonics = 0, cd = 0; for (const s of p.inventory) if (ITEMS[s.item]?.kind === 'consumable') { tonics += s.count; cd = Math.max(cd, p.cooldown(s.item)); }
       if (this.set('ton', tonics)) { this.tonicCt.textContent = String(tonics); this.btn.tonic.classList.toggle('hide', tonics === 0); }

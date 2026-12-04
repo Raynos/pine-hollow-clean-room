@@ -205,17 +205,21 @@ export class HobbyView {
       case 'node': this.harvesting = { spot: s, t: 0, x: this.feetX, z: this.feetZ }; this.prompt = `Gathering ${NODE_KINDS[s.node!.kind].name}…`; sfx('rope_creak', 0.4); return true;
       case 'bench': this.d.bench(s.bench!); return true;
       case 'cache':
-        this.chestResult(`You open ${the(s.cache!.def.name)}.`, h.openCache(s.cache!.def, p));
+        this.chestResult(s, `You open ${the(s.cache!.def.name)}.`, h.openCache(s.cache!.def, p));
         return true;
       case 'note': { h.readNote(s.puzzle!.def.id); this.d.say(s.puzzle!.def.note.lines); return true; }
       case 'chest':
-        this.chestResult(`The ${s.puzzle!.def.name} give up their store.`, h.openPuzzle(s.puzzle!.def.id, p));
+        this.chestResult(s, `The ${s.puzzle!.def.name} give up their store.`, h.openPuzzle(s.puzzle!.def.id, p));
         return true;
       case 'piece': {
         const pz = s.puzzle!, def = pz.def, r = h.pressPiece(def.id, s.piece!, p), st = h.puzzle(def.id);
         this.refresh();
         if (r === 'reset') { sfx('ui_error'); this.line(def.prop === 'lantern' ? 'A gust puts every lantern out.' : 'The pipes hiss, and every valve spins shut.', 'warn'); }
-        else if (r === 'solved') { sfx('gate_rumble'); this.line(`${def.name}: solved. Something opens nearby.`, 'good'); }
+        else if (r === 'solved') {
+          this.d.bus.emit('puzzleSolved', { id: def.id, piece: s.piece!, pos: { x: s.x, y: s.y, z: s.z } });
+          sfx('gate_rumble');
+          this.line(`${pieceLabel(def, st, s.piece!)}. ${def.name} solved. The chest unlocks.`, 'good');
+        }
         else if (r === 'turned') { sfx('door_stone', 0.6); this.line(pieceLabel(def, st, s.piece!), ''); }
         else if (r === 'set') sfx(def.prop === 'lantern' ? 'ui_tap' : 'lever_pull', 0.7);
         return true;
@@ -233,8 +237,10 @@ export class HobbyView {
     else if (g.hobby.ready(s.id, g.playTime)) this.line('Make room in your bags to gather this.', 'warn');
   }
 
-  private chestResult(head: string, got: Gift[]): void {
+  private chestResult(s: Spot, head: string, got: Gift[]): void {
     if (!got.length) { this.line('Make room in your bags to claim the contents.', 'warn'); return; }
+    const kind = s.cache ? 'cache' : 'chest';
+    this.d.bus.emit('treasureOpened', { id: s.cache?.def.id ?? s.puzzle!.def.id, kind, pos: { x: s.x, y: s.y, z: s.z } });
     this.tell(head, got);
     sfx('chest_open');
     this.marks();

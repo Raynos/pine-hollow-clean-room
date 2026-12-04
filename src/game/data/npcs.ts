@@ -8,7 +8,7 @@ export const NPCS: Record<string, NpcDef> = {
     id: 'warden', name: 'Maren Holt', title: 'Warden of Hollow Lodge', people: 'human', loc: 'lodge', look: 'ranger',
     barks: [
       'Thirty years I\'ve walked these woods. Never once seen a wolf glow.',
-      'Keep your bowstring dry and your eyes on the treeline.',
+      'Keep your {dryGear} dry and your eyes on the treeline.',
       'The Heartpine was humming last night. You could feel it in the floorboards.',
       'Check the board before you go out. Aldo always has something that needs doing.',
     ],

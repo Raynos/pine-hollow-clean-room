@@ -39,10 +39,10 @@ const CSS = `
 export class ChatUI {
   readonly el: HTMLDivElement;
   private readonly log: HTMLDivElement; private readonly rep: HTMLDivElement; private readonly badge: HTMLSpanElement;
-  private shown = -1; private seen = 0; private open: boolean; private repKey = '';
-  /** lane R: when something last happened on the horn (ms; -inf: nothing yet, so a new game starts clean) */
-  private act = -Infinity; private msgN = -1; private quiet = true;
-  private wake(): void { this.act = performance.now(); }
+  private shown = -1;
+  private displayed = 0;
+  private open = false;
+  private repKey = '';
 
   constructor(root: HTMLElement, private readonly chat: Chat, phone: boolean, private readonly blocked: () => boolean) {
     if (!document.getElementById('lf-chat-css')) { const s = document.createElement('style'); s.id = 'lf-chat-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -54,43 +54,40 @@ export class ChatUI {
     const head = el.querySelector<HTMLElement>('.lf-head')!;
     head.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); });
     // keep taps on the panel from reaching the game
-    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.wake(); });
+    el.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
     addEventListener('keydown', (e) => {
       if (this.blocked() || e.repeat) return;
       const i = KEYS.indexOf(e.code); if (i < 0) return;
       const r = this.chat.replies[i]; if (!r) return;
+      if (!this.displayed) return;
       e.preventDefault();
-      if (this.quiet) { this.wake(); return; }   // faded: the key brings it back first, it sends nothing unseen
-      this.wake(); this.send(r);
+      if (!this.open) { this.toggle(); return; }
+      this.send(r);
     });
   }
 
-  toggle(): void { this.wake(); this.open = !this.open; this.el.classList.toggle('open', this.open); if (this.open) this.seen = this.chat.msgs.at(-1)?.n ?? 0; this.badge.textContent = ''; }
+  toggle(): void {
+    if (!this.displayed) return;
+    this.open = !this.open;
+    this.el.classList.toggle('open', this.open);
+  }
 
-  private send(r: ReplyId): void { this.chat.reply(r); }
+  private send(r: ReplyId): void { this.chat.reply(r); this.update(false); }
 
-  /** Per frame (cheap: rebuilds only on change). */
   update(hidden: boolean): void {
     this.el.style.display = hidden ? 'none' : '';
-    if (hidden) return;
-    const c = this.chat;
-    const n = c.msgs.at(-1)?.n ?? 0;
-    if (n !== this.msgN) { if (this.msgN >= 0 && c.msgs.at(-1)?.from) {
-      this.wake(); this.open = true; this.el.classList.add('open');
-    } this.msgN = n; }
-    const q = performance.now() - this.act > QUIET * 1000;
-    if (q !== this.quiet) { this.quiet = q; this.el.classList.toggle('quiet', q);
-      if (q) { this.open = false; this.el.classList.remove('open'); } }
-    if (c.version !== this.shown) {
-      this.shown = c.version;
-      // nothing called yet: no tab at all (a phone showed an empty "Hunters' horn" box from the start)
-      this.el.classList.toggle('empty', !c.msgs.length);
-      const last = c.msgs.slice(-5);
-      this.log.innerHTML = last.map((m, i) => `<p class="${m.from ? '' : 'me'} ${i < last.length - 2 ? 'old' : ''}"><b>${esc(m.name)}:</b> ${esc(m.text)}</p>`).join('');
-      const newest = c.msgs.at(-1)?.n ?? 0;
-      if (this.open) this.seen = newest;
-      else { const unread = c.msgs.filter((m) => m.n > this.seen && m.from).length; this.badge.textContent = unread ? String(unread) : ''; }
+    if (hidden || this.shown === this.chat.version) return;
+    const c = this.chat, calls = c.calls, first = calls[0];
+    this.shown = c.version;
+    this.el.classList.toggle('empty', !first);
+    this.el.classList.remove('quiet');
+    if (this.displayed !== (first?.n ?? 0)) {
+      this.displayed = first?.n ?? 0;
+      this.open = !!first;
+      this.el.classList.toggle('open', this.open);
     }
+    this.log.innerHTML = first ? `<p><b>${esc(first.name)}:</b> ${esc(first.text)}</p>` : '';
+    this.badge.textContent = calls.length > 1 ? String(calls.length - 1) : '';
     const reps = c.replies, key = reps.join(',');
     if (key !== this.repKey) {
       this.repKey = key; this.rep.innerHTML = '';

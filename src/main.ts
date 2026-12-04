@@ -347,6 +347,7 @@ async function boot(): Promise<void> {
   hud.setMountOwned(game.mounts.size > 0);
   hud.onUse = () => {
     if (!canUse()) return;
+    if (hud.prompt?.startsWith('Join: ') && game.happenings.join()) return;
     if (life.use()) return;
     if (homeFirst && home.use()) return;
     if (hobbyFirst && hobby.use()) return;
@@ -451,7 +452,7 @@ async function boot(): Promise<void> {
   }
 
   const sight = {yaw:0,origin:gfx.camera.position,direction:new THREE.Vector3()};
-  const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
+  const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, jumpHeld: false, crouch: false, aiming: false };
   const up = new THREE.Vector3(0, 1, 0);
   let stride = 0, moveYaw = 0, crouch = false;
   rig.snap(player.body.position);
@@ -507,7 +508,7 @@ async function boot(): Promise<void> {
     if (!changingSeat && input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
-    intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
+    intent.sprint = input.down('sprint') || dbg.sprint; intent.jumpHeld = input.down('jump') || dbg.jump; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
     player.frozen = game.player.dead || !!director.ride || !!going || attract || ending || hold;
@@ -646,7 +647,7 @@ async function boot(): Promise<void> {
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
     hobbyFirst = !!hobby.prompt && !life.prompt && !mount.nearby && (!focus || hobby.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z));
     homeFirst = !!home.prompt && !life.prompt && !mount.nearby && (!focus || home.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z)) && (!hobbyFirst || home.dist < hobby.dist); if (homeFirst) hobbyFirst = false;
-    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
+    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : game.happenings.invitation ? 'Join: ' + game.happenings.invitation : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
@@ -668,7 +669,7 @@ async function boot(): Promise<void> {
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);
     gfx.render(dt);
-    if (firstDraw) { firstDraw = false; if (attract) titleEl?.classList.add('ready'); }
+    if (firstDraw) { firstDraw = false; document.getElementById('ui')!.dataset.drawn = ''; if (attract) titleEl?.classList.add('ready'); }
     input.endFrame();
     requestAnimationFrame(frame);
   };

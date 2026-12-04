@@ -89,6 +89,8 @@ test('a new game meets its first happening once its first hunt is done, inside t
   assert.ok(w.herald.mark && w.herald.mark.id === 'hp_first_howl', 'a mark on the map');
   // and the defence runs when the player reaches it
   p.walk('reed_turn');
+  p.tick(0.25);
+  assert.ok(w.game.happenings.join(), 'the hunter answers the defence prompt');
   p.wait(10);
   assert.equal(w.game.happenings.defense.running, true, 'the waves come');
 });

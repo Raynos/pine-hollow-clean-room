@@ -73,6 +73,23 @@ export class Happenings {
   private scan = 0;
   private cur = -1;
   private timeLeft = 0;
+  private nearby = false;
+  private acceptedHerald = false;
+
+  get visibleQuest(): string | null {
+    const d = HAPPENINGS[this.cur];
+    return d && this.nearby && !this.held && this.quests.status(d.quest) === 'active' ? d.quest : null;
+  }
+
+  get invitation(): string | null {
+    const d = HAPPENINGS[this.cur];
+    return d && this.nearby && !this.held && this.quests.status(d.quest) !== 'active' ? d.name : null;
+  }
+
+  join(): boolean {
+    return !!this.invitation && this.quests.start(HAPPENINGS[this.cur].quest, true);
+  }
+
   private doneAtStart = 0;
   private readonly info: ActiveHappening = { id: '', name: '', loc: '', timeLeft: 0, duration: 0, wave: 0, waves: 0, alive: 0 };
 
@@ -104,6 +121,19 @@ export class Happenings {
     this.bus = o.bus ?? defaultBus;
     this.rng = o.rng ?? Math.random;
     this.offs.push(
+      this.bus.on('hornAnswer', ({ id }) => {
+        if (this.held) return;
+        if (this.hI >= 0 && HAPPENINGS[this.hI].id === id) this.acceptedHerald = true;
+        else if (this.cur >= 0 && HAPPENINGS[this.cur].id === id)
+          this.quests.start(HAPPENINGS[this.cur].quest, true);
+      }),
+      this.bus.on('enemyHit', ({info}) => {
+        if (!info.by && this.invitation) {
+          const d = HAPPENINGS[this.cur];
+          if (Math.hypot(info.pos.x-this.hPos.x, info.pos.y-this.hPos.y, info.pos.z-this.hPos.z) <= d.radius)
+            this.join();
+        }
+      }),
       this.bus.on('bossStart', () => { this.inBoss = true; }),
       this.bus.on('bossEnd', () => { this.inBoss = false; }),
     );
@@ -118,7 +148,7 @@ export class Happenings {
     this.gap = FIRST_GAP; this.away = this.gone = this.scan = 0;
     this.cur = -1;
     this.inBoss = false;
-    this.hI = -1; this.scars.clear();
+    this.hI = -1; this.nearby = this.acceptedHerald = false; this.scars.clear();
     this.stopDefense();
   }
 
@@ -153,6 +183,7 @@ export class Happenings {
   warn(i: number, pos: Vec3, inS = HERALD): boolean {
     const d = HAPPENINGS[i];
     if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest] || this.waits(i)) return false;
+    this.acceptedHerald = false;
     this.hI = i; this.hT = inS; this.hPos.x = pos.x; this.hPos.y = pos.y; this.hPos.z = pos.z;
     this.bus.emit('happeningHerald', { id: d.id, pos: { x: pos.x, y: pos.y, z: pos.z }, inS });
     return true;
@@ -172,14 +203,17 @@ export class Happenings {
       const dx = this.hPos.x - pos.x, dz = this.hPos.z - pos.z;
       if (this.waits(this.hI)) { /* waits for the hunter */ }
       else if (dx * dx + dz * dz > 220 * 220 || this.player.dead) { this.hI = -1; this.gap = GAP[0]; }
-      else if ((this.hT -= dt) <= 0) { const i = this.hI; this.hI = -1; this.begin(i); }
+      else if ((this.hT -= dt) <= 0) { const i = this.hI; this.hI = -1; this.begin(i, this.acceptedHerald); }
     }
     else if (this.cur >= 0 && this.waits(this.cur)) { this.gone = 0; }   // its clock holds; it cannot be lost from down there
     else if (this.cur >= 0) {
       // left far behind (another level, the far side of the zone): the happening passes without the hunter
       const lp = look(HAPPENINGS[this.cur].loc);
+      if (lp) Object.assign(this.hPos, lp);
+      const centre = HAPPENINGS[this.cur].id === 'hp_road_cart' ? this.wagon : lp;
+      this.nearby = !!lp && !!centre && Math.hypot(pos.x-centre.x, pos.y-lp.y, pos.z-centre.z) <= HAPPENINGS[this.cur].radius;
       if (lp && (Math.abs(lp.y - pos.y) > 45 || (lp.x - pos.x) ** 2 + (lp.z - pos.z) ** 2 > 150 * 150)) { if ((this.gone += dt) > 10) { this.gone = 0; this.quests.abandon(HAPPENINGS[this.cur].quest); this.end(false); return; } } else this.gone = 0;
-      if(HAPPENINGS[this.cur].id==='hp_road_cart' && Math.hypot(pos.x-this.wagon.x,pos.z-this.wagon.z)<7 &&
+      if(this.visibleQuest && HAPPENINGS[this.cur].id==='hp_road_cart' && Math.hypot(pos.x-this.wagon.x,pos.z-this.wagon.z)<7 &&
         lp && Math.abs(pos.y-lp.y)<12 && !this.player.dead){
         this.cartMetres=Math.min(cartRoadLength,this.cartMetres+1.7*dt);cartPoint(this.cartMetres,this.wagon);
         if(this.cartMetres===cartRoadLength)this.quests.interact('road_cart');
@@ -194,11 +228,12 @@ export class Happenings {
   }
 
   /** Start a specific happening now (debug / scripted). */
-  begin(i: number): boolean {
+  begin(i: number, participate = true): boolean {
     const d = HAPPENINGS[i];
     if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || !QUESTS[d.quest]) return false;
     this.doneAtStart = this.quests.timesDone(d.quest);
-    if (!this.quests.start(d.quest, true)) return false;
+    if (participate && !this.quests.start(d.quest, true)) return false;
+    this.nearby = false;
     this.cur = i;
     this.timeLeft = d.duration; this.cartMetres=0;cartPoint(0,this.wagon);
     this.bus.emit('happeningStart', { id: d.id });
@@ -323,6 +358,7 @@ export class Happenings {
     const j = (raw && typeof raw === 'object' ? raw : {}) as Partial<HappeningsJSON>;
     // Earlier saves recorded active quest counters but omitted the event clock.
     this.cur = HAPPENINGS.findIndex(h => this.quests.status(h.quest) === 'active');
+    if (this.cur < 0 && j.active) this.cur = HAPPENINGS.findIndex(h => h.id === j.active!.id);
     if (this.cur >= 0) {
       const d = HAPPENINGS[this.cur], a = j.active;
       this.cartMetres=Math.min(cartRoadLength,Math.max(0,Number(a?.metres)||0));cartPoint(this.cartMetres,this.wagon);

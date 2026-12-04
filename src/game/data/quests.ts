@@ -261,7 +261,7 @@ const MAIN: QuestDef[] = [
         marker: 'ward_bridge', onStart: [['Sorrel', 'Ground-walker! Good timing. Shoot the knots, not the bark!']],
       }),
       step('sorrel', 'Sorrel', [talk('sorrel', 'Speak with Sorrel', [
-        ['Sorrel', 'You fight like a hunter. No wasted arrows. I like that.'],
+        ['Sorrel', 'You fight like a hunter. No wasted {shots}. I like that.'],
         ['Sorrel', 'The crown gate has been shut since the King went quiet. Only the Speaker can open the way.'],
       ])], { marker: 'wardpost' }),
       step('speaker2', 'Starstring', [talk('speaker', 'Return to the Speaker', [

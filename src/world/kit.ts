@@ -714,13 +714,16 @@ const _ident = new THREE.Matrix4();
  * cache, a trophy). Without it such a piece has no lamp light at all and draws black underground and
  * indoors. Its geometry is made its own first, since clones of one prop share theirs.
  */
+const placedGeometry = new WeakMap<THREE.Mesh, THREE.BufferGeometry>();
 export function bakePlaced(obj: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[]): void {
-  obj.updateMatrixWorld(true);
+  obj.updateWorldMatrix(true,true);
   obj.traverse((ob) => {
-    const m = ob as THREE.Mesh; if (!m.isMesh || !m.geometry.getAttribute('normal') || m.geometry.getAttribute('aCvLit')) return;
-    m.geometry = m.geometry.clone(); m.geometry.deleteAttribute('aLampLit');
+    const m = ob as THREE.Mesh;
+    if (!m.isMesh || (m as THREE.InstancedMesh).isInstancedMesh || (m as THREE.SkinnedMesh).isSkinnedMesh ||
+      !m.geometry.getAttribute('normal') || m.geometry.getAttribute('aCvLit') || placedGeometry.get(m) === m.geometry) return;
+    m.geometry = m.geometry.clone(); placedGeometry.set(m,m.geometry);
   });
-  bakeLampLight(obj, lights);
+  bakeLampLight(obj, lights, { rebake: true });
 }
 
 /** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the
@@ -728,6 +731,7 @@ export function bakePlaced(obj: THREE.Object3D, lights: { x: number; y: number; 
  *  rock between a lamp and a surface; `wrap` softens the terminator on thin many-sided pieces. */
 type BakeLamp = Pick<Lamp,'x'|'y'|'z'|'color'|'intensity'|'dist'>;
 interface BakeOptions {
+  rebake?: boolean;
   miss?: (name: string, ms: number) => void;
   restored?: (geometry: THREE.BufferGeometry) => boolean;
   wrap?: number;
@@ -760,11 +764,12 @@ function* lampWork(root: THREE.Object3D, lights: BakeLamp[], o: BakeOptions, sli
     if (sliced) yield;
     if ((m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) continue;
     const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
-    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) continue;
+    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || (!o.rebake && g.getAttribute('aLampLit')) || o.restored?.(g)) continue;
     if (!g.boundingBox) g.computeBoundingBox();
     const started = o.miss ? performance.now() : 0;
     let b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array;
-    const out = new Float32Array(P.count * 3);
+    const existing = o.rebake ? g.getAttribute('aLampLit') as THREE.BufferAttribute | undefined : undefined;
+    const out = existing ? (existing.array as Float32Array).fill(0) : new Float32Array(P.count * 3);
     // a piece set in place by its group (a quest prop, a door leaf): its vertices are read where they stand
     if (!m.matrixWorld.equals(_ident)) {
       const wp = new Float32Array(p.length), wn = new Float32Array(n.length), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), t = new THREE.Vector3();
@@ -798,7 +803,8 @@ function* lampWork(root: THREE.Object3D, lights: BakeLamp[], o: BakeOptions, sli
         out[v] += cr * k; out[v + 1] += cg * k; out[v + 2] += cb * k; any = true;
       }
     }
-    if (any) g.setAttribute('aLampLit', new THREE.BufferAttribute(out, 3));
+    if (existing) existing.needsUpdate = true;
+    else if (any) g.setAttribute('aLampLit', new THREE.BufferAttribute(out, 3));
     o.miss?.(m.name,performance.now()-started);
   }
 }

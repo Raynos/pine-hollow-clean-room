@@ -84,7 +84,7 @@ function integrity(P: string[], locExists?: (id: LocId) => boolean): void {
   if (ITEMS.tonic?.kind !== 'consumable') P.push(`item 'tonic' missing or not consumable`);
   for (const it of Object.values(ITEMS)) {
     if (it.weapon && !WEAPONS[it.weapon]) P.push(`item ${it.id}: unknown weapon ${it.weapon}`);
-    if (it.kind === 'charm' && !it.bonus) P.push(`item ${it.id}: charm without bonus`);
+    if (it.kind === 'charm' && !it.bonus && !(it.tack && it.tack.amount > 0)) P.push(`item ${it.id}: charm without bonus`);
     if (it.kind === 'consumable' && !it.heal) P.push(`item ${it.id}: consumable without heal`);
   }
   for (const t of Object.values(LOOT)) {

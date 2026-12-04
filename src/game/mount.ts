@@ -16,6 +16,7 @@ const tau = Math.PI * 2;
 export const MOUNT_T = 0.45, DISMOUNT_T = 0.45, STEP = 0.4, FLANK = 0.62;
 
 export class Mount {
+  tack?: import('./types').RidingBonuses;
   inRealm = true;
   state: MountState = 'stabled';
   readonly animal: ReturnType<typeof buildMount>;
@@ -274,7 +275,7 @@ export class Mount {
     const target = intent.yaw - Math.atan2(intent.x, intent.y);
     const grade = (normal.x * Math.sin(this.yaw) + normal.z * Math.cos(this.yaw)) / Math.max(0.2, normal.y);
     const step = rideStep(this.speed, this.yaw, target, mag, intent.sprint || this.cruise === 3, grade,
-      this.def.realm === 'forest' ? this.world.waterY(p.x, p.z) - p.y : 0, true, dt, this.speeds);
+      this.def.realm === 'forest' ? this.world.waterY(p.x, p.z) - p.y : 0, true, dt, this.speeds, this.tack);
     this.yaw = step.yaw;
     this.targetSpeed = step.target;
     const reach = 0.65 + step.speed * dt;

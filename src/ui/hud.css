@@ -76,10 +76,10 @@
 .ph-plate .nm { font-family: var(--serif); font-size: 11.5px; white-space: nowrap; }
 .ph-plate .nm small { color: var(--gold); font-family: var(--sans); font-size: 9.5px; margin-right: 3px; }
 /* the name takes the level gap's colour too (src/game/con.ts), in the HUD's own colours; a rare or a legend keeps its own */
-.ph-plate:not(.rare):not(.elite).con-grey .nm { color: var(--mute); } .ph-plate:not(.rare):not(.elite).con-green .nm { color: var(--good); }
-.ph-plate:not(.rare):not(.elite).con-white .nm { color: var(--text); } .ph-plate:not(.rare):not(.elite).con-yellow .nm { color: var(--gold); }
-.ph-plate:not(.rare):not(.elite).con-orange .nm { color: var(--legend); } .ph-plate:not(.rare):not(.elite).con-red .nm { color: var(--hp2); }
 .ph-plate.rare .nm { color: var(--rare); } .ph-plate.elite .nm { color: var(--legend); } .ph-plate.npc .nm { color: #cfe6b4; }
+.ph-plate:not(.rare):not(.elite).con-grey .nm { color: var(--mute); } .ph-plate:not(.rare):not(.elite).con-green .nm { color: var(--good); }
+.ph-plate:not(.rare):not(.elite).con-white .nm { color: var(--text); } .ph-plate.con-yellow .nm, .ph-boss.con-yellow h3 { color: var(--gold); }
+.ph-plate.con-orange .nm, .ph-boss.con-orange h3 { color: var(--legend); } .ph-plate.con-red .nm, .ph-boss.con-red h3 { color: var(--hp2); }
 .ph-plate .ttl { font-size: 9px; color: var(--mute); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
 .ph-plate .hb { height: 4px; width: 64px; margin: 2px auto 0; background: rgba(0, 0, 0, 0.65); border: 1px solid rgba(0, 0, 0, 0.8); overflow: hidden; }
 .ph-plate .hb i { display: block; height: 100%; width: 100%; transform-origin: left; background: linear-gradient(#ef7a66, #b93a31); }
@@ -159,6 +159,8 @@
 .ph-btn.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(227, 194, 122, 0.45); }
 .ph-btn small { position: absolute; bottom: -15px; left: -10px; right: -10px; text-align: center; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); }
 
+/* Prompt text sits above both thumb clusters, including the offhand shot. */
+#ui[data-layout="portrait"] .ph-prompt { bottom: calc(326px + var(--sb)); max-width: 88vw; white-space: normal; }
 /* portrait cluster (right thumb) */
 #ui[data-layout="portrait"] .ph-btn.fire { right: calc(22px + var(--sr)); bottom: calc(106px + var(--sb)); }
 #ui[data-layout="portrait"] .ph-btn.fire2 { left: calc(18px + var(--sl)); bottom: calc(250px + var(--sb)); width: 58px; height: 58px; opacity: 0.8; }
@@ -177,11 +179,11 @@
 #ui[data-layout="portrait"] .ph-slot kbd { display: none; }
 
 /* landscape phone */
-#ui[data-layout="landscape"] .ph-vitals { left: 50%; top: auto; bottom: calc(10px + var(--sb)); transform: translateX(-50%); }
+#ui[data-layout="landscape"] .ph-vitals { left: auto; right: calc(14px + var(--sr)); top: calc(52px + var(--st)); bottom: auto; transform: none; }
 #ui[data-layout="landscape"] .ph-bar { width: 200px; } #ui[data-layout="landscape"] .ph-bar.xp { width: 184px; }
-#ui[data-layout="landscape"] .ph-mini { left: calc(14px + var(--sl)); right: auto; top: calc(10px + var(--st)); width: 92px; height: 92px; }
-#ui[data-layout="landscape"] .ph-zone { left: calc(112px + var(--sl)); right: auto; top: calc(12px + var(--st)); text-align: left; width: 180px; }
-#ui[data-layout="landscape"] .ph-quest { left: calc(114px + var(--sl)); top: calc(54px + var(--st)); width: 230px; }
+#ui[data-layout="landscape"] .ph-mini { left: calc(14px + var(--sl)); right: auto; top: calc(10px + var(--st)); width: 110.4px; height: 110.4px; }
+#ui[data-layout="landscape"] .ph-zone { left: calc(134px + var(--sl)); right: auto; top: calc(12px + var(--st)); text-align: left; width: 180px; }
+#ui[data-layout="landscape"] .ph-quest { left: calc(134px + var(--sl)); top: calc(54px + var(--st)); width: 230px; }
 #ui[data-layout="landscape"] .ph-menu { top: calc(10px + var(--st)); right: calc(14px + var(--sr)); }
 #ui[data-layout="landscape"] .ph-weap { left: auto; right: calc(212px + var(--sr)); bottom: calc(8px + var(--sb)); transform: none; }
 #ui[data-layout="landscape"] .ph-slot { width: 38px; height: 38px; } #ui[data-layout="landscape"] .ph-slot svg { width: 25px; height: 25px; } #ui[data-layout="landscape"] .ph-slot kbd { display: none; }
@@ -258,15 +260,16 @@
 @keyframes ph-feed-out { to { opacity: 0; transform: translateY(6px); } }
 
 /* portrait: a larger minimap */
-#ui[data-layout="portrait"] .ph-mini { width: 132px; height: 132px; }
-#ui[data-layout="portrait"] .ph-zone { top: calc(148px + var(--st)); width: 156px; }
-#ui[data-layout="portrait"] .ph-menu { top: calc(182px + var(--st)); right: calc(22px + var(--sr)); }
-#ui[data-layout="portrait"] .ph-boss { top: calc(240px + var(--st)); }
-#ui[data-layout="portrait"] .ph-banner { top: calc(226px + var(--st)); }   /* under the menu buttons, which a band at 23% ran through */
+#ui[data-layout="portrait"] .ph-mini { width: 158.4px; height: 158.4px; }
+#ui[data-layout="portrait"] .ph-zone { top: calc(174px + var(--st)); width: 180px; }
+#ui[data-layout="portrait"] .ph-menu { top: calc(208px + var(--st)); right: calc(22px + var(--sr)); }
+#ui[data-layout="portrait"] .ph-boss { top: calc(266px + var(--st)); }
+#ui[data-layout="portrait"] .ph-banner { top: calc(252px + var(--st)); }   /* under the menu buttons, which a band at 23% ran through */
 
 /* hide combat chrome while cinematic / in menus */
 #ui.cine > :not(.ph-talk):not(.ph-catch):not(.ph-banner):not(.ph-fade):not(.ph-panel) { opacity: 0; pointer-events: none; }
 #ui > * { transition: opacity 0.35s; }
+#ui.cine:has(.ph-talk:not(.hide)):not(:has(.ph-panel.on)) > .lf-chat:not(.empty) { opacity: 1; pointer-events: auto; }
 .ph-catch { position: absolute; inset: 0; pointer-events: auto; }
 .ph-sub { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(312px + var(--sb)); width: min(86vw, 560px); text-align: center; font-size: 13.5px; line-height: 1.35; padding: 6px 12px; background: linear-gradient(90deg, transparent, var(--ink) 18%, var(--ink) 82%, transparent); }
 .ph-sub b { color: var(--gold); font-family: var(--serif); font-weight: 600; margin-right: 4px; }

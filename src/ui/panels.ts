@@ -17,7 +17,7 @@ import { icon } from './icons';
 import { GLYPH, itemIcon } from './itemicons';
 import { forestSheet, SHEET_HALF, drawDiamond, drawFog, drawLinkIcon, drawPlayer, drawRoute, drawSheet, INK } from './mapview';
 import { LAYERS, LINKS, NAV, layerMetres as layerMetresOf, layerVersion, layerXY, realmOf, registerMapLayer, seenAt, type MapBounds } from './atlas';
-import { cluster, placeLabels, type Box, type Mark } from './mapmarks';
+import { cluster, overlaps, placeLabels, type Box, type Mark } from './mapmarks';
 import { BENCHES, RECIPE_BY_ID, type BenchId } from '../game/hobby/data';   // lane V: the hobbies' pages
 import { buybackHtml, craftHtml, notebookHtml, notebookRow, stockHtml } from './hobbyui';
 import { HOBBY_MARKS, drawHobbyMark } from './hobbymarks';
@@ -89,6 +89,9 @@ const BONUS_TEXT: [keyof Bonuses, (v: number) => string][] = [
   ['armor', (v) => `${pct(v)} less damage taken`],
 ];
 const bonusLines = (b: Partial<Bonuses> | undefined): string[] => (b ? BONUS_TEXT.filter(([k]) => (b[k] ?? 0) > 0).map(([k, f]) => f(b[k]!)) : []);
+const tackText = { gallop: 'gallop speed', turn: 'mounted turn rate', accel: 'mounted acceleration' };
+const gearLines = (d: ItemDef): string[] => d.tack
+  ? [`+${pct(d.tack.amount)} ${tackText[d.tack.stat]}`] : bonusLines(d.bonus);
 const enemyName = (id: string): string => ELITES[id]?.name ?? BOSSES[id]?.name ?? ENEMIES[id]?.name ?? id;
 const rc = (r: Rarity): string => `r-${r}`;
 /** An item set against what the hunter has on (src/ui/compare.ts): '' when there is nothing to set it against. */
@@ -141,7 +144,7 @@ export class Panels {
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
     // with a mouse, pointing at a shop row opens its compare (a tap does the same on touch)
     this.sec.vendor.addEventListener('pointerover', (e) => {
-      if (e.pointerType !== 'mouse' || this.vendTab !== 'buy') return;
+      if (e.pointerType !== 'mouse' || this.vendTab !== 'buy' || (e.target as HTMLElement).closest('button')) return;
       const id = (e.target as HTMLElement).closest<HTMLElement>('.pp-vrow')?.dataset.row;
       if (id && id !== this.vendSel) { this.vendSel = id; this.render(); }
     });
@@ -267,7 +270,7 @@ export class Panels {
     let extra = '', acts = '';
     const sell = p.sellPrice(d.id);
     if (d.kind === 'charm') {
-      extra = `<ul class="pp-bonus">${bonusLines(d.bonus).map((l) => `<li>${l}</li>`).join('')}</ul>`;
+      extra = `<ul class="pp-bonus">${gearLines(d).map((l) => `<li>${l}</li>`).join('')}</ul>`;
       const at = p.charms.indexOf(d.id);
       acts = `<div class="pp-cbtns"><small>Charm slots</small>${p.charms.map((c, i) => i === at
         ? `<button type="button" class="pp-cb on" data-act="uncharm" data-arg="${i}"><b>${ROMAN[i]}</b><span>Remove</span></button>`
@@ -300,7 +303,7 @@ export class Panels {
       const owned = [...new Set(p.inventory.filter((s) => ITEMS[s.item]?.kind === 'charm').map((s) => s.item))];
       const cur = p.charms[this.pickCharm];
       picker = `<div class="pp-picker"><div class="pp-pickhead">Charm slot ${ROMAN[this.pickCharm]}${cur ? `<button type="button" class="pp-link" data-act="cremove">Remove</button>` : ''}</div>`
-        + (owned.length ? owned.map((id) => { const d = ITEMS[id]; const at = p.charms.indexOf(id); return `<button type="button" class="pp-prow ${rc(d.rarity)}${at === this.pickCharm ? ' on' : ''}" data-act="cpick" data-arg="${id}"><div class="pp-ic sm ${rc(d.rarity)}">${itemIcon(d)}</div><div><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${bonusLines(d.bonus).join(' · ')}${at >= 0 && at !== this.pickCharm ? ` · in slot ${ROMAN[at]}` : ''}</small></div></button>`; }).join('')
+        + (owned.length ? owned.map((id) => { const d = ITEMS[id]; const at = p.charms.indexOf(id); return `<button type="button" class="pp-prow ${rc(d.rarity)}${at === this.pickCharm ? ' on' : ''}" data-act="cpick" data-arg="${id}"><div class="pp-ic sm ${rc(d.rarity)}">${itemIcon(d)}</div><div><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${gearLines(d).join(' · ')}${at >= 0 && at !== this.pickCharm ? ` · in slot ${ROMAN[at]}` : ''}</small></div></button>`; }).join('')
           : `<p class="pp-hint">You carry no charms. Elites and merchants are the surest source.</p>`) + `</div>`;
     }
     const b = bonusLines(p.bonuses);
@@ -514,7 +517,7 @@ export class Panels {
 
   private vendLine(d: ItemDef): string {
     if (d.weapon) { const w = WEAPONS[d.weapon]; return `${RARITY_NAME[d.rarity]} ${CLS_NAME[w.cls].toLowerCase()} · ${MODE_NAME[w.mode].toLowerCase()}`; }
-    if (d.kind === 'charm') return bonusLines(d.bonus).join(' · ');
+    if (d.kind === 'charm') return gearLines(d).join(' · ');
     if (d.kind === 'consumable') return `Restores ${Math.round(d.heal ?? 0)} health`;
     return `${RARITY_NAME[d.rarity]} ${KIND_NAME[d.kind].toLowerCase()}`;
   }
@@ -817,6 +820,9 @@ class MapPane {
       for (let gz = Math.ceil(b.minZ / 50) * 50; gz <= b.maxZ; gz += 50) { const y = Math.round(Y(gz)) + 0.5; ctx.moveTo(x0, y); ctx.lineTo(x0 + bw, y); }
       ctx.stroke();
     }
+    const controls = this.chrome();
+    const underControl = (x: number, y: number, width: number, height: number) =>
+      controls.some(box => overlaps(box, { x, y, w: width, h: height }));
     if(realm==='forest' && s>=2.3){
       ctx.save();ctx.font='12px '+SERIF;ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillStyle=INK.cream;ctx.strokeStyle=INK.dark;ctx.lineWidth=3;
@@ -826,6 +832,8 @@ class MapPane {
         const i=Math.floor(road.pts.length/2),a=road.pts[i-1],b=road.pts[i];
         const x=X((a[0]+b[0])/2),y=Y((a[1]+b[1])/2);
         let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);if(Math.abs(angle)>Math.PI/2)angle+=Math.PI;
+        const width = ctx.measureText(name).width + 4;
+        if (underControl(x, y, Math.abs(Math.cos(angle))*width + 16, Math.abs(Math.sin(angle))*width + 16)) continue;
         ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.strokeText(name,0,0);ctx.fillText(name,0,0);ctx.restore();
       }
       ctx.restore();
@@ -836,7 +844,9 @@ class MapPane {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const big = Math.max(12, Math.min(28, 12 * Math.sqrt(s) + 3));
     ctx.font = `italic 500 ${big.toFixed(1)}px ${SERIF}`; if ('letterSpacing' in ls) ls.letterSpacing = `${(big * 0.3).toFixed(1)}px`;
-    for (const r of REGION_LABELS[realm]) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,22,10,0.35)'; ctx.strokeText(r.text.toUpperCase(), X(r.x), Y(r.z)); ctx.fillStyle = 'rgba(250,236,200,0.5)'; ctx.fillText(r.text.toUpperCase(), X(r.x), Y(r.z)); }
+    for (const r of REGION_LABELS[realm]) {
+      if (underControl(X(r.x), Y(r.z), ctx.measureText(r.text.toUpperCase()).width + 4, big * 1.4)) continue;
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,22,10,0.35)'; ctx.strokeText(r.text.toUpperCase(), X(r.x), Y(r.z)); ctx.fillStyle = 'rgba(250,236,200,0.5)'; ctx.fillText(r.text.toUpperCase(), X(r.x), Y(r.z)); }
     if ('letterSpacing' in ls) ls.letterSpacing = '0px';
     // the route to the tracked quest
     if (NAV.route && NAV.realm === realm) drawRoute(ctx, NAV.route.pts, X, Y, 3.2, this.t);
@@ -896,7 +906,7 @@ class MapPane {
     }
     // gather by overlap (a group shows its lead with a count)
     const groups = cluster(marks, 1.15);
-    const blocked: Box[] = this.chrome();
+    const blocked: Box[] = controls.slice();
     for (const g of groups) blocked.push({ x: g.x, y: g.y, w: g.r * 1.7, h: g.r * 1.7 });
     for (const g of groups) {
       (g.lead as M).draw(g.x, g.y, g.n);

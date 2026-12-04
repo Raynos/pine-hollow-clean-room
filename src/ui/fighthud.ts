@@ -58,7 +58,7 @@ export class FightHud {
     bus.on('legendEntrance', ({ name, title }) => show(name, title));
     bus.on('legendTrick', ({ say }) => show('', say));
     // the dodge hint: when a creature first strikes at the hunter; done on the first dodge
-    if (hints) { bus.on('enemyAttack', () => hints.want('dodge')); bus.on('dodge', () => hints.done('dodge')); }
+    if (hints) bus.on('dodge', () => hints.done('dodge'));
   }
 
   /**

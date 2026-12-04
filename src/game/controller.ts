@@ -14,6 +14,7 @@ export interface MoveIntent {
   sprint: boolean;
   /** Edge: true on the frame jump was pressed. */
   jump: boolean;
+  jumpHeld?: boolean;
   crouch: boolean;
   aiming: boolean;
   /** Smoothed speed from the mount's steering model. */
@@ -134,7 +135,9 @@ export class PlayerController {
   private readonly face = new THREE.Vector3();
   /** Climbing over a log or a low wall (0..1 of the way; -1 when not): the rig may show a clamber. */
   climbing = -1;
-  private readonly climb = { x: 0, y: 0, z: 0, dx: 0, dz: 0, up: 0, fwd: 0, speed: 0 };
+  /** Normalised vault progress for the avatar, or -1 while on ordinary footing. */
+  get vaultPhase(): number { return this.climb.vault ? this.climbing : -1; }
+  private readonly climb = { x: 0, y: 0, z: 0, dx: 0, dz: 0, up: 0, fwd: 0, speed: 0, landing: 0, duration: .48, vault: false };
 
   /** lane R: the side held going round a giant met head on (+1: its tangent (-nz, nx)), and how long */
   private giantSide = 1; private giantT = 0;
@@ -205,6 +208,11 @@ export class PlayerController {
     else if (mag <= MOVE.walkStick) speed = MOVE.walk * (mag / MOVE.walkStick);
     else speed = MOVE.walk + (top - MOVE.walk) * ((mag - MOVE.walkStick) / (1 - MOVE.walkStick));
 
+    if (body.grounded && intent.mountSpeed === undefined && !this.crouching && !intent.aiming &&
+      !this.swimming && speed > MOVE.walk + .2 && body.vault(wx,wz,this.waterLevel,!!intent.dry,this.climb)) {
+      Object.assign(this.climb,{x:pos.x,y:pos.y,z:pos.z,dx:wx,dz:wz,speed,vault:true,duration:intent.jumpHeld ? .32 : .48});
+      this.climbing=0; this.jumpBuf=0; this.clamber(dt); return;
+    }
     // ---- modifiers
     speed *= this.speedScale;
     if (!this.swimming) speed *= 1 - (1 - MOVE.wadeMinFactor) * wading;
@@ -329,10 +337,11 @@ export class PlayerController {
       // Too wide to go round, and held up along the way wanted (squarely, or slid along its face):
       // climb over it if it is no higher than the chest (a fallen log, a low wall). Terrain is never climbed.
       if (side === 0 && !this.crouching && blocked(speed * dt, a.x * wx + a.z * wz)) {
-        const reach = MOVE.radius + CLAMBER.reach, up = body.ledge(wx, wz, reach, CLAMBER.high);
-        if (intent.mountSpeed === undefined && clamberable(up)) {
-          const c = this.climb; c.x = pos.x; c.y = pos.y; c.z = pos.z; c.dx = wx; c.dz = wz; c.up = up; c.fwd = body.ledgeReach; c.speed = speed;
-          this.climbing = 0;
+        const up = intent.mountSpeed === undefined ? body.ledge(wx,wz,MOVE.radius+CLAMBER.reach,CLAMBER.high) : -1;
+        const endWater = up > 0 && !intent.dry ? this.waterLevel(pos.x+wx*body.ledgeReach,pos.z+wz*body.ledgeReach) : -Infinity;
+        if (clamberable(up) && endWater <= pos.y+up+.02) {
+          Object.assign(this.climb,{x:pos.x,y:pos.y,z:pos.z,dx:wx,dz:wz,up,fwd:body.ledgeReach,speed,vault:false,duration:CLAMBER.time});
+          this.climbing=0;
         } else if (body.faceNormal(wx, wz, MOVE.radius, this.face) && (body.blockedBy >= 0 || body.faceRound)) {
           // too big to see past and too high to climb (a giant's trunk, a boulder): carry the wish
           // along its face at the speed wanted, instead of grinding slowly round it. A giant (lane R)
@@ -409,12 +418,14 @@ export class PlayerController {
   /** One frame of a climb over a log or low wall: up onto the top, then on, along a fixed path. */
   private clamber(dt: number): void {
     const c = this.climb, body = this.body, pos = body.position;
-    const t0 = this.climbing, t = Math.min(1, t0 + dt / CLAMBER.time);
-    const k = clamberAt(t, c.up, c.fwd);
-    body.teleport(c.x + c.dx * k.f, c.y + k.y, c.z + c.dz * k.f);
+    const t = Math.min(1,this.climbing + dt/c.duration);
+    const rise = smoothstep(0,.28,t), across = smoothstep(.26,.75,t), down = smoothstep(.75,1,t);
+    const move = c.vault ? { f: c.fwd*across, y: c.up*rise+(c.landing-c.up)*down } : clamberAt(t,c.up,c.fwd);
+    const x = c.x+c.dx*move.f, z = c.z+c.dz*move.f, y = c.y+move.y;
+    this.velocity.set((x-pos.x)/dt,(y-pos.y)/dt,(z-pos.z)/dt);
+    body.teleport(x,y,z);
     this.climbing = t;
     this.grounded = true; this.jumping = false; this.sinceGrounded = 0;
-    this.velocity.set(c.dx * (c.fwd / CLAMBER.time), c.up / CLAMBER.time, c.dz * (c.fwd / CLAMBER.time));
     if (t >= 1) {
       // on top: walk on at the speed the climb began with, pressed onto what is underfoot
       this.climbing = -1;

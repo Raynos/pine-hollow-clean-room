@@ -54,7 +54,7 @@ export function craftHtml(g: Game, bench: BenchId): string {
     rows += `<div class="pp-vrow ${rc(d?.rarity ?? 'common')}" data-row="${w}"><div class="pp-ic ${rc(d?.rarity ?? 'common')}">${itemIcon(d)}</div><div class="tx"><b>${esc(WEAPONS[w].name)}</b><small>${sub}</small></div>${btn}</div>`;
   }
   if (!any) rows += `<div class="pp-hint pad">No weapons to work on.</div>`;
-  return `<div class="pp-vlist pp-scroll" data-sk="craft">${rows}</div><div class="pp-vfoot"><span>Bag <b>${p.inventory.length}</b></span><span>Gather herbs, resin, ore and crystal in the wilds (E)</span></div>`;
+  return `<div class="pp-vlist pp-scroll" data-sk="craft">${rows}</div><div class="pp-vfoot"><span>Bag <b>${p.inventory.length}</b></span><span>Gather herbs, resin, ore and crystal in the wilds</span></div>`;
 }
 
 // ------------------------------------------------------------------------------------------------
