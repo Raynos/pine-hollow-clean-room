@@ -74,7 +74,7 @@ function longgun(B: MeshB, id: string): void {
 }
 function quiver(B: MeshB, len: number): void {
   const pts = [[0, 0, 0.004, 0.03, 0.026], [0, 0, 0.02, 0.043, 0.036], [0, 0, 0.12, 0.045, 0.038], [0, 0, len - 0.05, 0.05, 0.042], [0, 0, len - 0.03, 0.054, 0.045], [0, 0, len, 0.053, 0.044]];
-  B.tube(pts.map((p) => v3(p[0], p[1], p[2])), (_t, i) => [pts[i][3], pts[i][4]], 10, W0, { of: (_p, i) => hide(i >= 4 || i === 1 ? [0.11, 0.065, 0.035] : HIDE) });
+  B.tube(pts.map((p) => v3(p[0], p[1], p[2])), (_t, i) => [pts[i][3], pts[i][4]], 10, W0, { of: (_p, i) => hide(i >= 4 || i === 1 ? [0.07, 0.04, 0.022] : [0.115, 0.064, 0.033]) });
   B.cap(B.ring([v3(0.03, 0, 0.004), v3(0, 0.026, 0.004), v3(-0.03, 0, 0.004), v3(0, -0.026, 0.004)], W0, hide([0.11, 0.065, 0.035])), v3(0, 0, 0), W0, v3(0, 0, -1), hide([0.11, 0.065, 0.035]));
   // the dark of its mouth, then the arrows standing in it
   B.cap(B.ring([0, 1, 2, 3, 4, 5, 6, 7].map((k) => v3(Math.cos(k * 0.785) * 0.048, Math.sin(k * 0.785) * 0.04, len - 0.012)), W0, { c: [0.02, 0.015, 0.01], m: MAT.leather, ao: 0.3 }), v3(0, 0, len - 0.02), W0, v3(0, 0, 1), { c: [0.02, 0.015, 0.01], m: MAT.leather, ao: 0.3 });

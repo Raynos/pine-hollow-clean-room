@@ -15,7 +15,7 @@ export interface Look {
 }
 export const HUNTER: Look = {
   skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
-  cloak: 0x4a5038, tunic: 0x746a55, jerkin: 0x493625, trousers: 0x38322a, boots: 0x2b2420, belt: 0x2a1e16, metal: 0xa08040,
+  cloak: 0x36412e, tunic: 0x746a55, jerkin: 0x493625, trousers: 0x38322a, boots: 0x44321f, belt: 0x2a1e16, metal: 0xa08040,
   hood: true, face: FACE0,
 };
 
@@ -229,10 +229,11 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
   // ---- the hood, its cowl and the mantle over the shoulders: one cloth shell with an opening for the face
   if (look.hood) {
     // y, half width, front depth, back depth, centre z
-    const HR = [[1.275, 0.262, 0.158, 0.172, -0.004], [1.325, 0.262, 0.154, 0.167, -0.004], [1.385, 0.258, 0.145, 0.156, -0.004], [1.43, 0.25, 0.132, 0.144, -0.004], [1.467, 0.215, 0.114, 0.126, -0.003], [1.492, 0.14, 0.101, 0.109, -0.002], [1.512, 0.098, 0.101, 0.104, 0],
+    const HR = [[1.2, 0.27, 0.163, 0.18, -0.004], [1.275, 0.262, 0.158, 0.172, -0.004],   // (the first row is the mantle's ragged edge, hanging over the upper arms)
+      [1.325, 0.262, 0.154, 0.167, -0.004], [1.385, 0.258, 0.145, 0.156, -0.004], [1.43, 0.25, 0.132, 0.144, -0.004], [1.467, 0.215, 0.114, 0.126, -0.003], [1.492, 0.14, 0.101, 0.109, -0.002], [1.512, 0.098, 0.101, 0.104, 0],
       [1.528, 0.092, 0.1, 0.11, 0.002], [1.55, 0.094, 0.103, 0.118, 0.002], [1.575, 0.098, 0.107, 0.125, 0.002], [1.605, 0.103, 0.112, 0.131, 0.002], [1.635, 0.106, 0.117, 0.134, 0.002], [1.665, 0.107, 0.122, 0.134, 0.002], [1.695, 0.106, 0.127, 0.13, 0.002], [1.72, 0.102, 0.131, 0.124, 0.002], [1.742, 0.096, 0.133, 0.116, 0.002],
       [1.762, 0.085, 0.118, 0.104, 0], [1.778, 0.066, 0.092, 0.085, -0.004], [1.789, 0.04, 0.058, 0.055, -0.008]];
-    const jb = 7, jt = 15, nh = det >= 1 ? 28 : 18, half = nh / 2, m = det >= 1 ? 3 : 2, uni = (m / half) * Math.PI;
+    const jb = 8, jt = 16, nh = det >= 1 ? 28 : 18, half = nh / 2, m = det >= 1 ? 3 : 2, uni = (m / half) * Math.PI;
     const psi = (y: number) => 0.733 * Math.sqrt(Math.max(0.01, 1 - ((y - 1.632) / 0.118) ** 2));
     const rowPsi = (j: number) => j < jb ? lerp(uni, psi(HR[jb][0]), sm(jb - 4, jb, j)) : j > jt ? lerp(psi(HR[jt][0]), uni * 0.7, sm(jt, jt + 3, j)) : psi(HR[j][0]);
     const hoodTip = S.i('hoodTip');
@@ -252,10 +253,10 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
           const k = i <= half ? i : i - nh, ak = Math.abs(k);
           if (j > jb && j < jt && ak < m) { row.push(-1); continue; }
           const a = Math.sign(k) * (ak <= m ? ps * ak / m : ps + ((ak - m) / (half - m)) * (Math.PI - ps));
-          const mant = j < 5, kf = mant ? 1 + 0.035 * Math.sin(a * 9 + j * 1.7) * sm(1.46, 1.3, y0) : j < jb ? fold(a, y0, 5, 0.04) : fold(a, y0, 8, 0.012);
+          const mant = j < 6, kf = mant ? 1 + 0.045 * Math.sin(a * 9 + j * 1.7) * sm(1.46, 1.25, y0) : j < jb ? fold(a, y0, 5, 0.04) : fold(a, y0, 8, 0.012);
           const y = y0 - (j === 0 ? 0.022 * Math.sin(a) ** 2 + 0.008 * Math.sin(a * 9) : 0) - (j >= jt - 1 && j <= jt ? 0.012 * sm(0.5, 0, Math.abs(a)) : 0);
           const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a))), lerp(3.1, 2.2, sm(1.43, 1.5, y0)), kf);
-          row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.85 : 1), ao: j < 2 ? 0.9 : 1 }));
+          row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.8 : 1), ao: j < 2 ? 0.9 : 1, ...(j < 2 ? { fx: j === 0 ? 1 : 0.55, fy: -2 } : {}) }));   // fx, fy: the hem tears in the material, as the cloak's does
         }
         rows.push(row);
       }
