@@ -6,6 +6,7 @@ import { pending } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { Terrain } from './terrain';
 import { Forest } from './forest';
+import { giantShell } from './treegen';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
 import { Heartpine, HEART, trunkShell } from './heartpine';
@@ -78,7 +79,14 @@ export class World {
     for (const tr of this.forest.all) {
       if (tr.r < 0.1) continue;
       ph.label = tr.sp === Species.Giant ? 'giant' : 'tree';
-      if (tr.sp === Species.Giant) { ph.addCylinder(tr.x, tr.y + tr.s * 0.5, tr.z, tr.s * 0.5, tr.r * 0.92, 'wood'); continue; }
+      if (tr.sp === Species.Giant) {
+        // the core, and round it the flare as drawn (the same seeds forest.ts builds the three giant models from)
+        ph.addCylinder(tr.x, tr.y + tr.s * 0.5, tr.z, tr.s * 0.5, tr.r * 0.92, 'wood');
+        const sh = giantShell([11, 23, 37][tr.variant % 3]), v = sh.vertices, rs = tr.r / 4.6, sc = tr.s / 165, c = Math.cos(tr.rot), sn = Math.sin(tr.rot);
+        for (let i = 0; i < v.length; i += 3) { const x = v[i] * rs, z = v[i + 2] * rs; v[i] = tr.x + x * c + z * sn; v[i + 1] = tr.y + v[i + 1] * sc; v[i + 2] = tr.z - x * sn + z * c; }
+        ph.addTrimesh(v, sh.indices, 'wood');
+        continue;
+      }
       const hh = tr.s * 0.42;
       ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
     }

@@ -302,6 +302,23 @@ export function buildBirch(seed: number, lod: number): TreeModel {
 export const GIANT_CLEAR: { a: [number, number, number]; b: [number, number, number]; r: number; cyl?: boolean }[] = [];
 
 /** `skip` (model space) drops whole limbs that would grow through something built in the crown. */
+/** A giant's lower trunk as a collision mesh, in the model's own space (scale x and z by the tree's
+ *  radius over 4.6, y by its height over 165, turn by its rot): the flare and buttress lobes exactly as
+ *  buildGiant draws them, from under the ground to `top` metres. A plain cylinder here let the hunter
+ *  and the camera walk metres into the drawn bark. Keep the numbers in step with buildGiant below. */
+export function giantShell(seed: number, top = 24): { vertices: Float32Array; indices: Uint32Array } {
+  const rnd = mulberry32(seed), H = 165, R = 4.6;
+  const sx = (rnd() - 0.5) * 9, sz = (rnd() - 0.5) * 9, lob = rnd() * 6.28;
+  const rad = (y: number) => R * (1 - 0.8 * Math.pow(Math.min(1, Math.max(0, y) / H), 1.15)) * (1 + (y < 16 ? 0.85 * Math.pow(1 - Math.max(y, 0) / 16, 2.3) : 0));
+  const ys = [-4, -1, 0.5, 2, 4, 7, 11, 16, 24, 36].filter((y) => y <= top);
+  const g = new Geo();
+  tube(g, ys.map((y) => { const t = Math.max(0, y / H); return new THREE.Vector3(sx * t * t, y, sz * t * t); }), ys.map(rad), {
+    segs: 22, uRep: 1, vScale: 1,
+    shape: (a, _i, y) => { const f = y < 18 ? Math.pow(1 - Math.max(y, 0) / 18, 1.6) : 0; return 1 + f * (0.3 * Math.sin(a * 5 + lob) + 0.16 * Math.sin(a * 9 + lob * 2)) + 0.03 * Math.sin(a * 7 + y * 0.2); },
+  });
+  return { vertices: new Float32Array(g.pos), indices: new Uint32Array(g.idx) };
+}
+
 export function buildGiant(seed: number, skip?: (p: THREE.Vector3) => boolean): TreeModel {
   const rnd = mulberry32(seed);
   const junkBark = new Geo(), junkLeaf = new Geo();
