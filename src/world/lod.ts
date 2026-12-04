@@ -327,13 +327,45 @@ function scan(scene: THREE.Scene): void {
  */
 export function furShadowLod(mesh: THREE.Mesh, furFrom: number): void {
   const g = mesh.geometry, keep = { start: 0, count: Infinity };
-  mesh.onBeforeShadow = (_r, _o, _c, shadowCam) => {
-    if (!sunShadow || shadowCam !== sunShadow.getCamera(1)) return;
-    keep.start = g.drawRange.start; keep.count = g.drawRange.count;
-    g.setDrawRange(0, Math.min(furFrom, keep.count));
+  // lane T: the locks are shuffled (by a fixed seed) so that any first part of them is an even sprinkle over the
+  // whole coat; beyond FUR_NEAR the main pass and the near cascade draw a share of them that falls with distance
+  const locks = g.index ? shuffleLocks(g.index, furFrom) : 0;
+  mesh.userData.furLocks = locks;
+  const drawn = (cam: THREE.Camera): number => {
+    if (!locks || cam !== mainCam || OFF.has('fur')) return Infinity;
+    const e = mesh.matrixWorld.elements, p = cam.matrixWorld.elements;
+    return furFrom + LOCK * Math.round(locks * furKeep(Math.hypot(e[12] - p[12], e[13] - p[13], e[14] - p[14])));
   };
-  mesh.onAfterShadow = (_r, _o, _c, shadowCam) => { if (sunShadow && shadowCam === sunShadow.getCamera(1)) g.setDrawRange(keep.start, keep.count); };
+  const set = (n: number): void => { keep.start = g.drawRange.start; keep.count = g.drawRange.count; g.setDrawRange(0, Math.min(n, keep.count)); };
+  const put = (): void => { g.setDrawRange(keep.start, keep.count); };
+  mesh.onBeforeRender = (_r, _s, cam) => set(drawn(cam));
+  mesh.onAfterRender = put;
+  mesh.onBeforeShadow = (_r, _o, cam, shadowCam) => set(sunShadow && shadowCam === sunShadow.getCamera(1) ? furFrom : drawn(cam));
+  mesh.onAfterShadow = put;
 }
+/** indices per lock of fur (beasts.ts `tuft`: a quad and a triangle) */
+const LOCK = 9;
+/** Fur in the main pass (lane T): every lock up to FUR_NEAR metres, then a share that falls with distance, never
+ * below FUR_MIN. A lock is a centimetre or two wide, under a pixel out there; the outline thins a lock at a time. */
+export const FUR_NEAR = 35, FUR_MIN = 0.3;
+export function furKeep(d: number): number { return d <= FUR_NEAR ? 1 : Math.max(FUR_MIN, Math.pow(FUR_NEAR / d, 1.5)); }
+/** Shuffles the locks from index `from` on in place, by a fixed seed; returns how many there are (0: not all locks). */
+export function shuffleLocks(index: THREE.BufferAttribute, from: number): number {
+  const a = index.array as Uint16Array | Uint32Array, n = (a.length - from) / LOCK;
+  if (n < 2 || n !== Math.floor(n)) return 0;
+  let s = 7919; const rnd = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
+  const t = new Uint32Array(LOCK);
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1)); if (j === i) continue;
+    const pi = from + i * LOCK, pj = from + j * LOCK;
+    for (let k = 0; k < LOCK; k++) t[k] = a[pi + k];
+    for (let k = 0; k < LOCK; k++) a[pi + k] = a[pj + k];
+    for (let k = 0; k < LOCK; k++) a[pj + k] = t[k];
+  }
+  index.needsUpdate = true;
+  return n;
+}
+
 /** Distance from (x, y, z) to the vertical segment at (cx, cz) from y0 to y1. */
 export function crownDist(x: number, y: number, z: number, cx: number, cz: number, y0: number, y1: number): number {
   return Math.hypot(cx - x, cz - z, Math.max(0, y0 - y, y - y1));

@@ -127,6 +127,24 @@ test('the giant firs\' far crown is the near one with flat cards: half the trian
   assert.ok(lod.GIANT_FAR[0] < lod.GIANT_FAR[1] && lod.GIANT_FAR[0] >= 100);
 });
 
+test('a beast\'s fur locks thin by a stable shuffle beyond 35 m, never below a share', async () => {
+  stubDom();
+  const lod = await load('/src/world/lod.ts'), B = await load('/src/world/beasts.ts');
+  assert.equal(lod.furKeep(10), 1); assert.equal(lod.furKeep(lod.FUR_NEAR), 1);
+  let last = 1;
+  for (let d = 36; d < 400; d += 7) { const k = lod.furKeep(d); assert.ok(k <= last && k >= lod.FUR_MIN); last = k; }
+  // the shuffle is a permutation of whole locks
+  const idx = new THREE.BufferAttribute(new Uint16Array(Array.from({ length: 6 + 9 * 50 }, (_, i) => i)), 1);
+  assert.equal(lod.shuffleLocks(idx, 6), 50);
+  const locks = new Set(); for (let i = 6; i < idx.array.length; i += 9) { const s = idx.array[i]; locks.add(s); for (let k = 1; k < 9; k++) assert.equal(idx.array[i + k], s + k); }
+  assert.equal(locks.size, 50);
+  // every wild beast's coat is whole locks (so it can thin), and is most of its triangles
+  for (const k of ['WOLF', 'BOAR', 'STAG', 'KING', 'BEAR']) {
+    const r = B.buildBeast(B[k], [0.3, 0.25, 0.2]);
+    assert.ok(r.mesh.userData.furLocks * 9 > tris(r.mesh.geometry) * 3 * 0.5, `${k}: ${r.mesh.userData.furLocks} locks`);
+  }
+});
+
 test('the canopy town and the sites draw one batch per material, every triangle kept, the town in chunks', async () => {
   stubDom();
   await quiet(async () => {
