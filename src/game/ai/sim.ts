@@ -12,7 +12,7 @@ import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
 import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, STRIKE_REACH, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
+import { FLINCH, MOTION, SIM, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -105,6 +105,8 @@ class Mob implements Enemy {
   // the drawn body (metres ahead, behind, half its width), the gap it keeps from the hunter's eye,
   // and arm's length head-on (centre to the hunter's feet): tuning.ts Body, eyeClear, armsLength
   front = 1; back = 1; half = 0.3; clear = 0.8; hold = 1.8;
+  // lane U: the weak point's place on the body: metres ahead of the centre and up from the feet
+  wpF = 0; wpY = 1;
 
   constructor(id: number, def: EnemyDef, level: number, rare: boolean, elite: EliteDef | undefined, boss: BossDef | undefined, camp: string | undefined) {
     this.id = id; this.def = def; this.level = level; this.rare = rare;
@@ -296,7 +298,7 @@ export class EnemySim {
       const wr = m.def.weakPoint.radius * m.hitK + radius;
       // broad phase: sphere around the whole creature
       const cy = m.pos.y + m.h * 0.5;
-      const br = m.h * 0.5 + m.r + wr + radius + m.r * m.motion.headFwd;
+      const br = Math.max(m.h * 0.5, Math.abs(m.wpY - m.h * 0.5)) + m.r + wr + radius + m.wpF;
       const tc = (m.pos.x - ox) * dx + (cy - oy) * dy + (m.pos.z - oz) * dz;
       if (tc < -br || tc - br > bestT) continue;
       const qx = ox + dx * tc - m.pos.x, qy = oy + dy * tc - cy, qz = oz + dz * tc - m.pos.z;
@@ -305,9 +307,9 @@ export class EnemySim {
       let y0 = m.pos.y + m.r, y1 = m.pos.y + m.h - m.r;
       if (y1 < y0) { y0 = y1 = m.pos.y + m.h * 0.5; }
       const tb = rayVCapsule(ox, oy, oz, dx, dy, dz, m.pos.x, y0, y1, m.pos.z, r);
-      const fwd = m.r * m.motion.headFwd;
+      const fwd = m.wpF;
       const wx = m.pos.x + Math.sin(m.yaw) * fwd, wz = m.pos.z + Math.cos(m.yaw) * fwd;
-      const wy = m.pos.y + m.def.weakPoint.height * m.hitK;
+      const wy = m.pos.y + m.wpY;
       const tw = raySphere(ox, oy, oz, dx, dy, dz, wx, wy, wz, wr);
       let t = -1, weak = false;
       if (tw >= 0 && (tb < 0 || tw <= tb + 2 * wr)) { t = tw; weak = true; } else if (tb >= 0) t = tb;
@@ -335,9 +337,9 @@ export class EnemySim {
   /** weak-point centre of an enemy (for aim assist / debug) */
   weakPoint(e: Enemy, out: Vec3): Vec3 {
     const m = e as Mob;
-    const fwd = m.r * m.motion.headFwd;
+    const fwd = m.wpF;
     out.x = m.pos.x + Math.sin(m.yaw) * fwd;
-    out.y = m.pos.y + m.def.weakPoint.height * m.hitK;
+    out.y = m.pos.y + m.wpY;
     out.z = m.pos.z + Math.cos(m.yaw) * fwd;
     return out;
   }
@@ -394,9 +396,13 @@ export class EnemySim {
     m.hitK = m.scale / baseScale;
     m.r = def.radius * m.hitK; m.h = def.height * m.hitK;
     // the drawn body (tuning.ts Body), at the scale it is drawn at, and the gap it keeps from the eye
-    const B = m.motion.body;
-    m.front = B.front * m.scale; m.back = B.back * m.scale; m.half = B.half * m.scale;
+    const B = m.motion.body, drawn = m.scale * (boss ? m.motion.bossK ?? 1 : 1);   // lane U: a boss rig may be built larger
+    m.front = B.front * drawn; m.back = B.back * drawn; m.half = B.half * drawn;
     m.clear = eyeClear(m.r); m.hold = armsLength(m.r, m.front);
+    // lane U: a weak point on the head sits on the drawn head (tuning.ts Motion.head), at the drawn scale
+    const hd = m.motion.head;
+    if (hd && WEAK_ON_HEAD.has(def.weakPoint.name)) { m.wpF = hd.fwd * drawn; m.wpY = hd.up * drawn; }
+    else { m.wpF = m.r * m.motion.headFwd; m.wpY = def.weakPoint.height * m.hitK; }
     m.flies = !!def.flies; m.hover = def.hover ?? 3; m.grounded = !m.flies;
     m.maxHp = m.hp = Math.max(1, enemyHp(def, level, m.copts));
     m.stagMax = rare ? 1.6 : SIM.staggerMax;
