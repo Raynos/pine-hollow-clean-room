@@ -52,6 +52,56 @@ people and the mill one, the miller, who never moves. The market's
 people "move" by 3.3 m: the old station shuttle from a counter to one
 spot beside it and back.
 
+## 2. Eight people a hub, with days of their own
+
+`src/game/life/hubs.ts` holds, per hub, its centre, arrival point,
+spots (a fire, a store, a seat, a rail, a patch to sweep) and a plan per
+person: two idles at home and a loop of stops. `town.ts` walks them:
+
+- at home the two idles take turns every 7 to 12 s;
+- a stop has a task pose and a facing; leaving a store they carry, and
+  they walk to a sweep patch sweeping at 0.45 of a walk;
+- a hub keeps `want` people out on their loops (lodge 5, hall 6,
+  plaza 5) and at most `want + 2`;
+- a player within 6 m of someone, or of their post, sends them back to
+  the post briskly; there they face the player and wait. A player at
+  their elbow away from the post (under 2.6 m) stops them where they are.
+
+Every NPC now walks on a walk grid: the forest floor's (all its places),
+or one per place in the mines and the crowns, baked from the floor's own
+level. Settlements without a hub plan keep the game's own rounds, now
+with two idles from the duty list.
+
+13 new townsfolk (`townsfolk.ts`), each with a name and one line:
+
+| hub    | who                                                         |
+|--------|-------------------------------------------------------------|
+| lodge  | Nell Bracken, Tobin Hale, Abel Thorn, Mira Quell, Pip Arden |
+| market | Hobb Ironwheel, Ketta Ashbroom, Bolli Tinpot, Pella Quickstep|
+| plaza  | Aelin Threadfall, Ondrel Wickleaf, Nym, Faelan Greybough    |
+
+### After (this branch), three hubs
+
+| hub    | near | min/mean | moved | changed |   loop | walk | seen |
+|--------|------|----------|-------|---------|--------|------|------|
+| lodge  |   10 |   8/8.3  |    10 |       8 |  5/6.5 |  2.7 |    7 |
+| market |   11 |  11/11   |    11 |      11 |  6/7.4 |  4.1 |   11 |
+| plaza  |    9 |   9/9    |     9 |       9 |  5/6.1 |  3.3 |    9 |
+
+Loop here is `life.loopOf`: out on a task loop (away from home or on the
+way). The lodge's near count includes the two or three hunters home at
+its fire (section 3).
+
+## 3. The lodge's hunters come home
+
+`HOME_KEEP.lodge = [2, 3]` in `hunters.ts`. Between horn calls two or
+three of the five lodge hunters rest at the yard fire, sit on its
+benches or stand at the hunt board (`lodgeHunterSpots` in `hubs.ts`).
+A home short of two calls the nearest free one home by the road; one
+over three goes about its day, but only out of the player's sight.
+A player within 60 m of the fire sees one of them answer a call, and
+after the call every lodge hunter goes home, not to the nearest fire.
+
 ## 4. The Market Hall's middle: placement list
 
 The list is `HALL_MIDDLE` in `src/game/life/hubs.ts`. Plain stand-ins
@@ -88,3 +138,55 @@ Who works there (stops in `HUBS.market.plans`):
 - the stores: the porter, the cart-hand, the ore factor, the fishwife and
   the lampwright fetch from them;
 - the workbench: the tinker's own; the lampwright comes to talk.
+
+## 5. Reach
+
+The test "every person the game lets you talk to can be walked to"
+walks a player's grid (steps of 0.45 m, as `CHARACTER.stepHeight`;
+water is no wall, since the player wades) from each place's arrival
+point to talk range (3.4 m, 3D) of all 42 speakers: 29 and 13 new.
+All 42 are reached.
+
+- Agnes Pell stood on the yard's edge over a 2 to 3 m drop to the
+  river bank, so from the bank path she looked to stand on a mound.
+  She now stands in the yard before the door (local -0.4, 6.6).
+- Jory Fenn (old bridge) is reached only by wading the river: no road
+  or bridge is on his bank. The test pins that he is the only one.
+- Halvra Stonecask, on the thane's dais, is reached up its 0.35 m
+  steps. A townsperson cannot climb those (their step is 0.3 m), so the
+  thane's loop stays on the dais top.
+
+## 6. Cost (after only; the before run was cut short)
+
+`scripts/perf.sh` with hub cameras near (arrival) and far (60 m off).
+Whole frame: calls (shadow calls), triangles, CPU median ms.
+
+| camera   | desktop             | phone               |
+|----------|---------------------|---------------------|
+| first    | -                   | 285 (97) 1.01 M 8.8 |
+| lodge-n  | 769 (444) 1.38 M 14.5 | 677 (379) 746 k 11.1 |
+| lodge-f  | 316 (129) 1.23 M 10.0 | 274 (101) 717 k 8.6 |
+| market-n | 447 (126) 567 k 5.3 | 354 (84) 478 k 4.1  |
+| market-f | 380 (101) 528 k 4.1 | 302 (80) 417 k 3.8  |
+| plaza-n  | 189 (62) 916 k 11.9 | 140 (42) 493 k 9.9  |
+| plaza-f  | 196 (58) 988 k 13.6 | 149 (45) 576 k 9.7  |
+
+Not inside budget: lodge-n (677 phone calls, 379 of them shadow) and
+market-n (354) are over the 330-call ceiling. Each full-detail person
+within 14 m draws in the main pass and both shadow cascades. Not yet
+compared against main: the before run did not finish.
+
+## 7. Old Durn's hat
+
+It is not a hat, and not on Durn. Durn's figure is one skinned body
+(top 1.37 m standing, 1.14 m sat), an empty skinned mesh and a ground
+blob: nothing above his head. A ray through the "hat" in the talk
+framing hits `hobby:node:ore` (src/game/hobby): the mining hobby's ore
+rock on the hall floor at (44.3, -28), 7.8 m behind his post. In the
+review's camera it lines up a head above him, and in the review's frame
+it drew near black. Today it draws lit (frames durn-talk.jpg and
+durn-shot.jpg in the scratchpad). No attachment number to change.
+
+For the lead: keep hobby nodes off the line behind a speaker's post
+(3 m clear of the post's back), and check the node's light in the
+caves; it read black under the review's light.
