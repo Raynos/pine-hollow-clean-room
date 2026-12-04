@@ -50,7 +50,7 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
       float chH = 0.0, chLip = 0.0; vec3 chMask = vec3( 0.0 );
       if ( cm < 0.5 ) {
         float weave = phN( rp * vec3( 700.0, 260.0, 700.0 ) );
-        diffuseColor.rgb *= ( 0.80 + 0.34 * chN1 ) * ( 0.93 + 0.14 * chN2 ) * mix( 1.0, 0.82 + 0.36 * weave, chFine ) * ( 1.0 - 0.3 * uWet );
+        diffuseColor.rgb *= ( 0.72 + 0.5 * chN1 ) * ( 0.86 + 0.28 * chN2 ) * mix( 1.0, 0.82 + 0.36 * weave, chFine ) * ( 1.0 - 0.3 * uWet );
         chH = ( chN1 - 0.5 ) * 0.004 + ( chN2 - 0.5 ) * 0.0015 + ( weave - 0.5 ) * 0.0005 * chFine;
         roughnessFactor = 0.95 - 0.3 * uWet;
       } else if ( cm < 1.5 ) {
