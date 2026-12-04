@@ -1,8 +1,9 @@
 // PH_PORT=<dev> node scripts/late-journey.mjs story-saves.json log.json
 import {readFileSync,writeFileSync} from 'node:fs';
 import {browserSession} from './browser-session.mjs';
-const [file,out]=process.argv.slice(2), port=process.env.PH_PORT;
-const slot=JSON.parse(readFileSync(file,'utf8'))['mq9_king:8'].slot;
+const [file,out,...subset]=process.argv.slice(2), port=process.env.PH_PORT;
+const fixture=JSON.parse(readFileSync(file,'utf8'));
+const slot=fixture['mq9_king:8']?.slot??fixture;
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 const b=await browserSession(port,'astra-late'), results=[];
 const keep=()=>writeFileSync(out,JSON.stringify(results,null,2));
@@ -20,7 +21,7 @@ try{
   const init=await b.call('Page.addScriptToEvaluateOnNewDocument',{source:"if(location.protocol==='http:')localStorage.setItem('ph.save.v1',"+JSON.stringify(JSON.stringify(slot))+")"});
   await enter();
   await b.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
-  for(const id of ['bs_king','bs_ashmantle','bs_tarnmother','bs_stormcrest']){
+  for(const id of subset.length?subset:['bs_king','bs_ashmantle','bs_tarnmother','bs_stormcrest']){
     await b.evaluate("window.__fromSave=true;window.__trialWeapon='thunderbore';window.__boss="+JSON.stringify(id));
     await b.evaluate(read('./bossplay.js'));
     await b.wait('__bot.log.length>0',300000);

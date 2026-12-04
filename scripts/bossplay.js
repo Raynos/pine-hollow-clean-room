@@ -44,16 +44,18 @@
     p.arsenal.equip(weapon);
   };
   const log = [], start = clock.now();
+  const positions=[];
   const phases = new Set(), adds = new Set(), attacks = new Set();
   p.bus.on('enemyAttack',e=>{if(e.def===def.base)attacks.add(e.attack);});
   let reloads = 0, loading = false;
   let shots = 0, hits = 0, deaths = 0, dodges = 0, first = null, done = false;
   let nextPress = 0, heldSince = null, error = 0, side = 1, wasDead = false;
+  let escape=null,planAt=0,lastHit=0;
   const previous = p.arsenal.onShot;
   p.arsenal.onShot = d => { previous?.(d); if (d.id === weapon) shots++; };
   p.bus.on('enemyHit', ({ enemyId, info }) => {
     if (!info.by && info.damage > 0 && info.weapon === weapon &&
-        p.sim.enemies.some(e => e.id === enemyId && e.boss?.id === def.id)) hits++;
+        p.sim.enemies.some(e => e.id === enemyId && e.boss?.id === def.id)) {hits++;lastHit=elapsed();}
   });
   p.bus.on('dodge', () => dodges++);
   p.bus.on('playerDied', () => deaths++);
@@ -66,7 +68,7 @@
     const seconds = elapsed() - (first ?? 0);
     log.push([won ? 'DONE' : 'STUCK', def.id, weapon, 'L' + P.level, seconds.toFixed(1) + 's',
       deaths + ' deaths', hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads'].join(' '));
-    window.__trialMetrics={phases:[...phases],adds:adds.size,attacks:[...attacks]};
+    window.__trialMetrics={phases:[...phases],adds:adds.size,attacks:[...attacks],positions};
     if (won) log.push('THE_END');
     done = true; bot.stop();
   }
@@ -98,7 +100,7 @@
     p.dbg.aim = true;
     // Strafe away from tells and back off to reload or recover. Probe both
     // the floor and the arena boundary before taking a step or dodge.
-    const sight = p.world.los(cam.x,cam.y,cam.z,e.pos.x,y,e.pos.z);
+    const sight = p.world.los(cam.x,cam.y,cam.z,aim.x,y,aim.z);
     const tell = e.state === 'windup' && e.stateDur - e.stateTime < 0.24;
     const resting = (t - first) % 5 >= (window.__fromSave ? 4 : 2.5);
     const step = (sx, sy, length) => {
@@ -119,6 +121,35 @@
     if (!step(side,0,length)) side *= -1;
     p.dbg.mx = (window.__fromSave || !sight || resting || tell) && step(side,0,length) ? side : 0;
     p.dbg.my = !p.dbg.mx && (d < 6 || P.hp < P.maxHp * 0.55) && step(0,-1,length) ? -1 : 0;
+    // A lateral dodge can put a cave pillar between the muzzle and the
+    // quarry. Walk to the nearest reachable firing position in the arena.
+    if(window.__fromSave && (!sight||t-lastHit>12) && !tell){
+      if(t>=planAt){
+        planAt=t+1;escape=null;
+        const cell=1.4,queue=[{x:field.x,z:field.z,y:field.y,first:null}],seen=new Set(['0,0']);
+        for(let i=0;i<queue.length&&i<1400&&!escape;i++){
+          const n=queue[i];
+          if(n.first&&Math.hypot(n.x-field.x,n.z-field.z)>2 &&
+            p.world.los(n.x,n.y+1.35,n.z,aim.x,y,aim.z) &&
+            p.world.los(n.x,n.y+1.8,n.z,aim.x,y,aim.z)){escape=n.first;break;}
+          for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){
+            const x=n.x+cell*u,z=n.z+cell*v,key=Math.round((x-field.x)/cell)+','+Math.round((z-field.z)/cell);
+            if(seen.has(key)||Math.hypot(x-home.x,z-home.z)>=def.arenaRadius-.6)continue;
+            const fy=p.world.floorY(x,n.y+.35,z);
+            if(fy===null||Math.abs(fy-n.y)>.63||!p.world.los(n.x,n.y+.8,n.z,x,fy+.8,z))continue;
+            seen.add(key);queue.push({x,z,y:fy,first:n.first??{x,z}});
+          }
+        }
+      }
+      if(escape){
+        const x=escape.x-field.x,z=escape.z-field.z,n=Math.hypot(x,z);
+        if(n>.15){const c=Math.cos(p.rig.yaw),s=Math.sin(p.rig.yaw);
+          p.dbg.mx=(x*c-z*s)/n;p.dbg.my=(-x*s-z*c)/n;
+        }else planAt=t;
+      }
+    }else {escape=null;planAt=t;}
+    if(Math.floor(t/30)>=positions.length)positions.push({t,shots,hits,hp:e.hp,sight,
+      feet:[field.x,field.y,field.z],boss:[e.pos.x,e.pos.y,e.pos.z],state:e.state,phase:e.phase});
     if (tell && !p.fight.dodge.cd && (p.dbg.mx || p.dbg.my)) p.fight.wantDodge = true;
     if (resting && p.arsenal.ammoNow < (window.__fromSave ? 2 : spec.mag) && spec.mode !== 'draw') p.dbg.reload = true;
     if (heldSince !== null) {
