@@ -26,6 +26,12 @@ export interface BeastSpec {
   fangs?: boolean; tusks?: number;
   /** antler span, metres */
   antlers?: number;
+  /** antlers of lit amber, not horn: how strongly they glow */
+  amberAntlers?: number;
+  /** a lit heart behind ribs at the front of the chest: height, how far forward, radius */
+  heart?: [number, number, number];
+  /** the skin shader; fur if not given */
+  skin?: 'fur' | 'pale' | 'bark';
   /** a mane down the crest of the neck and a forelock: strand length, metres */
   mane?: number;
   /** long hair hanging from the dock of the tail: strand length, metres */
@@ -88,6 +94,24 @@ export const STAG: BeastSpec = {
   fur: { body: 0.05, ruff: 0.11, ridge: 0.06, tail: 0.05 },
   coat: { back: 0.7, pale: [0.5, 0.42, 0.32], under: 0.5, legs: -0.35, mask: 0.3 },
   antlers: 0.8, tailUp: 1.4, headLow: 0.05,
+};
+
+/** The Hollow King: a great stag of pale heartwood, antlers of lit amber, a heart of amber behind his ribs. Scaled up by the game. */
+export const KING: BeastSpec = {
+  trunk: [[-0.7, 1.12, 0.05, 0.07], [-0.63, 1.1, 0.15, 0.18], [-0.48, 1.06, 0.2, 0.25], [-0.28, 1.03, 0.2, 0.24], [-0.05, 1.01, 0.195, 0.24], [0.15, 0.99, 0.215, 0.28], [0.32, 0.975, 0.215, 0.31], [0.45, 0.985, 0.19, 0.285], [0.56, 1.01, 0.14, 0.21], [0.63, 1.04, 0.07, 0.12]],
+  neck: [[0.46, 1.08, 0.16, 0.25], [0.57, 1.2, 0.14, 0.2], [0.67, 1.34, 0.115, 0.155], [0.76, 1.47, 0.095, 0.12], [0.83, 1.57, 0.075, 0.092]],
+  skull: [[0.79, 1.57, 0.045, 0.055], [0.85, 1.61, 0.078, 0.08], [0.93, 1.61, 0.076, 0.074], [1.0, 1.585, 0.06, 0.06], [1.08, 1.555, 0.044, 0.048], [1.16, 1.53, 0.036, 0.04], [1.21, 1.515, 0.033, 0.035], [1.225, 1.51, 0.016, 0.018]],
+  jaw: [[0.92, 1.545, 0.05, 0.032], [1.05, 1.513, 0.034, 0.022], [1.19, 1.486, 0.024, 0.013]],
+  bones: { hips: [1.07, -0.5], spine: [1.03, -0.1], chest: [1.0, 0.36], neck: [1.1, 0.52], head: [1.58, 0.85], jaw: [1.54, 0.94] },
+  front: { x: 0.14, top: [1.0, 0.42], mid: [0.72, 0.36], low: [0.38, 0.385], foot: [0.05, 0.39], r: [0.115, 0.066, 0.044, 0.04], deep: 1.5 },
+  rear: { x: 0.145, top: [1.07, -0.5], mid: [0.74, -0.36], low: [0.46, -0.6], foot: [0.05, -0.56], r: [0.165, 0.084, 0.044, 0.037], deep: 1.7 },
+  foot: [0.046, 0.08, 0.06], hoof: true,
+  tail: { at: [1.17, -0.69], len: 0.18, r: 0.034, droop: 1.2 },
+  ears: { at: [0.07, 1.66, 0.85], h: 0.13, w: 0.07, out: 0.9 },
+  eye: [0.072, 1.625, 0.955], eyeR: 0.016,
+  fur: { body: 0.06, ruff: 0.22, ridge: 0.13, tail: 0.07 },
+  coat: { back: 0.62, pale: [0.8, 0.74, 0.6], under: 0.35, legs: -0.3, mask: 0.3 },
+  antlers: 1.5, amberAntlers: 0.55, heart: [0.98, 0.58, 0.085], skin: 'pale', tailUp: 1.4, headLow: 0.02,
 };
 
 /** A brown bear: a metre at the shoulder, a hump, a broad skull with a short muzzle, flat feet. */
@@ -223,12 +247,23 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     }
   }
   if (s.antlers) for (const sx of [-1, 1]) {
-    const a = s.antlers, k = s.skull[1], horn: RGB = [0.5, 0.42, 0.3];
+    const a = s.antlers, k = s.skull[1], ag = s.amberAntlers ?? 0, horn: RGB = ag ? [0.2, 0.1, 0.02] : [0.5, 0.42, 0.3];
     const b0 = V(sx * k[2] * 0.6, k[1] + k[3] * 0.85, k[0] + 0.02);
     const beam = [b0, b0.clone().add(V(sx * a * 0.2, a * 0.28, -a * 0.14)), b0.clone().add(V(sx * a * 0.46, a * 0.6, -a * 0.1)), b0.clone().add(V(sx * a * 0.5, a * 0.95, a * 0.12))];
-    for (let i = 0; i < 3; i++) R.blob('head', beam[i], beam[i + 1], [[0, 0.026 * a * (1 - i * 0.25) + 0.007], [1, 0.026 * a * (1 - (i + 1) * 0.27) + 0.005]], { seg: 6, c: horn });
-    R.blob('head', b0.clone().lerp(beam[1], 0.3), b0.clone().add(V(sx * a * 0.14, a * 0.1, a * 0.34)), [[0, 0.016 * a], [1, 0.003]], { seg: 5, c: horn });
-    for (let i = 1; i < 4; i++) { const q = beam[i].clone().lerp(beam[i - 1], 0.3); R.blob('head', q, q.clone().add(V(sx * a * 0.08 * (i % 2 ? 1 : -0.4), a * 0.25, a * 0.2)), [[0, 0.014 * a + 0.004], [1, 0.003]], { seg: 5, c: horn, g: i === 3 ? 0.25 : 0 }); }
+    for (let i = 0; i < 3; i++) R.blob('head', beam[i], beam[i + 1], [[0, 0.026 * a * (1 - i * 0.25) + 0.007], [1, 0.026 * a * (1 - (i + 1) * 0.27) + 0.005]], { seg: 6, c: horn, g: ag * (0.5 + 0.25 * i) });
+    R.blob('head', b0.clone().lerp(beam[1], 0.3), b0.clone().add(V(sx * a * 0.14, a * 0.1, a * 0.34)), [[0, 0.016 * a], [1, 0.003]], { seg: 5, c: horn, g: ag });
+    for (let i = 1; i < 4; i++) { const q = beam[i].clone().lerp(beam[i - 1], 0.3); R.blob('head', q, q.clone().add(V(sx * a * 0.08 * (i % 2 ? 1 : -0.4), a * 0.25, a * 0.2)), [[0, 0.014 * a + 0.004], [1, 0.003]], { seg: 5, c: horn, g: ag ? ag * 1.2 : i === 3 ? 0.25 : 0 }); }
+    if (a > 1.2) {
+      // a king's rack: a second tine on each beam and a crown of three at the top
+      for (let i = 1; i < 3; i++) { const q = beam[i].clone().lerp(beam[i + 1], 0.45); R.blob('head', q, q.clone().add(V(-sx * a * 0.1, a * 0.2, -a * 0.16)), [[0, 0.012 * a], [1, 0.003]], { seg: 5, c: horn, g: ag * 1.2 }); }
+      for (const [dx, dz] of [[0.16, 0.1], [-0.02, -0.16], [0.1, -0.06]]) R.blob('head', beam[3], beam[3].clone().add(V(sx * a * dx, a * 0.2, a * dz)), [[0, 0.011 * a], [1, 0.003]], { seg: 5, c: horn, g: ag * 1.4 });
+    }
+  }
+  if (s.heart) {
+    const [hy, hz, hr] = s.heart;
+    R.blob('chest', V(0, hy + hr * 1.3, hz - hr * 0.2), V(0, hy - hr * 1.3, hz + hr * 0.1), [[0, hr * 0.35], [0.3, hr], [0.6, hr * 1.05], [1, hr * 0.3]], { seg: 9, sy: 0.8, g: 1, c: [0.22, 0.1, 0.02] });
+    // ribs of wood closing over it
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) { const y = hy + (i - 1) * hr * 0.85; R.blob('chest', V(sx * hr * 1.9, y + hr * 0.2, hz - hr * 1.2), V(sx * hr * 0.22, y - hr * 0.1, hz + hr * 0.75), [[0, hr * 0.3], [0.6, hr * 0.24], [1, hr * 0.12]], { seg: 6, c: mul(base, 0.55) }); }
   }
   // ---- tail
   { const rs: Ring[] = []; const prof = T.tuft ? [1, 1, 0.8, 0.7, 0.6, 0.2] : [0.5, 0.95, 1.1, 1.05, 0.8, 0.22];
@@ -332,7 +367,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     }
   }
 
-  const { mat, u } = skinMaterial('fur');
+  const { mat, u } = skinMaterial(s.skin ?? 'fur');
   const mesh = R.build(mat);
   const Bn = R.by, h = B.spine[0];
   mesh.userData.barkH = 1.6; u.uFace.value = s.neck[s.neck.length - 1][0] - 0.06;

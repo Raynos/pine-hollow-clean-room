@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { envMap, patchMaterial, texPair } from '../core/gfx';
 import type { Archetype } from '../game/types';
-import { BEAR, BOAR, STAG, WOLF, buildBeast } from './beasts';
+import { BEAR, BOAR, KING, STAG, WOLF, buildBeast } from './beasts';
 import { buildCrawler } from './crawlers';
 
 export type RGB = [number, number, number];
@@ -540,7 +540,7 @@ function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
     case 'boar': return buildBeast(BOAR, f);
     case 'bear': return buildBeast(BEAR, f);
     case 'stag': return buildBeast(STAG, f);
-    case 'king': return buildQuad(QUADS.king, c, 'pale');
+    case 'king': return buildBeast(KING, c);
     case 'human': { const t0 = hex(tint), m = (t0[0] + t0[1] + t0[2]) / 3, t: RGB = [(t0[0] + m) / 2, (t0[1] + m) / 2, (t0[2] + m * 1.1) / 2], l = 0.036 / Math.max(0.01, m); return buildBiped(boss ? { ...BIPEDS.human, accent: [0.24, 0.15, 0.04], pack: true } : BIPEDS.human, [t[0] * l, t[1] * l, t[2] * l], 'cloth'); }
     case 'automaton': return buildBiped(BIPEDS.automaton, hex(tint, 1.6), 'bronze');
     case 'engine': return buildBiped(BIPEDS.engine, hex(tint, 1.6), 'bronze');
