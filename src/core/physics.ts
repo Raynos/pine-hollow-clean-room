@@ -296,9 +296,26 @@ export class Physics {
     return res ? res.time_of_impact : maxDist;
   }
 
+  private readonly uprightOf = new Map<number, Physics['uprights'][number]>();
+  /** Lane R4-A: the fadeable upright (trunk, post) of a collider, for the camera's clearance from where it is drawn. */
+  upright(handle: number): Physics['uprights'][number] | undefined {
+    const u = this.uprightOf.get(handle);
+    if (u && u.handle === handle && this.fadeRadii.has(handle)) return u;
+    this.uprightOf.clear(); for (const w of this.uprights) this.uprightOf.set(w.handle, w);
+    return this.uprightOf.get(handle);
+  }
+
   /** A narrow world post can be ignored by the arm only if its surface fades. */
   isThin(handle: number, radius: number): boolean {
     return (this.fadeRadii.get(handle) ?? Infinity) <= radius;
+  }
+
+  /** Lane R4-A: is this collider a slender box (a post or a beam: its two smaller half sizes under `max`)?
+   *  Such a piece covers little of a picture, however a ray through a coarse grid happens to meet it. */
+  isSlender(handle: number, max: number): boolean {
+    const c = this.world.getCollider(handle); if (!c || c.shapeType() !== RAPIER.ShapeType.Cuboid) return false;
+    const e = c.halfExtents(); if (!e) return false; const s = [e.x, e.y, e.z].sort((a, b) => a - b);
+    return s[1] < max;
   }
 
   /** Calls `cb(tag, handle)` for every collider in `mask` overlapping the sphere. */

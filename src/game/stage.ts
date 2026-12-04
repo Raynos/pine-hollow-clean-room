@@ -59,7 +59,7 @@ export class Stage {
   /** lane U: seconds left of the after-ride shot, its yaw, and the last ride's heading */
   private land = 0; private landYaw = 0; private rideYaw = 0;
   /** lane W: who the two-shot is of, its picked yaw, and seconds until it is asked again */
-  private talkRef = ''; private talkPick = 0; private talkAsk = 0;
+  private talkRef = ''; private talkPick = 0; private talkAsk = 0; private talkPitch: number = TALK_SHOT.pitch;
 
   constructor(private readonly rig: CameraRig, private readonly sight?: { value: { set(x: number, y: number, z: number, w: number): unknown } }) {}
 
@@ -118,8 +118,9 @@ export class Stage {
         // that one: the speaker's face in the picture, clear of walls and of the hunter's own back. It is
         // asked again every TALK_SHOT.ask seconds, as the speaker may step about while talking.
         if (this.talkRef !== this.talk.ref) { this.talkRef = this.talk.ref; this.hand = 99; this.grip = 0; this.talkAsk = 0; }
-        if (o.talkYaw) { if ((this.talkAsk -= dt) <= 0) { this.talkAsk = TALK_SHOT.ask; this.talkPick = o.talkYaw(face, p); } yaw = this.talkPick; }
-        this.pull(dt, yaw, TALK_SHOT.pitch, TALK_SHOT.rate);
+        // Lane R4-A: with its pitch: under a porch roof the shot looks a little down so the roof does not fill it
+        if (o.talkYaw) { if ((this.talkAsk -= dt) <= 0) { this.talkAsk = TALK_SHOT.ask; this.talkPick = o.talkYaw(face, p); this.talkPitch = rig.talkPitch ?? TALK_SHOT.pitch; } yaw = this.talkPick; }
+        this.pull(dt, yaw, o.talkYaw ? this.talkPitch : TALK_SHOT.pitch, TALK_SHOT.rate);
         scale = TALK_SHOT.scale;
       } else this.talkRef = '';
     }
