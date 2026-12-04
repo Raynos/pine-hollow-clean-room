@@ -25,7 +25,7 @@
     const { DOORS } = await import('/src/world/doors.ts');
     const { realmAt } = await import('/src/game/director.ts');
     S.L = L; S.realmAt = realmAt;
-    const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true }, opts));
+    const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, water: 40, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true }, opts));
     S.routes = []; S.done = 0; S.events = []; S.stats = [];
     const B = o.bound, inB = (x, z) => Math.abs(x) <= B && Math.abs(z) <= B;
     // (a) every road and track, both directions, at a run
@@ -62,6 +62,20 @@
       if (!ok) continue;
       const k = made % 6;
       S.routes.push({ kind: 'line', id: 'line' + made, pts, mode: modes[k % 3], dt: k < 3 ? 1 / 60 : 1 / 30 });
+      made++;
+    }
+    // (d) seeded crossings of the pond, the inlet and the rivers: from dry ground, in to swimming depth
+    // and out the other side (or back to the same bank), to find pinning at the edge and swim/walk bobbing
+    const wr = mulberry(o.seed + 7), deep = (x, z) => L.waterLevel(x, z) - L.groundHeight(x, z);
+    for (let made = 0, tries = 0; made < o.water && tries < 20000; tries++) {
+      const cx = (wr() * 2 - 1) * (B - 4), cz = (wr() * 2 - 1) * (B - 4), a = wr() * Math.PI * 2;
+      if (!(deep(cx, cz) > 1.6)) continue;
+      const dx = Math.sin(a), dz = Math.cos(a), end = (s) => { let dry = 0; for (let d = 0; d < 70; d += 1) { const x = cx + dx * d * s, z = cz + dz * d * s; if (!inB(x, z)) return -1; dry = deep(x, z) > 0.02 ? 0 : dry + 1; if (dry >= 8) return d; } return -1; };
+      const e1 = end(-1), e2 = end(1);
+      if (e1 < 0 || e2 < 0) continue;
+      const pts = [];
+      for (let d = -e1; d <= e2; d += 1) pts.push([cx + dx * d, cz + dz * d]);
+      S.routes.push({ kind: 'water', id: 'water' + made, pts, mode: made % 2 ? 'walk' : 'run', dt: made % 4 < 2 ? 1 / 60 : 1 / 30 });
       made++;
     }
     // (c) up to every POI, NPC, door and ride prompt on the forest floor, from the nearest road
@@ -129,13 +143,15 @@
     let si = 0;
     // a line or a visit can start inside something: move the start on until the body is clear
     const clear = (i) => { const [x, z] = pts[i]; const gy = L.groundHeight(x, z); let hit = false; O ??= v3(); ph.overlapSphere(O.set(x, gy + 1.0, z), 0.45, 1 | 16, (tag, h) => { const lb = ph.labels.get(h); if (lb !== 'terrain') hit = true; }); return !hit; };
+    // a prompt within reach of the road is reached where the road is
+    if (r.goal && Math.hypot(r.goal.x - pts[0][0], r.goal.z - pts[0][1]) < r.goal.reach) return { id: r.id, kind: r.kind, mode: r.mode, len: 0, slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: 'reached', at: [pts[0][0], pts[0][1]] };
     while (si < n - 2 && !clear(si)) si++;
-    if (si >= n - 2) return { id: r.id, kind: r.kind, skipped: 'start blocked' };
+    if (si > 0 && si >= n - 2) return { id: r.id, kind: r.kind, skipped: 'start blocked' };
     startAt(si);
     const intent = { x: 0, y: r.mode === 'walk' ? 0.5 : 1, yaw: 0, sprint: r.mode === 'sprint', jump: false, crouch: false, aiming: false };
     const dt = r.dt, look = 2.5;
     let idx = si, prog = acc[si], t = 0, lastY = body.position.y;
-    let slowT = 0, slowAt = null, slowMin = 1, slideT = 0, slideAt = null, steepT = 0, steepAt = null;
+    let slowT = 0, slowAt = null, slowMin = 1, slideT = 0, slideAt = null, steepT = 0, steepAt = null, wasClimbing = false, wasSwim = pl.swimming; const flips = [];
     let bestProg = prog, bestT = 0, airTop = null;
     const ev = (kind, at, extra) => { const e = Object.assign({ route: r.id, rk: r.kind, kind, x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), mode: r.mode, dt: +(1 / dt).toFixed(0), dir: [+(dirx / (Math.hypot(dirx, dirz) || 1)).toFixed(2), +(dirz / (Math.hypot(dirx, dirz) || 1)).toFixed(2)] }, extra); S.events.push(e); return e; };
     const res = { id: r.id, kind: r.kind, mode: r.mode, len: +(total - acc[si]).toFixed(1), slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: null };
@@ -149,7 +165,9 @@
       idx = bi; prog = acc[idx];
       if (prog > bestProg + 1) { bestProg = prog; bestT = t; }
       // finished?
-      if (r.goal) { const g = r.goal; if (Math.hypot(g.x - pos.x, g.z - pos.z) < g.reach && Math.abs(g.y - pos.y) < 2.2) { res.end = 'reached'; break; } }
+      if (r.goal) { const g = r.goal; if (Math.hypot(g.x - pos.x, g.z - pos.z) < g.reach && Math.abs(g.y - pos.y) < 2.2) { res.end = 'reached'; break; }
+        // under a prompt that stands up a structure (a lookout rail): reached its foot, its stairs are the way up
+        if (Math.hypot(g.x - pos.x, g.z - pos.z) < g.reach && g.y - pos.y >= 2.2) { res.end = 'foot'; break; } }
       else if (idx >= n - 1 || total - prog < 0.8) { res.end = 'end'; break; }
       // steer at the point `look` metres on
       let j = idx; while (j < n - 1 && acc[j] - acc[idx] < look) j++;
@@ -163,12 +181,18 @@
       ph.step(dt);
       t += dt;
       const hs = Math.hypot(pos.x - x0, pos.z - z0) / dt, wish = pl.wishSpeed;
+      // a climb over a log or low wall is a way past, not a snag: counted, not judged
+      const climbing = (pl.climbing ?? -1) >= 0;
+      if (climbing && !wasClimbing) res.climb = (res.climb || 0) + 1;
+      wasClimbing = climbing;
+      // bobbing: in and out of swimming three times inside four seconds
+      if (pl.swimming !== wasSwim) { wasSwim = pl.swimming; flips.push(t); while (flips.length && t - flips[0] > 4) flips.shift(); if (flips.length >= 3) { res.bob = (res.bob || 0) + 1; ev('bob', pos, { flips: flips.length }); flips.length = 0; } }
       // pop: a jump in height on the ground (a free fall is not one; a drop of over 1.5 m is logged as a fall)
       const dy = pos.y - y0;
       if (Math.abs(dy) > 0.5 && (dy > 0 || (wasG && body.grounded))) { res.pop++; ev('pop', pos, { dy: +dy.toFixed(2), touch: touching(pos, dirx, dirz) }); }
       if (!body.grounded && !pl.swimming) { if (airTop === null) airTop = y0; } else if (airTop !== null) { if (airTop - pos.y > 1.5) { res.fall++; ev('fall', pos, { drop: +(airTop - pos.y).toFixed(1) }); } airTop = null; }
       // slow (against what the controller asked for; ignore the first half second of a start)
-      if (t > 0.5 && wish > 0.8 && hs < wish * 0.45) {
+      if (t > 0.5 && wish > 0.8 && hs < wish * 0.45 && !climbing) {
         if (slowT === 0) slowAt = { x: pos.x, y: pos.y, z: pos.z, touch: touching(pos, dirx, dirz), wish };
         slowT += dt; slowMin = Math.min(slowMin, hs / wish);
       } else {
@@ -214,12 +238,14 @@
   S.report = () => {
     const sum = {};
     for (const e of S.events) { const k = e.rk + ':' + e.kind; sum[k] = (sum[k] || 0) + 1; }
+    sum.climbs = S.stats.reduce((n, s) => n + (s.climb || 0), 0);
     const lines = S.stats.filter((s) => s.kind === 'line'), visits = S.stats.filter((s) => s.kind === 'visit');
     return JSON.stringify({
       opts: S.opts, when: new Date().toISOString(),
       summary: sum,
       roads: { routes: S.stats.filter((s) => s.kind === 'road').length, events: S.events.filter((e) => e.rk === 'road').length },
       lines: { routes: lines.length, clean: lines.filter((s) => s.end === 'end' && !s.slow && !s.slide && !s.pop).length, stopped: lines.filter((s) => s.end === 'stuck').length },
+      water: (() => { const w = S.stats.filter((s) => s.kind === 'water'); return { routes: w.length, crossed: w.filter((s) => s.end === 'end').length, stopped: w.filter((s) => s.end === 'stuck').map((s) => s.id), bobs: w.reduce((n, s) => n + (s.bob || 0), 0) }; })(),
       visits: { routes: visits.length, reached: visits.filter((s) => s.end === 'reached').length, stopped: visits.filter((s) => s.end !== 'reached').map((s) => s.id) },
       routes: S.routes.map((r) => ({ id: r.id, kind: r.kind, a: r.pts[0].map((v) => +v.toFixed(1)), b: r.pts[r.pts.length - 1].map((v) => +v.toFixed(1)), pts: r.kind === 'road' && r.id.endsWith('>') ? r.pts.filter((_, i) => i % 4 === 0).map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]) : undefined })),
       stats: S.stats,
