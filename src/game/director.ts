@@ -112,6 +112,13 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** Story boss id -> 'questId:stepId' of the first step whose objective is to defeat it: before that step it is not in its arena. */
+export const BOSS_GATE: Record<string, string> = (() => {
+  const out: Record<string, string> = {};
+  for (const q of Object.values(QUESTS)) for (const s of q.steps) for (const o of s.objectives) if (o.kind === 'boss' && !out[o.boss]) out[o.boss] = `${q.id}:${s.id}`;
+  return out;
+})();
+
 const POI_NAMES: Record<string, string> = Object.fromEntries(POIS.map((p) => [p.id, p.name]));
 /** Display name of a location id ('' when it has none). */
 export function placeName(id: LocId): string { return POI_NAMES[id] ?? PLACE_NAMES[id] ?? ''; }
@@ -203,7 +210,10 @@ export class Director {
       if (dealt > 0) this.onPlayerHit?.(dealt, from, knock);
     };
     this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
-    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (!this.worldBosses.has(id) || q.isDone(this.lastMain));
+    // one rule for every boss: it is in its arena only once the story sends the hunter to it (a story
+    // boss from the step of its quest that names it, on for re-runs after; a world boss once the main
+    // quest is done), and wherever it is it fights (tests/bosses.test.mjs)
+    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (this.worldBosses.has(id) ? q.isDone(this.lastMain) : !BOSS_GATE[id] || this.reached(BOSS_GATE[id]));
     const dirty = (): void => { this.dirty = true; };
     const b = g.bus;
     this.offs.push(
