@@ -62,6 +62,8 @@ export class Happenings {
   where: Whereabouts | null = null;
   /** the realm of a place (src/main.ts: the world's locations); unset, every place counts as the hunter's realm */
   realmOf: ((loc: LocId) => string | undefined) | null = null;
+  /** while true, no happening is picked by chance (src/game/life/herald.ts: until the first pack is down) */
+  quiet: (() => boolean) | null = null;
   private away = 0; private gone = 0;
   readonly defense: DefenseStatus = { running: false, quest: '', wave: 0, waves: 0, alive: 0 };
 
@@ -193,6 +195,7 @@ export class Happenings {
   }
 
   private trySchedule(pos: Vec3, look: LocLookup): void {
+    if (this.quiet?.()) return;
     let best = -1, bestD = Infinity;
     for (let i = 0; i < HAPPENINGS.length; i++) {
       const d = HAPPENINGS[i];

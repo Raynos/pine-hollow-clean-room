@@ -64,7 +64,10 @@ export class Herald {
   private host: HappeningHost | null = null;
 
   constructor(private readonly d: HeraldDeps) {
-    const b = d.game.bus;
+    const b = d.game.bus, q = d.game.quests;
+    // no happening by chance before the first pack is down either: the dock howl, heralded in the
+    // middle of the first fight, cost the walking bot a minute at the reeds
+    d.game.happenings.quiet = () => !q.isDone(FIRST.quest) && q.stepIndex(FIRST.quest) < FIRST.step;
     this.offs.push(
       b.on('happeningHerald', (e) => this.heard(e.id, e.pos, e.inS)),
       b.on('happeningEnd', (e) => this.ended(e.id, e.success)),

@@ -42,7 +42,9 @@ async function world() {
   const pos = { x: 0, y: 0, z: 0 };
   const at = (id) => { const p = locPos(id); pos.x = p.x; pos.y = p.y; pos.z = p.z; };
   const wait = (secs) => { for (let t = 0; t < secs; t += 0.25) { game.update(0.25, pos, locPos); herald.update(0.25, pos); } };
-  return { game, herald, where, lines, toasts, events, pos, at, wait, hp: game.happenings };
+  // the first happening done and the first fight behind her: happenings come by chance
+  const free = () => { herald.firstAt = 0; for (let i = 0; i < 4; i++) game.quests.completeObjective('mq1_tracks', 0); };
+  return { game, herald, where, lines, toasts, events, pos, at, wait, free, hp: game.happenings };
 }
 
 test('a hunter underground past the first happening\'s deadline hears nothing until she is back on the surface', async () => {
@@ -62,7 +64,7 @@ test('a hunter underground past the first happening\'s deadline hears nothing un
 
 test('a heralded happening holds its count while the hunter is indoors or on a ride', async () => {
   const w = await world();
-  w.herald.firstAt = 0; w.game.player.level = 2;
+  w.free(); w.game.player.level = 2;
   w.at('dock'); w.wait(60);
   const her = w.hp.heralding;
   assert.ok(her && her.id === 'hp_dock_howl', 'the dock\'s howl is heralded');
@@ -79,7 +81,7 @@ test('a heralded happening holds its count while the hunter is indoors or on a r
 
 test('a running happening neither counts down nor fails while the hunter is in a boss fight', async () => {
   const w = await world();
-  w.herald.firstAt = 0; w.game.player.level = 2;
+  w.free(); w.game.player.level = 2;
   w.at('dock'); w.wait(100);
   assert.ok(w.hp.active && w.hp.active.id === 'hp_dock_howl');
   const left = w.hp.active.timeLeft;

@@ -104,6 +104,7 @@ test('a player who dawdles at the lodge still meets it before ten minutes are up
 test('every happening is heralded before it starts, and a lost one scars its place', async () => {
   const w = await newGame(), p = walker(w), hp = w.game.happenings;
   w.herald.firstAt = 0;                                   // the first one is not wanted here
+  for (let i = 0; i < 4; i++) w.game.quests.completeObjective('mq1_tracks', 0);   // past the first fight: none comes by chance before it
   w.game.player.level = 2;
   p.at('dock');
   p.wait(60);
