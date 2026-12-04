@@ -12,7 +12,7 @@ import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
 import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
+import { FLINCH, MOTION, SIM, STRIKE_REACH, armsLength, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -96,6 +96,8 @@ class Mob implements Enemy {
   slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
   noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
+  // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
+  outT = 0; away = false;
   // relation to the player, refreshed every tick
   pd = 0; pdx = 0; pdz = 1; gap = 0; pdy = 0;
 
@@ -342,8 +344,8 @@ export class EnemySim {
     const hl = hypot(info.dir.x, info.dir.z);
     if (hl > 1e-6) { m.lastHitDir.x = info.dir.x / hl; m.lastHitDir.y = 0; m.lastHitDir.z = info.dir.z / hl; }
     m.hitFlash = 1;
-    if (m.state === 'return') {
-      // evading: immune while it walks home
+    if (m.state === 'return' || (m.boss && this.beyondLeash(m))) {
+      // evading: immune while it walks home, and a boss while the hunter shoots from beyond its leash
       this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: 0, crit: false, killed: false, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part, by: info.by } }); // lane F hook: by
       return;
     }
@@ -475,7 +477,7 @@ export class EnemySim {
   private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
 
   /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
-  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)); }
+  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)); }
 
   // =============================================================================================
   // attack slots (slots.ts)
@@ -706,7 +708,7 @@ export class EnemySim {
       default:
         this.fight(m, dt);
     }
-    if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m); }
+    if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m, dt); } else { m.outT = 0; m.away = false; }
   }
 
   /**
@@ -833,9 +835,10 @@ export class EnemySim {
     }
   }
 
-  private leashCheck(m: Mob): void {
+  private leashCheck(m: Mob, dt: number): void {
     if (m.state === 'return' || m.state === 'dying') return;
     if (!this.alive) { this.startReturn(m); return; }
+    if (m.boss) { this.bossLeash(m, dt); return; }
     // the hunter reached safe ground: a camp enemy gives up and goes home
     if (this.safeIn && this.bound(m)) { this.startReturn(m); return; }
     const c = m.leashC;
@@ -848,7 +851,27 @@ export class EnemySim {
     if (m.seeAge > SIM.loseSight) this.startReturn(m);
   }
 
+  /**
+   * A boss and a hunter out of its fight (SIM.bossOut): beyond the leash (its arena plus 10 m, or 30 m
+   * above or below it) or unseen. The boss holds its arena with its adds and its wounds; while the
+   * hunter is beyond the leash it takes no damage (no shooting in from outside). Back within
+   * SIM.bossOut seconds, the fight goes on as it was; past that, it dismisses its adds and walks home,
+   * keeping its wounds and the phase it reached (src/game/ai/bosses.ts).
+   */
+  private bossLeash(m: Mob, dt: number): void {
+    m.away = this.beyondLeash(m);
+    if (m.away || m.seeAge > SIM.loseSight) m.outT += dt; else m.outT = 0;
+    if (m.outT >= SIM.bossOut) this.startReturn(m);
+  }
+
+  /** the hunter is beyond a mob's leash: further than its radius from the leash centre, or 30 m above or below it */
+  private beyondLeash(m: Mob): boolean {
+    const c = m.leashC, dx = this.px - c.x, dz = this.pz - c.z, R = m.leashR;
+    return dx * dx + dz * dz > R * R || Math.abs(this.py - c.y) > 30;
+  }
+
   private startReturn(m: Mob): void {
+    m.outT = 0; m.away = false;
     this.cancelAttack(m);
     m.aggro = false; m.alertT = -1; m.retT = 0; m.intent = -1; m.mode = M_NONE;
     this.setState(m, 'return', 0);
@@ -1181,7 +1204,8 @@ export class EnemySim {
     } else if (k === 'lob') {
       t.x = this.px; t.z = this.pz; t.y = this.world.floorY(this.px, this.py + 0.5, this.pz) ?? this.py;
     } else if (k === 'charge') {
-      m.lockDist = m.pd;
+      // the charge runs at the hunter, not wherever the body happened to face (a turning boar is slow)
+      m.lockDist = m.pd; m.hx = m.pdx; m.hz = m.pdz;
     } else {
       this.chest(t);
     }
@@ -1208,22 +1232,23 @@ export class EnemySim {
   /** windup aiming: track the player until the lock moment, then hold still so a sidestep dodges */
   private aimTrack(m: Mob, a: AttackDef): void {
     const k = a.kind;
-    if (k === 'melee' || k === 'lunge') {
+    if (k === 'melee' || (k === 'lunge' && m.stateTime < m.stateDur - TELLS.lungeLock)) {
       this.chest(m.attackTarget); this.facePlayer(m);
     } else if (k === 'charge' || k === 'dive' || k === 'shot' || k === 'burst' || k === 'beam') {
       const lead = k === 'charge' || k === 'dive' ? 0.3 : Math.min(0.35, m.stateDur * 0.5);
       if (m.stateTime < m.stateDur - lead) {
         this.facePlayer(m);
-        if (k === 'charge') m.lockDist = m.pd;
+        if (k === 'charge') { m.lockDist = m.pd; m.hx = m.pdx; m.hz = m.pdz; }
         else this.chest(m.attackTarget);
       }
     } else if (k === 'slam' || k === 'lob') {
       m.faceYaw = yawOf(m.attackTarget.x - m.pos.x, m.attackTarget.z - m.pos.z); m.hasFace = true;
     }
     if (k === 'charge') {
+      // the line runs at where the hunter stood at the lock (hx, hz), and the charge follows the line
       const L = m.lockDist + 6;
-      m.attackTarget.x = m.pos.x + Math.sin(m.yaw) * L;
-      m.attackTarget.z = m.pos.z + Math.cos(m.yaw) * L;
+      m.attackTarget.x = m.pos.x + m.hx * L;
+      m.attackTarget.z = m.pos.z + m.hz * L;
       m.attackTarget.y = m.pos.y;
     }
     this.updateTele(m, a);
@@ -1259,7 +1284,7 @@ export class EnemySim {
     // ground strip (charge, lunge, dive)
     te.pos.x = m.pos.x; te.pos.y = m.flies ? m.floorRef : m.pos.y; te.pos.z = m.pos.z;
     let dx: number, dz: number, len: number;
-    if (k === 'charge') { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); len = m.lockDist + 6; }
+    if (k === 'charge') { dx = m.hx; dz = m.hz; len = m.lockDist + 6; }
     else {
       dx = t.x - m.pos.x; dz = t.z - m.pos.z;
       const l = hypot(dx, dz);
@@ -1295,16 +1320,19 @@ export class EnemySim {
     const te = m.tele;
     switch (a.kind) {
       case 'lunge': {
-        const L = clamp(m.gap + 0.8, 1, a.range[1] + 1.5);
+        // at the spot its line was locked on (TELLS.lungeLock before it leaves the ground)
+        const t = m.attackTarget, dx = t.x - m.pos.x, dz = t.z - m.pos.z, d = hypot(dx, dz);
+        const L = clamp(d - m.r - this.pr + 0.8, 1, a.range[1] + 1.5);
         m.actSpeed = Math.min(L / m.stateDur, 20);
-        m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw);
+        if (d > 1e-4) { m.hx = dx / d; m.hz = dz / d; } else { m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw); }
+        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);
         break;
       }
       case 'charge': {
         const L = m.lockDist + 6;
         m.actSpeed = clamp(L / a.active, m.def.runSpeed * 1.5, 24);
         m.stateDur = L / m.actSpeed;
-        m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw);
+        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);   // the body squares up to its line as it goes
         break;
       }
       case 'slam': {
@@ -1377,7 +1405,8 @@ export class EnemySim {
         const f = this.moveStep(m, m.hx * sp * dt, m.hz * sp * dt);
         m.forced = true;
         m.vel.x = m.hx * sp * f; m.vel.z = m.hz * sp * f; m.moveSpeed = sp * f;
-        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, m.r + 0.1)) {
+        // the hunter holds every body at arm's length (armsLength), so the strike lands when it reaches that far, not the capsule
+        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, Math.max(m.r + 0.1, armsLength(m.r) + STRIKE_REACH - this.pr))) {
           m.hitDone = true; this.hurt(m, a, sx, sy, sz);
         }
         if (f < 0.35) {
@@ -1930,10 +1959,15 @@ export class EnemySim {
     m.vel.x += dvx; m.vel.z += dvz;
 
     const moved = m.vel.x * m.vel.x + m.vel.z * m.vel.z > 1e-6 ? this.moveStep(m, m.vel.x * dt, m.vel.z * dt) : 1;
-    // keep out of the player's capsule
+    // the velocity is what the creature walked: being held off the hunter below is not momentum
+    // (a body put back at arm's length after a lunge would otherwise slide off at 40 m/s)
+    const ax = m.pos.x - ox, az = m.pos.z - oz;
+    m.vel.x = ax / dt; m.vel.z = az / dt;
+    m.moveSpeed = hypot(m.vel.x, m.vel.z);
+    // keep out of the hunter's reach: held at arm's length, as the game does (armsLength)
     if (!m.flies && this.alive && m.pdy > -m.h && m.pdy < m.h) {
       const dx = m.pos.x - this.px, dz = m.pos.z - this.pz;
-      const minD = m.r + this.pr;
+      const minD = armsLength(m.r);
       const d2 = dx * dx + dz * dz;
       if (d2 < minD * minD) {
         const d = Math.sqrt(d2);
@@ -1942,9 +1976,6 @@ export class EnemySim {
         if (this.canStand(m, x, z)) this.commit(m, x, z);
       }
     }
-    const ax = m.pos.x - ox, az = m.pos.z - oz;
-    m.vel.x = ax / dt; m.vel.z = az / dt;
-    m.moveSpeed = hypot(m.vel.x, m.vel.z);
 
     // stuck detection → detour
     // stuck = blocked steps, or no headway although already facing the right way (beasts turning are not stuck)

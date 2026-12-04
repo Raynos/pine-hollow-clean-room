@@ -40,6 +40,19 @@ test('aimed, the view drifts toward the nearest target inside the cone, gently, 
   assert.equal(assist(eye, fwdOf(0, 0), 0, 0, [wolf(8)], true, true, false, 1 / 60).yaw, 0);
 });
 
+test('the pull turns the view as far in a second at 30, 60 or 144 fps (the game steps it at the real frame time)', async () => {
+  const { assist } = await load('/src/game/aimassist.ts');
+  const turned = (fps, secs) => { let yaw = 0; for (let i = 0; i < Math.round(fps * secs); i++) yaw += assist(eye, fwdOf(yaw, 0), yaw, 0, [wolf(3.5)], true, true, false, 1 / fps).yaw; return -yaw * 180 / Math.PI; };
+  for (const secs of [0.1, 0.25, 0.5]) {
+    const at60 = turned(60, secs);
+    for (const fps of [30, 144]) assert.ok(Math.abs(turned(fps, secs) - at60) < 0.1, `${fps} fps over ${secs} s: ${turned(fps, secs).toFixed(3)} deg vs ${at60.toFixed(3)} at 60`);
+  }
+  // the game passes its frame time, not a fixed 1/60 s (src/game/arsenal.ts)
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../src/game/arsenal.ts', import.meta.url), 'utf8');
+  assert.ok(!/assist\([^)]*1 \/ 60/.test(src), 'arsenal.ts steps aim help at a fixed 1/60 s');
+});
+
 test('both helps are off for anyone who turns them off', async () => {
   const { assist } = await load('/src/game/aimassist.ts');
   const o = assist(eye, fwdOf(0, 0), 0, 0, [wolf(0), wolf(2)], true, false, false, 1 / 60);

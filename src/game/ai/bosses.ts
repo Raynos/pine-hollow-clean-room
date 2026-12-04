@@ -1,8 +1,10 @@
 // Bosses and legends (lane D stage 2, step 7). Pure rules and tables; sim.ts applies them.
 //
-// Bosses: one life. A boss never closes its wounds. If the hunter falls or walks away, the boss
-// goes home with the health it has left and the fight resumes at the phase it reached (its say
-// line and its adds come again). Chosen over a full reset: a 3-5 minute fight lost in its last
+// Bosses: one life. A boss never closes its wounds. If the hunter falls, or is out of the fight
+// (beyond the leash, or unseen) for SIM.bossOut seconds (src/game/ai/tuning.ts), the boss dismisses
+// its adds and goes home with the health it has left, and the fight resumes at the phase it reached
+// (its say line and its adds come again). A shorter step out changes nothing, and from beyond the
+// leash a boss can neither be hurt nor notice the hunter, so walking away buys only the hunter's breath. Chosen over a full reset: a 3-5 minute fight lost in its last
 // minute to one misread tell should not cost the whole fight again on a trackpad, and the boss
 // still fights at full strength in its later phases. Every big attack has a fixed wind-up and a
 // ground shape (tells.ts); each phase break plays a short slow motion (hitstop.ts) so it reads.
@@ -19,15 +21,22 @@ export const BOSSFIGHT = {
   weakShare: 0.12,
   /** share of the fight spent shooting (the rest is dodging, moving, reloading under fire, adds) */
   uptime: 0.5,
-  /** seconds: the length a boss fight should take with the weapon expected at its level */
+  /**
+   * seconds: the length a boss fight should take with the weapon expected at its level: the best
+   * (by this model) of the starting rifle and every weapon the main story has handed over before
+   * the fight, the hunter at the boss's level (tests/fightread.test.mjs). Boss health in
+   * src/game/data/enemies.ts is tuned to this.
+   */
   minSec: 180,
   maxSec: 300,
 };
 
 /** Seconds to bring down `hp` with `def` at `dmg` per body hit, by the model in BOSSFIGHT. */
 export function fightSeconds(hp: number, def: WeaponDef, dmg: number, weakMult: number): number {
-  const shotT = 60 / def.rpm;
-  const cycle = def.mag * shotT + (def.mag > 1 ? def.reload : 0);
+  // a drawn or charged shot (bow, Starstring, Thunderbore) is held for its draw time before it flies,
+  // and only then does the cooldown start (src/game/arsenal.ts); a bow has no magazine to reload
+  const shotT = 60 / def.rpm + (def.mode === 'draw' || def.mode === 'charge' ? def.drawTime ?? 0.6 : 0);
+  const cycle = def.mag * shotT + (def.mode === 'draw' ? 0 : def.reload);
   const perShot = dmg * (1 + BOSSFIGHT.weakShare * (weakMult - 1));
   const dps = (def.mag * perShot * BOSSFIGHT.hitRate) / cycle;
   return hp / (dps * BOSSFIGHT.uptime);

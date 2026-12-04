@@ -20,6 +20,8 @@ export const TELLS = {
   coneReach: 2.4,
   /** degrees: half the width of a cone tell */
   coneHalf: 40,
+  /** seconds before a lunge leaves the ground that its line stops following the hunter (a sidestep then dodges it) */
+  lungeLock: 0.2,
   /** seconds before an off-screen strike lands that its edge arrow shows */
   edgeLead: 0.6,
   /** metres: strikes from further than this get no edge arrow */
@@ -70,4 +72,19 @@ export function inCone(dx: number, dz: number, fx: number, fz: number, reach: nu
 /** The flank angle (radians) of a pack member: -flank, 0 or +flank by its id, so three wolves come from three sides. */
 export function flankAngle(id: number): number {
   return ((id % 3) - 1) * TELLS.flank * Math.PI / 180;
+}
+
+/**
+ * A shot already in flight that will reach the hunter within TELLS.edgeLead: seconds until it passes
+ * closest to them (on the ground plane, so a lobbed orb counts by where it comes down), or null when
+ * it is going away, will pass wide (further than `reach` metres: its radius and splash plus a body's
+ * width), or is more than edgeLead away. The hunter at (hx, hz).
+ */
+export function shotIncoming(px: number, pz: number, vx: number, vz: number, hx: number, hz: number, reach: number): number | null {
+  const rx = hx - px, rz = hz - pz, v2 = vx * vx + vz * vz;
+  if (v2 < 1e-6) return null;
+  const t = (rx * vx + rz * vz) / v2;   // time of closest approach
+  if (t < 0 || t > TELLS.edgeLead) return null;
+  const mx = rx - vx * t, mz = rz - vz * t;
+  return mx * mx + mz * mz <= reach * reach ? t : null;
 }

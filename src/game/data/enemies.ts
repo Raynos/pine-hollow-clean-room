@@ -417,7 +417,7 @@ export const ELITES: Record<string, EliteDef> = {
 // Bosses. Phases reference attack ids on the base EnemyDef. hp is absolute at `level`.
 export const BOSSES: Record<string, BossDef> = {
   bs_chief: {
-    id: 'bs_chief', base: 'b_chief', name: 'Garrick Vane', title: 'Chief of the Ashcloaks', level: 6, hp: 5200,
+    id: 'bs_chief', base: 'b_chief', name: 'Garrick Vane', title: 'Chief of the Ashcloaks', level: 6, hp: 6200,
     arena: 'lookout_top', arenaRadius: 14, loot: 'lt_b_chief', music: 'boss',
     phases: [
       { at: 1, attacks: ['vane_shot', 'vane_kick', 'vane_firepot'], say: 'A Warden. Up all those stairs, just to die at the top.' },
@@ -427,7 +427,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Chief of the Ashcloaks, holed up in the old fire lookout with his ledgers and a stolen dwarven seal.',
   },
   bs_engine: {
-    id: 'bs_engine', base: 'b_engine', name: 'The Taproot Engine', title: 'Drinker of the Deep', level: 13, hp: 16000,
+    id: 'bs_engine', base: 'b_engine', name: 'The Taproot Engine', title: 'Drinker of the Deep', level: 13, hp: 15000,
     arena: 'deep_arena', arenaRadius: 22, loot: 'lt_b_engine', music: 'boss',
     phases: [
       { at: 1, attacks: ['eng_rivets', 'eng_piston', 'eng_shells'], say: 'The engine shudders awake. Amber light floods its pipes.' },
@@ -437,7 +437,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Built by the undermasters to drink the Heartpine dry. Now the amber drives it, and it will not stop.',
   },
   bs_king: {
-    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 32000,
+    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 18000,
     arena: 'crown', arenaRadius: 26, loot: 'lt_b_king', music: 'boss',
     phases: [
       { at: 1, attacks: ['king_antlers', 'king_charge', 'king_stomp', 'king_roots'], say: 'The crown is mine to keep. Go down, little hunter.' },
@@ -449,7 +449,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   // Endgame world bosses: one per realm, unlocked after the main quest.
   bs_ashmantle: {
-    id: 'bs_ashmantle', base: 'b_ashmantle', name: 'Ashmantle', title: 'The Mountain That Walks', level: 15, hp: 32000,
+    id: 'bs_ashmantle', base: 'b_ashmantle', name: 'Ashmantle', title: 'The Mountain That Walks', level: 15, hp: 17000,
     arena: 'stones', arenaRadius: 24, loot: 'lt_b_ashmantle', music: 'boss',
     phases: [
       { at: 1, attacks: ['swipe', 'maul', 'rush'] },
@@ -459,7 +459,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Forest realm. A bear the size of a cabin, sleeping among the Listening Stones.',
   },
   bs_tarnmother: {
-    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 32000,
+    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 18000,
     arena: 'undertarn', arenaRadius: 22, loot: 'lt_b_tarnmother', music: 'boss',
     phases: [
       { at: 1, attacks: ['bite', 'spit', 'lunge'] },
@@ -469,7 +469,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Mines realm. She rises from the Undertarn when the forge burns hot.',
   },
   bs_stormcrest: {
-    id: 'bs_stormcrest', base: 'b_stormcrest', name: 'Stormcrest', title: 'Mother of the Highbough', level: 15, hp: 30000,
+    id: 'bs_stormcrest', base: 'b_stormcrest', name: 'Stormcrest', title: 'Mother of the Highbough', level: 15, hp: 17500,
     arena: 'highbough', arenaRadius: 26, loot: 'lt_b_stormcrest', music: 'boss',
     phases: [
       { at: 1, attacks: ['talons', 'feathers'] },
