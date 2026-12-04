@@ -330,7 +330,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   b_tarnmother: {
     id: 'b_tarnmother', name: 'The Tarnmother', rareName: 'The Tarnmother', archetype: 'crawler', behavior: 'boss',
     zone: 'hush', levels: [15, 15], hp: 32000, speed: 2.6, runSpeed: 6, aggro: 40, leash: 40,
-    radius: 2.6, height: 2.6, weakPoint: { name: 'eye cluster', mult: 2.5, height: 1.9, radius: 0.5 },
+    radius: 2.6, height: 2.6, weakPoint: { name: 'eye cluster', mult: 2.1, height: 1.9, radius: 0.5 },
     attacks: [
       atk('bite', 'melee', 36, [0, 4], 0.6, 0.25, 0.9, 2, { sfx: 'spider_hiss' }),
       atk('spit', 'lob', 42, [6, 40], 0.9, 0.1, 0.9, 6, { telegraph: 'ground', radius: 3, count: 3, projectileSpeed: 18, sfx: 'spider_hiss' }),
@@ -459,7 +459,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Forest realm. A bear the size of a cabin, sleeping among the Listening Stones.',
   },
   bs_tarnmother: {
-    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 18000,
+    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 20400,
     arena: 'undertarn', arenaRadius: 22, loot: 'lt_b_tarnmother', music: 'boss',
     phases: [
       { at: 1, attacks: ['bite', 'spit', 'lunge'] },
