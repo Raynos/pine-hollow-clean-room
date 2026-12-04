@@ -1521,14 +1521,14 @@ export class EnemySim {
         const L = clamp(d - m.r - this.pr + 0.8, 1, a.range[1] + 1.5);
         m.actSpeed = Math.min(L / m.stateDur, 20);
         if (d > 1e-4) { m.hx = dx / d; m.hz = dz / d; } else { m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw); }
-        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);
+        m.faceYaw = yawOf(m.hx, m.hz); this.turnTo(m, m.faceYaw);
         break;
       }
       case 'charge': {
         const L = m.lockDist + 6;
         m.actSpeed = clamp(L / a.active, m.def.runSpeed * 1.5, 24);
         m.stateDur = L / m.actSpeed;
-        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);   // the body squares up to its line as it goes
+        m.faceYaw = yawOf(m.hx, m.hz); this.turnTo(m, m.faceYaw);   // the body squares up to its line as it goes
         break;
       }
       case 'slam': {
@@ -2191,13 +2191,13 @@ export class EnemySim {
     if (!mo.strafes && want > 0.3 && !fixed) {
       // beasts move where they face: turn toward the heading, slow down in tight turns
       const wy = yawOf(tvx, tvz);
-      m.yaw = approachAngle(m.yaw, wy, turn * dt);
+      this.turnTo(m, approachAngle(m.yaw, wy, turn * dt));
       const f = clamp(Math.cos(wrapAngle(wy - m.yaw)), 0.15, 1);
       tvx = Math.sin(m.yaw) * ts * f; tvz = Math.cos(m.yaw) * ts * f;
     } else if (m.hasFace) {
-      m.yaw = approachAngle(m.yaw, m.faceYaw, turn * dt);
+      this.turnTo(m, approachAngle(m.yaw, m.faceYaw, turn * dt));
     } else if (want > 0.3) {
-      m.yaw = approachAngle(m.yaw, yawOf(tvx, tvz), turn * dt);
+      this.turnTo(m, approachAngle(m.yaw, yawOf(tvx, tvz), turn * dt));
     }
 
     if (fixed) { m.vel.x = m.vel.z = 0; m.moveSpeed = 0; return; }
@@ -2442,6 +2442,7 @@ export class EnemySim {
       const y0 = m.stepH, y1 = Math.max(m.h, y0 + 2 * m.rb + 0.05);
       const free = w.sweep(m.pos.x, base, m.pos.z, m.rb, y0, y1, dx / L, dz / L, L + SIM.skin);
       if (free < L + SIM.skin - 1e-4) return false;
+      if (!this.endsClear(m, x, z, base, y0, y1)) return false;
     }
     if (!w.ground!(x, base + m.stepH, z, m.stepH + SIM.maxDrop, m.r, gh)) return false;
     if (gh.y > base + m.stepH + 0.02) return false;
@@ -2463,6 +2464,50 @@ export class EnemySim {
     }
     this.standY = gh.y; this.standNx = gh.nx; this.standNy = gh.ny; this.standNz = gh.nz; this.standWalk = gh.walkable;
     return true;
+  }
+
+  /**
+   * Lane R4-B (docs/REVIEW-R4-INTERIM.md P4: "the stag ran through a signpost"): a beast's drawn body
+   * is longer than the capsule the sweep moves (a stag's muzzle 1.7 m ahead of its centre, tuning.ts
+   * Body), so its chest and its haunches are each a ball of its half-width that must stay out of posts,
+   * fences and trunks at the new spot. A ball already caught (it spawned or was knocked there) does
+   * not hold the body: it may move as long as it does not push that end deeper into another one.
+   */
+  private endsClear(m: Mob, x: number, z: number, base: number, y0: number, y1: number): boolean {
+    if (m.motion.strafes || m.flies || !this.world.clear) return true;
+    const now = this.endsBlocked(m, x, z, m.yaw, base, y0, y1);
+    if (!now) return true;
+    const was = this.endsBlocked(m, m.pos.x, m.pos.z, m.yaw, base, y0, y1);
+    if (now & ~was) return false;   // an end newly in a post
+    // an end caught already may back out or slide, never press on into it
+    const along = (x - m.pos.x) * Math.sin(m.yaw) + (z - m.pos.z) * Math.cos(m.yaw);
+    return !((now & 1 && along > 1e-4) || (now & 2 && along < -1e-4));
+  }
+
+  /** Which ends of a beast's body (1 the chest, 2 the haunches) would stand in something at (x, z) facing yaw. */
+  private endsBlocked(m: Mob, x: number, z: number, yaw: number, base: number, y0: number, y1: number): number {
+    const w = this.world, ux = Math.sin(yaw), uz = Math.cos(yaw), r = m.half * 0.95, top = Math.max(y1, y0 + 2 * r + 0.05);
+    let out = 0;
+    for (let k = 0; k < 2; k++) {
+      const end = k === 0 ? m.front - m.half : -(m.back - m.half), n = Math.ceil(Math.abs(end) / r);
+      // balls a half-width apart from the end in to the swept capsule: a post between the chest and the
+      // middle is as much inside the body as one at the muzzle
+      for (let j = n; j >= 1; j--) {
+        const off = (end * j) / n;
+        if (Math.abs(off) + r <= m.rb + 0.05) break;   // the rest is inside the swept capsule already
+        if (!w.clear!(x + ux * off, base, z + uz * off, r, y0, top)) { out |= 1 << k; break; }
+      }
+    }
+    return out;
+  }
+
+  /** A beast turns toward ny unless the turn would swing an end of its body into a post or a trunk (endsBlocked). */
+  private turnTo(m: Mob, ny: number): void {
+    if (m.motion.strafes || m.flies || !this.world.clear || ny === m.yaw || m.state === 'dying') { m.yaw = ny; return; }
+    const base = Math.max(m.pos.y, m.floorRef), y0 = m.stepH, y1 = Math.max(m.h, y0 + 2 * m.rb + 0.05);
+    const now = this.endsBlocked(m, m.pos.x, m.pos.z, ny, base, y0, y1);
+    if (now && now & ~this.endsBlocked(m, m.pos.x, m.pos.z, m.yaw, base, y0, y1)) return;
+    m.yaw = ny;
   }
 
   private commit(m: Mob, x: number, z: number): void {
