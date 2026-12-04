@@ -12,6 +12,7 @@ import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
 import { Avatar } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
+import { LIFE_LOOKS, NPC_LOOKS, varyLook } from './chars/person';
 import { audio } from './audio/audio';
 import { riding, setHoofWater } from './audio/riding';
 import { body as bodyAudio, footSurfaceOf, footstepOf, landing } from './audio/body';
@@ -84,7 +85,9 @@ async function boot(): Promise<void> {
   rig.crowns = new CrownField(trees()); // lane N hook: the lens keeps out of the boughs
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
-  const avatar = new Avatar({ phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {
+  // the turntable can wear anyone's look: ?zoo=hunter&zl=<a trade in NPC_LOOKS or a lodge hunter>&zs=<seed>
+  const zl = q.get('zoo') === 'hunter' ? q.get('zl') : null, zlN = zl ? NPC_LOOKS[zl] : undefined, zlL = zl ? zlN?.look ?? LIFE_LOOKS[zl] : undefined;
+  const avatar = new Avatar({ ...(zlL ? { look: q.has('zs') ? varyLook(zlL, Number(q.get('zs'))) : zlL, cloak: zlN ? zlN.cloak : true, scale: zlN?.scale } : {}), phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {
     const g = groundHeight(x, z), f = world.floorY(x, yHint - 0.9, z) ?? g;
     if (n) { if (Math.abs(f - g) < 0.08) groundNormal(x, z, n); else n.set(0, 1, 0); }
     return f;

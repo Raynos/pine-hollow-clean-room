@@ -5,13 +5,15 @@
 // out into a mantle over the shoulders. The cloak is cloth (cloth.ts); weapons and charms are gear.ts.
 import * as THREE from 'three';
 import { AX, AY, AZ, G, MAT, MeshB, Skel, clamp, ell, lerp, mul, rgb, samp, sm, v3, vnoise, w1, wJoint, wmix, type RGB, type V3, type VOpt, type W } from './build';
-import { FACE, FACE0, Face, buildHead, type FaceLook } from './head';
+import { FACE, FACE0, Face, buildHead, type FaceLook, type HairStyle } from './head';
 import { charMaterial, type CharFx, type CharU } from './material';
 
 export interface Look {
   skin: number; hair: number; eyes: number;
   cloak: number; tunic: number; jerkin: number; trousers: number; boots: number; belt: number; metal: number;
   hood: boolean; face: FaceLook;
+  /** a bare head's hair (src/chars/head.ts), and a beard: 0 none, 0.3 short, 1 to the chest */
+  hairStyle?: HairStyle; beard?: number;
 }
 export const HUNTER: Look = {
   skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
@@ -21,38 +23,39 @@ export const HUNTER: Look = {
 
 /** The lodge's hunters (src/game/life/roster.ts): the same rig, their own cloaks, jerkins and skin. */
 export const LIFE_LOOKS: Record<string, Look> = {
-  tamsin: { ...HUNTER, skin: 0xc89a78, hair: 0x6a3a1c, eyes: 0x4a5a3a, cloak: 0x5a3a2a, tunic: 0x7a6e58, jerkin: 0x5c3e26, face: { ...FACE0, eye: 1.12, jaw: 0.94, lips: 1.08, asym: 0.03 } },
-  oskar: { ...HUNTER, skin: 0xa67c5c, hair: 0x1e1610, eyes: 0x3a2a1a, cloak: 0x2e3a3e, tunic: 0x5e5a50, jerkin: 0x3a2a20, trousers: 0x2c2a26, hood: false, face: { ...FACE0, eye: 0.98, jaw: 1.12, brow: 1.15, nose: 1.08 } },
-  edda: { ...HUNTER, skin: 0xd4ab8a, hair: 0x8a6a40, eyes: 0x4e6a78, cloak: 0x4a5a2c, tunic: 0x8a7a5a, jerkin: 0x6a4a2a, face: { ...FACE0, eye: 1.1, jaw: 0.92, cheek: 1.08 } },
+  tamsin: { ...HUNTER, hood: false, hairStyle: 'tied', skin: 0xc89a78, hair: 0x6a3a1c, eyes: 0x4a5a3a, cloak: 0x5a3a2a, tunic: 0x7a6e58, jerkin: 0x5c3e26, face: { ...FACE0, eye: 1.12, jaw: 0.94, lips: 1.08, asym: 0.03 } },
+  oskar: { ...HUNTER, skin: 0xa67c5c, hair: 0x1e1610, eyes: 0x3a2a1a, cloak: 0x2e3a3e, tunic: 0x5e5a50, jerkin: 0x3a2a20, trousers: 0x2c2a26, hood: false, hairStyle: 'crop', beard: 0.3, face: { ...FACE0, eye: 0.98, jaw: 1.12, brow: 1.15, nose: 1.08 } },
+  edda: { ...HUNTER, skin: 0xd4ab8a, hair: 0x8a6a40, eyes: 0x4e6a78, cloak: 0x6a5226, tunic: 0x8a7a5a, jerkin: 0x6a4a2a, face: { ...FACE0, eye: 1.1, jaw: 0.92, cheek: 1.08 } },
   corin: { ...HUNTER, skin: 0x8e6448, hair: 0x241a12, eyes: 0x3a2a1c, cloak: 0x3a2c22, tunic: 0x6a5e4a, jerkin: 0x4a3a2e, boots: 0x2a2018, face: { ...FACE0, jaw: 1.08, nose: 1.1, brow: 1.1 } },
-  hesk: { ...HUNTER, skin: 0xb08060, hair: 0x5a3a22, eyes: 0x4a3a24, cloak: 0x5e4a30, tunic: 0x6e5a40, jerkin: 0x3e2c1e, trousers: 0x40362a, hood: false, face: { ...FACE0, eye: 0.96, jaw: 1.16, nose: 1.12, brow: 1.18, asym: 0.04 } },
-  wren: { ...HUNTER, skin: 0xd8b090, hair: 0xa06a30, eyes: 0x5a6a3a, cloak: 0x6a5a34, tunic: 0x8e8268, jerkin: 0x5a4430, face: { ...FACE0, eye: 1.16, jaw: 0.9, nose: 0.94, cheek: 1.05 } },
-  pell: { ...HUNTER, skin: 0x7a5440, hair: 0x14100c, eyes: 0x2a2018, cloak: 0x34302a, tunic: 0x5a5244, jerkin: 0x2e241c, belt: 0x1e1610, hood: false, face: { ...FACE0, eye: 0.95, jaw: 1.18, brow: 1.2, lips: 0.92 } },
+  hesk: { ...HUNTER, skin: 0xb08060, hair: 0x5a3a22, eyes: 0x4a3a24, cloak: 0x5e4a30, tunic: 0x6e5a40, jerkin: 0x3e2c1e, trousers: 0x40362a, hood: false, hairStyle: 'shag', beard: 0.5, face: { ...FACE0, eye: 0.96, jaw: 1.16, nose: 1.12, brow: 1.18, asym: 0.04 } },
+  wren: { ...HUNTER, hood: false, hairStyle: 'shag', skin: 0xd8b090, hair: 0xa06a30, eyes: 0x5a6a3a, cloak: 0x6a5a34, tunic: 0x8e8268, jerkin: 0x5a4430, face: { ...FACE0, eye: 1.16, jaw: 0.9, nose: 0.94, cheek: 1.05 } },
+  pell: { ...HUNTER, skin: 0x7a5440, hair: 0x14100c, eyes: 0x2a2018, cloak: 0x34302a, tunic: 0x5a5244, jerkin: 0x2e241c, belt: 0x1e1610, hood: false, hairStyle: 'crop', face: { ...FACE0, eye: 0.95, jaw: 1.18, brow: 1.2, lips: 0.92 } },
   ysolde: { ...HUNTER, skin: 0xc29070, hair: 0x3a2414, eyes: 0x5a4a30, cloak: 0x4e2e30, tunic: 0x7e705a, jerkin: 0x54382a, face: { ...FACE0, eye: 1.12, jaw: 0.93, lips: 1.1, cheek: 1.1 } },
-  mattias: { ...HUNTER, skin: 0xb48868, hair: 0x9a948a, eyes: 0x5a5a50, cloak: 0x3c4434, tunic: 0x6a6656, jerkin: 0x46382a, hood: false, face: { ...FACE0, eye: 0.94, jaw: 1.05, nose: 1.14, brow: 1.2, cheek: 0.94, asym: 0.04 } },
-  bryn: { ...HUNTER, skin: 0x9a6e50, hair: 0x2a1a10, eyes: 0x3a2a18, cloak: 0x6a4a22, tunic: 0x7a6a4e, jerkin: 0x4e3424, face: { ...FACE0, eye: 1.06, jaw: 1.02, lips: 1.04 } },
+  mattias: { ...HUNTER, skin: 0xb48868, hair: 0x9a948a, eyes: 0x5a5a50, cloak: 0x3c4434, tunic: 0x6a6656, jerkin: 0x46382a, hood: false, hairStyle: 'thin', beard: 0.4, face: { ...FACE0, eye: 0.94, jaw: 1.05, nose: 1.14, brow: 1.2, cheek: 0.94, asym: 0.04 } },
+  bryn: { ...HUNTER, hood: false, hairStyle: 'crop', skin: 0x9a6e50, hair: 0x2a1a10, eyes: 0x3a2a18, cloak: 0x6a4a22, tunic: 0x7a6a4e, jerkin: 0x4e3424, face: { ...FACE0, eye: 1.06, jaw: 1.02, lips: 1.04 } },
 };
 
 /** The zone's named folk (src/world/actors.ts), by trade: the same rig in their own clothes. `cloak`: the
  *  trade wears one. `scale`: [girth, height] of the whole body, for the dwarves and the elves. */
 export interface NpcLook { look: Look; cloak: boolean; scale?: [number, number] }
 const TOWN: Look = { ...HUNTER, hood: false };
-const DWARF: Look = { ...TOWN, skin: 0xb07a5a, hair: 0x5a3018, eyes: 0x3a2a1a, boots: 0x2a1e16, face: { ...FACE0, eye: 0.96, jaw: 1.2, nose: 1.2, brow: 1.2, cheek: 1.08 } };
-const ELF: Look = { ...HUNTER, skin: 0xdcc0a4, hair: 0xc8c0a0, eyes: 0x6a8a7a, boots: 0x3a382e, belt: 0x3a3426, metal: 0xb8b8a8, face: { ...FACE0, eye: 1.15, jaw: 0.9, nose: 0.92, cheek: 1.05, asym: 0.01 } };
+const DWARF: Look = { ...TOWN, hairStyle: 'shag', beard: 1, skin: 0xb07a5a, hair: 0x5a3018, eyes: 0x3a2a1a, boots: 0x2a1e16, face: { ...FACE0, eye: 0.96, jaw: 1.2, nose: 1.2, brow: 1.2, cheek: 1.08 } };
+const ELF: Look = { ...HUNTER, hood: false, hairStyle: 'long', skin: 0xdcc0a4, hair: 0xc8c0a0, eyes: 0x6a8a7a, boots: 0x3a382e, belt: 0x3a3426, metal: 0xb8b8a8, face: { ...FACE0, eye: 1.15, jaw: 0.9, nose: 0.92, cheek: 1.05, asym: 0.01 } };
 export const NPC_LOOKS: Record<string, NpcLook> = {
   hunter: { look: { ...TOWN, tunic: 0x6e6450, jerkin: 0x4a3524, trousers: 0x3a3126 }, cloak: false },
-  ranger: { look: { ...HUNTER, cloak: 0x2e3a26, jerkin: 0x3e3020 }, cloak: true },
+  ranger: { look: { ...TOWN, hairStyle: 'tied', cloak: 0x4a3626, tunic: 0x6c6250, jerkin: 0x3e3020 }, cloak: true },   // the green hood is the hero's alone
   trader: { look: { ...TOWN, tunic: 0x8a7248, jerkin: 0x4e3622, trousers: 0x3c2e24, belt: 0x33200f }, cloak: false },
-  miller: { look: { ...TOWN, hair: 0x6e6a62, tunic: 0x9a927c, jerkin: 0x6a6048, trousers: 0x4a4436 }, cloak: false },
-  sawyer: { look: { ...TOWN, hair: 0x20140c, tunic: 0x6e4a38, jerkin: 0x4e2c20, trousers: 0x33291f }, cloak: false },
+  miller: { look: { ...TOWN, hairStyle: 'thin', beard: 0.35, hair: 0x6e6a62, tunic: 0x9a927c, jerkin: 0x6a6048, trousers: 0x4a4436 }, cloak: false },
+  sawyer: { look: { ...TOWN, hairStyle: 'crop', beard: 0.45, hair: 0x20140c, tunic: 0x6e4a38, jerkin: 0x4e2c20, trousers: 0x33291f }, cloak: false },
   dwarf_miner: { look: { ...DWARF, tunic: 0x5c4a3a, jerkin: 0x3a2c20, trousers: 0x2e2822 }, cloak: false, scale: [1.2, 0.76] },
-  dwarf_smith: { look: { ...DWARF, hair: 0x2a1a10, tunic: 0x6a3e28, jerkin: 0x2e2420, trousers: 0x2a2420 }, cloak: false, scale: [1.24, 0.76] },
-  dwarf_thane: { look: { ...DWARF, hair: 0x9a8a70, tunic: 0x6a4a24, jerkin: 0x7a5a2a, trousers: 0x33281c, metal: 0xc09a40, cloak: 0x4a1e18 }, cloak: true, scale: [1.2, 0.78] },
+  dwarf_smith: { look: { ...DWARF, hairStyle: 'crop', beard: 0.7, hair: 0x2a1a10, tunic: 0x6a3e28, jerkin: 0x2e2420, trousers: 0x2a2420 }, cloak: false, scale: [1.24, 0.76] },
+  dwarf_thane: { look: { ...DWARF, hairStyle: 'tied', hair: 0x9a8a70, tunic: 0x6a4a24, jerkin: 0x7a5a2a, trousers: 0x33281c, metal: 0xc09a40, cloak: 0x4a1e18 }, cloak: true, scale: [1.2, 0.78] },
   elf_archer: { look: { ...ELF, cloak: 0x4a6052, tunic: 0x8a9a88, jerkin: 0x4e5a48, trousers: 0x3a4238 }, cloak: true, scale: [0.93, 1.05] },
-  elf_keeper: { look: { ...ELF, hood: false, cloak: 0x6a7480, tunic: 0x9aa6b0, jerkin: 0x5a6470, trousers: 0x40464e }, cloak: true, scale: [0.93, 1.05] },
-  elf_speaker: { look: { ...ELF, hood: false, hair: 0xe0dcc8, cloak: 0xa8a894, tunic: 0xc8ccb8, jerkin: 0x8a8c78, trousers: 0x5a5c50 }, cloak: true, scale: [0.93, 1.07] },
+  elf_keeper: { look: { ...ELF, cloak: 0x6a7480, tunic: 0x9aa6b0, jerkin: 0x5a6470, trousers: 0x40464e }, cloak: true, scale: [0.93, 1.05] },
+  elf_speaker: { look: { ...ELF, hair: 0xe0dcc8, cloak: 0xa8a894, tunic: 0xc8ccb8, jerkin: 0x8a8c78, trousers: 0x5a5c50 }, cloak: true, scale: [0.93, 1.07] },
 };
-/** One person of a trade: the trade's clothes, their own skin, hair and face (from `seed`, any integer). */
+/** One person of a trade: the trade's clothes, their own skin, hair and face (from `seed`, any integer). A bare
+ *  head with no style of its trade gets one, and one in three of those a short beard. */
 export function varyLook(base: Look, seed: number, keepHair = false): Look {
   let s = (seed * 2654435761) >>> 0;
   const r = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -63,6 +66,8 @@ export function varyLook(base: Look, seed: number, keepHair = false): Look {
     ...base, skin: tone(base.skin, 0.8 + r() * 0.32), hair: keepHair ? base.hair : HAIR[Math.floor(r() * HAIR.length)],
     tunic: tone(base.tunic, 0.88 + r() * 0.24), jerkin: tone(base.jerkin, 0.88 + r() * 0.24),
     face: { eye: j(f.eye, 0.14), jaw: j(f.jaw, 0.2), nose: j(f.nose, 0.2), lips: j(f.lips, 0.16), brow: j(f.brow, 0.2), cheek: j(f.cheek, 0.12), asym: 0.01 + r() * 0.04 },
+    hairStyle: base.hairStyle ?? (['crop', 'shag', 'tied', 'crop', 'shag'] as const)[Math.floor(r() * 5)],
+    beard: base.beard !== undefined ? base.beard * (0.8 + r() * 0.35) : !base.hood && r() < 0.34 ? 0.22 + r() * 0.3 : 0,
   };
 }
 
@@ -258,7 +263,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
   B.loft([[1.45, 0.056, -0.012], [1.49, 0.051, -0.01], [1.53, 0.048, -0.006], [1.565, 0.05, -0.002]].map(([y, r, z]) => B.ring(ell(v3(0, y, z), AZ, AX, r * 1.02, r, sides(12, det)), wmix([chest, sm(1.5, 1.45, y)], [neck, 1], [head, sm(1.5, 1.565, y) * 1.4]))));
   B.ao = 1; B.hood = 0;
   const HO = v3(0, 1.555 + FACE.eyeLine, 0.004);
-  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det }, HO);
+  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det, style: look.hairStyle, beard: look.beard }, HO);
 
   // ---- the hood, its cowl and the mantle over the shoulders: one cloth shell with an opening for the face
   if (look.hood) {

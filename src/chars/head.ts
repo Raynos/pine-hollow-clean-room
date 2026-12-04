@@ -68,7 +68,85 @@ export class Face {
   }
 }
 
-export interface HeadSpec { skin: RGB; hair: RGB; iris: RGB; hood: boolean; detail: number }
+/** How a bare head wears its hair. crop: short all round. shag: a fringe and hair over the ears to the collar.
+ *  tied: drawn back to a tail. long: down the back, a lock before each shoulder. thin: a receded, close crop. */
+export type HairStyle = 'crop' | 'shag' | 'tied' | 'long' | 'thin';
+export interface HeadSpec { skin: RGB; hair: RGB; iris: RGB; hood: boolean; detail: number; /** hair for a bare head */ style?: HairStyle; /** 0 none, 0.3 short, 1 to the chest */ beard?: number }
+// thickness, the edge's height at the brow, over the ear and at the nape, how ragged the edge is, the height below which it hangs instead of following the skull
+const HAIRS: Record<HairStyle, [number, number, number, number, number, number]> = {
+  crop: [0.011, 0.06, -0.024, -0.064, 0.005, -0.07],
+  shag: [0.015, 0.04, -0.052, -0.09, 0.012, -0.012],
+  tied: [0.009, 0.064, -0.022, -0.05, 0.003, -0.07],
+  long: [0.012, 0.062, -0.058, -0.105, 0.006, -0.012],
+  thin: [0.0055, 0.086, -0.02, -0.06, 0.004, -0.07],
+};
+
+/** The hair of a bare head: a shell that stands off the skull from the hairline to the nape, turned under at
+ *  its edge so it has a thickness, then whatever the style adds. */
+function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: HairStyle): void {
+  const head = S.i('head'), chest = S.i('chest'), [T, front, side, back, chop, hang] = HAIRS[style];
+  const NA = o.detail >= 1 ? 32 : 18, NT = o.detail >= 1 ? 9 : 6, seed = o.hair[0] * 91.7 + F.f.jaw * 37.1 + F.f.nose * 13.3;
+  const n1 = (a: number, u: number): number => Math.sin(a * 5 + seed + u * 3) * 0.6 + Math.sin(a * 11 + seed * 2.3 + u * 7) * 0.4;
+  const pt = (a: number, y: number, off: number, yq: number): V3 => {
+    const q = F.sect(yq), sa = Math.sin(a), ca = Math.cos(a);
+    return v3(origin.x + (q.W + off) * Math.sign(sa) * Math.abs(sa) ** q.e, origin.y + y + off * sm(0.04, 0.1, y), origin.z + (ca >= 0 ? (q.Zf + off) * ca ** q.e : -(q.Zb + off) * (-ca) ** q.e));
+  };
+  const rows: number[][] = []; for (let j = 0; j <= NT + 1; j++) rows.push([]);
+  for (let i = 0; i < NA; i++) {
+    const a = (i / NA) * Math.PI * 2, aa = a > Math.PI ? Math.PI * 2 - a : a, fr = 1 - sm(0.6, 1.0, aa);
+    const t0 = style === 'shag' || style === 'long' ? 0.78 : 0.98;   // short hair leaves the temple bare; longer hair frames the face
+    const e = (aa < 1.4 ? lerp(front + 0.005 * Math.cos(aa * 3.4) + 0.004 * Math.sin(a * 2 + seed), side, sm(t0, t0 + 0.34, aa)) : lerp(side, back, sm(1.45, 2.5, aa))) + chop * ((i % 2 ? 0.6 : -0.4) + 0.5 * Math.sin(i * 2.7 + seed)) * (style === 'shag' ? 1 : 1 - 0.6 * fr);
+    for (let j = 0; j <= NT; j++) {
+      const u = j / NT, y = 0.1 - (0.1 - e) * u ** 1.4;
+      const vol = (1 - (0.45 + (style === 'shag' ? 0 : 0.47 * fr)) * sm(0.6, 1, u)) * (1 + 0.14 * n1(a, u));
+      rows[j].push(B.v(pt(a, y, T * vol, Math.max(y, hang)), w1(head), { c: mul(o.hair, 0.84 + 0.2 * (0.5 + 0.5 * n1(a * 1.7, u + 2)) + 0.1 * u), m: MAT.hair, ao: 1 - 0.3 * sm(0.6, 1, u) }));
+    }
+    { const lip = style === 'shag' ? 1 : 1 - fr; rows[NT + 1].push(B.v(pt(a, e + 0.005, 0.0008, e + 0.005), w1(head), { c: mul(o.hair, 0.9 - 0.4 * lip), m: MAT.hair, ao: 0.95 - 0.5 * lip })); }
+  }
+  B.loft(rows);
+  B.cap(rows[0], v3(origin.x, origin.y + 0.111 + T, origin.z - 0.004), w1(head), v3(0, 1, 0), { c: mul(o.hair, 0.9), m: MAT.hair });
+  if (style === 'tied') {
+    // a tail from the back of the crown, bound once
+    const path: V3[] = [], zb = F.sect(0.03).Zb;
+    for (let i = 0; i <= 8; i++) { const t = i / 8; path.push(v3(origin.x + 0.004 * Math.sin(t * 4 + seed), origin.y + 0.03 - 0.17 * t, origin.z - zb - 0.004 - 0.024 * Math.sin(Math.min(1, t * 1.5) * Math.PI) + 0.02 * t)); }
+    B.tube(path, (t) => { const r = (0.026 - 0.015 * t * t) * (1 - 0.32 * G(t, 0.13, 0.05)) * (1 - 0.5 * sm(0.85, 1, t)); return [r * 1.2, r * 0.85]; }, 10, (_p, i) => (i < 3 ? w1(head) : wmix([head, 1 - sm(2, 8, i)], [chest, sm(2, 8, i)])), { up: v3(1, 0, 0), caps: true, of: (_p, i) => (i === 1 ? { c: [0.1, 0.06, 0.035] as RGB, m: MAT.leather } : { c: mul(o.hair, 0.86 + 0.03 * i), m: MAT.hair, ao: 0.85 }) });
+  }
+  if (style === 'long') {
+    // the fall down the back: a flat mass from the nape to the shoulder blades
+    const path: V3[] = [];
+    for (let i = 0; i <= 8; i++) { const t = i / 8; path.push(v3(origin.x, origin.y - 0.04 - 0.27 * t, origin.z + lerp(-0.086, -0.128, sm(0.15, 0.75, t)))); }
+    B.tube(path, (t) => [0.071 * (1 - 0.32 * t * t) * (1 + 0.05 * Math.sin(t * 9 + seed)), 0.017 * (1 - 0.45 * t)], 12, (_p, i) => wmix([head, 1 - sm(1, 6, i)], [chest, sm(1, 6, i)]), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: mul(o.hair, 0.82 + 0.2 * (0.5 + 0.5 * Math.sin(q.x * 160 + seed))), m: MAT.hair, ao: 0.85 }) });
+  }
+}
+
+/** A beard from ear to ear under the mouth, a moustache, and for a long one the mass that hangs from the chin. */
+function buildBeard(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, len: number): void {
+  const head = S.i('head'), NB = o.detail >= 1 ? 16 : 10, NR = o.detail >= 1 ? 6 : 4, A = 1.32, seed = o.hair[0] * 57.3 + F.f.jaw * 21.7;
+  const col = (k: number): RGB => mul(o.hair, 0.95 + 0.3 * k);   // a beard is a shade lighter than the head
+  const rows: number[][] = [];
+  for (let j = 0; j <= NR; j++) {
+    const v = j / NR, row: number[] = [];
+    for (let i = 0; i <= NB; i++) {
+      const a = lerp(-A, A, i / NB), aa = Math.abs(a), top = lerp(-0.087, -0.03, sm(0.3, 1.26, aa) ** 2.3) - 0.004 * G(aa, 0.42, 0.12), bot = lerp(-0.126 - 0.012 * len, -0.1, sm(0.5, 1.3, aa));
+      const y = lerp(top, bot, v), q = F.sect(y), sa = Math.sin(a), ca = Math.cos(a), x = q.W * Math.sign(sa) * Math.abs(sa) ** q.e;
+      const off = (0.0012 + (0.009 + 0.013 * len) * sm(0, 0.42, v) * (1 - 0.4 * sm(0.8, 1, v))) * (1 - 0.6 * sm(0.95, 1.3, aa)) * (1 + 0.16 * Math.sin(a * 9 + v * 5 + seed));
+      const edge = sm(0, 0.3, v) * (1 - 0.8 * sm(1.1, 1.32, aa)), hc = col(0.5 + 0.5 * Math.sin(a * 7 + seed));   // stubble where the beard begins
+      row.push(B.v(v3(origin.x + x + sa * off, origin.y + y, origin.z + F.z(x, y, false) + ca * off), w1(head), { c: [lerp(o.skin[0] * 0.62, hc[0], edge), lerp(o.skin[1] * 0.58, hc[1], edge), lerp(o.skin[2] * 0.56, hc[2], edge)], m: MAT.hair, ao: 0.95 - 0.25 * v }));
+    }
+    rows.push(row);
+  }
+  B.loft(rows, { open: true });
+  // the moustache: a lock each way from under the nose, past the corner of the mouth
+  for (const sg of [1, -1]) {
+    const path: V3[] = [];
+    for (let i = 0; i <= 5; i++) { const t = i / 5, x = sg * (0.003 + 0.033 * t), y = -0.0625 - 0.003 * t - (0.012 + 0.012 * len) * t * t; path.push(v3(origin.x + x, origin.y + y, origin.z + F.z(x, y, false) + 0.0035)); }
+    B.tube(path, (t) => [0.0062 * (1 - 0.55 * t), 0.0052 * (1 - 0.55 * t)], 6, w1(head), { up: v3(0, 1, 0), caps: true, of: { c: col(0.6), m: MAT.hair, ao: 0.9 } });
+  }
+  // what hangs below the chin
+  const L = 0.012 + 0.17 * len ** 1.5, path: V3[] = [], n = len > 0.45 ? 7 : 4;
+  for (let i = 0; i <= n; i++) { const t = i / n; path.push(v3(origin.x + 0.004 * Math.sin(t * 3 + seed) * len, origin.y - 0.098 - L * t, origin.z + lerp(0.05, 0.05 + 0.04 * len, t))); }
+  B.tube(path, (t) => { const k = 1 - 0.72 * t ** 1.3; return [(0.04 + 0.012 * len) * k * (1 + 0.06 * Math.sin(t * 8 + seed)), (0.027 + 0.013 * len) * k]; }, 10, w1(head), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: col(0.5 + 0.5 * Math.sin(q.x * 190 + seed)), m: MAT.hair, ao: 0.85 }) });
+}
 
 /** Builds the head, eyes and side locks round `origin` (the eye line, in body space). */
 export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): void {
@@ -154,8 +232,11 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
     B.loft(ball);
     B.cap(ball[0], v3(eo.x, eo.y, eo.z + FACE.eyeR + 0.0007), w1(eyeB), v3(0, 0, 1), { c: pupil, m: MAT.eye, fx: E.x, fy: 0 });
   }
-  // hair that shows inside the hood: two locks down each cheek
-  for (const sg of [1, -1]) for (const [x0, z0, len, r, ph] of [[0.066, 0.05, 0.15, 0.011, 0], [0.071, 0.028, 0.19, 0.012, 2.1], [0.058, 0.066, 0.1, 0.008, 4.2]]) {
+  const style = o.hood ? null : o.style ?? 'crop';
+  if (style) buildHair(B, S, F, o, origin, style);
+  if (o.beard) buildBeard(B, S, F, o, origin, o.beard);
+  // hair that shows inside the hood, or falls before the shoulders of long hair: locks down each cheek
+  if (o.hood || style === 'long') for (const sg of [1, -1]) for (const [x0, z0, len, r, ph] of (o.hood ? [[0.066, 0.05, 0.15, 0.011, 0], [0.071, 0.028, 0.19, 0.012, 2.1], [0.058, 0.066, 0.1, 0.008, 4.2]] : [[0.079, 0.036, 0.24, 0.014, 0], [0.083, 0.012, 0.27, 0.015, 2.1]])) {
     const path: V3[] = [];
     for (let i = 0; i <= 7; i++) { const t = i / 7; path.push(v3(origin.x + sg * (x0 + 0.004 * Math.sin(t * 5 + ph) - 0.006 * t * t), origin.y + 0.05 - len * t, origin.z + z0 + 0.006 * Math.sin(t * 4 + ph * 2) + 0.012 * t)); }
     B.tube(path, (t) => [r * (1 - 0.75 * t * t) * 0.8, r * (1 - 0.75 * t * t)], 6, w1(head), { up: v3(sg, 0, 0.3), caps: true, of: { c: o.hair, m: MAT.hair, ao: 0.8, hood: o.hood ? 0.4 : 0 } });
