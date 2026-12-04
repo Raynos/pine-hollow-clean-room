@@ -1257,11 +1257,94 @@ function engineHall(k: Kit): void {
   for (const e of [-1, 1]) { k.box('blocks', e * 2.3, Y + 3.0, VZ - 0.6, 0.9, 6.0, 0.6, { solid: false }); brazier(k, e * 4.6, Y + 0.6, VZ - 0.2, 0.9); }
   // braziers round the rim, chains from the dome, the entry arch
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) * Math.PI) / 4; brazier(k, Math.cos(a) * 25, Y, Math.sin(a) * 25, 1.2); }
-  for (let i = 0; i < 7; i++) { const a = R() * 6.283, r = 6 + R() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r; const top = ceilAt(x, Y + 3, z); k.log('rust', x, top, z, x, Y + 9 + R() * 8, z, 0.08, { seg: 3 }); }
+  for (let i = 0; i < 7; i++) { const a = R() * 6.283, r = 6 + R() * 16; const x = Math.cos(a) * r, z = Math.sin(a) * r; const top = ceilAt(x, Y + 3, z), yb = Y + 9 + R() * 8; k.log('rust', x, top, z, x, yb, z, 0.08, { seg: 3 }); lantern(k, x, yb - 0.5, z, { size: 0.5, intensity: 34, dist: 30 }); }
   k.box('blocks', -9.2, Y - 0.4, 25.6, 6.4, 0.8, 6, { yaw: 0.36 });
   for (const e of [-1, 1]) k.box('blocks', -10 + e * 3.4, Y + 3.5, 27, 1.4, 7, 1.4, { yaw: 0.36 });
   k.box('blocks', -10, Y + 7.4, 27, 8.4, 1.2, 1.6, { yaw: 0.36, solid: false });
   for (let i = 0; i < 5; i++) { const a = R() * 6.283, r = 5 + R() * 15; k.log('rust', Math.cos(a) * r, Y + 0.2, Math.sin(a) * r, Math.cos(a) * r + 0.3, Y + 0.2, Math.sin(a) * r, 0.8 + R() * 0.8, { seg: 12 }); }
+  taproot(k, Y, VZ);
+}
+
+/**
+ * What the hall is named for. The Heartpine's taproot comes down through the dome and sits on the planting
+ * vault like a hand on a box: its roots run over the vault's shoulders to the floor, brass collars grip it,
+ * and the engine's pipes drink from the collars. Its sap is the hall's warm light; a conduit in the floor
+ * carries it to the ring the Engine stands in. (The hall was a stone drum with a door in it.)
+ */
+function taproot(k: Kit, Y: number, VZ: number): void {
+  const Q = rng(4177), TX = 0, TZ = VZ - 4.6, top = ceilAt(TX, Y + 12, TZ, 60), foot = Y + 9.5, N = { solid: false } as const;
+  // the root itself, in leaning lengths, thick at the dome
+  const spine: [number, number, number, number][] = [];
+  for (let i = 0; i <= 6; i++) { const t = i / 6; spine.push([TX + Math.sin(t * 2.8 + 0.6) * 1.5 * (1 - t), top + 2 + (foot - top - 2) * t, TZ - 1.4 * (1 - t) * Math.cos(t * 2.1), 3.6 - 1.7 * t]); }
+  for (let i = 0; i < 6; i++) { const a = spine[i], b = spine[i + 1]; k.log('root', a[0], a[1], a[2], b[0], b[1], b[2], a[3], { r2: b[3], seg: 14 }); }
+  // lesser roots that left it higher up and hang beside it
+  for (let i = 0; i < 9; i++) {
+    const a = Q() * 6.283, sp = spine[1 + ((Q() * 3) | 0)], r0 = sp[3] * 0.8; let x = sp[0] + Math.cos(a) * r0, z = sp[2] + Math.sin(a) * r0, y = sp[1], r = 0.3 + Q() * 0.35;
+    for (let j = 0; j < 4; j++) { const nx = x + Math.cos(a) * (0.5 + Q() * 0.9) + (Q() - 0.5) * 0.8, nz = z + Math.sin(a) * (0.5 + Q() * 0.9) + (Q() - 0.5) * 0.8, ny = y - 2.2 - Q() * 2.4; if (ny < Y + 10.5) break; k.log('root', x, y, z, nx, ny, nz, r, { r2: r * 0.66, seg: 6 }); x = nx; y = ny; z = nz; r *= 0.66; }
+  }
+  // the roots that grip the vault: over the cap, down the wall, out along the floor
+  const grips: [number, number, number, number][] = [   // where each meets the floor (x, z), its outward heading, its girth
+    [-3.45, VZ - 0.5, 0.35, 0.5], [3.5, VZ - 0.45, -0.3, 0.56], [-4.75, VZ - 2.9, -1.3, 0.62], [4.8, VZ - 3.6, 1.25, 0.5],
+    [-4.7, VZ - 6.4, -1.9, 0.46], [4.75, VZ - 6.9, 2.0, 0.58], [-1.6, VZ - 8.75, 3.0, 0.5], [2.2, VZ - 8.7, -2.9, 0.44],
+  ];
+  for (const [gx, gz, hd, g] of grips) {
+    const dx = gx - TX, dz = gz - TZ, dl = Math.hypot(dx, dz), ux = dx / dl, uz = dz / dl;
+    const ex = TX + ux * (dl + 0.25), ez = TZ + uz * (dl + 0.25);                           // the cap's edge above it
+    k.log('root', TX + ux * 1.3, foot + 0.9, TZ + uz * 1.3, TX + ux * dl * 0.62, Y + 9.0, TZ + uz * dl * 0.62, g * 1.5, { r2: g * 1.25, seg: 8 });
+    k.log('root', TX + ux * dl * 0.62, Y + 9.0, TZ + uz * dl * 0.62, ex, Y + 7.9, ez, g * 1.25, { r2: g * 1.1, seg: 8 });
+    const tx = -uz, tz = ux; let wx = ex, wy = Y + 7.9, wz = ez, wr = g * 1.1, sx = 0, sy = 0, sz = 0;
+    for (let j = 1; j <= 4; j++) {
+      const f = j / 4, off = j < 4 ? (Q() - 0.5) * 0.9 : 0, out = j < 4 ? Q() * 0.18 : 0;
+      const nx = ex + (gx - ex) * f + tx * off + ux * out, nz = ez + (gz - ez) * f + tz * off + uz * out, ny = Y + 7.9 - 7.4 * f, nr = g * (1.1 - 0.2 * f + (j === 4 ? 0.25 : 0));
+      k.log('root', wx, wy, wz, nx, ny, nz, wr, { r2: nr, seg: 8, solid: j > 2 });
+      if (j === 2) { sx = nx; sy = ny; sz = nz; }
+      wx = nx; wy = ny; wz = nz; wr = nr;
+    }
+    { const o = (Q() < 0.5 ? -1 : 1) * (0.7 + Q() * 0.6); k.log('root', sx, sy, sz, sx + tx * o * 0.6, sy - 2.0, sz + tz * o * 0.6, g * 0.5, { r2: g * 0.4, seg: 6 }); k.log('root', sx + tx * o * 0.6, sy - 2.0, sz + tz * o * 0.6, gx + tx * o + ux * 0.3, Y + 0.1, gz + tz * o + uz * 0.3, g * 0.4, { r2: g * 0.22, seg: 6 }); }
+    // out along the floor, forking once
+    const fx = Math.sin(hd), fz = Math.cos(hd), L = 2.2 + Q() * 2.2;
+    k.log('root', gx, Y + 0.5, gz, gx + fx * L, Y + 0.12, gz + fz * L, g * 0.9, { r2: g * 0.36, seg: 7 });
+    const h2 = hd + (Q() < 0.5 ? -0.8 : 0.8); k.log('root', gx + fx * L * 0.45, Y + 0.3, gz + fz * L * 0.45, gx + fx * L * 0.45 + Math.sin(h2) * L * 0.7, Y + 0.06, gz + fz * L * 0.45 + Math.cos(h2) * L * 0.7, g * 0.5, { r2: g * 0.14, seg: 6 });
+    k.collider(gx + fx * L * 0.3, Y + 0.3, gz + fz * L * 0.3, g * 1.6, 0.6, L * 0.6, 'wood', hd);
+  }
+  // sap in the bark: thin bright seams down the root and the two front grips
+  for (let i = 0; i < 5; i++) {
+    const a = 0.5 + i * 1.26 + Q() * 0.5;
+    for (let j = 1; j < 6; j++) { const p0 = spine[j], p1 = spine[j + 1] ?? [spine[j][0], foot - 0.3, spine[j][2], spine[j][3]]; if (j === 5 && !spine[j + 1]) break; const w0 = a + j * 0.22, w1 = a + (j + 1) * 0.22;
+      k.beam('molten', p0[0] + Math.cos(w0) * (p0[3] + 0.02), p0[1], p0[2] + Math.sin(w0) * (p0[3] + 0.02), p1[0] + Math.cos(w1) * (p1[3] + 0.02), p1[1], p1[2] + Math.sin(w1) * (p1[3] + 0.02), 0.07, 0.07, N); }
+  }
+  // brass on it: two collars bolted round the root, and the pipes that drink from them down the vault's face
+  for (const j of [3, 5]) {
+    const c = spine[j]; k.log('bronze', c[0], c[1] - 0.35, c[2], c[0], c[1] + 0.35, c[2], c[3] + 0.22, { seg: 16 });
+    for (let b = 0; b < 10; b++) { const a = b * 0.6283; k.box('rust', c[0] + Math.cos(a) * (c[3] + 0.25), c[1], c[2] + Math.sin(a) * (c[3] + 0.25), 0.2, 0.34, 0.2, { ...N, yaw: -a }); }
+  }
+  for (const e of [-1, 1]) {
+    const c = spine[5], x0 = c[0] + e * (c[3] + 0.2), xw = e * 3.0;
+    k.log('bronze', x0, c[1], c[2] + 0.6, xw, Y + 9.3, VZ - 1.6, 0.26, { seg: 8 });
+    k.log('bronze', xw, Y + 9.3, VZ - 1.6, xw, Y + 7.9, VZ - 0.55, 0.26, { seg: 8 });
+    k.log('bronze', xw, Y + 7.9, VZ - 0.55, xw, Y + 0.6, VZ - 0.55, 0.26, { seg: 8 });
+    for (const y of [Y + 6.4, Y + 4.1, Y + 1.8]) k.log('rust', xw, y, VZ - 0.55, xw, y + 0.22, VZ - 0.55, 0.33, { seg: 8 });   // flanges
+    k.log('bronze', xw, Y + 0.6, VZ - 0.55, xw, Y + 0.95, VZ - 0.55, 0.4, { seg: 10 });
+  }
+  // the conduit: from the vault's step to a ring round the middle of the floor, brass rails with the sap between
+  const RR = 7.5, zs = VZ + 0.75;
+  for (const e of [-1, 1]) k.box('bronze', e * 0.16, Y + 0.02, (zs - RR) / 2, 0.1, 0.06, zs + RR, N);
+  k.box('coals', 0, Y + 0.012, (zs - RR) / 2, 0.12, 0.04, zs + RR, N);
+  for (let i = 0; i < 40; i++) {
+    const a = (i + 0.5) * 0.15708, c = Math.cos(a), sn = Math.sin(a), L = RR * 0.158;
+    for (const dr of [-0.16, 0.16]) k.box('bronze', c * (RR + dr), Y + 0.02, sn * (RR + dr), 0.1, 0.06, L, { ...N, yaw: -a });
+    k.box('coals', c * RR, Y + 0.012, sn * RR, 0.12, 0.04, L, { ...N, yaw: -a });
+  }
+  for (let i = 0; i < 6; i++) {                                                    // and on from the ring to each pier's plinth
+    const a = (i * Math.PI) / 3, c = Math.cos(a), sn = Math.sin(a), r0 = RR + 0.2, r1 = 14.6, rm = (r0 + r1) / 2;
+    k.box('bronze', c * rm, Y + 0.02, sn * rm, 0.34, 0.05, r1 - r0, { ...N, yaw: Math.PI / 2 - a });
+    k.box('coals', c * rm, Y + 0.03, sn * rm, 0.1, 0.05, r1 - r0, { ...N, yaw: Math.PI / 2 - a });
+  }
+  // its light: on the root, down the vault's face, and low along the conduit
+  k.lamp(TX, foot + 6, TZ + 5.5, 0xffa040, 60, 34, 0.05, true);
+  k.lamp(TX - 5, foot + 2, TZ + 3, 0xff9838, 34, 22, 0.05, true); k.lamp(TX + 5, foot + 2, TZ + 3, 0xff9838, 34, 22, 0.05, true);
+  for (let i = 0; i < 8; i++) { const a = (i + 0.5) * 0.7854; k.lamp(Math.cos(a) * RR, Y + 1.1, Math.sin(a) * RR, 0xff9a3c, 9, 9, 0.05, true); }
+  k.lamp(0, Y + 1.0, zs - 3, 0xff9a3c, 8, 8, 0.05, true);
 }
 
 function rootwayAndNest(k: Kit, G: Glow, W: Webs): void {

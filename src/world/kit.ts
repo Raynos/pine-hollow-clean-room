@@ -48,7 +48,7 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign' | 'dyeR' | 'dyeT' | 'dyeY' | 'wash';
+export type MatId = 'logs' | 'bark' | 'root' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign' | 'dyeR' | 'dyeT' | 'dyeY' | 'wash';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -193,6 +193,7 @@ function silverWood(): THREE.Material {
 const SPECS: Record<MatId, MatSpec> = {
   logs: { make: () => pbr('wood_rough', { color: 0xb49478 }), uv: 1.4, tag: 'wood' },
   bark: { make: () => pbr('bark_old', { color: 0x7c7e7a }), uv: 1.6, tag: 'wood' },   // (greyer: at 0xd0a888 a log bench in sun was orange beside the trees it was cut from)
+  root: { make: () => pbr('bark_old', { color: 0x6c6258 }), uv: 1.9, tag: 'wood' },   // a root underground: the bark's relief, brown, none of its moss green
   planks: { make: () => pbr('wood_planks', { color: 0xd8c8b0 }), uv: 2.2, tag: 'wood' },
   old: { make: () => pbr('wood_old', { color: 0xbfb4a4 }), uv: 2.2, tag: 'wood' },
   dark: { make: () => pbr('wood_old', { color: 0x5a4a3c }), uv: 2.2, tag: 'wood' },
