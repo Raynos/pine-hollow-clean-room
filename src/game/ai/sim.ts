@@ -93,6 +93,8 @@ class Mob implements Enemy {
   stepH = 0.45; rb = 0.45; vy = 0; onWalk = true; moved = 0;
   // attack slots: when it took its slot, last began an attack, was last hit by the hunter; its hold ring
   slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
+  /** a legend's or boss's last weak-point flinch (FLINCH.bigGap) */
+  bigFlinchT = -99;
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
   noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
   // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
@@ -368,6 +370,11 @@ export class EnemySim {
       m.stag += Math.max(0, info.stagger) * (info.part === 'weak' ? 2 : 1);
       if (m.stag >= m.stagMax && m.state !== 'attack' && m.state !== 'stagger') this.enterStagger(m);
       else if (m.state !== 'stagger' && m.state !== 'windup' && m.state !== 'attack') this.flinch(m, info.part);
+    } else if (info.part === 'weak' && (m.state === 'chase' || m.state === 'strafe') && this.time - m.bigFlinchT >= FLINCH.bigGap) {
+      // a legend or a boss shows the weak-point hit (tuning.ts FLINCH.big) but is never held by it
+      m.bigFlinchT = this.time;
+      this.setState(m, 'stagger', FLINCH.big);
+      m.vel.x = m.staggerDir.x * FLINCH.knockBig; m.vel.z = m.staggerDir.z * FLINCH.knockBig;
     }
     if (m.boss && m.phases.length) {
       const f = m.hp / m.maxHp;

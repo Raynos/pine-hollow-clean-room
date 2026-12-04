@@ -155,15 +155,27 @@ export const STRIKE_REACH = 0.2;
 
 /** How a hit moves a creature (lane D stage 2, "The hit"). */
 export const FLINCH = {
-  /** seconds a common enemy is held in its flinch (the stagger pose) by a hit, by body part; never during a wind-up or a strike */
-  body: 0.16,
-  weak: 0.3,
+  /**
+   * seconds a common enemy is held in its flinch (the stagger pose) by a hit, by body part; never
+   * during a wind-up or a strike. Raised with the knocks below after a review that saw no weight in a
+   * hit (docs/REVIEW-R3-INTERIM.md, M7): a weak-point hit now visibly rocks a wolf back a step.
+   */
+  body: 0.2,
+  weak: 0.4,
   /** m/s the flinch knocks it back along the shot, by body part */
-  knockBody: 1.2,
-  knockWeak: 2.4,
+  knockBody: 1.8,
+  knockWeak: 3.4,
+  /**
+   * A legend or a boss never staggers (it would be stun-locked), but a weak-point hit outside a
+   * wind-up or a strike jerks it into the flinch pose for this long, at most once per `bigGap`
+   * seconds, knocked along the shot at `knockBig` m/s.
+   */
+  big: 0.22,
+  bigGap: 1.6,
+  knockBig: 1.4,
   /** death: m/s added along the shot to the body's own momentum (less for a head shot: it drops), and the drag that bleeds it off (1/s) */
-  deathKnock: 2.6,
-  deathKnockWeak: 1.2,
+  deathKnock: 3.6,
+  deathKnockWeak: 1.6,
   deathDrag: 3.5,
   /** seconds a falling body takes to come to rest on the ground; a presenter should begin the fade after this (src/world/creatures.ts fades from the first frame today) */
   settle: 0.55,
