@@ -12,7 +12,7 @@ import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
 import { Stage, TALK_SHOT } from './game/stage'; // lane R: ride shots, talk framing, the leaves' sight line
-import { Avatar } from './game/avatar';
+import { Avatar, floorProbe } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { LIFE_LOOKS, NPC_LOOKS, varyLook } from './chars/person';
 import { audio } from './audio/audio';
@@ -92,11 +92,7 @@ async function boot(): Promise<void> {
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
   // the turntable can wear anyone's look: ?zoo=hunter&zl=<a trade in NPC_LOOKS or a lodge hunter>&zs=<seed>
   const zl = q.get('zoo') === 'hunter' ? q.get('zl') : null, zlN = zl ? NPC_LOOKS[zl] : undefined, zlL = zl ? zlN?.look ?? LIFE_LOOKS[zl] : undefined;
-  const avatar = new Avatar({ ...(zlL ? { look: q.has('zs') ? varyLook(zlL, Number(q.get('zs'))) : zlL, cloak: zlN ? zlN.cloak : true, scale: zlN?.scale } : {}), phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {
-    const g = groundHeight(x, z), f = world.floorY(x, yHint - 0.9, z) ?? g;
-    if (n) { if (Math.abs(f - g) < 0.08) groundNormal(x, z, n); else n.set(0, 1, 0); }
-    return f;
-  } });
+  const avatar = new Avatar({ ...(zlL ? { look: q.has('zs') ? varyLook(zlL, Number(q.get('zs'))) : zlL, cloak: zlN ? zlN.cloak : true, scale: zlN?.scale } : {}), phone: gfx.quality.phone || q.get('lod') === 'phone', ground: floorProbe((x, y, z) => world.floorY(x, y - 0.9, z), groundHeight, groundNormal) });   // lane W: no floor in reach under the ground is not the surface
   gfx.scene.add(avatar.group);
   // debug: ?cam=x,y,z,yaw,pitch = fixed camera; ?at=x,z,yaw = spawn point
   let free = q.has('cam') ? q.get('cam')!.split(',').map(Number) : null;
