@@ -17,6 +17,8 @@ export class CameraRig {
   /** 0..1 aim-down-sights blend */
   ads = 0;
   wantFP = false; wantADS = false;
+  /** aiming over the shoulder (third-person fighting): the sights zoom without going to first person */
+  tpAim = false;
   adsZoom = 0.7; adsTime = 0.22;
   /** extra distance multiplier (rides, vistas) and optional override target for scripted moments */
   distScale = 1;
@@ -87,7 +89,7 @@ export class CameraRig {
     if (i.mounted) { this.wantFP = false; this.wantADS = false; this.fp = this.ads = 0; }
     this.fp = damp(this.fp, this.wantFP ? 1 : 0, 9, dt);
     if (Math.abs(this.fp - (this.wantFP ? 1 : 0)) < 0.002) this.fp = this.wantFP ? 1 : 0;
-    this.ads = clamp(this.ads + (this.wantADS && this.wantFP ? dt : -dt) / Math.max(0.08, this.adsTime), 0, 1);
+    this.ads = clamp(this.ads + (this.wantADS && (this.wantFP || this.tpAim) ? dt : -dt) / Math.max(0.08, this.adsTime), 0, 1);
     const fp = smoothstep(0, 1, this.fp), ads = smoothstep(0, 1, this.ads);
 
     // recoil spring: fast kick, the view keeps most of the rise (the player pulls down), the rest settles

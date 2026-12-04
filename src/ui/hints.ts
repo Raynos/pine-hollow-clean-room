@@ -3,10 +3,10 @@
 // fits the device: key caps on desktop, gestures and the button's own icon on touch.
 import { icon } from './icons';
 
-export type HintId = 'move' | 'draw' | 'fire' | 'aim' | 'reload' | 'interact' | 'map' | 'mount';
+export type HintId = 'move' | 'draw' | 'fire' | 'aim' | 'reload' | 'interact' | 'map' | 'mount' | 'bow' | 'dodge';
 export type FireKind = 'draw' | 'charge' | 'auto' | 'semi';
 const KEY = 'ph.hints';
-const ORDER: HintId[] = ['mount', 'move', 'interact', 'draw', 'fire', 'aim', 'reload', 'map'];
+const ORDER: HintId[] = ['mount', 'move', 'interact', 'draw', 'fire', 'aim', 'reload', 'map', 'bow', 'dodge'];
 
 const k = (s: string): string => `<kbd>${s}</kbd>`;
 const ic = (id: string): string => `<i class="ic">${icon(id)}</i>`;
@@ -23,6 +23,8 @@ export function hintText(id: HintId, touch: boolean, toggle: boolean, fire: Fire
       case 'reload': return `${ic('reload')} Tap reload to fill the magazine`;
       case 'interact': return `${ic('use')} Tap the prompt to use what is in front of you`;
       case 'map': return 'Tap the minimap to open the map';
+      case 'bow': return `${ic('fire')} The bow is yours: hold fire to draw, let go to loose. A full draw on the amber hits hardest`;
+      case 'dodge': return `${ic('dodge')} Tap dodge to sidestep the way you are moving; a lunge passes through you`;
     }
   }
   switch (id) {
@@ -38,6 +40,8 @@ export function hintText(id: HintId, touch: boolean, toggle: boolean, fire: Fire
     case 'reload': return `${k('R')} to reload`;
     case 'interact': return `${k('E')} to use what is in front of you`;
     case 'map': return `${k('M')} opens the map &middot; ${k('J')} the journal &middot; ${k('I')} the bag`;
+    case 'bow': return toggle ? `The bow is yours: ${k('Click')} to draw, ${k('Click')} again to loose. A full draw on the amber hits hardest` : `The bow is yours: hold ${k('Click')} to draw, let go to loose. A full draw on the amber hits hardest`;
+    case 'dodge': return `${k('X')} to dodge the way you are moving (back with no key held); a lunge passes through you`;
   }
 }
 

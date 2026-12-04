@@ -105,6 +105,8 @@ export class PlayerController {
   speedScale = 1;
   /** Ignore intent; position is driven externally via body.teleport. */
   frozen = false;
+  /** Horizontal velocity a dodge holds this frame (m/s), or null (set by game/fight.ts). */
+  dash: { x: number; z: number } | null = null;
   readonly events: ControllerEvents = { jumped: false, landed: 0, footstep: false, footSurface: 'ground', splash: false };
   surfaceTagHook?: (tag: unknown) => 'ground' | 'wood' | 'stone';
 
@@ -236,6 +238,7 @@ export class PlayerController {
     const dx = tx - v.x, dz = tz - v.z, dl = Math.hypot(dx, dz);
     const step = rate * dt;
     if (dl <= step) { v.x = tx; v.z = tz; } else { v.x += (dx / dl) * step; v.z += (dz / dl) * step; }
+    if (this.dash) { v.x = this.dash.x; v.z = this.dash.z; }   // a dodge holds its own speed (game/dodge.ts); collision below still stops it
 
     if (intent.mountSpeed !== undefined) { v.x = tx; v.z = tz; }
 

@@ -1,5 +1,6 @@
 // In-play HUD: vitals, crosshair, touch controls, name plates, damage numbers, minimap, quest
 // tracker, banners, loot feed, prompts and dialogue. One DOM tree, three layouts (see hud.css).
+import { conOf } from '../game/con';
 import * as THREE from 'three';
 import './hud.css';
 import type { Button, Input } from '../core/input';
@@ -185,7 +186,7 @@ export class Hud {
     bus.on('enemyHit', ({ info }) => {
       if (info.damage <= 0) { this.number(info.pos, 'Evade', ''); return; }
       this.number(info.pos, String(Math.round(info.damage)), info.crit ? 'crit' : '');
-      const h = this.hit; h.className = 'ph-hit' + (info.killed ? ' kill' : info.crit ? ' crit' : ''); void h.offsetWidth; h.classList.add('go');
+      const h = this.hit; h.className = 'ph-hit' + (info.killed ? ' kill' : info.part === 'weak' ? ' crit weak' : ' body');   // the crosshair hit marker: body, weak point, kill (hud.css .ph-hit) void h.offsetWidth; h.classList.add('go');
     });
     bus.on('xp', ({ amount, pos }) => { if (pos && amount > 0) this.number({ x: pos.x, y: pos.y + 1.4, z: pos.z }, `+${Math.round(amount)} XP`, 'xp', 1.5); });
     bus.on('playerHurt', ({ from }) => { this.combatT = 8; if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
@@ -206,7 +207,7 @@ export class Hud {
     bus.on('discover', ({ name }) => this.line(`Discovered: ${name}`, 'good'));
     bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
     bus.on('bossPhase', ({ boss, say }) => { if (say) this.say([{ who: BOSSES[boss]?.name ?? '', text: say }], false); });
-    bus.on('weaponUnlocked', ({ weapon }) => this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity));
+    bus.on('weaponUnlocked', ({ weapon }) => { this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity); if (weapon === 'bow' && g.playTime > 1) this.hints.want('bow'); });
     bus.on('happeningStart', ({ id }) => { const q = g.happenings.active; this.announce(q?.name ?? id, 'Something is happening nearby'); });
     bus.on('dialogue', ({ lines, npc }) => this.say(lines, !!npc && !this.d.sim.enemies.some((e) => e.aggro)));
     bus.on('playerDied', () => { this.aimToggle = false; this.d.input.setButton('aim', false); });
@@ -368,7 +369,7 @@ export class Hud {
         pl.key = key; pl.hp = -1;
         pl.nm.innerHTML = `<small>${e.level}</small>`; pl.nm.append(e.elite ? e.elite.name : e.rare && e.def.rareName ? e.def.rareName : e.def.name);
         pl.ttl.textContent = e.elite ? 'Legend of the forest' : ''; pl.mark.textContent = '';
-        const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : ''); if (pl.cls !== cls) pl.el.className = pl.cls = cls;
+        const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : '') + ' con-' + conOf(e.level, this.d.game.player.level); if (pl.cls !== cls) pl.el.className = pl.cls = cls;
       }
       const hk = Math.round((e.hp / e.maxHp) * 64);
       if (hk !== pl.hp) { pl.hp = hk; pl.fill.style.transform = `scaleX(${(hk / 64).toFixed(3)})`; pl.hb.style.display = e.aggro || hurt ? '' : 'none'; }

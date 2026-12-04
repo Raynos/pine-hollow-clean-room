@@ -401,6 +401,8 @@ export class Panels {
       + `<div class="pp-srow tg"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div>`
       + `<div class="pp-srow col"><label>Sights and held actions (mouse, trackpad)</label>${this.seg('holdmode', this.d.input.holdMode, [['toggle', 'Click to toggle'], ['hold', 'Hold the button']])}</div>`
       + `<p class="pp-hint">Toggle suits a trackpad: right click (or a two-finger click, or ctrl + click) raises the sights and lowers them again; a click starts a bow's draw or a carbine's fire and the next click looses or stops. Hold is the classic mouse way. Touch and gamepads always hold.</p>`
+      + `<div class="pp-srow col"><label>Aim help</label>${this.seg('aimhelp', g.settings.aimHelp === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']])}</div><div class="pp-srow col"><label>Fight view</label>${this.seg('fightview', g.settings.fightView === 'tp' ? 'tp' : 'fp', [['fp', 'Through the sights'], ['tp', 'Over the shoulder']])}</div>`
+      + `<p class="pp-hint">Aim help slows the view a little on a beast and, with the sights raised, eases it the last few degrees onto one. Over the shoulder keeps the hunter in view while you fight.</p>`
       + `<div class="pp-srow col"><label>Minimap</label>${this.seg('minirot', g.settings.minimapRotate ? 'turn' : 'north', [['north', 'North up'], ['turn', 'Turn with view']])}</div></div>`
       + `<div class="pp-card"><h4 class="pp-h">${this.d.layout() === 'desktop' ? 'Keys' : 'Touch'}</h4>${this.controlsHtml()}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Graphics</h4><div class="pp-srow col"><label>Quality</label>${this.seg('quality', q, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="pp-hint">Auto matches your device. A new quality takes effect the next time the forest loads.</p></div>`
@@ -416,7 +418,7 @@ export class Panels {
   private controlsHtml(): string {
     const tog = this.d.input.holdMode === 'toggle';
     const rows: [string, string][] = this.d.layout() === 'desktop' ? [
-      ['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['C|tap Ctrl', 'Crouch'], ['Alt', 'Dodge'],
+      ['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['C|tap Ctrl', 'Crouch'], ['X|Alt', 'Dodge'],
       ['Click', tog ? 'Fire; a draw or automatic fire starts and stops by click' : 'Fire (hold to draw)'],
       [tog ? 'Right click|two-finger click|Ctrl + click' : 'Hold right click', tog ? 'Raise or lower the sights' : 'Aim down the sights'],
       ['R', 'Reload'], ['1 – 4|wheel', 'Weapons'], ['Q', 'Put the weapon away'], ['Z', 'Drink a tonic'], ['E', 'Talk, use, travel'],
@@ -424,7 +426,7 @@ export class Panels {
       ['M', 'Map'], ['J', 'Journal'], ['I|B', 'Bag'], ['Esc', 'Close, cancel a draw, settings'],
     ] : [
       ['Drag left', 'Walk; push to the rim to run'], ['Drag right', 'Look'], ['Fire', 'Hold to draw or keep firing; drag it to aim'],
-      ['Horseshoe', 'Call, ride or dismount'], ['Aim', 'Raise or lower the sights'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
+      ['Horseshoe', 'Call, ride or dismount'], ['Aim', 'Raise or lower the sights'], ['Dodge', 'A hop the way you walk, or back'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
     ];
     return `<dl class="pp-keys">${rows.map(([k, v]) => `<dt>${k.split('|').map((x) => `<kbd>${esc(x)}</kbd>`).join(' ')}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }
@@ -581,6 +583,8 @@ export class Panels {
       case 'quality': g.setSetting('quality', arg); break;
       case 'holdmode': this.d.input.holdMode = arg === 'hold' ? 'hold' : 'toggle'; break;
       case 'minirot': g.setSetting('minimapRotate', arg === 'turn'); break;
+      case 'aimhelp': g.setSetting('aimHelp', arg === 'on'); break;
+      case 'fightview': g.setSetting('fightView', arg === 'tp' ? 'tp' : 'fp'); break;
       case 'newgame': this.confirmNew = true; break;
       case 'cancelnew': this.confirmNew = false; break;
       case 'confirmnew': g.newGame(); location.reload(); return;

@@ -11,6 +11,7 @@ export const ICON: Record<string, string> = {
   swap: svg('M6 11h18l-4-4|M26 21H8l4 4'),
   draw: svg('M8 26l3-12 9-8 4 3-7 9-2 8z|M16 14l4 3'),
   holster: svg('M9 6h10v9l-5 11-5-4z|M9 11h10'),
+  dodge: svg('M5 22c4-1 7-4 9-9|M14 13l-1 5|M14 13l5 1|M20 9l7 0|M18 15l9 0|M16 21l11 0'),
   tonic: svg('M13 4h6|M14 4v7l-5 11a4 4 0 0 0 4 6h6a4 4 0 0 0 4-6l-5-11V4|M11 20h10'),
   use: svg('M11 16V8a2 2 0 0 1 4 0v7|M15 14V6a2 2 0 0 1 4 0v9|M19 15V9a2 2 0 0 1 4 0v10c0 6-3 9-8 9-4 0-6-2-8-6l-2-4a2 2 0 0 1 3-2l2 2'),
   map: svg('M4 8l8-3 8 3 8-3v19l-8 3-8-3-8 3z|M12 5v19|M20 8v19'),

@@ -10,7 +10,9 @@ import type {
 } from './types';
 import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
-import { MOTION, SIM, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
+import { LEGEND, trickDue, type LegendTrick } from './bosses';
+import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
+import { FLINCH, MOTION, SIM, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -54,10 +56,19 @@ class ShotImpl implements EnemyShot {
   src: Mob | null = null; atk: AttackDef | null = null; life = 0; g = 0; tele: TeleImpl | null = null;
 }
 
+/** A cone laid on the ground for a big swing: from pos, facing (dx, dz), reach metres, half-angle in degrees; the hit lands at t == dur. */
+export interface ConeTell { owner: number; pos: Vec3; dx: number; dz: number; reach: number; half: number; t: number; dur: number }
+
 class Mob implements Enemy {
   readonly id: number; readonly def: EnemyDef; readonly level: number; readonly rare: boolean;
   readonly elite?: EliteDef; readonly boss?: BossDef; readonly camp?: string;
   pos = v3(); vel = v3(); yaw = 0; scale = 1;
+  /** a big attack's tell is laid and locked (tells.ts): no tracking through the wind-up */
+  locked = false;
+  /** legends: the entrance played this spawn; frenzy set off by its trick (bosses.ts) */
+  entered = false; frenzy = false;
+  /** the cone tell of this attack, if any */
+  cone: ConeTell | null = null;
   hp = 1; maxHp = 1; state: EnemyState = 'idle'; stateTime = 0; stateDur = 0;
   attack: AttackDef | undefined = undefined; attackTarget = v3(); moveSpeed = 0;
   hitFlash = 0; lastHitDir = v3(); staggerDir = v3(); aggro = false; grounded = true; phase = 0;
@@ -120,6 +131,8 @@ export class EnemySim {
   readonly shots: EnemyShot[];
   /** active telegraphs */
   readonly telegraphs: Telegraph[];
+  /** cone tells of legends' and bosses' big swings (tells.ts); creatures.ts does not draw these, game/tellfx.ts does */
+  readonly cones: ConeTell[] = [];
   /** called when an enemy hit lands on the player. `from` and `knock` are scratch vectors: copy them if kept. */
   onPlayerHit: PlayerHitFn = () => {};
   /** predicate used for CampDef.requires ("questId:stepId"); default always true */
@@ -170,6 +183,8 @@ export class EnemySim {
   private readonly from = v3();
   private readonly knock = v3();
   private readonly warned = new Set<string>();
+  /** body part of the hit being applied (a head shot drops a body where it stands) */
+  private lastPart: 'body' | 'weak' = 'body';
 
   constructor(world: WorldQuery, opts: EnemySimOpts = {}) {
     this.world = world;
@@ -227,6 +242,7 @@ export class EnemySim {
       if (m.state === 'dying') {
         m.stateTime += dt;
         m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
+        this.fall(m, dt);
         m.moveSpeed = 0;
         if (m.stateTime >= m.stateDur) this.removeAt(i);
         continue;
@@ -248,6 +264,7 @@ export class EnemySim {
     this.countAttacking();
     this.updateShots(dt);
     this.updateTeles(dt);
+    for (let i = this.cones.length - 1; i >= 0; i--) { const c = this.cones[i]; c.t += dt; if (c.t > c.dur + 0.25) this.cones.splice(i, 1); }
   }
 
   /** ray vs enemy hit volumes (capsule body + weak-point sphere), nearest first; ignores dying/dead */
@@ -321,7 +338,8 @@ export class EnemySim {
       return;
     }
     amount = Math.max(0, amount);
-    m.hp -= amount;
+    m.hp -= amount; this.lastPart = info.part;
+    if (m.elite && m.hp > 0) { const t = trickDue(m.elite.id, (m.hp + amount) / m.maxHp, m.hp / m.maxHp); if (t) this.legendTrick(m, t); }
     const killed = m.hp <= 0;
     this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: amount, crit: info.crit, killed, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
     if (killed) { this.kill(m); return; }
@@ -334,6 +352,7 @@ export class EnemySim {
     if (!m.boss && !m.elite) {
       m.stag += Math.max(0, info.stagger) * (info.part === 'weak' ? 2 : 1);
       if (m.stag >= m.stagMax && m.state !== 'attack' && m.state !== 'stagger') this.enterStagger(m);
+      else if (m.state !== 'stagger' && m.state !== 'windup' && m.state !== 'attack') this.flinch(m, info.part);
     }
     if (m.boss && m.phases.length) {
       const f = m.hp / m.maxHp;
@@ -759,10 +778,16 @@ export class EnemySim {
     if (m.boss && !m.bossActive) {
       m.bossActive = true;
       this.bus.emit('bossStart', { boss: m.boss.id });
-      const p0 = m.phases[0];
-      if (p0 && p0.say) this.bus.emit('bossPhase', { boss: m.boss.id, phase: 0, say: p0.say });
+      const p0 = m.phases[m.phase];   // a resumed fight opens at the phase it reached, adds and all
+      if (p0 && p0.say) this.bus.emit('bossPhase', { boss: m.boss.id, phase: m.phase, say: p0.say });
+      if (m.phase > 0 && p0?.summon) this.summonAdds(m, p0.summon.enemy, p0.summon.count);
     }
     if (m.boss) this.setState(m, 'alert', 1.4);
+    else if (m.elite && !m.entered) {
+      // a legend's entrance: it stops, rears and roars before the fight (ai/bosses.ts)
+      m.entered = true; this.setState(m, 'alert', LEGEND.entrance);
+      this.bus.emit('legendEntrance', { enemyId: m.id, name: m.elite.name, title: m.elite.title });
+    }
     else if (anim) this.setState(m, 'alert', 0.45 + this.rng() * 0.35);
     else this.toCombat(m);
     if (propagate) this.alertMates(m);
@@ -805,14 +830,15 @@ export class EnemySim {
     this.setState(m, 'return', 0);
     // a fallen hunter does not undo the hunt: the boss closes only some of its wounds; walk away and it heals in full
     // each fall it closes fewer of them (30%, 20%, 10%, then none), so persistence always wins in the end
-    if (m.boss && m.bossActive && !this.alive) { m.healTo = Math.min(1, m.hp / m.maxHp + Math.max(0, 0.3 - 0.1 * m.wipes)); m.wipes++; } else { m.healTo = 1; m.wipes = 0; }
+    // one life (ai/bosses.ts): a boss never closes its wounds, whether the hunter fell or walked away
+    if (m.boss) { m.healTo = m.hp / m.maxHp; if (!this.alive) m.wipes++; } else { m.healTo = 1; m.wipes = 0; }
     if (m.boss && m.bossActive) this.bossReset(m);
   }
 
   private bossReset(m: Mob): void {
     m.bossActive = false;
     this.bus.emit('bossEnd', { boss: m.boss!.id, win: false });
-    m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
+    m.pendingPhase = -1; m.cycle = 0;   // the phase it reached stays: the fight resumes there
     this.dismissAdds(m);
   }
 
@@ -839,7 +865,7 @@ export class EnemySim {
         this.teleports++;
       }
       if (m.leashBase > 0) m.leashR = m.leashBase;
-      m.hp = m.maxHp * m.healTo; m.healTo = 1; m.stag = 0; m.enraged = false; m.rushT = 0; m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
+      m.hp = m.maxHp * m.healTo; m.healTo = 1; m.stag = 0; m.enraged = false; m.rushT = 0; if (!m.boss) m.phase = 0; m.pendingPhase = -1; m.cycle = 0;
       for (let i = 0; i < m.cd.length; i++) m.cd[i] = 0;
       m.seeAge = 99; m.canSee = false;
       this.setState(m, 'idle', 1 + this.rng() * 3);
@@ -891,7 +917,13 @@ export class EnemySim {
     switch (m.beh) {
       case 'pack': {
         if (this.tryCommit(m)) { this.pursue(m, dt, SIM.commitTimeout); return; }
-        if (m.pd > m.orbitR + 6) { this.approach(m, def.runSpeed); this.moveState(m, 'chase'); }
+        if (m.pd > m.orbitR + 6) {
+          // close in along a flank line, so a pack comes from three sides (tells.ts flank)
+          const fa = flankAngle(m.id), c = Math.cos(fa), sn = Math.sin(fa);
+          const ox = -m.pdx * m.orbitR, oz = -m.pdz * m.orbitR;   // the hunter-to-mob line, orbitR long
+          const tx = this.px + ox * c - oz * sn - m.pos.x, tz = this.pz + ox * sn + oz * c - m.pos.z, tl = hypot(tx, tz) || 1;
+          this.goDir(m, tx / tl, tz / tl, def.runSpeed); this.moveState(m, 'chase');
+        }
         else { this.orbit(m, m.orbitR, def.speed + (def.runSpeed - def.speed) * 0.55, dt); this.moveState(m, 'strafe'); }
         this.facePlayer(m);
         return;
@@ -1011,6 +1043,7 @@ export class EnemySim {
 
   private windMult(m: Mob): number {
     if (m.boss) return 1 / this.speedMult(m);
+    if (m.frenzy) return LEGEND.frenzyWind;
     return m.enraged ? 0.8 : 1;
   }
 
@@ -1109,7 +1142,10 @@ export class EnemySim {
   private startAttack(m: Mob, i: number): void {
     const a = m.def.attacks[i];
     m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false; m.attackAt = this.time;
-    this.setState(m, 'windup', Math.max(0.15, a.windup * this.windMult(m)));
+    const tier: Tier = m.boss ? 'boss' : m.elite ? 'legend' : 'common';
+    const fixed = tellWindup(a, tier);   // a big attack always shows for the same time (tells.ts)
+    this.setState(m, 'windup', fixed ?? Math.max(0.15, a.windup * this.windMult(m)));
+    m.locked = fixed !== null;
     const k = a.kind;
     const t = m.attackTarget;
     if (k === 'slam') {
@@ -1137,6 +1173,10 @@ export class EnemySim {
       }
     }
     this.aimTrack(m, a);
+    if (m.locked && tellShape(a) === 'cone') {
+      m.cone = { owner: m.id, pos: v3(m.pos.x, m.pos.y, m.pos.z), dx: Math.sin(m.yaw), dz: Math.cos(m.yaw), reach: a.range[1] + m.r, half: TELLS.coneHalf, t: 0, dur: m.stateDur };
+      this.cones.push(m.cone);
+    }
   }
 
   private chest(out: Vec3): void { out.x = this.px; out.y = this.py + this.ph * 0.6; out.z = this.pz; }
@@ -1211,7 +1251,7 @@ export class EnemySim {
     const a = m.attack;
     if (!a) { this.toCombat(m); return; }
     if (m.state === 'windup') {
-      this.aimTrack(m, a);
+      if (!m.locked) this.aimTrack(m, a);   // a big attack's shape stays where it was laid
       if (m.stateTime >= m.stateDur) this.beginActive(m, a);
       return;
     }
@@ -1408,10 +1448,14 @@ export class EnemySim {
   private finishAttack(m: Mob): void {
     const a = m.attack;
     if (a && m.atkIdx >= 0) m.cd[m.atkIdx] = a.cooldown * (m.boss ? 1 / this.speedMult(m) : 1);
-    m.attack = undefined; m.atkIdx = -1;
+    m.attack = undefined; m.atkIdx = -1; m.locked = false; this.dropCone(m);
     this.release(m);
     m.gapT = m.boss ? (0.9 + this.rng() * 0.8) / this.speedMult(m) : 0.3 + this.rng() * 0.8;
     if (m.beh === 'skirmisher') { m.mode = M_BACKOFF; m.modeT = 1.4 + this.rng() * 1.1; }
+    else if ((m.beh === 'gunner' || m.beh === 'caster') && a && (a.kind === 'shot' || a.kind === 'burst')) {
+      // a gunner moves after each shot, so the hunter must find it again (tells.ts relocate)
+      m.mode = M_STRAFE; m.modeT = TELLS.relocate; m.strafeSign = this.rng() < 0.5 ? -1 : 1;
+    }
     if (m.flies) m.grounded = false;
     if (m.stag >= m.stagMax && !m.boss && !m.elite) this.enterStagger(m);
     else this.toCombat(m);
@@ -1422,8 +1466,16 @@ export class EnemySim {
     const a = m.attack;
     if (a && m.atkIdx >= 0 && (m.state === 'windup' || m.state === 'attack')) m.cd[m.atkIdx] = Math.max(m.cd[m.atkIdx], a.cooldown * 0.5);
     if (m.tele) { m.tele.attached = false; this.removeTele(m.tele); m.tele = null; }
-    m.attack = undefined; m.atkIdx = -1; m.intent = -1;
+    m.attack = undefined; m.atkIdx = -1; m.intent = -1; m.locked = false; this.dropCone(m, true);
     this.release(m);
+  }
+
+  /** The swing is over: its cone fades (or, cut short, goes at once). */
+  private dropCone(m: Mob, now = false): void {
+    const c = m.cone; m.cone = null;
+    if (!c) return;
+    if (now) { const i = this.cones.indexOf(c); if (i >= 0) this.cones.splice(i, 1); }
+    else c.dur = Math.min(c.dur, c.t);
   }
 
   private enterStagger(m: Mob): void {
@@ -1432,6 +1484,37 @@ export class EnemySim {
     const [a, b] = SIM.staggerDur;
     this.setState(m, 'stagger', a + this.rng() * (b - a));
     m.vel.x = m.staggerDir.x * 2.5; m.vel.z = m.staggerDir.z * 2.5;
+  }
+
+  /** A hit lands: a short flinch (the stagger pose), longer and harder on the weak point, knocked along the shot. Never cuts a wind-up or a strike. */
+  private flinch(m: Mob, part: 'body' | 'weak'): void {
+    if (m.state === 'recover') this.finishAttack(m);
+    if (m.state === 'stagger') return;
+    this.setState(m, 'stagger', part === 'weak' ? FLINCH.weak : FLINCH.body);
+    const k = part === 'weak' ? FLINCH.knockWeak : FLINCH.knockBody;
+    m.vel.x = m.staggerDir.x * k; m.vel.z = m.staggerDir.z * k;
+  }
+
+  /** A body on its way down keeps its momentum, slides to rest and settles on the ground (its normal) under it. */
+  private fall(m: Mob, dt: number): void {
+    const k = Math.exp(-FLINCH.deathDrag * dt);
+    m.vel.x *= k; m.vel.z *= k;
+    if (m.flies) {
+      m.vy = Math.min(m.vy + 9.81 * dt, 25);
+      const fy = this.world.floorY(m.pos.x, m.pos.y, m.pos.z) ?? m.floorRef;
+      m.pos.x += m.vel.x * dt; m.pos.z += m.vel.z * dt;
+      m.pos.y = Math.max(fy, m.pos.y - m.vy * dt); m.grounded = m.pos.y <= fy + 1e-3;
+      return;
+    }
+    if (m.vel.x * m.vel.x + m.vel.z * m.vel.z > 0.0025) this.moveStep(m, m.vel.x * dt, m.vel.z * dt);
+    this.settle(m, dt);
+  }
+
+  /** A legend's one trick (ai/bosses.ts): call its kin, or a frenzy. */
+  private legendTrick(m: Mob, t: LegendTrick): void {
+    if (t.kind === 'howl' && t.enemy) this.summonAdds(m, t.enemy, t.count ?? 2);
+    else if (t.kind === 'frenzy') { m.frenzy = true; m.enraged = true; m.phase = 1; }
+    this.bus.emit('legendTrick', { enemyId: m.id, kind: t.kind, say: t.say });
   }
 
   private applyPhase(m: Mob): void {
@@ -1482,6 +1565,7 @@ export class EnemySim {
     if (m.gap > a.range[1] + 0.3) return false;
     if (m.pdy < -1.2 || m.pdy > m.h + 0.3) return false;
     if (m.gap < 0.4) return true;
+    if (m.cone) return inCone(this.px - m.cone.pos.x, this.pz - m.cone.pos.z, m.cone.dx, m.cone.dz, m.cone.reach + this.pr, m.cone.half);
     return Math.sin(m.yaw) * m.pdx + Math.cos(m.yaw) * m.pdz > 0.34;
   }
 
@@ -1655,7 +1739,9 @@ export class EnemySim {
     this.cancelAttack(m);
     m.hp = 0; m.aggro = false; m.alertT = -1;
     this.setState(m, 'dying', SIM.dyingDur);
-    m.vel.x = m.vel.y = m.vel.z = 0; m.moveSpeed = 0;
+    // the body keeps its own momentum plus a shove along the shot (a big body less), then falls() to rest
+    const kn = (m.hitK > 0 && this.lastPart === 'weak' ? FLINCH.deathKnockWeak : FLINCH.deathKnock) / Math.max(1, m.r / 0.5);
+    m.vel.x = m.vel.x * 0.8 + m.lastHitDir.x * kn; m.vel.z = m.vel.z * 0.8 + m.lastHitDir.z * kn; m.vel.y = 0; m.vy = 0; m.moveSpeed = 0;
     const ev: GameEvents['enemyKilled'] = { enemyId: m.id, def: m.def.id, level: m.level, rare: m.rare, pos: v3(m.pos.x, m.pos.y, m.pos.z), zone: m.def.zone };
     if (m.elite) ev.elite = m.elite.id;
     if (m.boss) ev.boss = m.boss.id;
@@ -1697,7 +1783,7 @@ export class EnemySim {
   private goDir(m: Mob, dx: number, dz: number, speed: number): void {
     const l = hypot(dx, dz);
     if (l < 1e-6 || speed <= 0) { m.desSpeed = 0; return; }
-    m.desX = dx / l; m.desZ = dz / l; m.desSpeed = speed;
+    m.desX = dx / l; m.desZ = dz / l; m.desSpeed = m.frenzy ? speed * LEGEND.frenzySpeed : speed;
     m.tgtX = m.pos.x + m.desX * 30; m.tgtZ = m.pos.z + m.desZ * 30;
   }
 

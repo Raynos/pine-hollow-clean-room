@@ -52,7 +52,7 @@ const MAIN: QuestDef[] = [
       step('report', 'Report', [talk('warden', 'Bring the root sample to Maren', [
         ['Maren', 'Amber. Running through the root like sap through a cut.'],
         ['Maren', 'It\'s coming from the Heartpine. It has to be. Nothing else in this forest is that old.'],
-        ['Maren', 'Take this revolver. A bow\'s a fine thing until there are six of them.'],
+        ['Maren', 'Take this revolver. The Lodge rifle\'s a fine thing until there are six of them.'],
       ])], { marker: 'lodge' }),
     ],
     reward: { xp: 160, coins: 25, items: ['w_revolver', 'k_amber_sample', 'tonic', 'tonic'], unlock: ['revolver'] },
@@ -85,10 +85,12 @@ const MAIN: QuestDef[] = [
       step('report', 'The Warden\'s Rifle', [talk('warden', 'Report to Maren at the lodge', [
         ['Maren', 'Wolves, boars, now the deer. It\'s climbing up the food chain.'],
         ['Maren', 'This was my rifle when I was your age. Lever it smooth and it won\'t let you down.'],
+        ['Maren', 'And Willem sent this: his father\'s ash bow. Silent, and it hits hardest where the amber shows.'],
         ['Maren', 'Get some rest. I have a feeling tomorrow will be loud.'],
       ])], { marker: 'lodge' }),
     ],
-    reward: { xp: 520, coins: 50, items: ['w_lever', 'tonic_resin'], unlock: ['lever'] },
+    // the hand-in that brings a hunter to level 3: the bow is won here (a new hunter starts with the Lodge Rifle)
+    reward: { xp: 520, coins: 50, items: ['w_bow', 'w_lever', 'tonic_resin'], unlock: ['bow', 'lever'] },
   },
   {
     id: 'mq3_barrow', name: 'Smoke over Barrow', kind: 'main', giver: 'warden', level: 4, zone: 'ashridge',
