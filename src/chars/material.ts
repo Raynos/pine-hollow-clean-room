@@ -95,11 +95,11 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
           float ax = abs( vMsk.z ), fy = vMsk.w, dx = ax - uEyeA.x;
           float q = clamp( 1.0 - ( dx / uEyeA.y ) * ( dx / uEyeA.y ), 0.0, 1.0 );
           float yu = uEyeA.z * pow( q, 0.8 ) + uEyeB.x * dx / uEyeA.y, yl = - uEyeA.w * pow( q, 0.65 ) + uEyeB.x * dx / uEyeA.y;
-          float lash = ( 1.0 - smoothstep( 0.0003, 0.0017, abs( fy - yu - 0.0004 ) ) ) * smoothstep( 0.0, 0.25, q );
+          float lash = ( 1.0 - smoothstep( 0.0005, 0.0023, abs( fy - yu - 0.0005 ) ) ) * smoothstep( 0.0, 0.25, q );
           float lowl = ( 1.0 - smoothstep( 0.0002, 0.0012, abs( fy - yl ) ) ) * smoothstep( 0.0, 0.3, q );
-          diffuseColor.rgb *= ( 1.0 - 0.8 * lash ) * ( 1.0 - 0.28 * lowl );
+          diffuseColor.rgb *= ( 1.0 - 0.88 * lash ) * ( 1.0 - 0.34 * lowl );
           float sock = exp( - pow( dx / 0.021, 2.0 ) - pow( ( fy - 0.004 ) / 0.013, 2.0 ) );
-          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.58, 0.58 ), 0.55 * sock );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.66, 0.56, 0.56 ), 0.68 * sock );
           float by = uEyeB.w + 0.0045 * smoothstep( 0.008, 0.034, ax ) - 0.0055 * smoothstep( 0.034, 0.054, ax );
           float bth = mix( 0.0036, 0.0016, smoothstep( 0.02, 0.052, ax ) );
           float brow = ( 1.0 - smoothstep( bth * 0.55, bth, abs( fy - by ) ) ) * smoothstep( 0.007, 0.013, ax ) * ( 1.0 - smoothstep( 0.047, 0.054, ax ) );
@@ -111,11 +111,24 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
           float lipU = smoothstep( my - 0.0003, my + 0.0006, fy ) * ( 1.0 - smoothstep( my + up - 0.0012, my + up + 0.0004, fy ) );
           float lipL = ( 1.0 - smoothstep( my - 0.0006, my + 0.0003, fy ) ) * smoothstep( my - lo - 0.0004, my - lo + 0.0016, fy );
           chLip = ( lipU + lipL ) * step( 0.001, lq );
-          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.80, 0.52, 0.50 ), 0.8 * chLip );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.78, 0.45, 0.43 ), 0.92 * chLip );
           float part = ( 1.0 - smoothstep( 0.0, 0.0011, abs( fy - my ) ) ) * smoothstep( 0.0, 0.2, lq );
           diffuseColor.rgb *= 1.0 - 0.55 * part;
-          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.07, 0.93, 0.9 ), 0.5 * exp( - pow( ( ax - 0.045 ) / 0.02, 2.0 ) - pow( ( fy + 0.03 ) / 0.02, 2.0 ) ) );
-          roughnessFactor = 0.6 - 0.28 * chLip - 0.1 * exp( - pow( ax / 0.014, 2.0 ) - pow( ( fy + 0.03 ) / 0.03, 2.0 ) );
+          // blood under the skin: cheeks and the nose redder, thin skin under the eye darker and cooler, the lid's
+          // crease, a paler forehead; then blotches and pores, so no patch of face is one flat colour
+          float pore = phN( rp * 1100.0 ), blot = phN( rp * 95.0 + 7.0 );
+          float cheek = exp( - pow( ( ax - 0.043 ) / 0.021, 2.0 ) - pow( ( fy + 0.03 ) / 0.021, 2.0 ) );
+          float nose = exp( - pow( ax / 0.013, 2.0 ) - pow( ( fy + 0.04 ) / 0.013, 2.0 ) );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.12, 0.83, 0.79 ), min( 1.0, 0.55 * cheek + 0.5 * nose ) * ( 0.7 + 0.6 * blot ) );
+          float under = exp( - pow( dx / 0.015, 2.0 ) - pow( ( fy + 0.0125 ) / 0.0055, 2.0 ) );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 0.83, 0.78, 0.83 ), 0.5 * under );
+          float crease = ( 1.0 - smoothstep( 0.0004, 0.0018, abs( fy - yu - 0.0042 ) ) ) * smoothstep( 0.0, 0.4, q );
+          diffuseColor.rgb *= 1.0 - 0.3 * crease;
+          float brow0 = exp( - pow( ( fy - 0.05 ) / 0.03, 2.0 ) );
+          diffuseColor.rgb *= mix( vec3( 1.0 ), vec3( 1.04, 1.0, 0.9 ), 0.5 * brow0 );
+          diffuseColor.rgb *= 0.95 + 0.08 * blot + 0.06 * ( pore - 0.5 );
+          chH = ( pore - 0.5 ) * 0.00022;
+          roughnessFactor = 0.58 - 0.3 * chLip - 0.16 * min( 1.0, nose + 0.5 * brow0 ) + 0.12 * ( pore - 0.5 );
           chMask = vec3( sock + lash, chLip, brow );
         }
       } else if ( cm < 3.5 ) {

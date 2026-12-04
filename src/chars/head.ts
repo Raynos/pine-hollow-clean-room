@@ -10,7 +10,7 @@ export interface FaceLook {
 }
 export const FACE0: FaceLook = { eye: 1.08, jaw: 1, nose: 1, lips: 1, brow: 1, cheek: 1, asym: 0.02 };
 /** The landmarks the shader also reads (material.ts uEyeA, uEyeB): one source for mesh and paint. */
-export const FACE = { eyeX: 0.031, eyeW: 0.0138, hu: 0.0058, hl: 0.004, tilt: 0.0012, mouthY: -0.0758, lipHalf: 0.0255, browY: 0.0195, eyeR: 0.012, eyeLine: 0.075 };
+export const FACE = { eyeX: 0.031, eyeW: 0.0138, hu: 0.0051, hl: 0.0038, tilt: 0.0012, mouthY: -0.0758, lipHalf: 0.0255, browY: 0.0195, eyeR: 0.012, eyeLine: 0.075 };
 
 // y, half width, front depth, back depth, squareness
 const SECT = [
