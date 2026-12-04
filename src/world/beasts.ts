@@ -3,7 +3,7 @@
 // breaks the outline. Modelled facing +Z, metres, feet on y = 0. Poses come from the same Pose the
 // simulation gives every rig.
 import * as THREE from 'three';
-import { RigBuilder, V, skinMaterial, type Pose, type RGB, type RigInst, type Ring } from './rigs';
+import { RigBuilder, V, skinMaterial, type Bind, type Pose, type RGB, type RigInst, type Ring } from './rigs';
 
 /** One cross-section: z along the body, the centre's height, half the width, half the height. */
 type St = [z: number, cy: number, hw: number, hh: number];
@@ -20,7 +20,7 @@ export interface BeastSpec {
   ears: { at: [number, number, number]; h: number; w: number; out: number };
   eye: [number, number, number]; eyeR: number;
   /** tuft length, metres: on the body, round the neck, along the spine, on the tail */
-  fur: { body: number; ruff: number; ridge: number; tail: number };
+  fur: { body: number; ruff: number; ridge: number; tail: number; /** how much longer the coat hangs under the belly: 0.6 is 60% longer */ belly?: number };
   /** the coat: how dark the back runs, the pale underside, how far it reaches, how pale the legs are */
   coat: { back: number; pale: RGB; under: number; legs: number; mask: number };
   fangs?: boolean; tusks?: number;
@@ -55,9 +55,9 @@ export const WOLF: BeastSpec = {
   tail: { at: [0.69, -0.55], len: 0.5, r: 0.074, droop: 1.05 },
   ears: { at: [0.052, 0.885, 0.745], h: 0.105, w: 0.07, out: 0.25 },
   eye: [0.052, 0.846, 0.838], eyeR: 0.0125,
-  fur: { body: 0.085, ruff: 0.12, ridge: 0.1, tail: 0.13 },
-  coat: { back: 0.3, pale: [0.44, 0.39, 0.33], under: 0.6, legs: 0.3, mask: 0.6 },
-  fangs: true, tailUp: 0.9, headLow: 0.25,
+  fur: { body: 0.1, ruff: 0.15, ridge: 0.1, tail: 0.2, belly: 0.5 },
+  coat: { back: 0.3, pale: [0.36, 0.33, 0.29], under: 0.5, legs: 0.12, mask: 0.6 },
+  fangs: true, tailUp: 0.9, headLow: 0.1,
 };
 
 /** A wild boar: a wedge of a head carried low, a bristled hump over the shoulders, short legs on hooves. */
@@ -200,7 +200,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     // a sleek leg has no fur to hide its build: the top is rounded into the body, the knee, hock and fetlock
     // stand out as joints, and the cannon between them is lean
     const joint = (u: number): number => s.tame ? 1 + 0.2 * Math.exp(-((u - 1) * (u - 1)) / 0.012) + 0.26 * Math.exp(-((u - 2) * (u - 2)) / 0.01) - 0.1 * Math.exp(-((u - 1.5) * (u - 1.5)) / 0.05) : 1;
-    if (s.tame) for (const [dy, k] of [[0.9, 0.3], [0.62, 0.72], [0.3, 0.93]] as const) { rs.push({ p: V(x * (1 - 0.3 * dy), L.top[0] + L.r[0] * dy, L.top[1]), r: 1, sx: L.r[0] * 0.82 * k, sy: L.r[0] * L.deep * k, b0: bi(n + 0), b1: bi(n + 0), w1: 0 }); cols.push(legC(0)); }
+    for (const [dy, k] of [[0.9, 0.3], [0.62, 0.72], [0.3, 0.93]] as const) { rs.push({ p: V(x * (1 - 0.3 * dy), L.top[0] + L.r[0] * dy, L.top[1]), r: 1, sx: L.r[0] * 0.82 * k, sy: L.r[0] * L.deep * k, b0: bi(n + 0), b1: bi(n + 0), w1: 0 }); cols.push(legC(0)); }
     for (let i = 0; i < 3; i++) for (let k = 0; k < sub; k++) {
       const t = k / sub, p = pts[i].clone().lerp(pts[i + 1], t), r = (L.r[i] + (L.r[i + 1] - L.r[i]) * t) * joint(i + t);
       const deep = i === 0 ? L.deep + (1 - L.deep) * t : 1, flat = i === 0 ? 0.82 + 0.18 * t : 1;
@@ -208,7 +208,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
       cols.push(legC((i + t) / 3));
     }
     rs.push({ p: pts[3].clone(), r: 1, sx: L.r[3], sy: L.r[3], b0: bi(n + '2'), b1: bi(n + '2'), w1: 0 }); cols.push(legC(1));
-    R.rings(rs, s.tame ? 14 : 10, { shade: (_up, i) => cols[i] });
+    R.rings(rs, s.tame ? 14 : 12, { shade: (_up, i) => s.tame ? cols[i] : mul(cols[i], 0.78) });   // skin under a coat is darker than the coat
     // paw or hoof
     const [fw, fl, fh] = s.foot, fz = L.foot[1];
     if (s.hoof) R.blob(n + '2', V(x, L.foot[0] + 0.01, fz), V(x, 0, fz + 0.012), [[0, fw * 0.95], [0.5, fw * 1.1], [1, fw * 1.2]], { seg: 8, sy: fl / fw / 1.6, c: [0.02, 0.017, 0.014] });
@@ -218,8 +218,8 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     }
   }
   // ---- trunk, neck (a sleek animal has no fur to round it off: its stations are drawn through as a curve)
-  const fine = (sts: St[]): St[] => { if (!s.tame) return sts; const out: St[] = [], n = sts.length, g = (i: number): St => sts[Math.max(0, Math.min(n - 1, i))]; for (let i = 0; i < n - 1; i++) for (let k = 0; k < 3; k++) { const t = k / 3, a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); out.push([0, 1, 2, 3].map((m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t)) as unknown as St); } out.push(sts[n - 1]); return out; };
-  R.rings(fine(s.trunk).map((st) => { const [a, b, w] = trunkW(st[0]); return ring(st, a, b, w); }), s.tame ? 28 : 20, { shade: (up) => coat(up) });
+  const fine = (sts: St[]): St[] => { const out: St[] = [], n = sts.length, g = (i: number): St => sts[Math.max(0, Math.min(n - 1, i))]; for (let i = 0; i < n - 1; i++) for (let k = 0; k < (s.tame ? 3 : 2); k++) { const t = k / (s.tame ? 3 : 2), a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2); out.push([0, 1, 2, 3].map((m) => 0.5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t * t + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t * t * t)) as unknown as St); } out.push(sts[n - 1]); return out; };
+  R.rings(fine(s.trunk).map((st) => { const [a, b, w] = trunkW(st[0]); return ring(st, a, b, w); }), s.tame ? 28 : 24, { shade: (up) => coat(up) });
   R.rings(s.neck.map((st, i) => { const t = i / (s.neck.length - 1); return t < 0.5 ? ring(st, 'chest', 'neck', t * 2) : ring(st, 'neck', 'head', (t - 0.5) * 1.2); }), 16, { shade: (up) => coat(up), capStart: false, capEnd: false });
   // ---- skull: a darker bridge to the muzzle, pale cheeks; the jaw under it
   const face = (up: number, i: number): RGB => { const m = i / (s.skull.length - 1); return up > 0 ? mix(base, back, sm(up, 0.3, 0.95) * (0.5 + 0.5 * m)) : mix(base, pale, sm(-up, -0.2, 0.6) * s.coat.mask); };
@@ -238,7 +238,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     const en = sx < 0 ? 'earl' : 'earr', E = s.ears, eb = V(sx * E.at[0], E.at[1], E.at[2]);
     const tip = eb.clone().add(V(sx * E.h * E.out, E.h, -E.h * 0.12)), fr = eb.clone().add(V(-sx * E.w * 0.3, -0.012, E.w * 0.42)), ou = eb.clone().add(V(sx * E.w * 0.62, -0.02, -E.w * 0.05)), bk = eb.clone().add(V(0, -0.012, -E.w * 0.5));
     R.panel([[fr, 'head'], [ou, 'head'], [tip, en]], mix(pale, [0.2, 0.12, 0.1], 0.5));
-    R.panel([[ou, 'head'], [bk, 'head'], [tip, en]], back); R.panel([[bk, 'head'], [fr, 'head'], [tip, en]], mix(base, back, 0.5));
+    R.panel([[ou, 'head'], [bk, 'head'], [tip, en]], mix(base, back, 0.45)); R.panel([[bk, 'head'], [fr, 'head'], [tip, en]], mix(base, back, 0.25));
     if (s.fangs) {
       const m = at(s.skull, nose[0] - 0.07);
       R.blob('head', V(sx * m[2] * 0.62, m[1] - m[3] * 0.82, m[0]), V(sx * m[2] * 0.6, m[1] - m[3] * 0.82 - 0.03, m[0] + 0.004), [[0, 0.0062], [1, 0.0012]], { seg: 5, c: [0.82, 0.78, 0.66] });
@@ -276,33 +276,93 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     R.rings(rs, 9, { shade: (up) => mix(coat(up * 0.6), back, 0.3) }); }
 
   // ---- fur: lying tufts over the back, flanks, neck and tail. Each is one triangle rooted in the skin.
-  const _n = V(0, 0, 0), _f = V(0, 0, 0), _x = V(0, 0, 0);
-  const tuft = (p: THREE.Vector3, n: THREE.Vector3, flow: THREE.Vector3, len: number, wid: number, bone: string, c: RGB, lift = 0.2): void => {
+  const _n = V(0, 0, 0), _f = V(0, 0, 0), _x = V(0, 0, 0), _l = V(0, 0, 0);
+  const tuft = (p: THREE.Vector3, n: THREE.Vector3, flow: THREE.Vector3, len: number, wid: number, bone: Bind, c: RGB, lift = 0.2): void => {
     _x.crossVectors(n, flow).normalize().multiplyScalar(wid * 0.5);
     const a = p.clone().sub(_x).addScaledVector(n, -0.006), b = p.clone().add(_x).addScaledVector(n, -0.006);
     const tip = p.clone().addScaledVector(flow, len).addScaledVector(n, len * lift); tip.y -= len * 0.1;
-    R.panel([[a, bone], [b, bone], [tip, bone]], mul(c, 0.74 + 0.5 * rnd()));
+    // a lock, not a spike: it leaves the skin steeply, then lies over; dark at the root, pale at the tip
+    const mid = p.clone().addScaledVector(flow, len * 0.5).addScaledVector(n, len * (lift + 0.1)), k = 0.74 + 0.5 * rnd();
+    const m0 = mid.clone().addScaledVector(_x, -0.66), m1 = mid.clone().addScaledVector(_x, 0.66);
+    _l.copy(n).addScaledVector(flow, 0.25); _l.y += 0.2; _l.normalize();   // lit as the coat it lies in, not as a card
+    // (wound so the outside is the front face: a back face would turn the lent normal inwards)
+    R.panel([[b, bone], [a, bone], [m1, bone], [m0, bone]], mul(c, k * 0.7), 0, _l);
+    R.panel([[m1, bone], [m0, bone], [tip, bone]], mul(c, k * 1.0), 0, _l);
   };
-  const cover = (sts: St[], z0: number, z1: number, step: number, around: number, len: (up: number, z: number) => number, bone: (z: number) => string, down: number): void => {
+  const cover = (sts: St[], z0: number, z1: number, step: number, around: number, len: (up: number, z: number) => number, bone: (z: number) => Bind, down: number): void => {
     for (let z = z0; z < z1; z += step) for (let k = 0; k < around; k++) {
       const zz = z + (rnd() - 0.5) * step, st = at(sts, zz), a = ((k + rnd() * 0.9) / around) * PI * 2, up = S(a);
       if (up < -0.94) continue;
       const L = len(up, zz) * (0.75 + 0.5 * rnd()); if (L <= 0.005) continue;
-      _n.set(C(a) / st[2], S(a) / st[3], 0).normalize();
-      _f.set(0, -down * (1 - Math.max(0, up)), -1).normalize();
-      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.012 + L * 0.22, bone(zz), coat(up));
+      const s0 = at(sts, zz + 0.02), s1 = at(sts, zz - 0.02);
+      _f.set(C(a) * (s1[2] - s0[2]), s1[1] - s0[1] + S(a) * (s1[3] - s0[3]), -0.04).normalize();   // back along the skin
+      _n.set(C(a) / st[2], S(a) / st[3], 0).normalize(); _n.addScaledVector(_f, -_n.dot(_f)).normalize();
+      _f.y -= down * (1 - Math.max(0, up)); _f.normalize();
+      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.007 + L * 0.11, bone(zz), coat(up));
     }
   };
   const F = s.fur;
-  const span = s.trunk[s.trunk.length - 1][0] - s.trunk[0][0], big = span > 1.3 ? 30 : 26;   // a coat is many narrow locks, not a few flat triangles
-  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 36, big, (up) => F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98), (z) => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; }, 0.45);
-  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => z < (s.neck[0][0] + s.neck[s.neck.length - 1][0]) / 2 ? 'chest' : 'neck', 0.7);
+  const span = s.trunk[s.trunk.length - 1][0] - s.trunk[0][0], big = span > 1.3 ? 36 : 32;   // a coat is many narrow locks, not a few flat triangles
+  // ---- the hollowing: bark grown over the back in lapping plates, tucked at the front and lifted at the
+  // back like shingles; under the lifted edge of some, the amber shows. No fur grows through them.
+  const plated = !s.tame && (s.skin ?? 'fur') === 'fur', pz1 = s.front.top[1] + span * 0.04, pz0 = s.rear.top[1] - span * 0.03;
+  if (plated) {
+    const pitch = span / 11, rows = Math.floor((pz1 - pz0) / pitch), cols = 7, wide = 1.4, u = span / 1.1;
+    const P = (z: number, th: number, d: number): THREE.Vector3 => { const st = at(s.trunk, z), a = PI / 2 + th; return V(C(a) * (st[2] + d), st[1] + S(a) * (st[3] + d), z); };
+    const tb = (z: number): Bind => trunkW(z);
+    // the cracks: lines where the amber shows between the plates, running the length of the back and
+    // wandering down the flank as they go. Each is a function from z to its angle off the spine.
+    const cracks: ((z: number) => number)[] = [];
+    for (const side of [-1, 1]) for (const [t0, t1, ph] of [[0.3, 0.62, 1.3], [0.78, 1.12, 4.1]]) cracks.push((z) => { const t = (pz1 - z) / (pz1 - pz0); return side * (t0 + (t1 - t0) * t + 0.1 * S(t * 12 + ph + side) + 0.04 * S(t * 31 + ph)); });
+    for (const cr of cracks) { const n = 22, w = 0.017; for (let i = 0; i < n; i++) {
+      if ((i * 7 + cracks.indexOf(cr) * 3) % 11 === 5) continue;                              // a crack breaks and takes up again
+      const za = pz1 - (pz1 - pz0) * (0.04 + 0.92 * (i / n)), zb = pz1 - (pz1 - pz0) * (0.04 + 0.92 * ((i + 1) / n)), ta = cr(za), t1 = cr(zb), fade = S(((i + 0.5) / n) * PI);
+      R.panel([[P(za, ta - w, 0.003 * u), tb(za)], [P(za, ta + w, 0.003 * u), tb(za)], [P(zb, t1 - w, 0.003 * u), tb(zb)], [P(zb, t1 + w, 0.003 * u), tb(zb)]], [0.16, 0.06, 0.01], 0.07 + 0.16 * fade);
+    } }
+    for (let r = 0; r <= rows; r++) for (let k = 0; k < cols; k++) {
+      const end = Math.min(r, rows - r), th0 = -wide + ((k + 0.5 + (r % 2) * 0.5 - 0.25) / cols) * 2 * wide + (rnd() - 0.5) * 0.08, out = Math.abs(th0) / wide;
+      if (rnd() < (out > 0.7 ? 0.45 : 0.04) + (end === 0 ? 0.35 : 0)) continue;            // a ragged edge
+      const zf = pz1 - r * pitch + (rnd() - 0.5) * pitch * 0.6, len = pitch * (1.3 + 0.7 * rnd()), zr = zf - len;
+      let hw = (wide / cols) * (0.8 + 0.6 * rnd()), th = th0;
+      for (const cr of cracks) { const c0 = cr(zf - len * 0.5), gap = 0.05; if (Math.abs(th - c0) < hw + gap) { if (hw > 0.14) hw = Math.max(0.12, Math.abs(th - c0) - gap); if (Math.abs(th - c0) < hw + gap) th = c0 + Math.sign(th - c0 || 1) * (hw + gap); } }
+      const lift = (0.009 + 0.01 * rnd()) * u, skew = (rnd() - 0.5) * 0.1, tone = 0.7 + 0.6 * rnd();
+      const c: RGB = [0.4 * tone, 0.355 * tone, 0.3 * tone];
+      const a = P(zf, th - hw, 0.004 * u), b = P(zf, th + hw, 0.004 * u), m = P(zr + len * 0.2, th + skew, lift * 1.1);
+      const d = P(zr + (rnd() - 0.2) * pitch * 0.3, th - hw * 0.9 + skew, lift), e = P(zr + (rnd() - 0.2) * pitch * 0.3, th + hw * 0.9 + skew, lift), tip = P(zr - pitch * 0.18, th + skew, lift * 0.9);
+      const bf = tb(zf), br = tb(zr);
+      R.panel([[a, bf], [b, bf], [d, br], [e, br]], c, -1);                                // the plate
+      R.panel([[d, br], [e, br], [tip, br]], mul(c, 0.85), -1);                             // its broken end
+      // the lifted edge's underside: dark, or lit from within
+      const lit = 0, d0 = P(d.z + pitch * 0.12, th - hw * 0.9 + skew, 0), e0 = P(e.z + pitch * 0.12, th + hw * 0.9 + skew, 0), t0 = P(tip.z + pitch * 0.16, th + skew, 0);
+      const uc: RGB = lit ? [0.2, 0.09, 0.02] : [0.02, 0.016, 0.012];
+      R.panel([[d, br], [tip, br], [d0, br], [t0, br]], uc, lit); R.panel([[tip, br], [e, br], [t0, br], [e0, br]], uc, lit);
+      // the long edges, so a plate has thickness from the side
+      R.panel([[a, bf], [d, br], [P(zf, th - hw, 0), bf], [d0, br]], mul(c, 0.5), -1); R.panel([[b, bf], [e, br], [P(zf, th + hw, 0), bf], [e0, br]], mul(c, 0.5), -1);
+      void m;
+    }
+  }
+  // the thighs and upper arms are furred too, or they stand out of the coat like peeled sticks
+  if (!s.tame && F.body > 0) for (const [n, L, sx] of legs) for (let j = 0; j < 40; j++) for (let k = 0; k < 16; k++) {
+    // t: -0.4 at the crown of the rounded top, 0 at the hip or shoulder, 1 at the knee or hock, 2 at the pastern
+    const t = -0.4 + Math.pow((j + rnd()) / 40, 1.5) * 2.3, a = ((k + rnd()) / 14) * PI * 2, i = t < 1 ? 0 : 1, f = Math.max(0, t) - i;
+    if (C(a) * sx < -0.55 && t > 0.1 && t < 0.8) continue;                                            // not on the inside, against the belly
+    const cap = t < 0 ? Math.sqrt(Math.max(0.05, 1 - (t / 0.44) * (t / 0.44))) : 1;
+    const r = (L.r[i] + (L.r[i + 1] - L.r[i]) * f) * cap, deep = i === 0 ? L.deep + (1 - L.deep) * f : 1, flat = i === 0 ? 0.82 + 0.18 * f : 1;
+    const A = i === 0 ? L.top : L.mid, Bq = i === 0 ? L.mid : L.low;
+    const y = t < 0 ? L.top[0] - t * L.r[0] * 2.2 : A[0] + (Bq[0] - A[0]) * f, z = t < 0 ? L.top[1] : A[1] + (Bq[1] - A[1]) * f, x = sx * L.x * (t < 0 ? 1 + 0.7 * t : 1);
+    _n.set(C(a) / flat, t < 0 ? -t * 1.6 : 0, S(a) / deep).normalize(); _f.set(0, -1, -0.28).normalize();
+    const len = t < 1 ? F.body * (0.95 - 0.4 * Math.max(0, t)) : F.body * (0.42 - 0.2 * (t - 1));
+    tuft(V(x + C(a) * r * flat, y, z + S(a) * r * deep), _n, _f, len * (0.75 + 0.5 * rnd()), 0.006 + len * 0.1, n + i, t < 0.3 ? coat(0.1) : legC(Math.max(0, t) / 3), 0.1);
+  }
+  const belly = (up: number): number => 1 + (F.belly ?? 0) * sm(-up, 0.1, 0.8);
+  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 44, big, (up, z) => plated && up > 0.12 && z > pz0 - span * 0.02 && z < pz1 ? 0 : (F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98)) * belly(up), (z) => trunkW(z), 0.45);
+  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => { const t = c01((z - s.neck[0][0]) / (s.neck[s.neck.length - 1][0] - s.neck[0][0])); return t < 0.5 ? ['chest', 'neck', t * 2] : ['neck', 'head', (t - 0.5) * 1.2]; }, 0.7);
   // cheek ruff
   cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
-  if (F.tail > 0) for (let i = 0; i < 46; i++) {
+  if (F.tail > 0) for (let i = 0; i < 300; i++) {   // a brush: many narrow locks lying close along it
     const t = 0.12 + 0.86 * rnd(), a = rnd() * PI * 2, seg = Math.min(2, Math.floor(t * 3)), r = T.r * (0.6 + 0.5 * S(t * PI));
     _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize();
-    tuft(t0.clone().addScaledVector(td, T.len * t).addScaledVector(_n, r), _n, td, F.tail * (0.7 + 0.5 * rnd()), 0.045, ['tail', 'tail2', 'tail3'][seg], mix(base, back, 0.4 + 0.5 * t), 0.3);
+    tuft(t0.clone().addScaledVector(td, T.len * t).addScaledVector(_n, r), _n, td, F.tail * (0.55 + 0.4 * rnd()) * (1 - 0.35 * t), 0.014, ['tail', 'tail2', 'tail3'][seg], mix(base, back, 0.4 + 0.5 * t), 0.1);
   }
   if (T.tuft) for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize(); tuft(tp[3].clone().addScaledVector(td, -0.02), _n, td, T.tuft, 0.03, 'tail3', back, 0.12); }
 
@@ -376,6 +436,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
   const mesh = R.build(mat);
   const Bn = R.by, h = B.spine[0];
   mesh.userData.barkH = 1.6; u.uFace.value = s.neck[s.neck.length - 1][0] - 0.06;
+  if (plated) u.uFace.value = -1e3;   // the bark is the plates; none is painted into the coat
   if (s.tame) { u.uFace.value = -1e3; u.uVein.value = 0; u.uSleek.value = 1; mat.roughness = 0.62; mesh.userData.seat = seat; }
   const phase = [PI / 2, PI * 1.5, 0, PI]; // a walk: left hind, left fore, right hind, right fore
   const top = Math.max(s.ears.at[1] + s.ears.h, s.trunk.reduce((m, st) => Math.max(m, st[1] + st[3]), 0));
@@ -401,7 +462,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
       else if (p.state === 'alert') { headP = -0.16 * ease(k * 3); ears = 0.25; }
       else if (p.state === 'idle' || p.state === 'wander') {
         // the head rides low, lifts to look round, and now and then goes down to the ground scent
-        const scent = sm(S(p.time * 0.23 + 1.7), 0.72, 0.95) * (1 - trot);
+        const scent = sm(S(p.time * 0.23 + 4.0), 0.72, 0.95) * (1 - trot);
         headP = s.headLow + S(p.time * 0.6) * 0.1 + scent * 0.75; headY = S(p.time * 0.37) * 0.4 * (1 - scent) * (1 - trot);
       } else if (p.aggro && !s.tame) {
         // hostile and not yet striking: the head comes down level with the back, the jaw parts, the body sinks a little

@@ -12,6 +12,8 @@ export interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1:
 const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0);
 const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3();
 export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+/** what a point of a panel hangs from: one bone, or two and the second's share */
+export type Bind = string | [a: string, b: string, w: number];
 
 export class RigBuilder {
   readonly bones: THREE.Bone[] = [];
@@ -19,6 +21,8 @@ export class RigBuilder {
   private readonly rest: THREE.Vector3[] = [];
   private readonly pos: number[] = []; private readonly uv: number[] = []; private readonly col: number[] = []; private readonly glow: number[] = [];
   private readonly si: number[] = []; private readonly sw: number[] = []; private readonly idx: number[] = [];
+  /** vertices lit with a normal borrowed from the skin under them (a lock of fur), not their own face: index, x, y, z */
+  private readonly lent: number[] = [];
   color: RGB = [1, 1, 1];
 
   bone(name: string, parent: string | null, x: number, y: number, z: number): THREE.Bone {
@@ -92,10 +96,12 @@ export class RigBuilder {
     const bi = this.bi(bone);
     this.rings(profile.map(([t, r]) => ({ p: a.clone().lerp(b, t), r, b0: bi, b1: bi, w1: 0, sx: o.sx ?? 1, sy: o.sy ?? 1, c: o.c, g: o.g })), o.seg ?? 8, { flat: o.flat });
   }
-  /** flat two-sided panel (wings, ears, leaves) between four points, bound per-corner */
-  panel(pts: [THREE.Vector3, string][], c?: RGB, g = 0): void {
+  /** flat two-sided panel (wings, ears, leaves) between four points, bound per-corner: to one bone, or to
+   *  two with a weight ([a, b, w]: w is b's share), as the skin under it is, so it stays on the skin in a bend */
+  panel(pts: [THREE.Vector3, Bind][], c?: RGB, g = 0, lend?: THREE.Vector3): void {
     const s = this.pos.length / 3; const col = c ?? this.color;
-    pts.forEach(([p, bn], i) => { this.pos.push(p.x, p.y, p.z); this.uv.push(i % 2, i > 1 ? 1 : 0); this.col.push(col[0], col[1], col[2]); this.glow.push(g); this.si.push(this.bi(bn), 0, 0, 0); this.sw.push(1, 0, 0, 0); });
+    if (lend) for (let i = 0; i < pts.length; i++) this.lent.push(s + i, lend.x, lend.y, lend.z);
+    pts.forEach(([p, bn], i) => { this.pos.push(p.x, p.y, p.z); this.uv.push(i % 2, i > 1 ? 1 : 0); this.col.push(col[0], col[1], col[2]); this.glow.push(g); if (typeof bn === 'string') { this.si.push(this.bi(bn), 0, 0, 0); this.sw.push(1, 0, 0, 0); } else { this.si.push(this.bi(bn[0]), this.bi(bn[1]), 0, 0); this.sw.push(1 - bn[2], bn[2], 0, 0); } });
     if (pts.length === 3) this.idx.push(s, s + 1, s + 2);
     else this.idx.push(s, s + 1, s + 2, s + 1, s + 3, s + 2);
   }
@@ -112,6 +118,7 @@ export class RigBuilder {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.glow, 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setIndex(this.idx); g.computeVertexNormals();
+    { const n = g.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < this.lent.length; i += 4) n.setXYZ(this.lent[i], this.lent[i + 1], this.lent[i + 2], this.lent[i + 3]); }
     const mesh = new THREE.SkinnedMesh(g, mat);
     mesh.add(this.bones[0]); mesh.bind(new THREE.Skeleton(this.bones));
     mesh.frustumCulled = false; mesh.castShadow = true;
@@ -144,25 +151,33 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
     fragmentColor: /* glsl */ `
       float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
-      float phBark = 1.0;
+      float phBark = 1.0, phSeam = 0.0;
 ${skin === 'fur' ? `
       {
         float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.3 + phN( vRest * 90.0 ) * 0.16 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.26 + phN( vec3( vRest.x * 900.0, vRest.y * 900.0, vRest.z * 80.0 ) ) * 0.28;   // locks, then strands
         float mott = phN( vRest * 4.0 + 5.0 );
         vec3 fur = diffuseColor.rgb * mix( ( 0.22 + 1.75 * st * st ) * ( 0.7 + 0.6 * mott ), 0.46 * ( 0.9 + 0.2 * phN( vRest * vec3( 300.0, 300.0, 60.0 ) ) ) * ( 0.9 + 0.2 * mott ), uSleek );
         phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 ) * ( 1.0 - smoothstep( uFace - 0.12, uFace + 0.04, vRest.z ) );
-        vec3 bark = vec3( 0.15, 0.115, 0.085 ) * ( 0.3 + 1.25 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) ) * ( 0.55 + 0.75 * phN( vec3( vRest.x * 120.0, vRest.y * 14.0, vRest.z * 120.0 ) ) );
-        diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
+        // the bark lies in plates like shingles, each lapping the next toward the tail; some seams between them are lit
+        float pz = vRest.z * 10.0, prow = floor( pz ), pf = fract( pz );
+        float py = atan( vRest.x, max( vRest.y - 0.3 * uH, 0.02 ) ) * 2.6 + prow * 0.47, pcol = floor( py ), pg = fract( py );
+        float pid = phN( vec3( prow * 3.7, pcol * 2.3, 1.7 ) );
+        float lap = smoothstep( 0.0, 0.14, pf ) * smoothstep( 0.0, 0.1, min( pg, 1.0 - pg ) );
+        phSeam = ( 1.0 - lap ) * smoothstep( 0.52, 0.7, phN( vec3( prow * 0.9, pcol * 0.7, 4.0 ) ) );
+        vec3 bark = vec3( 0.2, 0.17, 0.14 ) * ( 0.5 + 0.8 * pid ) * mix( 0.22, 1.0, lap ) * ( 0.6 + 0.6 * pf ) * ( 0.6 + 0.7 * phN( vec3( vRest.x * 120.0, vRest.y * 120.0, vRest.z * 22.0 ) ) );
+        diffuseColor.rgb = mix( fur * 1.55, bark, phBark );   // a coat in full sun is still a dark coat
+        // a bark plate built as its own piece (aGlow below zero marks it): grooved along its length, lichen-pale in patches
+        if ( vGlow < -0.5 ) { phBark = 1.0; phSeam = 0.0; float gr = phN( vec3( vRest.x * 150.0, vRest.y * 150.0, vRest.z * 26.0 ) ), bl = phN( vRest * 31.0 + 2.0 ); float fis = smoothstep( 0.05, 0.0, abs( phN( vRest * vec3( 85.0, 85.0, 30.0 ) + 5.0 ) - 0.5 ) ) + smoothstep( 0.035, 0.0, abs( phN( vRest * vec3( 210.0, 210.0, 60.0 ) + 9.0 ) - 0.5 ) ) * 0.6; diffuseColor.rgb = vColor.rgb * ( 0.5 + 1.2 * gr ) * ( 0.7 + 0.6 * bl ) * ( 1.0 - 0.72 * min( fis, 1.0 ) ) + vec3( 0.05, 0.055, 0.045 ) * smoothstep( 0.62, 0.8, phN( vRest * 60.0 ) ); }
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
     fragmentEnd: /* glsl */ `
       {
         float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
         float veins = smoothstep( 0.05, 0.0, vn ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein;
-        ${skin === 'fur' ? 'veins = ( smoothstep( 0.06, 0.0, vn ) * phBark + smoothstep( 0.1, 0.0, abs( phBark - 0.5 ) ) * 0.5 ) * uVein;' : ''}
+        ${skin === 'fur' ? 'veins = smoothstep( 0.1, 0.0, abs( phBark - 0.5 ) ) * 0.3 * uVein;' : ''}
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
-        outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + vGlow * 3.0 * uGlowAmt + edge * 9.0 );
-        float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+        outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + max( vGlow, 0.0 ) * 3.0 * uGlowAmt + edge * 9.0 );
+        float rim = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
         outgoingLight += rim * vec3( 0.3, 0.34, 0.36 ) * ${skin === 'fur' ? '( 0.34 - 0.2 * phBark ) * ( 1.0 - 0.75 * uSleek )' : '0.22'};   // a breath of sky on the fuzz, never a plastic sheen
         outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;
       }`,
