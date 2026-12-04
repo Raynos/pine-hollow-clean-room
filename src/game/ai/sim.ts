@@ -12,7 +12,7 @@ import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
 import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
+import { FLINCH, MOTION, SIM, STRIKE_REACH, armsLength, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -1157,7 +1157,8 @@ export class EnemySim {
     } else if (k === 'lob') {
       t.x = this.px; t.z = this.pz; t.y = this.world.floorY(this.px, this.py + 0.5, this.pz) ?? this.py;
     } else if (k === 'charge') {
-      m.lockDist = m.pd;
+      // the charge runs at the hunter, not wherever the body happened to face (a turning boar is slow)
+      m.lockDist = m.pd; m.hx = m.pdx; m.hz = m.pdz;
     } else {
       this.chest(t);
     }
@@ -1184,22 +1185,23 @@ export class EnemySim {
   /** windup aiming: track the player until the lock moment, then hold still so a sidestep dodges */
   private aimTrack(m: Mob, a: AttackDef): void {
     const k = a.kind;
-    if (k === 'melee' || k === 'lunge') {
+    if (k === 'melee' || (k === 'lunge' && m.stateTime < m.stateDur - TELLS.lungeLock)) {
       this.chest(m.attackTarget); this.facePlayer(m);
     } else if (k === 'charge' || k === 'dive' || k === 'shot' || k === 'burst' || k === 'beam') {
       const lead = k === 'charge' || k === 'dive' ? 0.3 : Math.min(0.35, m.stateDur * 0.5);
       if (m.stateTime < m.stateDur - lead) {
         this.facePlayer(m);
-        if (k === 'charge') m.lockDist = m.pd;
+        if (k === 'charge') { m.lockDist = m.pd; m.hx = m.pdx; m.hz = m.pdz; }
         else this.chest(m.attackTarget);
       }
     } else if (k === 'slam' || k === 'lob') {
       m.faceYaw = yawOf(m.attackTarget.x - m.pos.x, m.attackTarget.z - m.pos.z); m.hasFace = true;
     }
     if (k === 'charge') {
+      // the line runs at where the hunter stood at the lock (hx, hz), and the charge follows the line
       const L = m.lockDist + 6;
-      m.attackTarget.x = m.pos.x + Math.sin(m.yaw) * L;
-      m.attackTarget.z = m.pos.z + Math.cos(m.yaw) * L;
+      m.attackTarget.x = m.pos.x + m.hx * L;
+      m.attackTarget.z = m.pos.z + m.hz * L;
       m.attackTarget.y = m.pos.y;
     }
     this.updateTele(m, a);
@@ -1235,7 +1237,7 @@ export class EnemySim {
     // ground strip (charge, lunge, dive)
     te.pos.x = m.pos.x; te.pos.y = m.flies ? m.floorRef : m.pos.y; te.pos.z = m.pos.z;
     let dx: number, dz: number, len: number;
-    if (k === 'charge') { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); len = m.lockDist + 6; }
+    if (k === 'charge') { dx = m.hx; dz = m.hz; len = m.lockDist + 6; }
     else {
       dx = t.x - m.pos.x; dz = t.z - m.pos.z;
       const l = hypot(dx, dz);
@@ -1271,16 +1273,19 @@ export class EnemySim {
     const te = m.tele;
     switch (a.kind) {
       case 'lunge': {
-        const L = clamp(m.gap + 0.8, 1, a.range[1] + 1.5);
+        // at the spot its line was locked on (TELLS.lungeLock before it leaves the ground)
+        const t = m.attackTarget, dx = t.x - m.pos.x, dz = t.z - m.pos.z, d = hypot(dx, dz);
+        const L = clamp(d - m.r - this.pr + 0.8, 1, a.range[1] + 1.5);
         m.actSpeed = Math.min(L / m.stateDur, 20);
-        m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw);
+        if (d > 1e-4) { m.hx = dx / d; m.hz = dz / d; } else { m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw); }
+        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);
         break;
       }
       case 'charge': {
         const L = m.lockDist + 6;
         m.actSpeed = clamp(L / a.active, m.def.runSpeed * 1.5, 24);
         m.stateDur = L / m.actSpeed;
-        m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw);
+        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);   // the body squares up to its line as it goes
         break;
       }
       case 'slam': {
@@ -1353,7 +1358,8 @@ export class EnemySim {
         const f = this.moveStep(m, m.hx * sp * dt, m.hz * sp * dt);
         m.forced = true;
         m.vel.x = m.hx * sp * f; m.vel.z = m.hz * sp * f; m.moveSpeed = sp * f;
-        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, m.r + 0.1)) {
+        // the hunter holds every body at arm's length (armsLength), so the strike lands when it reaches that far, not the capsule
+        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, Math.max(m.r + 0.1, armsLength(m.r) + STRIKE_REACH - this.pr))) {
           m.hitDone = true; this.hurt(m, a, sx, sy, sz);
         }
         if (f < 0.35) {
@@ -1904,10 +1910,15 @@ export class EnemySim {
     m.vel.x += dvx; m.vel.z += dvz;
 
     const moved = m.vel.x * m.vel.x + m.vel.z * m.vel.z > 1e-6 ? this.moveStep(m, m.vel.x * dt, m.vel.z * dt) : 1;
-    // keep out of the player's capsule
+    // the velocity is what the creature walked: being held off the hunter below is not momentum
+    // (a body put back at arm's length after a lunge would otherwise slide off at 40 m/s)
+    const ax = m.pos.x - ox, az = m.pos.z - oz;
+    m.vel.x = ax / dt; m.vel.z = az / dt;
+    m.moveSpeed = hypot(m.vel.x, m.vel.z);
+    // keep out of the hunter's reach: held at arm's length, as the game does (armsLength)
     if (!m.flies && this.alive && m.pdy > -m.h && m.pdy < m.h) {
       const dx = m.pos.x - this.px, dz = m.pos.z - this.pz;
-      const minD = m.r + this.pr;
+      const minD = armsLength(m.r);
       const d2 = dx * dx + dz * dz;
       if (d2 < minD * minD) {
         const d = Math.sqrt(d2);
@@ -1916,9 +1927,6 @@ export class EnemySim {
         if (this.canStand(m, x, z)) this.commit(m, x, z);
       }
     }
-    const ax = m.pos.x - ox, az = m.pos.z - oz;
-    m.vel.x = ax / dt; m.vel.z = az / dt;
-    m.moveSpeed = hypot(m.vel.x, m.vel.z);
 
     // stuck detection → detour
     // stuck = blocked steps, or no headway although already facing the right way (beasts turning are not stuck)

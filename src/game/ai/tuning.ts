@@ -93,6 +93,17 @@ export const SIM = {
   turretTurn: 1.6,
 };
 
+/**
+ * The hunter's arm's length: a grounded enemy of body radius r is held this far from the hunter's
+ * feet, centre to centre, so the camera never ends up inside one (the giants keep a little more, or
+ * they are all chest). The sim holds its walkers here and the game (src/main.ts) holds every body
+ * here after each update. A strike that travels (lunge, charge) lands when it comes within this
+ * reach plus STRIKE_REACH, because a body at arm's length is as close as it will ever get.
+ */
+export function armsLength(r: number): number { return 1.25 + r + Math.max(0, r - 1) * 2.5; }
+/** metres past arm's length that a lunge or a charge still connects at */
+export const STRIKE_REACH = 0.2;
+
 /** How a hit moves a creature (lane D stage 2, "The hit"). */
 export const FLINCH = {
   /** seconds a common enemy is held in its flinch (the stagger pose) by a hit, by body part; never during a wind-up or a strike */

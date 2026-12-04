@@ -20,6 +20,8 @@ export const TELLS = {
   coneReach: 2.4,
   /** degrees: half the width of a cone tell */
   coneHalf: 40,
+  /** seconds before a lunge leaves the ground that its line stops following the hunter (a sidestep then dodges it) */
+  lungeLock: 0.2,
   /** seconds before an off-screen strike lands that its edge arrow shows */
   edgeLead: 0.6,
   /** metres: strikes from further than this get no edge arrow */
