@@ -7,7 +7,8 @@ import { heightfield, groundHeight, groundNormal, GRID_HALF, CRAG, MANA, POIS } 
 import { mulberry32, noise2, smoothstep, fbm2 } from '../core/noise';
 
 interface Kind { mesh: THREE.InstancedMesh; radius: number; cap: number; items: Float32Array; cells: Map<number, number[]>; count: number }
-export interface Blocker { x: number; y: number; z: number; r: number; h: number }
+/** A scattered thing that stands in the way, with the matrix it is drawn with: World builds its collider from the drawn mesh. */
+export interface Solid { kind: 'rock' | 'stump' | 'log'; part: Part; m: THREE.Matrix4 }
 
 const CELL = 24;
 const cellKey = (x: number, z: number) => (Math.floor((z + GRID_HALF) / CELL) << 8) | Math.floor((x + GRID_HALF) / CELL);
@@ -69,7 +70,7 @@ const PLANT_WIND = /* glsl */ `
 
 export class Scatter {
   readonly group = new THREE.Group();
-  readonly blockers: Blocker[] = [];
+  readonly solids: Solid[] = [];
   private kinds: Kind[] = [];
   private lastX = 1e9; private lastZ = 1e9;
   private m4 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private q2 = new THREE.Quaternion(); private s = new THREE.Vector3(); private p = new THREE.Vector3();
@@ -150,8 +151,10 @@ export class Scatter {
       const big = rnd();
       const sc = big > 0.93 ? 1.6 + rnd() * 2.2 : 0.25 + rnd() * rnd() * 1.1;
       const part = rockParts[(rnd() * rockParts.length) | 0];
-      push(part, px, pz, rnd() * 6.283, sc, part.size.y * sc * 0.28, 0.4);
-      if (sc > 0.9) this.blockers.push({ x: px, y: groundHeight(px, pz), z: pz, r: Math.max(part.size.x, part.size.z) * sc * 0.36, h: part.size.y * sc * 0.6 });
+      const yaw = rnd() * 6.283;
+      // a rock that stands in the way keeps its whole width off the road
+      if (part.size.y * sc * 0.72 > 0.45 && at(hf.pathDist, px, pz) < 1.0 + Math.max(part.size.x, part.size.z) * sc * 0.5) continue;
+      push(part, px, pz, yaw, sc, part.size.y * sc * 0.28, 0.4);
     }
     // --- stumps, logs, branches, roots ------------------------------------------------------
     const saw = POIS.find((p) => p.id === 'sawmill')!;
@@ -162,7 +165,6 @@ export class Scatter {
       const part = (rnd() < 0.5 ? stumpA : stumpB)[0];
       const sc = 0.6 + rnd() * 0.7;
       push(part, px, pz, rnd() * 6.283, sc, 0.12 * sc, 0.5);
-      this.blockers.push({ x: px, y: groundHeight(px, pz), z: pz, r: 0.42 * sc, h: 0.5 * sc });
     }
     for (let i = 0; i < 700; i++) {
       const px = (rnd() * 2 - 1) * E, pz = (rnd() * 2 - 1) * E;
@@ -170,7 +172,11 @@ export class Scatter {
       const two = rnd() < 0.45;
       const part = (two ? logB : logA)[0];
       const sc = two ? 1.0 + rnd() * 1.2 : 1.6 + rnd() * 2.2;
-      push(part, px, pz, rnd() * 6.283, sc, part.size.y * sc * 0.22, 1);
+      const yaw = rnd() * 6.283;
+      // a log lies along its local x: neither end, nor its middle, may reach a road
+      const hx = Math.cos(yaw) * part.size.x * sc * 0.5, hz = -Math.sin(yaw) * part.size.x * sc * 0.5;
+      if (Math.min(at(hf.pathDist, px + hx, pz + hz), at(hf.pathDist, px - hx, pz - hz), at(hf.pathDist, px + hx * 0.5, pz + hz * 0.5), at(hf.pathDist, px - hx * 0.5, pz - hz * 0.5)) < 0.8) continue;
+      push(part, px, pz, yaw, sc, part.size.y * sc * 0.22, 1);
     }
     for (let i = 0; i < 2600; i++) {
       const px = (rnd() * 2 - 1) * E, pz = (rnd() * 2 - 1) * E;
@@ -215,6 +221,8 @@ export class Scatter {
       const cap = Math.min(n, isFern ? (phone ? 300 : 700) : isCliff ? n : isRock ? 360 : 260);
       const k = this.addKind(part.geometry, mat, radius, cap, !isFern && (isCliff || isRock || part.size.y > 0.3));
       this.fill(k, list);
+      const kind = isRock ? 'rock' : part === stumpA[0] || part === stumpB[0] ? 'stump' : part === logA[0] || part === logB[0] ? 'log' : null;
+      if (kind) for (let i = 0; i < n; i++) this.solids.push({ kind, part, m: new THREE.Matrix4().fromArray(k.items, i * 16) });
     }
     // grass: three crossed alpha cards per tuft, four tuft sprites
     {

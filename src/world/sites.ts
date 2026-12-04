@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { Kit, type MatId } from './kit';
-import { groundHeight, poi, POND } from './layout';
+import { crossings, groundHeight, poi, POND } from './layout';
 import type { Lamps } from './lamps';
 
 let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -128,7 +128,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   k.box('planks', 8.2, 1.6, 7.2, 0.1, 1.5, 2.5); k.box('roof', 8.2, 2.75, 7.2, 0.9, 0.08, 3.1, { solid: false });
   for (let i = 0; i < 7; i++) k.box('pale', 8.27, 1.2 + (i % 3) * 0.42 + rnd() * 0.1, 6.25 + (i % 4) * 0.62 + rnd() * 0.08, 0.02, 0.32, 0.26, { roll: 0, pitch: (rnd() - 0.5) * 0.2, solid: false });
   k.lantern(8.45, 2.5, 7.2, { intensity: 6, dist: 8 });
-  stall(k, 9.5, 0, -7.5, -0.5); stall(k, 14.5, 0, -6.0, -1.0, 'hide');
+  stall(k, 9.5, 0, -7.5, -0.5); stall(k, 17.6, 0, 1.5, -1.57, 'hide'); // (the hide stall stood on the trail in)
   woodpile(k, -9.2, 0, 4, 4, Math.PI / 2); woodpile(k, -9.2, 0, -2, 3, Math.PI / 2);
   k.log('bark', -9, 0.25, 8, -9, 0.6, 8, 0.38, { seg: 10, solid: true }); k.box('rust', -9, 0.75, 8, 0.05, 0.4, 0.3, { roll: 0.4, solid: false });
   lampPost(k, 7.5, 0, 3.4, 1.2); lampPost(k, 16.5, 0, 6, -2.2); lampPost(k, 17.5, 0, -3, -1.2);
@@ -168,7 +168,7 @@ export function hideRack(k: Kit, x: number, y: number, z: number, yaw: number): 
 }
 function tannerCamp(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('camp1'); const k = new Kit(p.x, groundHeight(p.x, p.z), p.z, 0.4);
-  k.campfire(0, 0, 0, 1); bench(k, 0.2, 0, 2.4, 0, 2); bench(k, -2.4, 0, -0.3, Math.PI / 2, 1.8);
+  k.campfire(0, 0, 0, 1); bench(k, 0.2, 0, 2.4, 0, 2); bench(k, -0.3, 0, -2.4, 0, 1.8); // (the second bench stood across the trail in)
   k.tent(4.2, 0, 2.5, 3, 3.6, 2.1, 0.5); k.tent(3.2, 0, -4.2, 2.8, 3.4, 1.9, -0.5); k.tent(-4.6, 0, -3.4, 2.6, 3.2, 1.9, 2.3, 'hide');
   hideRack(k, -3.6, 0, 4.2, 0.6); hideRack(k, -5.6, 0, 1.4, 1.3); hideRack(k, 0.6, 0, -6.2, 0.1);
   // a rack knocked flat (the boars came through)
@@ -237,6 +237,6 @@ export function buildSites(physics: Physics, lamps: Lamps): THREE.Group {
   const g = new THREE.Group(); g.name = 'sites';
   g.add(lodge(physics, lamps), dock(physics, lamps), tannerCamp(physics, lamps), rangerCabin(physics, lamps), startCamp(physics, lamps));
   // the south track crosses the river below the lodge turn
-  g.add(bridge(physics, lamps, 3.2, 170.5, 2.0, 150.5));
+  for (const c of crossings('south')) g.add(bridge(physics, lamps, c.a[0], c.a[1], c.b[0], c.b[1]));
   return g;
 }

@@ -11,10 +11,11 @@ import { Scatter } from './scatter';
 import { Heartpine, HEART, trunkShell } from './heartpine';
 import { buildHeartwood } from './heartwood';
 import { Atmos } from './atmos';
-import { MANA, Species, groundHeight, waterLevel } from './layout';
+import { MANA, Species, groundHeight, groundNormal, waterLevel } from './layout';
 import { locPos } from './locs';
 import type { Vec3 } from '../game/types';
 import { Lamps } from './lamps';
+import { solidHulls, taperedCapsule } from './solids';
 import { buildSites } from './sites';
 import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
@@ -52,9 +53,13 @@ export class World {
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
     const lap = (n: string): void => { const t = performance.now(); L[n] = Math.round(t - t0); t0 = t; };
     await this.scatter.build(this.gfx.quality.phone); lap('scatter');
+    this.physics.label = 'site';
     { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites); } lap('sites');
+    this.physics.label = 'heartwood';
     this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); lap('heartwood');
+    this.physics.label = 'mines';
     this.gfx.scene.add(await buildMines(this.physics, this.lamps)); lap('mines');
+    this.physics.label = 'canopy';
     this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); lap('canopy');
     await Promise.all(pending); lap('textures');
     this.forest.finish(this.gfx.renderer); lap('forest');
@@ -64,27 +69,34 @@ export class World {
   private colliders(): void {
     const ph = this.physics;
     const t = Terrain.collider();
-    ph.addTrimesh(t.vertices, t.indices, 'ground');
+    ph.label = 'terrain';
+    ph.ground = { handle: ph.addTrimesh(t.vertices, t.indices, 'ground'), height: Terrain.heightAt, normal: groundNormal };
     for (const tr of this.forest.all) {
       if (tr.r < 0.1) continue;
+      ph.label = tr.sp === Species.Giant ? 'giant' : 'tree';
       if (tr.sp === Species.Giant) { ph.addCylinder(tr.x, tr.y + tr.s * 0.5, tr.z, tr.s * 0.5, tr.r * 0.92, 'wood'); continue; }
       const hh = tr.s * 0.42;
       ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
     }
-    for (const b of this.scatter.blockers) ph.addCylinder(b.x, b.y + b.h * 0.5 - 0.2, b.z, b.h * 0.5 + 0.2, b.r, 'stone', Layer.World);
+    // Rocks, stumps and logs collide as what is drawn: convex hulls of the mesh at its instance
+    // matrix (a log in pieces along its length, so the hull hugs it). Anything that stands lower than
+    // knee height is walked over with no collider at all.
+    for (const s of this.scatter.solids) {
+      ph.label = s.kind;
+      for (const pts of solidHulls(s)) ph.addHull(pts, s.kind === 'rock' ? 'stone' : 'wood', Layer.World);
+    }
     // Heartpine: a hollow trimesh of the bark (the Heartwood is inside), plus the great roots.
+    ph.label = 'heartpine';
     { const s = trunkShell(); ph.addTrimesh(s.vertices, s.indices, 'wood'); }
+    ph.label = 'heartroot';
+    // each span of a root is the tapered capsule its tube is drawn as (the hull of its two end
+    // spheres), so its back is one smooth surface to walk along or over, with no dips between balls
     const rs = this.heart.rootSamples;
-    for (let i = 0; i < rs.length; i += 4) ph.addBall(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], 'wood');
-    // interpolate between root samples so they can be walked on without gaps
     for (let i = 0; i + 7 < rs.length; i += 4) {
       if (((i / 4) % 10) === 9) continue;
-      const n = 2;
-      for (let k = 1; k <= n; k++) {
-        const u = k / (n + 1);
-        ph.addBall(rs[i] + (rs[i + 4] - rs[i]) * u, rs[i + 1] + (rs[i + 5] - rs[i + 1]) * u, rs[i + 2] + (rs[i + 6] - rs[i + 2]) * u, rs[i + 3] + (rs[i + 7] - rs[i + 3]) * u, 'wood');
-      }
+      ph.addHull(taperedCapsule(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], rs[i + 4], rs[i + 5], rs[i + 6], rs[i + 7]), 'wood', Layer.World);
     }
+    ph.label = '';
   }
 
   update(cam: THREE.Camera, dt: number): void {

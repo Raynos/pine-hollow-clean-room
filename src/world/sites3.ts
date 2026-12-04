@@ -28,7 +28,10 @@ function rocks(physics: Physics, list: Rock[], name: string): THREE.Mesh {
       pos.push(v.x + r.x, v.y + r.y, v.z + r.z); idx.push(base + i);
     }
     g.dispose();
-    physics.addBox(r.x, r.y, r.z, r.sx * 0.78, r.sy * 0.82, r.sz * 0.78, { x: q.x, y: q.y, z: q.z, w: q.w }, 'stone');
+    // collide as drawn: the hull of this boulder's own points (it was a box 0.8 its size, with corners)
+    const was = physics.label; physics.label = name;
+    physics.addHull(new Float32Array(pos.slice(base * 3)), 'stone');
+    physics.label = was;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   const merged = mergeVerts(g); merged.computeVertexNormals(); merged.computeBoundingSphere();
@@ -81,16 +84,16 @@ function gate(physics: Physics, lamps: Lamps): THREE.Object3D[] {
 
 /** The Maw: a sinkhole ringed by broken rock, a hoist frame and a rope going down into the dark. */
 function maw(physics: Physics, lamps: Lamps): THREE.Object3D[] {
-  const p = poi('maw'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 0.5);
+  const p = poi('maw'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, -0.65); // the gap in the rocks faces the trail in
   const R: Rock[] = [];
   for (let i = 0; i < 11; i++) { if (i === 2 || i === 3) continue; const a = (i / 11) * 6.283; const r = 7.2 + rnd() * 1.2; const w = W(k, Math.sin(a) * r, 0, Math.cos(a) * r); const s = 1.8 + rnd() * 1.6; R.push({ x: w.x, y: groundHeight(w.x, w.z) + s * 0.35, z: w.z, sx: s * 1.2, sy: s, sz: s * 1.1 }); }
   k.log('black', 0, -0.4, 0, 0, 0.1, 0, 5.6, { seg: 22, solid: false }); k.log('stone', 0, -0.3, 0, 0, 0.16, 0, 6.4, { seg: 22, r2: 5.7, solid: false });
   for (let i = 0; i < 14; i++) { const a = rnd() * 6.283, r = 5.2 + rnd() * 1.2; k.box('rock', Math.sin(a) * r, 0.2, Math.cos(a) * r, 0.8 + rnd(), 0.5 + rnd() * 0.5, 0.8 + rnd(), { yaw: rnd() * 3, roll: (rnd() - 0.5) * 0.5, solid: false }); }
-  k.collider(0, 0.6, 0, 9.6, 1.6, 9.6, 'stone');
+  { const c = k.world(0, 0.6, 0); physics.label = 'maw:pit'; physics.addCylinder(c.x, c.y, c.z, 0.8, 5.5, 'stone'); physics.label = ''; } // the pit, round as its rim is drawn
   // hoist: A-frames, a windlass, rope into the pit, lantern
   for (const s of [-1, 1]) { k.log('logs', s * 6.6, 0, -1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); k.log('logs', s * 6.6, 0, 1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); }
   k.log('logs', -1, 6.1, 0, 1, 6.1, 0, 0.2, { seg: 8 }); k.log('rope', 0, 6.0, 0, 0, 0.1, 0, 0.035, { seg: 5 }); k.lantern(0.5, 5.2, 0, { intensity: 9, dist: 13 });
-  k.log('old', 6.2, 0.6, -2.6, 6.2, 0.6, -1.4, 0.4, { seg: 10 }); k.log('rust', 6.2, 0.6, -2.9, 6.2, 0.6, -2.6, 0.5, { seg: 8 }); crate(k, 7.6, 0, 0.6, 0.8, 0.5); barrel(k, 7.4, 0, 2.0, 0.9);
+  k.log('old', 6.2, 0.6, -2.6, 6.2, 0.6, -1.4, 0.4, { seg: 10 }); k.log('rust', 6.2, 0.6, -2.9, 6.2, 0.6, -2.6, 0.5, { seg: 8 }); crate(k, -7.6, 0, 0.6, 0.8, 0.5); barrel(k, -7.4, 0, 2.0, 0.9); // (on the far side from the trail in)
   const a = (2.5 / 11) * 6.283; const o = W(k, Math.sin(a) * 6.3, 0.3, Math.cos(a) * 6.3);
   addDoor({ id: 'maw_outside', x: o.x, y: groundHeight(o.x, o.z), z: o.z, yaw: Math.atan2(-(o.x - p.x), -(o.z - p.z)) + Math.PI, r: 2.6, label: 'Climb down into the Maw', to: 'maw_inside' });
   lamps.add(k.lamps, k.fires, k.smokes);
@@ -158,7 +161,7 @@ function lostCamp(physics: Physics, lamps: Lamps): THREE.Group {
   // a third tent, collapsed
   k.quad('canvas', [[-2, 0.15, 5], [1.6, 0.5, 5.6], [1.9, 0.2, 8.4], [-1.8, 0.1, 8]], true); k.log('old', -2.2, 0.1, 6.4, 2.2, 0.9, 7, 0.05, { seg: 5 });
   for (let i = 0; i < 26; i++) { const a = rnd() * 6.283, r = 2 + rnd() * 8; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 0.12 + rnd() * 0.3; k.log('pale', x, gy(x, z), z, x, gy(x, z) + h, z, 0.03, { seg: 5 }); k.log('moon', x, gy(x, z) + h, z, x, gy(x, z) + h + 0.05, z, 0.1 + rnd() * 0.08, { seg: 7, r2: 0.02 }); }
-  crate(k, 3, gy(3, -4.5), -4.5, 0.8, 0.4); crate(k, 3.9, gy(3.9, -4.2), -4.2, 0.6, 1.0); barrel(k, -6.6, gy(-6.6, 2.4), 2.4);
+  crate(k, 1.2, gy(1.2, -8.5), -8.5, 0.8, 0.4); crate(k, 0.2, gy(0.2, -8.8), -8.8, 0.6, 1.0); // (clear of the ring road) barrel(k, -6.6, gy(-6.6, 2.4), 2.4);
   k.box('old', -1.5, 0.5, -7, 1.6, 0.12, 3.2, { roll: 0.3 }); k.log('dark', -2.5, 0.5, -6, -2.6, 0.5, -6, 0.5, { seg: 12 });
   k.lamp(0, 1.2, 0, 0x7fe8ff, 6, 12, 0.05); k.lamp(5, 1.4, 2, 0x7fe8ff, 5, 9, 0.05);
   lamps.add(k.lamps, k.fires, k.smokes);

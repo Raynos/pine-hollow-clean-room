@@ -117,12 +117,7 @@ export class Terrain {
       spl[s + 3] = smoothstep(1.6, -0.3, rd) * 0.9;
       s += 4;
     }
-    const idx = new Uint32Array(nx * nz * 6);
-    let q = 0;
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const a = j * vx + i, b = a + 1, c = a + vx, d = c + 1;
-      idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
-    }
+    const idx = Terrain.gridIndices(nx, nz);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
@@ -130,6 +125,33 @@ export class Terrain {
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere(); g.computeBoundingBox();
     return g;
+  }
+
+  /** Triangles of an nx by nz grid of quads, rows of nx + 1 vertices: every quad a-b / c-d is cut
+   *  along its b-c diagonal. The drawn chunks and the physics trimesh both use this, so they agree. */
+  static gridIndices(nx: number, nz: number): Uint32Array {
+    const vx = nx + 1, idx = new Uint32Array(nx * nz * 6);
+    let q = 0;
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = j * vx + i, b = a + 1, c = a + vx, d = c + 1;
+      idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
+    }
+    return idx;
+  }
+
+  /** Metres per quad of the drawn and physics ground. */
+  static readonly STEP = STEP;
+
+  /** Height of the drawn (and physics) ground surface at (x, z): the 2 m triangles exactly, which
+   *  differ from the 1 m bilinear `groundHeight` by up to a few centimetres on curved ground. */
+  static heightAt(x: number, z: number): number {
+    const hf = heightfield();
+    const H = (gx: number, gz: number) => hf.h[clamp(gz + hf.half, 0, hf.n - 1) * hf.n + clamp(gx + hf.half, 0, hf.n - 1)];
+    const x0 = Math.floor(x / STEP) * STEP, z0 = Math.floor(z / STEP) * STEP;
+    const u = (x - x0) / STEP, v = (z - z0) / STEP;
+    const ha = H(x0, z0), hb = H(x0 + STEP, z0), hc = H(x0, z0 + STEP), hd = H(x0 + STEP, z0 + STEP);
+    // triangle a-c-b holds u + v <= 1; b-c-d the rest
+    return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
   }
 
   /** Triangle soup of the walkable area for the physics trimesh. */
@@ -142,12 +164,6 @@ export class Terrain {
       const x = -extent + i * STEP, z = -extent + j * STEP;
       vertices[p++] = x; vertices[p++] = hf.h[(z + hf.half) * hf.n + (x + hf.half)]; vertices[p++] = z;
     }
-    const indices = new Uint32Array(n * n * 6);
-    let q = 0;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const a = j * v + i, b = a + 1, c = a + v, d = c + 1;
-      indices[q++] = a; indices[q++] = c; indices[q++] = b; indices[q++] = b; indices[q++] = c; indices[q++] = d;
-    }
-    return { vertices, indices };
+    return { vertices, indices: Terrain.gridIndices(n, n) };
   }
 }
