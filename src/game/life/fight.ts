@@ -82,7 +82,17 @@ export class Fight {
       this.f.set(h.def.id, fi);
     }
     // every hit on an enemy, the player's and the hunters', goes on its tally
-    this.offs.push(d.bus.on('enemyHit', ({ enemyId, info }) => { if (info.damage > 0) this.claims.hit(enemyId, info.by ?? PLAYER, info.damage); }));
+    this.offs.push(d.bus.on('enemyHit', ({ enemyId, info }) => { if (info.damage <= 0) return;
+      this.claims.hit(enemyId, info.by ?? PLAYER, info.damage);
+      if (info.by) return;
+      const e=d.sim.enemies.find(e=>e.id===enemyId);
+      if(!e?.camp?.startsWith('c_')||!['stillwater','ashridge'].includes(e.def.zone))return;
+      if(e.camp===this.helpCamp){this.helpHit=e.id;this.helpUntil=this.time+12;return;}
+      if(this.helpCamp||this.time<this.helpAgain)return;
+      this.helpAgain=this.time+5;
+      const helpers=hs.assist(e.camp,this.px,this.pz,e.pos.x,e.pos.z);
+      if(helpers.length){this.helpCamp=e.camp;this.helpHit=e.id;this.helpUntil=this.time+22;
+        d.bus.emit('campAssist',{camp:e.camp,helpers});} }));
     this.offs.push(d.bus.on('enemyKilled', ({ enemyId }) => this.claims.forget(enemyId)));
     // lane F hook in src/game/ai/sim.ts: an enemy fights the hunter who hurt it most
     d.sim.foe = (e) => this.foeOf(e);
@@ -127,6 +137,7 @@ export class Fight {
     }
     return best ? best.foe : null;
   }
+  private helpCamp = ''; private helpHit = -1; private helpUntil = 0; private helpAgain = 0;
   private px = 0; private pz = 0;
   private playerD(e: Enemy): number { return Math.hypot(this.px - e.pos.x, this.pz - e.pos.z); }
 
@@ -150,6 +161,9 @@ export class Fight {
 
   /** Per frame, after the hunters and their bodies moved. */
   update(dt: number, feet: THREE.Vector3): void {
+    if(this.helpCamp && this.time>=this.helpUntil){
+      this.hs.release(this.helpCamp);this.helpCamp='';this.helpAgain=this.time+25;
+    }
     this.px = feet.x; this.pz = feet.z; this.time += dt;
     const shields = this.shields; shields.length = 0;
     if ((this.wantT -= dt) <= 0) { this.wantT = 1; this.refreshWanted(); }
@@ -233,6 +247,7 @@ export class Fight {
     if (this.d.sim.enemies.indexOf(e) < 0) return false;
     const p = fi.foe.pos, dd = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
     if (dd > range) return false;
+    if (this.helpCamp && fi.h.answering===this.helpCamp && (e.id===this.helpHit || e.camp!==this.helpCamp || this.quest(e))) return false;
     if (!this.claims.mayShoot(fi.h.def.id, e.id, this.quest(e))) return false;
     return this.d.los(p.x, p.y + 1.45, p.z, e.pos.x, e.pos.y + e.def.height * e.scale * 0.6, e.pos.z);
   }

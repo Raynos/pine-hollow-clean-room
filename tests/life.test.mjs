@@ -102,3 +102,20 @@ test('far hunters are points on the roads, and cheap', async () => {
   assert.ok(off / walking < 0.02, `${off} of ${walking} walking samples off the road`);
   assert.ok(ms < 1500, `half an hour of ten hunters in ${ms.toFixed(0)} ms`);
 });
+
+test('camp partners run to flanks within twenty seconds and leave together', async () => {
+  const {H}=await sims();
+  const sim=new H.HunterSim({seed:1,start:{x:0,z:0},
+    route:(x,z,u,v)=>({pts:[[x,z],[u,v]],len:Math.hypot(u-x,v-z)})});
+  for(const [i,h] of sim.hunters.entries())sim.placeAt(h,i<3?i*3-5:500,15,'hunt');
+  const team=sim.assist('c_sw_camp1',0,0,0,-18);
+  assert.equal(team.length,3);
+  assert.ok(team.every(r=>r.eta<20));
+  for(let i=0;i<80;i++)sim.tick(.25,{x:0,z:0});
+  for(const {id} of team){
+    const h=sim.hunters.find(q=>q.def.id===id);
+    assert.equal(h.leg.kind,'answer');assert.ok(Math.abs(h.x)>4);
+  }
+  sim.release('c_sw_camp1');
+  assert.ok(sim.hunters.every(h=>!h.answering));
+});

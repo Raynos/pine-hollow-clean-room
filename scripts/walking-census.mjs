@@ -14,8 +14,13 @@ try{
     const p=__ph, seen=new Set(); window.__walkRecord={rares:[],assists:[],camps:[]};
     p.bus.on('enemyHit', e=>{const m=p.sim.enemies.find(m=>m.id===e.enemyId);
       if(m?.camp&&!e.info.by&&!__walkRecord.camps.includes(m.camp))__walkRecord.camps.push(m.camp);});
-    p.bus.on('campAssist',e=>__walkRecord.assists.push({t:__bot.clock(),...e}));
+    p.bus.on('campAssist',e=>__walkRecord.assists.push({t:__bot.clock(),...e,arrivals:{}}));
     __botClock.every(()=>{const pos=p.player.body.position;
+      for(const a of __walkRecord.assists){for(const r of a.helpers){
+        const h=p.life.sim.hunters.find(h=>h.def.id===r.id),b=p.life.crowd.body(r.id);
+        if(a.arrivals[r.id]===undefined && h?.answering===a.camp && h.leg.kind==='answer' && b?.shown)
+          a.arrivals[r.id]=__bot.clock()-a.t;
+      }}
       for(const e of p.sim.enemies)if(e.rare&&e.hp>0&&!seen.has(e.id)&&
         Math.hypot(pos.x-e.pos.x,pos.y-e.pos.y,pos.z-e.pos.z)<30&&
         p.world.los(pos.x,pos.y+1.45,pos.z,e.pos.x,e.pos.y+e.def.height*.55,e.pos.z)){
