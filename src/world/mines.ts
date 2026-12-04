@@ -50,7 +50,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
-    key: 'minescave9', canopy: false, uniforms,
+    key: 'minescave11', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
       attribute vec3 aCvLit;
@@ -122,9 +122,9 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         alb *= mix( 1.0, ( 0.3 + 0.26 * cvFlag ) * mix( 0.4, 1.0, smoothstep( 0.3, 0.75, ra.y ) ), cvFl );
         alb = mix( alb, alb * vec3( 1.12, 0.96, 0.82 ), cvFl * 0.6 );
         // a cave's own floor: gravel trodden dark along the ways through, and damp where the rock sweats
-        float cvRf = up * mR;
+        float cvRf = up * ( mR + mC );
         float cvTrod = smoothstep( 0.42, 0.6, cvNoise( p * vec3( 0.09, 0.0, 0.09 ) + 17.0 ) );
-        float cvPud = smoothstep( 0.6, 0.74, cvNoise( p * vec3( 0.21, 0.0, 0.21 ) + 53.0 ) ) * smoothstep( 0.2, 0.6, ra.y );
+        float cvPud = smoothstep( mix( 0.6, 0.46, mC ), mix( 0.74, 0.6, mC ), cvNoise( p * vec3( 0.21, 0.0, 0.21 ) + 53.0 ) ) * smoothstep( 0.2, 0.6, ra.y );   // (the crystal cavern drips: more of its floor is wet)
         alb *= mix( 1.0, mix( 0.62, 0.4, cvTrod ) * ( 0.85 + 0.3 * cvNoise( p * vec3( 0.7, 0.0, 0.7 ) + 3.0 ) ) * mix( 1.0, 0.6, cvPud ), cvRf );
         alb *= mix( 1.0, 0.54, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
         // a wall is not one sheet: damp runs down it in streaks from the vault, and whole reaches of it are darker
@@ -152,7 +152,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float cvLl = dot( vCvLit, vec3( 0.3333 ) );
         float cvWarm = smoothstep( 0.0, 0.3, ( vCvLit.r - vCvLit.b ) / max( cvLl, 1e-4 ) );
         vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.87 * cvWarm ) * ( cvLl / ( cvLl + 0.55 ) ) * 1.25 / ( 1.0 + cvLl * 0.3 );
-        cvEmit += diffuseColor.rgb * cvLit * uCvBake;
+        cvEmit += diffuseColor.rgb * cvLit * uCvBake * ( 1.0 + 1.6 * mC * ( 1.0 - cvWarm ) );   // crystal light is the cavern's only light: it carries further on its own rock
         // the cool fill: what no lamp reaches is the blue dark of deep stone, not a dimmer brown, so every
         // pool of firelight has something to stand against
         cvEmit += diffuseColor.rgb * vec3( 0.05, 0.085, 0.15 ) * ( 1.0 - smoothstep( 0.0, 0.45, cvLl ) ) * mix( 0.55, 1.0, smoothstep( -0.2, 0.6, n.y ) );
@@ -163,7 +163,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
           vec3 cvV = normalize( cameraPosition - p );
           float cvNV = clamp( dot( cvNrm, cvV ), 0.0, 1.0 ), cvFr = pow( 1.0 - cvNV, 4.0 );
           float cvTilt = smoothstep( 0.3, 0.8, dot( dn.xz, cvV.xz ) * 2.6 + 0.2 );     // faces that lean toward the eye
-          cvEmit += cvLit * vec3( 1.2, 0.82, 0.5 ) * uCvBake * ( cvFl * ( 0.15 + 0.85 * cvWorn ) + cvRf * ( 0.1 + 0.9 * cvPud ) ) * ( cvFr * 1.6 + 0.03 ) * cvTilt * smoothstep( 0.25, 0.7, ra.y );
+          cvEmit += cvLit * mix( vec3( 1.0 ), vec3( 1.2, 0.82, 0.5 ), cvWarm ) * ( 1.0 + 0.5 * mC * ( 1.0 - cvWarm ) ) * uCvBake * ( cvFl * ( 0.15 + 0.85 * cvWorn ) + cvRf * ( 0.1 + 0.9 * cvPud ) ) * ( cvFr * 1.6 + 0.03 ) * cvTilt * smoothstep( 0.25, 0.7, ra.y );
         }
       }`,
     fragmentNormal: /* glsl */ `
