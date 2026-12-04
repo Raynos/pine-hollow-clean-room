@@ -162,7 +162,7 @@ export class Hud {
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
       else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
-    addEventListener('mousedown', e => { if (this.modal && this.lines.length && !this.talk.contains(e.target as Node)) this.advance(); });
+    addEventListener('mousedown', e => { if (this.modal && this.lines.length && e.target instanceof Element && !e.target.closest('.ph-talk,.lf-chat,.ph-panel')) this.advance(); });
     this.listen();
     this.resize(); addEventListener('resize', () => this.resize());
   }

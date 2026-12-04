@@ -141,7 +141,7 @@ export class Panels {
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
     // with a mouse, pointing at a shop row opens its compare (a tap does the same on touch)
     this.sec.vendor.addEventListener('pointerover', (e) => {
-      if (e.pointerType !== 'mouse' || this.vendTab !== 'buy') return;
+      if (e.pointerType !== 'mouse' || this.vendTab !== 'buy' || (e.target as HTMLElement).closest('button')) return;
       const id = (e.target as HTMLElement).closest<HTMLElement>('.pp-vrow')?.dataset.row;
       if (id && id !== this.vendSel) { this.vendSel = id; this.render(); }
     });

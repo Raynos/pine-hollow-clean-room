@@ -269,6 +269,7 @@
 /* hide combat chrome while cinematic / in menus */
 #ui.cine > :not(.ph-talk):not(.ph-catch):not(.ph-banner):not(.ph-fade):not(.ph-panel) { opacity: 0; pointer-events: none; }
 #ui > * { transition: opacity 0.35s; }
+#ui.cine:has(.ph-talk:not(.hide)):not(:has(.ph-panel.on)) > .lf-chat:not(.empty) { opacity: 1; pointer-events: auto; }
 .ph-catch { position: absolute; inset: 0; pointer-events: auto; }
 .ph-sub { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(312px + var(--sb)); width: min(86vw, 560px); text-align: center; font-size: 13.5px; line-height: 1.35; padding: 6px 12px; background: linear-gradient(90deg, transparent, var(--ink) 18%, var(--ink) 82%, transparent); }
 .ph-sub b { color: var(--gold); font-family: var(--serif); font-weight: 600; margin-right: 4px; }

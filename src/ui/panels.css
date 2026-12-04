@@ -208,7 +208,7 @@
 .pp-load { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pp-lcol, .pp-rcol { min-width: 0; }
 .ph-panel[data-l="portrait"] .pp-rcol { overflow: visible; padding-bottom: 8px; }
-.pp-sticky { position: sticky; top: 0; z-index: 2; background: linear-gradient(#0f1210 82%, rgba(15, 18, 16, 0)); padding-bottom: 8px; }
+.pp-sticky { position: relative; background: linear-gradient(#0f1210 82%, rgba(15, 18, 16, 0)); padding-bottom: 8px; }
 .pp-qs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .pp-qslot, .pp-cslot { --rc: #bdb6a4; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 76px; padding: 14px 4px 6px; color: var(--rc);
   background: radial-gradient(90% 70% at 50% 115%, color-mix(in srgb, var(--rc) 24%, transparent), transparent 72%), linear-gradient(160deg, #1f231e, #0e110e);
