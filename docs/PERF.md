@@ -229,8 +229,11 @@ ferns 83 k, deadwood 63 k, sites 61 k in 181 calls) and 1.05 M shadow
 
 | tier    | target triangles | target calls | ceiling (fails)  |
 |---------|------------------|--------------|------------------|
-| desktop | 1.8 M            | 450          | 2.7 M / 650      |
-| phone   | 1.0 M            | 300          | 2.0 M / 500      |
+| desktop | 1.8 M            | 450          | 2.1 M / 375 (T)  |
+| phone   | 1.0 M            | 300          | 1.4 M / 330 (T)  |
+
+(T): lowered in round 2 (below); lane P's were 2.7 M / 650 and
+2.0 M / 500.
 
 - **Target**: what a forest view (first, lodge, heartpine, fight)
   should cost, whole frame. `perf.sh` marks a camera over it "over
@@ -265,6 +268,8 @@ flash is held off in the shots (`perf-shots.sh`), since when a blow
 lands differs run to run.
 
 ## Needs the lead's call
+
+(All seven are done in round 2, at the end of this file.)
 
 Each saves triangles or calls but would change what can be seen, or
 needs a file another lane owns. Savings are measured at the first
@@ -330,3 +335,103 @@ Everything else is installed by one line in `World.build`
   `PH_PORT=<port> scripts/perf.sh` exits 1 when any camera is over its
   tier's ceiling (`scripts/perf-report.mjs`), and marks forest views
   over the target.
+
+## Round 2 (lane T)
+
+The seven items above, done in the order of what they save (the
+terrain last: it was only to be done if the rest fell short), under one
+rule: a fixed-camera shot before and after is the same to the eye and
+close in a pixel diff. Base 0c323f5; numbers from `scripts/perf.sh`
+with each item turned off by `?nocull=` (`canopymerge`, `sitesmerge`,
+`far`, `fur`, `radius`, `terrain`) to split the savings.
+
+| camera    | tier    | calls      | tris            | shadow tris     |
+|-----------|---------|------------|-----------------|-----------------|
+| first     | desktop | 610 > 339  | 2.35 M > 1.90 M |  998 k >  778 k |
+| lodge     | desktop | 494 > 321  | 1.96 M > 1.34 M |  941 k >  632 k |
+| heartpine | desktop | 264 > 190  | 1.44 M >  983 k |  696 k >  423 k |
+| fight     | desktop | 502 > 304  | 1.93 M > 1.41 M |  839 k >  553 k |
+| mines     | desktop | 317 > 317  |  378 k >  378 k |   94 k >   94 k |
+| canopy    | desktop | 242 > 162  | 1.47 M >  933 k |  664 k >  349 k |
+| heartwood | desktop | 65 > 65    |  179 k >  179 k |   64 k >   64 k |
+| first     | phone   | 452 > 300  | 1.73 M > 1.25 M |  641 k >  371 k |
+| lodge     | phone   | 404 > 276  | 1.39 M >  862 k |  670 k >  348 k |
+| heartpine | phone   | 289 > 205  | 1.28 M >  689 k |  582 k >  182 k |
+| fight     | phone   | 358 > 249  | 1.31 M >  848 k |  504 k >  293 k |
+| mines     | phone   | 266 > 266  |  323 k >  323 k |   75 k >   75 k |
+| canopy    | phone   | 198 > 130  | 1.13 M >  600 k |  547 k >  252 k |
+| heartwood | phone   | 69 > 68    |  177 k >  176 k |   58 k >   57 k |
+
+What each saves (calls / triangles, first frame desktop unless noted):
+
+1. **Canopy town in chunks** (`batch.ts`, `world.ts`): its big meshes
+   cut into 24 m chunks, all chunks of a material in one
+   `THREE.BatchedMesh` (one draw), each chunk culled in the view and per
+   shadow cascade (`lod.ts` `shadowReaches`). 610 / 2.35 M > 555 /
+   2.09 M; lodge 1.96 M > 1.43 M. No far model.
+2. **Sites in one draw per material** (`batch.ts`, `world.ts`): every
+   static kit mesh of the sites a part of a batch per material, culled
+   on its own sphere as before. 555 > 361 calls (fight 465 > 328).
+   Doors, the mill wheel, transparent, skinned and instanced meshes
+   stay apart; colliders and walk surfaces are physics bodies, untouched.
+   The mines and the Heartwood are left alone (they are realms, hidden
+   and shown whole).
+3. **Giant firs' far crowns** (`forest.ts`, `lod.ts`): beyond 120 to
+   136 m a crown is the same cards with each card's two cells made one
+   (outline, bend and texture kept; half the triangles), cross-faded by
+   a screen dither. 2.09 M > 2.02 M.
+4. **Fur** (`lod.ts` `furShadowLod`; item 1 was already in): the locks
+   shuffled once by a fixed seed, so any first share of them is an even
+   sprinkle; beyond 35 m the main pass and the near cascade draw a share
+   falling as (35/d)^1.5, never under 30%. Creatures 55 k > 36 k main,
+   39 k > 23 k shadow; 2.02 M > 1.99 M.
+5. **Phone radii** (`scatter.ts`): deadwood 70 m, rocks 90 m, cliff
+   pieces 200 m (were 95, 130, 260). The fog is about 20% at 70 m, so
+   it does not hide an edge: each set dithers out over its last 14 m
+   (`lod.ts` `farFade`). The dice are unchanged. Phone lodge 981 k >
+   911 k, fight 949 k > 895 k, first 1.34 M > 1.33 M.
+6. **Terrain LOD** (`terrain.ts`): the ground in 60 m chunks, each at
+   full and at half density in one `BatchedMesh` (26 draws > 1). A
+   chunk 160 m or more from the lens is drawn at half density; between
+   120 and 160 m the full-density ground slides its in-between vertices
+   onto the half-density surface (geomorphing), so at the swap the two
+   are the same triangles and the seams between them close exactly;
+   a 0.6 m skirt round each half-density chunk covers rounding. Terrain
+   157 k in 26 draws > 60 k in 1; whole frame 1.99 M > 1.90 M
+   (phone 1.33 M > 1.25 M).
+
+Proof: `docs/media/v2/perf2/<n>-<item>.jpg`, before on the left, from
+`scripts/perf-shots.sh` (fixed clock, frame 600). Every pair of every
+item is at the noise floor of two runs of the base (mean 0.0 to 0.35
+of 255; the fight 0.3 to 5, as its arrows and poachers do not repeat).
+The terrain sheet adds two views with the trees hidden, the worst
+case: the crag's terraces at 200 m are a shade softer, its outline the
+same (mean 2.3 there, most of it a bird and a crown).
+
+In motion (the hunter walked up the south track in 1 m and 3 m steps
+on both tiers, and turned a full circle by the river bridge): frame to
+frame differences stay level (13 to 15 of 255 a step, no spikes), no
+crown, beast, rock or ground swaps, no site leaves the screen edge
+early, shadows stay.
+
+Still over the target: the first frame on both tiers. Desktop
+1.90 M (target 1.8 M; 339 calls, under 450), phone 1.25 M (target
+1.0 M; 300 calls, at the target). From the track's start the whole
+canopy town lies ahead in the haze: 258 k main (239 k phone), every
+chunk of it in the view frustum, so chunking cannot drop it, and a far
+model of it was ruled out. Then the giant firs (212 k main, 79 k of it
+bark: every giant's trunk is in view and a trunk's outline is what is
+seen, so it has no far model) and lane P's spruce rings (149 k main,
+239 k shadow). Under the target needs one of: a far model for the
+canopy town, a nearer spruce ring, or occlusion culling (most of the
+town is behind giant crowns from there). Every other forest camera is
+under the target on both tiers.
+
+The guard: `tests/budget.test.mjs` adds a test per item (far crown
+half the near's triangles and on its corners; fur locks a stable
+permutation, every beast's coat whole locks; canopy and sites batched
+with every triangle kept, at most one batch per material, the town in
+150+ parts; half-density ground a quarter of the triangles plus skirts,
+and every slid vertex on the half-density surface to 1 mm). The
+ceiling in `scripts/perf-report.mjs` is now about 10% over the worst
+camera: desktop 2.1 M / 375 calls, phone 1.4 M / 330.

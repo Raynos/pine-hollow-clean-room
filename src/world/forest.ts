@@ -4,6 +4,7 @@ import { patchMaterial, pbr, tex, shared, SUN_DIR, LEAF_LIGHT } from '../core/gf
 import { trees, Species, GRID_HALF, GIANTS, type TreeInst } from './layout';
 import { buildSpruce, buildPine, buildBirch, buildGiant, GIANT_CLEAR, type TreeModel } from './treegen';
 import { mulberry32 } from '../core/noise';
+import { crownFade, crownGate, cullOff, flattenCards, GIANT_CROWN, GIANT_FAR, type LodRange } from './lod';
 
 const WIND_PARS = /* glsl */ `attribute float aWind; uniform float uTreeH;`;
 const windMain = (leaf: boolean) => /* glsl */ `
@@ -104,10 +105,12 @@ export class Forest {
     if (phone) { this.near0 = 24; this.near1 = 64; }
     const boughs = tex('tex/boughs.webp', true, false);
     boughs.wrapS = boughs.wrapT = THREE.ClampToEdgeWrapping;
-    const leafMat = (h: number) => {
+    const leafMat = (h: number, lod?: 'near' | 'far') => {
       const m = new THREE.MeshStandardMaterial({ map: boughs, alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true, roughness: 0.82, metalness: 0 });
       m.alphaToCoverage = true;
-      patchMaterial(m, { softAlpha: true, nearFade: true, key: 'leaf' + h, vertexPars: WIND_PARS, vertexMain: windMain(true), fragmentNormal: LEAF_NORMAL, uniforms: { uTreeH: { value: h } } });
+      const x = lod ? crownFade(lod) : null;   // lane T: a giant's near and far crown, cross-faded
+      if (lod) m.name = 'leaf' + h;
+      patchMaterial(m, { softAlpha: true, nearFade: true, key: 'leaf' + h + (lod ?? ''), vertexPars: WIND_PARS + (x?.vertexPars ?? ''), vertexMain: windMain(true) + (x?.vertexMain ?? ''), fragmentPars: x?.fragmentPars, fragmentColor: x?.fragmentColor, fragmentNormal: LEAF_NORMAL, uniforms: { uTreeH: { value: h } } });
       this.leafMats.push(m);
       return m;
     };
@@ -156,6 +159,7 @@ export class Forest {
     }
     // giants: individual meshes (frustum culled), three shared models
     const giantBark = barkMat('bark_old', 165), giantLeaf = leafMat(165);
+    const leafNear = leafMat(165, 'near'), leafFar = leafMat(165, 'far');   // lane T
     const gm = [buildGiant(11), buildGiant(23), buildGiant(37)];
     const giantInst: THREE.Matrix4[][] = [[], [], []];   // lane P
     for (const t of this.all) {
@@ -164,22 +168,33 @@ export class Forest {
       const model = clearedGiant(t, [11, 23, 37][t.variant % 3], sc0, rs0) ?? gm[t.variant % 3];
       const sc = t.s / model.height, rs = (t.r / model.radius);
       if (model === gm[t.variant % 3]) { giantInst[t.variant % 3].push(m4.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(Y, t.rot), s.set(rs, sc, rs)).clone()); continue; }   // lane P: drawn instanced, below
-      for (const [geo, mat, cast] of [[model.bark, giantBark, true], [model.leaf, giantLeaf, false]] as const) {
+      const farC = cullOff('far') ? null : flattenCards(model.leaf);   // lane T: its crown in two levels too, as below
+      const own: [THREE.BufferGeometry, THREE.Material, boolean, 'near' | 'far' | null][] = farC
+        ? [[model.bark, giantBark, true, null], [model.leaf, leafNear, false, 'near'], [farC, leafFar, false, 'far']]
+        : [[model.bark, giantBark, true, null], [model.leaf, giantLeaf, false, null]];
+      for (const [geo, mat, cast, lod] of own) {
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(t.x, t.y, t.z); mesh.rotation.y = t.rot; mesh.scale.set(rs, sc, rs);
         mesh.castShadow = cast; mesh.receiveShadow = true;
         mesh.updateMatrix(); mesh.matrixAutoUpdate = false;
+        if (lod) crownGate(mesh, lod);
         this.group.add(mesh); this.giantMeshes.push(mesh);
       }
     }
     // lane P (docs/PERF.md): the giants on the three shared models are one instanced batch per model and part, the
     // same geometry, material and matrices as a mesh each; lod.ts culls them per instance. 6 draws instead of ~70.
+    // lane T: and each crown in two levels of detail, the far one with flat cards, cross-faded (lod.ts GIANT_FAR)
     gm.forEach((model, v) => {
       const list = giantInst[v]; if (!list.length) return;
-      for (const [geo, mat, cast] of [[model.bark, giantBark, true], [model.leaf, giantLeaf, false]] as const) {
+      const far = cullOff('far') ? null : flattenCards(model.leaf);
+      const parts: [THREE.BufferGeometry, THREE.Material, boolean, LodRange | null][] = far
+        ? [[model.bark, giantBark, true, null], [model.leaf, leafNear, false, { min: -1, max: GIANT_FAR[1] + 1, ...GIANT_CROWN }], [far, leafFar, false, { min: GIANT_FAR[0] - 1, max: 1e9, ...GIANT_CROWN }]]
+        : [[model.bark, giantBark, true, null], [model.leaf, giantLeaf, false, null]];
+      for (const [geo, mat, cast, lodRange] of parts) {
         const mesh = new THREE.InstancedMesh(geo, mat, list.length);
         list.forEach((m, i) => mesh.setMatrixAt(i, m));
         mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        if (lodRange) mesh.userData.lodRange = lodRange;
         this.group.add(mesh);
       }
     });
