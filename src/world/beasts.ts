@@ -4,6 +4,7 @@
 // simulation gives every rig.
 import * as THREE from 'three';
 import { envMap } from '../core/gfx';
+import { furShadowLod } from './lod';
 import { RigBuilder, V, skinMaterial, type Bind, type Pose, type RGB, type RigInst, type Ring } from './rigs';
 
 /** One cross-section: z along the body, the centre's height, half the width, half the height. */
@@ -397,6 +398,8 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     }
   }
   // the thighs and upper arms are furred too, or they stand out of the coat like peeled sticks
+  // (lane P: from here on a wild beast is only leg and tail fur, which the far sun cascade cannot resolve)
+  const furFrom = (R as unknown as { idx: number[] }).idx.length;
   if (!s.tame && F.body > 0) for (const [n, L, sx] of legs) for (let j = 0; j < 40; j++) for (let k = 0; k < 16; k++) {
     // t: -0.4 at the crown of the rounded top, 0 at the hip or shoulder, 1 at the knee or hock, 2 at the pastern
     const t = -0.4 + Math.pow((j + rnd()) / 40, 1.5) * 2.3, a = ((k + rnd()) / 14) * PI * 2, i = t < 1 ? 0 : 1, f = Math.max(0, t) - i;
@@ -501,6 +504,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
 
   const { mat, u } = skinMaterial(s.skin ?? 'fur');
   const mesh = R.build(mat);
+  if (!s.tame) furShadowLod(mesh, furFrom);
   const Bn = R.by, h = B.spine[0];
   mesh.userData.barkH = 1.6; u.uFace.value = s.neck[s.neck.length - 1][0] - 0.06;
   if (plated) u.uFace.value = -1e3;   // the bark is the plates; none is painted into the coat
