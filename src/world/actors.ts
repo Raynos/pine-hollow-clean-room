@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Director, Interactable } from '../game/director';
 import { Avatar, type AvatarPose } from '../game/avatar';
 import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
+import { speakerTurn } from '../game/talkpick';
 import { wrapAngle } from '../core/noise';
 import { Kit } from './kit';
 import { canoe } from './sites';
@@ -147,6 +148,9 @@ export class Actors {
   /** lane R: the NPC the player is talking with (ref): faces the player and talks with a hand */
   talking: string | null = null;
   private talkK = 0;
+  private glance: Npc | null = null;
+  private nextGlance = 0;
+  private glanceEnd = 0;
   /** lane R: a speaker's hand gesture, laid over the bones (AvatarPose.post): the right forearm lifts and turns
    *  with the words, the chest leans in a little, the head nods now and then */
   private readonly gesture = (b: Record<string, THREE.Bone>): void => {
@@ -211,6 +215,17 @@ export class Actors {
     this.talkK += ((this.talking ? 1 : 0) - this.talkK) * Math.min(1, dt * 3); const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
     const realm = this.director.area.realm;
     this.frame++;
+    if (this.t >= this.nextGlance) {
+      let nearest: Npc | null = null, best = 9;
+      for (const n of this.npcs) {
+        if (n.it.realm !== realm || n.speed > 0.25 || this.talking === n.it.ref) continue;
+        const p = n.it.pos, d = (p.x-player.x)**2+(p.y-player.y)**2+(p.z-player.z)**2;
+        if (d < best) { best = d; nearest = n; }
+      }
+      this.glance = nearest;
+      this.glanceEnd = this.t + 1.1;
+      this.nextGlance = this.t + (nearest ? 2.2 + (nearest.stagger%5)*0.18 : 0.24);
+    }
     for (const n of this.npcs) {
       const p = n.it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
       const vis = n.it.realm === realm && d2 < 90 * 90;
@@ -226,11 +241,10 @@ export class Actors {
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
       n.speed = w ? w.speed : 0;
       const talk = this.talking === n.it.ref;
-      if (talk) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
+      if (talk) { const want = Math.atan2(dx, dz); n.yaw = speakerTurn(n.yaw,want,dt); n.speed = 0; }
       else if (w) { const dy = wrapAngle(w.yaw - n.yaw); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
-      else if (pd2 < 64) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * step * 4); }
       n.feet.set(p.x, p.y, p.z);
-      const moving = n.speed > 0.25, look = pd2 < 81 ? Math.atan2(dx, dz) : n.yaw;
+      const moving = n.speed > 0.25, look = talk || (n === this.glance && this.t < this.glanceEnd && pd2 < 9) ? Math.atan2(dx, dz) : n.yaw;
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
       if (!moving) P.face = n.yaw + Math.PI;
       if (talk) P.post = this.gesture;

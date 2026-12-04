@@ -49,3 +49,23 @@ test('the arm pulls in fast and goes back out slowly, after a wait: no pumping o
   easeArm(s, 4, 1, dt);
   assert.ok(s.dist <= 1);
 });
+
+test('a visible person under the reticle wins, then the nearest in front', async () => {
+  const {personCost}=await pick(), feet={x:0,y:0,z:0};
+  const ray={yaw:0,origin:{x:0.3,y:1.5,z:1},direction:{x:0,y:0,z:-1}};
+  const cost=(x,z,visible=true)=>personCost(feet,{x,y:0,z},ray,()=>visible);
+  assert.ok(cost(0.3,-3)<cost(-1,-1));
+  assert.ok(cost(-1,-1)<cost(-1,-2));
+  assert.equal(cost(0,0.2),Infinity);
+  assert.equal(cost(0.3,-2,false),Infinity);
+});
+
+test('the speaker turns smoothly across the angle seam over 0.4 seconds', async () => {
+  const {speakerTurn}=await pick(), start=Math.PI-0.5, end=-Math.PI+0.5;
+  let yaw=start;
+  for(let i=0;i<24;i++){
+    const next=speakerTurn(yaw,end,1/60);
+    assert.ok(next>yaw && next-yaw<0.2); yaw=next;
+  }
+  assert.ok(Math.abs(yaw-(end+Math.PI*2))<0.01);
+});

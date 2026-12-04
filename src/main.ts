@@ -398,6 +398,7 @@ async function boot(): Promise<void> {
     if (zooHold) stepZoo(1 / 60);
   }
 
+  const sight = {yaw:0,origin:gfx.camera.position,direction:new THREE.Vector3()};
   const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
   const up = new THREE.Vector3(0, 1, 0);
   let stride = 0, moveYaw = 0, crouch = false;
@@ -508,7 +509,8 @@ async function boot(): Promise<void> {
     if (!hold) {
       if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
       if (!attract) game.update(sdt, feet, locPos);
-      director.view = rig;
+      sight.yaw = rig.yaw; gfx.camera.getWorldDirection(sight.direction);
+      director.view = sight;
       if (!attract) director.update(sdt, feet);
     }
     const ride = director.ride;
