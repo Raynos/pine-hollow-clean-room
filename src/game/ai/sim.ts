@@ -2478,7 +2478,7 @@ export class EnemySim {
    * not hold the body: it may move as long as it does not push that end deeper into another one.
    */
   private endsClear(m: Mob, x: number, z: number, base: number, y0: number, y1: number): boolean {
-    if (m.motion.strafes || m.flies || !this.world.clear) return true;
+    if (m.motion.strafes || m.flies || m.boss || !this.world.clear) return true;   // a boss's arena is kept clear; among its stones a long body would pin itself turning
     const now = this.endsBlocked(m, x, z, m.yaw, base, y0, y1);
     if (!now) return true;
     const was = this.endsBlocked(m, m.pos.x, m.pos.z, m.yaw, base, y0, y1);
@@ -2507,7 +2507,7 @@ export class EnemySim {
 
   /** A beast turns toward ny unless the turn would swing an end of its body into a post or a trunk (endsBlocked). */
   private turnTo(m: Mob, ny: number): void {
-    if (m.motion.strafes || m.flies || !this.world.clear || ny === m.yaw || m.state === 'dying') { m.yaw = ny; return; }
+    if (m.motion.strafes || m.flies || m.boss || !this.world.clear || ny === m.yaw || m.state === 'dying') { m.yaw = ny; return; }
     const base = Math.max(m.pos.y, m.floorRef), y0 = m.stepH, y1 = Math.max(m.h, y0 + 2 * m.rb + 0.05);
     const now = this.endsBlocked(m, m.pos.x, m.pos.z, ny, base, y0, y1);
     if (now && now & ~this.endsBlocked(m, m.pos.x, m.pos.z, m.yaw, base, y0, y1)) return;
