@@ -1,0 +1,6 @@
+# The generated target pictures are committed as JPEG copies (about
+# 0.3 MB each). The PNG originals (about 3 MB each, 115 MB in all)
+# stay on disk only. Three PNGs were committed before this rule and
+# remain tracked: target-hunter-face, target-townsman-face,
+# target-vane.
+target-*.png
