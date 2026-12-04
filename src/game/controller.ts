@@ -134,6 +134,8 @@ export class PlayerController {
   climbing = -1;
   private readonly climb = { x: 0, y: 0, z: 0, dx: 0, dz: 0, up: 0, fwd: 0, speed: 0 };
 
+  /** lane R: the side held going round a giant met head on (+1: its tangent (-nz, nx)), and how long */
+  private giantSide = 1; private giantT = 0;
   constructor(physics: Physics, waterLevel: (x: number, z: number) => number) {
     this.physics = physics;
     this.waterLevel = waterLevel;
@@ -328,14 +330,23 @@ export class PlayerController {
         if (intent.mountSpeed === undefined && clamberable(up)) {
           const c = this.climb; c.x = pos.x; c.y = pos.y; c.z = pos.z; c.dx = wx; c.dz = wz; c.up = up; c.fwd = body.ledgeReach; c.speed = speed;
           this.climbing = 0;
-        } else if (body.blockedBy >= 0 && body.faceNormal(wx, wz, MOVE.radius, this.face)) {
+        } else if (body.faceNormal(wx, wz, MOVE.radius, this.face) && (body.blockedBy >= 0 || body.faceRound)) {
           // too big to see past and too high to climb (a giant's trunk, a boulder): carry the wish
-          // along its face at the speed wanted, instead of grinding slowly round it
-          const s = slideStep(wx, wz, this.face.x, this.face.z, want);
+          // along its face at the speed wanted, instead of grinding slowly round it. A giant (lane R)
+          // is read as round, and met head on the hunter goes round it on the side held, at a walk
+          let s = slideStep(wx, wz, this.face.x, this.face.z, want);
+          if (!s && body.faceRound) {
+            const cr = wx * this.face.z - wz * this.face.x;
+            if (this.giantT <= 0) this.giantSide = cr >= 0 ? 1 : -1;
+            const g = this.giantSide, l = Math.min(want, MOVE.walk * dt);
+            s = { x: -this.face.z * g * l, z: this.face.x * g * l };
+          }
+          if (body.faceRound) this.giantT = 0.6;
           if (s) { body.restore(); this.disp.set(s.x, this.disp.y, s.z); a = body.move(this.disp); }
         }
       }
     }
+    this.giantT -= dt;
     if (this.round.t === 0) this.rounding = 0;
     if (Math.abs(pos.x) > B + 0.05 || Math.abs(pos.z) > B + 0.05) { // slid past the hard clamp
       body.teleport(clamp(pos.x, -B, B), pos.y, clamp(pos.z, -B, B));
