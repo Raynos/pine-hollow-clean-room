@@ -38,9 +38,10 @@ export const ENEMY_LOOKS: Record<string, EnemyLook> = {
   ar_gunner: { look: ASH, build: [1, 1], kit: ['lever'], tint: 0.5, vary: true },
   /** Ashcloak Trapper: a brace of pistols, fire pots and a knife; a leather apron over the wool */
   ar_skirm: { look: { ...ASH, cloak: 0x524f47, tunic: 0x5a4f40, jerkin: 0x4a3622, trousers: 0x3a3227, belt: 0x2a1c10 }, build: [0.95, 0.98], kit: ['pistol', 'revolver'], tint: 0.5, vary: true },
-  /** Garrick Vane: bare-headed, broad and tall, an oxblood greatcoat over black leather and brass */
+  /** Garrick Vane: broad and tall under a wide ash hat, a long ash greatcoat and cloak over black leather, a
+   *  cartridge belt across the chest, a short grey beard. (Bare-headed in a jerkin, the review took him for a townsman.) */
   b_chief: {
-    look: { ...HUNTER, hood: false, skin: 0xa87a5a, hair: 0x1c1510, eyes: 0x3a3a30, cloak: 0x3e2219, tunic: 0x6a5a44, jerkin: 0x1f1610, trousers: 0x2a241e, boots: 0x1c150f, belt: 0x140f09, metal: 0xb08a3a, face: { ...FACE0, eye: 0.94, jaw: 1.22, nose: 1.14, brow: 1.22, cheek: 1.04, lips: 0.94, asym: 0.03 } },
+    look: { ...HUNTER, hood: false, garb: 'coat', hat: 0x2e2a26, bandolier: true, hairStyle: 'crop', beard: 0.3, skin: 0xa87a5a, hair: 0x4a443e, eyes: 0x3a3a30, cloak: 0x3c3833, tunic: 0x3d3833, jerkin: 0x34302b, trousers: 0x2a241e, boots: 0x1c150f, belt: 0x140f09, metal: 0xb08a3a, face: { ...FACE0, eye: 0.94, jaw: 1.22, nose: 1.14, brow: 1.22, cheek: 1.04, lips: 0.94, asym: 0.03 } },
     build: [1.15, 1.03], kit: ['lever', 'revolver'], tint: 0, vary: false,
   },
 };
@@ -50,7 +51,7 @@ export const RARE_LOOKS: Record<string, Partial<Look>> = {
   ar_skirm: { cloak: 0x6e3616, tunic: 0x6a4a30 },
 };
 /** how strongly the amber shows in the cloth: commons none */
-const VEIN = { common: 0, rare: 1, elite: 0.8, boss: 0.7 };
+const VEIN = { common: 0, rare: 1, elite: 0.8, boss: 0.3 };   // (at 0.7 the chief's ash cloak was an orange cape)
 
 /** The look of one enemy person: its def's row, dyed by its tint, rare colours, then its own face and build from the seed. */
 export function enemyLook(def: string, tint: number, rare: boolean, seed: number): { look: Look; build: [number, number]; kit: [string, string?] } {
@@ -569,9 +570,9 @@ class Body {
   readonly av: Avatar; readonly props: Partial<Record<Prop, THREE.SkinnedMesh>> = {};
   drawn: string | null = '?';
   private readonly cape: THREE.SkinnedMesh | null = null;
-  private readonly kit: [string, string?];
+  private readonly kit: [string, string?]; private readonly bandolier: boolean;
   constructor(look: Look, build: [number, number], kit: [string, string?], readonly near: boolean, fx: CharFx, gp: V3, gn: V3) {
-    this.kit = kit;
+    this.kit = kit; this.bandolier = !!look.bandolier;
     const ground = (x: number, z: number, _y: number, n?: V3): number => { n?.copy(gn); return gp.y - (gn.x * (x - gp.x) + gn.z * (z - gp.z)) / Math.max(0.3, gn.y); };
     this.av = new Avatar({ phone: !near, look, cloak: near, scale: build, fx, ground, contact: near });
     const P = this.av.person;
@@ -583,7 +584,7 @@ class Body {
   }
   /** the gun in hand (gear.ts id or null: slung or holstered) and which prop shows */
   carry(drawn: string | null, pot: boolean, knife: boolean, keg: boolean): void {
-    if (drawn !== this.drawn) { this.drawn = drawn; this.av.setCarry(this.kit.filter((w): w is string => !!w), drawn, []); }
+    if (drawn !== this.drawn) { this.drawn = drawn; this.av.setCarry(this.kit.filter((w): w is string => !!w), drawn, [], this.bandolier); }
     this.show('pot', pot); this.show('knife', knife); this.show('keg', keg);
   }
   private show(kind: Prop, on: boolean): void {

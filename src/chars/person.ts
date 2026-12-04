@@ -22,6 +22,10 @@ export interface Look {
   garb?: 'robe' | 'coat' | 'apron';
   /** ears that come to a point and stand through the hair */
   ears?: boolean;
+  /** a wide felt hat of this colour on a bare head, with a hide band and two feathers */
+  hat?: number;
+  /** a cartridge belt slung across the chest (worn by src/chars/gear.ts) */
+  bandolier?: boolean;
 }
 /** How a body differs from the hunter's, as factors: leg and torso length, the trunk's girth and the legs', the
  *  head's size, the arm's length and thickness, the hand's size, the foot's height. Applied to the skin and the
@@ -321,6 +325,25 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     const path: V3[] = [], nc = 28;
     for (let i = 0; i < nc; i++) { const a = (i / nc) * Math.PI * 2, q = hpt(HO.y + 0.05 - 0.014 * Math.exp(-((a > Math.PI ? a - Math.PI * 2 : a) ** 2) / 0.05), a, HO.z, 0.079, 0.097, 0.108, 2.2); path.push(q); }
     B.tube(path, () => [0.003, 0.0045], 5, w1(head), { closed: true, up: AY, of: { c: metal, m: MAT.metal } });
+  }
+  if (look.hat !== undefined && !look.hood) {
+    // A felt hat: a crown pinched along its top, a wide brim that dips fore and aft and curls at the sides, a hide
+    // band, two feathers in it. It is what says "the chief" from across a clearing, where a bare head said "a man".
+    const felt: VOpt = { c: rgb(look.hat), m: MAT.cloth }, under: VOpt = { c: rgb(look.hat, 0.55), m: MAT.cloth, ao: 0.5 }, nh = sides(22, det), hw = w1(head), yb = HO.y + 0.064, cz = HO.z - 0.006;
+    const round = (y: number, kk: number, f?: (a: number) => number): V3[] => { const pts: V3[] = []; for (let i = 0; i < nh; i++) { const a = (i / nh) * Math.PI * 2, q = hpt(y, a, cz, 0.088, 0.106, 0.117, 2.2, kk); if (f) q.y += f(a); pts.push(q); } return pts; };
+    const sag = (amt: number) => (a: number) => amt * (-0.042 * Math.cos(a) ** 2 + 0.03 * Math.sin(a) ** 2);
+    // the crown, creased fore and aft
+    const crease = (a: number) => -0.02 * Math.exp(-(Math.sin(a) ** 2) / 0.1);
+    B.loft([round(yb, 1.0), round(yb + 0.035, 0.99), round(yb + 0.08, 0.94), round(yb + 0.115, 0.86, (a) => crease(a) * 0.3), round(yb + 0.13, 0.68, (a) => crease(a) * 0.7)].map((r) => B.ring(r, hw, felt)));
+    { const top = B.ring(round(yb + 0.13, 0.68, (a) => crease(a) * 0.7), hw, felt); B.cap(top, v3(0, yb + 0.108, cz), hw, AY, felt); }
+    // the brim: above, then below
+    B.loft([round(yb - 0.002, 2.55, sag(1.3)), round(yb + 0.002, 1.8, sag(0.6)), round(yb + 0.004, 1.0)].map((r) => B.ring(r, hw, felt)));
+    B.loft([round(yb - 0.002, 0.98), round(yb - 0.008, 1.8, sag(0.6)), round(yb - 0.012, 2.5, sag(1.3))].map((r) => B.ring(r, hw, under)), { flip: true });
+    // the band, its buckle, the feathers
+    B.tube(round(yb + 0.016, 1.008), () => [0.003, 0.012], 5, hw, { closed: true, up: AY, of: { c: mul(rgb(look.belt), 1.3), m: MAT.leather } });
+    B.tube([v3(0.085, yb + 0.004, 0.03), v3(0.092, yb + 0.03, 0.03)], () => [0.004, 0.011], 4, hw, { caps: true, up: AZ, of: { c: metal, m: MAT.metal } });
+    for (const [dz, len, c] of [[0, 1, 0.5], [-0.02, 0.78, 0.36]] as const)
+      B.tube([v3(-0.09, yb + 0.012, -0.01 + dz), v3(-0.105, yb + 0.05 * len, -0.06 + dz), v3(-0.1, yb + 0.1 * len, -0.13 + dz), v3(-0.085, yb + 0.13 * len, -0.2 * len + dz)], (t) => [0.0016, 0.004 + 0.017 * Math.sin(Math.min(1, t * 1.3) * Math.PI) * (1 - 0.3 * t)], 5, hw, { up: v3(-1, 0.2, 0).normalize(), caps: true, of: { c: [c, c * 0.92, c * 0.8], m: MAT.hair } });
   }
   // ---- the hood, its cowl and the mantle over the shoulders: one cloth shell with an opening for the face
   if (look.hood) {

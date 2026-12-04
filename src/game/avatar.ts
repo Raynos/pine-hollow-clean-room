@@ -100,11 +100,11 @@ export class Avatar {
   }
 
   /** What she carries: the loadout's weapons, the one drawn, and the charms worn. Rebuilds the gear mesh only on a change. */
-  setCarry(loadout: readonly (string | null)[], drawn: string | null, charms: readonly (string | null)[]): void {
-    const key = loadout.join() + '|' + drawn + '|' + charms.join();
+  setCarry(loadout: readonly (string | null)[], drawn: string | null, charms: readonly (string | null)[], bandolier = false): void {
+    const key = loadout.join() + '|' + drawn + '|' + charms.join() + (bandolier ? '|b' : '');
     if (key === this.carryKey) return;
     this.carryKey = key;
-    this.carry = { loadout: [...loadout], drawn, charms: charms.filter((c): c is string => !!c).map((c) => ITEMS[c]?.icon ?? 'charm') };
+    this.carry = { loadout: [...loadout], drawn, charms: charms.filter((c): c is string => !!c).map((c) => ITEMS[c]?.icon ?? 'charm'), bandolier };
     this.gear.geometry.dispose(); this.gear.geometry = buildGear(this.person, this.carry);
     this.cloak.tight = loadout.some((w) => w && holdOf(w) !== 'pistol') ? 1 : 0;
     this.tip = this.drawnTip();

@@ -7,7 +7,7 @@ import { MAT, MeshB, v3, w1, type RGB, type V3, type VOpt } from './build';
 import type { Hold } from './motion';
 import type { Person } from './person';
 
-export interface Carry { /** weapon ids in loadout order */ loadout: (string | null)[]; /** the one in hand, or null */ drawn: string | null; /** charm icons on the belt */ charms: string[] }
+export interface Carry { /** weapon ids in loadout order */ loadout: (string | null)[]; /** the one in hand, or null */ drawn: string | null; /** charm icons on the belt */ charms: string[]; /** a cartridge belt across the chest */ bandolier?: boolean }
 export const holdOf = (id: string | null): Hold => id === null ? null : id === 'bow' || id === 'starstring' ? 'bow' : id === 'revolver' || id === 'pistol' ? 'pistol' : 'rifle';
 
 const WOOD: RGB = [0.16, 0.095, 0.05], DARKWOOD: RGB = [0.075, 0.05, 0.035], STEEL: RGB = [0.2, 0.2, 0.215], BLACK: RGB = [0.035, 0.036, 0.04], BRASS: RGB = [0.5, 0.36, 0.14], HIDE: RGB = [0.2, 0.115, 0.06], CORD: RGB = [0.5, 0.45, 0.36];
@@ -135,6 +135,15 @@ export function buildGear(P: Person, carry: Carry): THREE.BufferGeometry {
     const dir = v3(0.33, 1, 0.045).normalize(), o = v3(-0.05, 1.08, -0.208 - (bowId ? 0.04 : 0));
     part((b) => longgun(b, longId), place(o, dir, v3(-1, 0.3, 0)), chest);
     strap(B, P, 1.44, 1.12, 1, [0.1, 0.075, 0.05], 0.013);
+  }
+  if (carry.bandolier) {
+    // a cartridge belt from the left shoulder to the right hip: a wide hide band, brass in loops across the chest
+    const hi = 1.43, lo = 1.06, ymid = (hi + lo) / 2, amp = (hi - lo) / 2;
+    strap(B, P, hi, lo, 1, [0.085, 0.05, 0.03], 0.027);
+    if (!lod) for (let i = 0; i < 13; i++) {
+      const an = -1.0 + i * 0.165, y = ymid + amp * Math.sin(an), p = P.torso(y, an, 0.017), q = P.torso(y, an, 0.05), out = v3().copy(q).sub(p).normalize();
+      part((b) => { bar(b, [[0, -0.019, 0, 0.0052], [0, 0.011, 0, 0.0052], [0, 0.021, 0, 0.003]], metal(BRASS), 6); bar(b, [[0, -0.008, 0, 0.0066], [0, 0.002, 0, 0.0066]], hide([0.06, 0.036, 0.022]), 6); }, place(p, out, v3(-Math.cos(an) * 0.35, 1, 0)), chest);
+    }
   }
   sides.slice(0, 2).forEach((id, k) => {
     // a holster on the thigh side of the belt, the grip up and back
