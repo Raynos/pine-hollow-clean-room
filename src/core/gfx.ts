@@ -255,6 +255,7 @@ export class Gfx {
   private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mRays: THREE.ShaderMaterial; private mFinal: THREE.ShaderMaterial;
   private frameMs = 16; private scaleTimer = 0;
   private nextScale: number | null = null;
+  private scaleDeadline = 0;
   private scaleFence: WebGLSync | null = null;
   private pollScale: ReturnType<typeof setTimeout> | undefined;
   private sunScreen = new THREE.Vector3();
@@ -486,7 +487,9 @@ export class Gfx {
     if (this.nextScale === null || !this.scaleFence) return;
     const gl = this.renderer.getContext() as WebGL2RenderingContext;
     const status = gl.clientWaitSync(this.scaleFence, 0, 0);
-    if (status === gl.TIMEOUT_EXPIRED) {
+    // A saturated GPU may never be idle between frames. Bound deferral so
+    // a struggling device still gets its lower resolution.
+    if (status === gl.TIMEOUT_EXPIRED && performance.now() < this.scaleDeadline) {
       this.pollScale = setTimeout(this.finishScale, 4);
       return;
     }
@@ -509,6 +512,7 @@ export class Gfx {
       let scale = this.resScale;
       if (this.frameMs > 19.5) scale = Math.max(0.55, scale - 0.08);
       else if (this.frameMs < 17.2) scale = Math.min(1, scale + 0.04);
+      if (scale !== this.resScale && this.nextScale === null) this.scaleDeadline = performance.now() + 250;
       this.nextScale = scale === this.resScale ? null : scale;
     }
     r.setRenderTarget(this.rtScene);

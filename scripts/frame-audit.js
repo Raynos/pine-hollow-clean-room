@@ -21,6 +21,9 @@
     try { return fn(stamp); } finally {
       active=false; counts.frames++;
       const ms=performance.now()-start, p=window.__ph;
+      const reveal=window.__audit.reveal;
+      if (reveal && reveal.start===null && p?.director.area.realm===reveal.realm && p.gfx.fx.fade<0.01)
+        reveal.start=start;
       for(const [name,time] of Object.entries(phases)) tickPhases[name]=(tickPhases[name]??0)+time;
       for(const event of events)tickEvents.add(event);
       if (ms>33) frames.push({start,n:counts.frames,ms,tag,realm:p?.director.area.realm,events,phases,

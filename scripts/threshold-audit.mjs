@@ -25,12 +25,12 @@ try {
     const label = lift ? "p.director.focus?.ref==='whisper_lift'" :
       `p.hud.prompt===p.doors.find(d=>d.id===${JSON.stringify(id)}).label`;
     await b.wait(`(()=>{const p=__ph;return ${label}})()`,15000);
-    await b.evaluate('__ph.hud.onUse()');
-    await b.wait(`__ph.director.area.realm==='${realm}' && __ph.gfx.fx.fade<0.01`,45000);
+    await b.evaluate(`__audit.reveal={realm:'${realm}',start:null};__ph.hud.onUse()`);
+    await b.wait('__audit.reveal.start!==null',45000);
     const terrainVisible = await b.evaluate('__ph.world.terrain.group.visible');
     const expectedSurface = realm === 'forest' || realm === 'canopy';
     if (terrainVisible !== expectedSurface) throw Error('Wrong terrain visibility at '+id);
-    const t = await b.evaluate('performance.now()');
+    const t = await b.evaluate('__audit.reveal.start');
     await b.wait('performance.now()>'+String(t+10000));
     const data = await b.evaluate(`({frames:__audit.frames.filter(f=>f.start>=${t}&&f.start<${t+10000}),resizes:__audit.resizes.filter(f=>f.start>=${t}&&f.start<${t+10000}),intervals:__audit.intervals.filter(f=>f.start>=${t}&&f.start<${t+10000})})`);
     rows.push({id,realm,terrainVisible,...data});writeFileSync(output,JSON.stringify(rows));
