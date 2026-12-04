@@ -5,6 +5,8 @@ import { Input } from './core/input';
 import { World } from './world/world';
 import { groundHeight, groundNormal, waterLevel } from './world/layout';
 import { stepOff } from './game/landing'; // lane N hook
+import { CrownField } from './world/crowns'; // lane N hook
+import { trees } from './world/layout'; // lane N hook
 import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
@@ -78,6 +80,7 @@ async function boot(): Promise<void> {
   const player = new PlayerController(physics, waterLevel);
   player.surfaceTagHook = (t) => footSurfaceOf(world.surfaceOf(t)); // footsteps by what is underfoot
   const rig = new CameraRig(gfx.camera, physics);
+  rig.crowns = new CrownField(trees()); // lane N hook: the lens keeps out of the boughs
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
   const avatar = new Avatar({ phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {

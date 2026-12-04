@@ -7,6 +7,8 @@ import { ARM, POST, armPlan, heroAlpha, keepPitch, postHold } from './boom';
 
 /** The lens's ball, and the gap kept between it and what it meets, metres. */
 const LENS = 0.24, SKIN = 0.05;
+/** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
+const CROWN_MIN = 1.3;
 
 export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; mounted?: boolean; exclude: number }
 
@@ -44,6 +46,8 @@ export class CameraRig {
   private readonly dir = new THREE.Vector3();
   private readonly e = new THREE.Euler(0, 0, 0, 'YXZ');
 
+  /** lane N: the trees' crowns (src/world/crowns.ts): the lens stops short of the boughs on its arm */
+  crowns: { enter(o: THREE.Vector3, d: THREE.Vector3, len: number, pad?: number): number } | null = null;
   /** The view may turn by itself toward open space when the arm is shut in (off for scripted shots). */
   autoTurn = true;
   /** 0..1: how much of the hunter to draw; 0 when the lens is in the hood or in first person. */
@@ -142,9 +146,11 @@ export class CameraRig {
     this.armDir(this.dir, yaw, pitch, this.crane, side, lift);
     const free = this.reach(this.dir, want, i.exclude);
     // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
-    const target = third
+    let target = third
       ? postHold(free, this.physics.sphereCastWhere(this.pivot, this.dir, LENS + POST.pad, free, Layer.World, i.exclude, this.thin), i.portrait ? POST.clearTall : POST.clear)
       : free;
+    // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN)
+    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = Math.max(CROWN_MIN, c - SKIN); }
     // pull in quickly, ease back out slowly; never past what the sweep found clear
     this.dist = target < this.dist ? damp(this.dist, target, 18, dt) : damp(this.dist, target, 3.5, dt);
     if (this.dist > free) this.dist = free;
