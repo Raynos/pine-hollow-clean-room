@@ -1,3 +1,4 @@
+import { firstThreshold } from './game/thresholds';
 import * as THREE from 'three';
 import { Gfx, shared, setMaxAnisotropy } from './core/gfx';
 import { Physics } from './core/physics';
@@ -206,20 +207,9 @@ async function boot(): Promise<void> {
   type P3 = { x: number; y: number; z: number };
   let links: { from: P3; to: P3 }[] | null = null;
   const hops = new Map<string, { at: number; p: P3 | null }>();
-  const walk = (a: P3, b: P3): number => realmAt(a.x, a.y + 1, a.z) !== realmAt(b.x, b.y + 1, b.z) ? Infinity : Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y) * 4;
   const firstHop = (f: P3, t: P3): P3 | null => {
     if (!links) { links = director.rideLinks(); for (const d of DOORS) { const o = door(d.to); if (o) links.push({ from: d, to: o }); } }
-    const n = links.length, cost = new Float64Array(n).fill(Infinity), first = new Int16Array(n).fill(-1), done = new Uint8Array(n);
-    let best = walk(f, t), hop = -1;
-    for (let k = 0; k < n; k++) { cost[k] = walk(f, links[k].from) + 12; first[k] = k; }
-    for (;;) {
-      let u = -1; for (let k = 0; k < n; k++) if (!done[k] && (u < 0 || cost[k] < cost[u])) u = k;
-      if (u < 0 || cost[u] >= best) break;
-      done[u] = 1;
-      const end = cost[u] + walk(links[u].to, t); if (end < best) { best = end; hop = first[u]; }
-      for (let k = 0; k < n; k++) { if (done[k]) continue; const c = cost[u] + walk(links[u].to, links[k].from) + 12; if (c < cost[k]) { cost[k] = c; first[k] = first[u]; } }
-    }
-    return hop < 0 ? null : links[hop].from;
+    return firstThreshold(f, t, links);
   };
   // Doors and rides for the maps, at both ends, each with the name of where it leads
   const nameNear = (p: P3): string => {

@@ -1,10 +1,8 @@
 // Play-test bot, evaluated in the page by scripts/bot.sh and scripts/story.sh. Follows the tracked
 // quest with the real controls where it matters (aiming and firing go through the weapon code).
 // Travel is by teleport, or with window.__walk = 1 on foot: the real controller with a stick held
-// forward, steered along the roads and trails (src/world/layout.ts PATHS) and up Cinder Lookout's
-// stairs, then straight across the last stretch. A walker that cannot get past something for 24 s,
-// or that must change realm (the mines, the canopy, the Heartwood: rides and doors the walker does not
-// model), is teleported and the log says where and why ('TP ...').
+// forward along the forest roads and the authored tunnel, bridge and stair routes.
+// Doors and rides use the normal interaction. Failed walks stop with coordinates.
 // window.__bot = { log, god, stop(), clock(), walk: { metres, tps } }
 (async () => {
   const p = window.__ph; if (!p) return 'no __ph';
@@ -15,11 +13,14 @@
   const timer = window.__botClock ?? { now: () => performance.now(), every: setInterval.bind(window), clear: clearInterval.bind(window) };
   let blind = 0, deaths = 0; const log = []; const t0 = timer.now();
   const W = window.__walk ? { route: null, key: '', i: 0, arrive: 2, metres: 0, tps: 0, stuckT: 0, tries: 0, last: null, mx: 0, mxT: 0 } : null;
-  const bot = (window.__bot = { log, god: !!window.__god, slot: window.__slot || 0, walk: W, clock: () => (timer.now() - t0) / 1000, deaths: () => deaths, stop: () => { timer.clear(a); timer.clear(b); timer.clear(c); if (s) timer.clear(s); p.dbg.fire = false; p.dbg.my = 0; p.dbg.mx = 0; } });
+  const bot = (window.__bot = { log, god: !!window.__god, slot: window.__slot || 0, walk: W, clock: () => (timer.now() - t0) / 1000, deaths: () => deaths, stop: () => { timer.clear(a); timer.clear(b); timer.clear(c); if (s) timer.clear(s); p.dbg.fire = false; p.dbg.aim = false; p.dbg.sprint = false; p.dbg.my = 0; p.dbg.mx = 0; } });
   p.bus.on('playerDied', () => { deaths++; });
   const feet = () => p.player.body.position;
   const floor = (x, y, z) => p.world.floorY(x, y + 1.5, z) ?? p.world.floorY(x, y + 6, z) ?? y;
-  const tp = (x, y, z) => p.player.teleport(x, floor(x, y, z) + 0.25, z);
+  const tp = (x, y, z) => {
+    if (W) throw Error('The walking bot requested a teleport');
+    p.player.teleport(x, floor(x, y, z) + 0.25, z);
+  };
   const stand = (pos, d) => { const f = feet(); let dx = f.x - pos.x, dz = f.z - pos.z; const l = Math.hypot(dx, dz); if (l < 0.01 || l > 60) { dx = 0.7; dz = 0.7; } else { dx /= l; dz /= l; } tp(pos.x + dx * d, pos.y, pos.z + dz * d); p.rig.yaw = Math.atan2(dx, dz); };
   const at = () => { const f = feet(); return Math.round(f.x) + ',' + Math.round(f.y) + ',' + Math.round(f.z); };
 
@@ -54,7 +55,15 @@
     const lk = (lx, ly, lz) => add(C.x + lx, top + ly, C.z + lz, 'lookout');
     let prev = lk(1.2, L.groundHeight(C.x + 1.2, C.z - 9) - top, -9);
     { let bi = -1, bd = 12; for (let i = 0; i < roads; i++) { const d = Math.hypot(N[i].x - N[prev].x, N[i].z - N[prev].z); if (N[i].path === 'crag' && d < bd) { bd = d; bi = i; } } if (bi >= 0) link(bi, prev); }
-    const chain = (lx, ly, lz) => { const i = lk(lx, ly, lz); link(prev, i); prev = i; return i; };
+    const chain = (lx, ly, lz) => {
+      const a = N[prev], x = C.x + lx, y = top + ly, z = C.z + lz;
+      const count = Math.max(1, Math.ceil(Math.hypot(x-a.x,y-a.y,z-a.z) / 1.3));
+      for (let k = 1; k <= count; k++) {
+        const i = add(a.x+(x-a.x)*k/count, a.y+(y-a.y)*k/count, a.z+(z-a.z)*k/count, 'lookout');
+        link(prev, i); prev = i;
+      }
+      return prev;
+    };
     chain(1.2, 0, -4.6); chain(3.5, 0, -4.4);
     for (let i = 1; i <= 4; i++) {
       const Li = i * LV, sx = i % 2 === 1 ? 1 : -1, dir = sx;
@@ -65,6 +74,16 @@
     }
     return { N, adj, roads };
   })() : null;
+  const realmPaths = new Map();
+  if (W) {
+    const [{ realmMap }, mines, canopy, heart] = await Promise.all([
+      import('/scripts/realmnav.mjs'), import('/src/world/mines.ts'),
+      import('/src/world/canopy.ts'), import('/src/world/heartwood.ts'),
+    ]);
+    const clear = (a, b) => p.world.los(a.x, a.y + 1, a.z, b.x, b.y + 1, b.z);
+    for (const [realm, routes] of [['mines', mines.mineRoutes()], ['canopy', canopy.canopyRoutes()], ['heartwood', heart.heartRoutes()]])
+      realmPaths.set(realm, realmMap(routes, clear));
+  }
   const nearestNode = (x, y, z) => { let bi = -1, bd = 1e9; for (let i = 0; i < NAV.N.length; i++) { const n = NAV.N[i], d = Math.hypot(n.x - x, (n.y - y) * 2, n.z - z); if (d < bd) { bd = d; bi = i; } } return bi; };
   const plan = (f, g) => {
     if (Math.hypot(g.x - f.x, g.z - f.z) < 35 && Math.abs(g.y - f.y) < 3) { if (p.world.los(f.x, f.y + 1.3, f.z, g.x, g.y + 1.3, g.z)) return [g]; const way = local(f, g); return way ? [...way, g] : [g]; }
@@ -87,15 +106,31 @@
     if (!W) { tp(x, y, z); return true; }
     const f = feet();
     if (Math.hypot(x - f.x, z - f.z) < arrive && Math.abs(y - f.y) < 3) { W.route = null; return true; }
-    const key = Math.round(x) + ',' + Math.round(y) + ',' + Math.round(z);
-    if (W.route && W.key === key) return false;
-    const here = D.area.realm, there = realmAt(x, y + 0.5, z);
-    if (there !== here || here !== 'forest') {
-      // another realm (or within one the walker has no map of): there by teleport, written down
-      log.push('TP ' + (there !== here ? 'realm ' + here + '>' + there : 'in ' + here) + ' ' + at() + ' > ' + [x, y, z].map(Math.round) + ' ' + last);
-      W.tps++; W.route = null; tp(x, y, z); return true;
+    const here = realmAt(f.x, f.y + 0.5, f.z), there = realmAt(x, y + 0.5, z);
+    // The same-storey mine cart is optional. Doors, lifts and the sap passages
+    // are real thresholds used via the same action as the player.
+    const hop = (here !== there || (here !== 'forest' && Math.abs(y - f.y) > 38))
+      ? p.firstHop(f, { x, y, z }) : null;
+    if (hop) {
+      if (Math.hypot(f.x - hop.x, f.y - hop.y, f.z - hop.z) < 2) {
+        W.route = null; target = null;
+        p.rig.yaw = Math.atan2(f.x - hop.x, f.z - hop.z);
+        p.hud.onUse();
+        return false;
+      }
+      ({ x, y, z } = hop); arrive = 1.3;
     }
-    W.key = key; W.route = plan(f, { x, y, z }); W.i = 0; W.arrive = arrive; W.stuckT = 0; W.tries = 0; W.bestI = 0; W.bestD = 1e9; W.side = 1; W.age = 0;
+    const key = [x,y,z].map(Math.round).join(',');
+    if (W.route && W.key === key) return false;
+    const goal = { x, y, z };
+    let route;
+    if (here === 'forest') route = plan(f, goal);
+    else {
+      const near = Math.hypot(x - f.x, z - f.z) < 14 && Math.abs(y - f.y) < 2;
+      route = near && p.world.los(f.x, f.y + 1, f.z, x, y + 1, z) ? [goal] : realmPaths.get(here)?.(f, goal);
+      if (!route) route = [...(local(f, goal) ?? []), goal];
+    }
+    W.key = key; W.route = route; W.i = 0; W.arrive = arrive; W.stuckT = 0; W.tries = 0; W.bestI = 0; W.bestD = 1e9; W.side = 1; W.age = 0;
     return false;
   };
   const goNear = (pos, d) => go(pos.x, pos.y, pos.z, d);
@@ -243,7 +278,7 @@
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.01;
   }, 30);
   let on = false, ft = 0; const c = timer.every(() => { ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route); p.dbg.fire = on; }, 30);
-  // the stick: steer along the route, a few metres ahead; stuck (under 0.6 m in 3 s) jumps, then sidesteps, then after 24 s is teleported on
+  // Steer with the stick. Try a local detour before recording a failed walk.
   let lastF = null;
   const s = W ? timer.every(() => {
     const f = feet();
@@ -265,19 +300,33 @@
       return;
     }
     let pt = r[W.i];
-    while (W.i < r.length - 1 && Math.hypot(pt.x - f.x, pt.z - f.z) < 2.2 && Math.abs(pt.y - f.y) < 2.5) pt = r[++W.i];
+    // A hunter below a bridge must swim out to the bank before using its deck.
+    if (p.player.swimming && Math.abs(pt.y - f.y) > 2 && !pt.deck) {
+      for (let k = W.i; k < r.length; k++) {
+        const n = r[k], ground = p.groundHeight(n.x, n.z);
+        if (Math.abs(n.y - ground) < 1 && p.world.waterY(n.x, n.z) < ground) {
+          W.i = k; pt = n; break;
+        }
+      }
+    }
+    while (W.i < r.length - 1 && Math.hypot(pt.x - f.x, pt.z - f.z) < (pt.deck || pt.path === 'lookout' ? 0.65 : 2.2) && Math.abs(pt.y - f.y) < 2.5) pt = r[++W.i];
+    if ((pt.path === 'lookout' || W.arena) && Math.abs(pt.y - f.y) > 3 &&
+        Math.hypot(pt.x - f.x, pt.z - f.z) < 2) {
+      // Knocked off a landing: rejoin the stairs on the current floor.
+      W.route = null; p.dbg.my = 0; return;
+    }
     const dx = pt.x - f.x, dz = pt.z - f.z;
     if (W.i === r.length - 1 && Math.hypot(dx, dz) < W.arrive && Math.abs(pt.y - f.y) < 3) { W.route = null; p.dbg.my = 0; p.dbg.mx = 0; return; }
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = -0.05;
-    p.dbg.my = 1; p.dbg.sprint = !target;
+    p.dbg.my = 1; p.dbg.sprint = !target && !pt.deck && pt.path !== 'lookout';
     W.stuckT += 0.1; W.age += 0.1;
-    if (W.age > 240) {   // four minutes on one leg without getting there: teleported to its end, written down
-      const g = r[r.length - 1]; log.push('TP lost ' + at() + ' > ' + [g.x, g.y, g.z].map(Math.round) + ' ' + last);
-      W.tps++; W.route = null; tp(g.x, g.y, g.z); return;
+    if (W.age > 240 || W.tries >= 12) {
+      log.push('STUCK walk ' + at() + ' toward ' + [pt.x,pt.y,pt.z].map(Math.round) + ' ' + last);
+      bot.stop(); return;
     }
     if (W.stuckT >= 2) {
       // progress is a later route point, or 1 m nearer the current one; else round it: jump once, then
-      // step off sideways to the first open line (probed at knee and chest height), then after 24 s teleport
+      // step off sideways to the first open line (probed at knee and chest height).
       W.stuckT = 0;
       const dpt = Math.hypot(pt.x - f.x, pt.z - f.z);
       if (W.i > W.bestI || dpt < W.bestD - 1) { W.bestI = W.i; W.bestD = dpt; W.tries = 0; return; }
@@ -303,11 +352,7 @@
         }
         return;
       }
-      // past it by teleport, written down: 6 m on along the route
-      let k = W.i; while (k < r.length - 1 && (r[k].detour || Math.hypot(r[k].x - f.x, r[k].z - f.z) < 6)) k++;
-      const to = r[k];
-      log.push('TP stuck ' + at() + ' > ' + [to.x, to.y, to.z].map(Math.round) + ' ' + last);
-      W.tps++; W.tries = 0; W.i = k; W.bestI = k; W.bestD = 1e9; tp(to.x, to.y, to.z);
+
     }
   }, 100) : null;
   return 'bot on' + (W ? ' (walking, ' + NAV.N.length + ' nodes)' : '');
