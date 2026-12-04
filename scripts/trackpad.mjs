@@ -61,7 +61,15 @@ try{
     P.hp=12;P.addItem('tonic_resin',1);act('tab','bag');
     check('bag, select item',act('item',P.inventory.findIndex(s=>s.item==='tonic_resin')));
     P.hp=12;check('consume selected item',act('use')&&P.hp>12);
-    act('bagview','loadout');act('weapon','starstring');
+    P.addItem('ch_wolf_fang',1);p.panels.render();
+    check('sort bag',act('sort'));
+    act('item',P.inventory.findIndex(s=>s.item==='ch_wolf_fang'));
+    check('fit and remove charm',act('charm','0') && P.charms[0]==='ch_wolf_fang' &&
+      act('uncharm','0') && !P.charms[0]);
+    act('bagview','loadout');
+    check('choose charm by slot',act('cslot','1') && act('cpick','ch_wolf_fang') && P.charms[1]==='ch_wolf_fang');
+    check('clear charm slot',act('cslot','1') && act('cremove') && !P.charms[1]);
+    act('weapon','starstring');
     check('assign weapon by taps',act('assign','starstring')&&act('qslot','3')&&P.loadout[3]==='starstring');
     check('take in hand',act('hand','starstring')&&a.current==='starstring');
     if(!p.panels.open){tap('KeyJ');await frames(2);}else act('tab','quests');
@@ -71,6 +79,9 @@ try{
     check('slider sets and saves on tap',inp.sensitivity.mouse>1.7 && !!localStorage.getItem('ph.input'));
     check('pinch over settings consumed',wheel(slider,0,-120,true));
     check('toggle aim assist',act('aimhelp','off')&&p.game.settings.aimHelp===false);
+    for(const [id,value] of [['invert',null],['minirot','turn'],['fightview','tp'],['holdmode','toggle'],['quality','auto']])
+      check('settings '+id,act(id,value));
+    check('cancel new game',act('newgame')&&act('cancelnew'));
     check('close panel by tap',act('close')&&!p.panels.open);
     await frames(3);
     p.panels.show('vendor','merchant');
@@ -82,7 +93,14 @@ try{
     check('purchase via buy tap',act('buy','tonic')&&P.coins<funds);
     act('vtab','sell');check('sell via tap',act('sell','tonic'));act('close');
     p.panels.show('hunt');check('accept board notice',act('accept'));act('close');
-    tap('KeyJ');await frames(3);check('journal shortcut',p.panels.open==='quests');act('close');
+    tap('KeyJ');await frames(3);check('journal shortcut',p.panels.open==='quests');
+    const notice=p.game.quests.active().find(id=>id.startsWith('hunt') || id.startsWith('hn_'));
+    const optional=notice??p.game.quests.active().find(id=>!id.startsWith('mq'));
+    check('inspect board quest',!!optional && act('quest',optional));
+    check('track quest',p.game.quests.tracked===optional||act('track',optional));
+    check('abandon optional quest',act('abandon',optional)&&act('abandon',optional)&&!p.game.quests.active().includes(optional));
+    act('close');
+    tap('KeyI');await frames(3);check('bag shortcut',p.panels.open==='bag');act('close');
     const m=p.mount; m.state='waiting';m.position.set(-65.21,10.04,106.91);
     p.player.teleport(-64.1,10.06,106.91);a.equip(null);
     tap('KeyH');await frames(75);check('board by H',m.state==='ridden');
