@@ -451,7 +451,10 @@ the build keeps going.
 - Staffing revised (see Lanes). The two Fable subagents already
   running (the spike, the hunter) finish their task and are not
   replaced; the main session does all later Fable work itself.
-- The night log board (updated as pieces land):
+- The night log board (updated as pieces land; republished under
+  Jake's second account after the switch, the first link is the
+  earlier copy):
+  https://claude.ai/artifact/K7b4qoX4m3NqDgzbSEdY8F
   https://claude.ai/artifact/L6szJFAgNkvdvpiUusrF4F
 - First person (`a308bf7`): jointed gloved hands
   (`src/game/hands.ts`) on every weapon; the Lodge Rifle built
