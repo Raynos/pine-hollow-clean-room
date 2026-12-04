@@ -52,6 +52,17 @@ export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blo
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
+/** Rope: three laid strands, drawn as a small tiling texture (a rope's u runs round it, its v is metres along it). */
+function ropeMaterial(): THREE.Material {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, d = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const s = (((x + y) / 64) * 3) % 1, lay = Math.sin(s * Math.PI), fibre = 0.9 + 0.1 * Math.sin((x - y) * 1.9), v = (0.6 + 0.4 * Math.pow(lay, 0.7)) * fibre, i = (y * 64 + x) * 4;
+    d.data[i] = 205 * v; d.data[i + 1] = 180 * v; d.data[i + 2] = 138 * v; d.data[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14); t.anisotropy = 4;
+  return patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa08a68, map: t, roughness: 1, metalness: 0 }), { canopy: true, key: 'kitrope' });
+}
 /** Molten metal: a bright melt drifting under a broken, darker crust (in world space, so runs join). */
 function molten(): THREE.Material {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.24, 0.02), fog: true });
@@ -75,7 +86,7 @@ function molten(): THREE.Material {
 }
 /** Silverbough's wood: the pale plank texture bleached to weathered silver-grey once it has loaded. */
 function silverWood(): THREE.Material {
-  const m = pbr('wood_pale', { color: 0xe8e3d8, roughness: 0.66 });
+  const m = pbr('wood_pale', { color: 0xbcb5a6, roughness: 0.7 });   // (0xe8e3d8 burned out to cream in the canopy's sun)
   const img = new Image();
   img.onload = (): void => {
     const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
@@ -89,7 +100,7 @@ function silverWood(): THREE.Material {
 }
 const SPECS: Record<MatId, MatSpec> = {
   logs: { make: () => pbr('wood_rough', { color: 0xb49478 }), uv: 1.4, tag: 'wood' },
-  bark: { make: () => pbr('bark_old'), uv: 1.6, tag: 'wood' },
+  bark: { make: () => pbr('bark_old', { color: 0xd0a888 }), uv: 1.6, tag: 'wood' },
   planks: { make: () => pbr('wood_planks', { color: 0xd8c8b0 }), uv: 2.2, tag: 'wood' },
   old: { make: () => pbr('wood_old', { color: 0xbfb4a4 }), uv: 2.2, tag: 'wood' },
   dark: { make: () => pbr('wood_old', { color: 0x5a4a3c }), uv: 2.2, tag: 'wood' },
@@ -106,7 +117,7 @@ const SPECS: Record<MatId, MatSpec> = {
   bronze: { make: () => pbr('metal_plate', { metalness: 1, color: 0xb9853e, roughness: 0.75 }), uv: 2.0, tag: 'metal' },
   canvas: { make: () => { const m = basic(0xb8a888, 0.95, 0, 'cv') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
   hide: { make: () => { const m = basic(0x7a5a40, 0.9, 0, 'hd') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
-  rope: { make: () => basic(0x8a7658, 1, 0, 'rp'), uv: 1, tag: 'wood' },
+  rope: { make: ropeMaterial, uv: 1, tag: 'wood' },
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
   glow: { make: () => emissive(2.3, 0.9, 0.2), uv: 1, tag: 'wood', shadow: false },

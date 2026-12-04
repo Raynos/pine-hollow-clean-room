@@ -234,10 +234,10 @@ export class Heartpine {
           vec3 fine = texture2D( map, vMapUv * 6.0 ).rgb;
           float lum = dot( diffuseColor.rgb, vec3( 0.333 ) );
           diffuseColor.rgb *= 0.55 + fine * 1.9;
-          diffuseColor.rgb *= vec3( 0.86, 0.84, 0.8 );
+          diffuseColor.rgb *= vec3( 0.72, 0.53, 0.41 );                // (the texture is olive: an old pine is red-brown)
           // moss creeping up the north side and the roots
-          float moss = smoothstep( 0.35, 0.75, hpNoise( vMapUv * vec2( 3.0, 1.2 ) ) + ( 0.6 - lum ) ) * smoothstep( 70.0, 4.0, vPhWorld.y - ${gy.toFixed(1)} );
-          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16, 0.24, 0.07 ) * ( 0.6 + fine.g ), moss * 0.7 );
+          float moss = smoothstep( 0.35, 0.75, hpNoise( vMapUv * vec2( 3.0, 1.2 ) ) + ( 0.6 - lum ) ) * smoothstep( 34.0, 2.0, vPhWorld.y - ${gy.toFixed(1)} );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.12, 0.19, 0.055 ) * ( 0.6 + fine.g ), moss * 0.7 );
           // mana: slow amber light breathing in the deepest furrows
           float furrow = smoothstep( 0.2, 0.05, lum ) * smoothstep( 0.35, 0.7, hpNoise( vMapUv * vec2( 5.0, 0.9 ) + vec2( 0.0, - uTime * 0.012 ) ) );
           float pulse = 0.6 + 0.4 * sin( uTime * 0.5 + vPhWorld.y * 0.05 );
