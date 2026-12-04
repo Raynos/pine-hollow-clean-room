@@ -29,7 +29,7 @@
     // the leaves' sight line, as src/game/stage.ts sets it in the game (absent in older trees: no fade)
     S.sight = (await import('/src/core/gfx.ts')).shared.uSight ?? null;
     const o = (S.opts = Object.assign({ roads: true, mounted: true, realms: ['mines', 'canopy', 'heartwood'], turnEvery: 14, dt: 1 / 30, coverMax: 0.3, bound: 244, maxRoads: 99, every: 3 }, opts));
-    S.routes = []; S.done = 0; S.events = []; S.stats = [];
+    S.routes = []; S.done = 0; S.events = []; S.stats = []; S.pops = [];
     const B = o.bound, inB = (x, z) => Math.abs(x) <= B && Math.abs(z) <= B;
     let roads = 0;
     for (const path of L.PATHS) {
@@ -119,7 +119,8 @@
     if (mount) { mount.inRealm = true; mount.state = 'ridden'; mount.speed = mount.cruise = 0; mount.yaw = Math.atan2(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]); mount.position.copy(body.position); }
     rig.yaw = Math.atan2(pts[0][0] - pts[2][0], pts[0][1] - pts[2][1]); rig.pitch = 0.06; rig.snap(body.position);
     const intent = { x: 0, y: 1, yaw: 0, sprint: !!mount, jump: false, crouch: false, aiming: false };
-    const res = { id: r.id, kind: r.kind, len: +total.toFixed(1), frames: 0, inside: 0, near: 0, crown: 0, ground: 0, pop: 0, sampled: 0, foliage: 0, coverSum: 0, stuck: 0, labels: {} };
+    const res = { id: r.id, kind: r.kind, len: +total.toFixed(1), frames: 0, inside: 0, near: 0, crown: 0, ground: 0, pop: 0, sampled: 0, foliage: 0, coverSum: 0, stuck: 0, lookPop: 0, causes: {}, labels: {} };
+    let lastW = null, lastLook = null; const LOOK = new T.Vector3();
     let idx = 0, t = 0, bestProg = 0, bestT = 0, nextTurn = o.turnEvery, spin = 0, spinPitch = 0.06, frame = 0, lastArm = -1;
     const maxT = total / 1.5 + 60;
     const ev = (kind, extra) => { if (S.events.length < 4000) S.events.push(Object.assign({ route: r.id, rk: r.kind, kind, x: +cam.position.x.toFixed(2), y: +cam.position.y.toFixed(2), z: +cam.position.z.toFixed(2), fx: +body.position.x.toFixed(1), fz: +body.position.z.toFixed(1), yaw: +rig.yaw.toFixed(2), spin: spin > 0 }, extra)); };
@@ -163,18 +164,40 @@
       const inCrown = S.crowns.at(c.x, c.y, c.z, 0);
       const arm = Math.hypot(c.x - pos.x, c.y - (pos.y + (mount ? 2.15 : 1.62)), c.z - pos.z);
       const pop = lastArm >= 0 && Math.abs(arm - lastArm) > 0.3;
+      // lane U: why the arm jumped (the rig's own record of what bound it, rig.why), and the look's turn
+      const w = rig.why, h0 = mount ? 2.15 : 1.62;
+      const piv = { x: w.px - pos.x, y: w.py - pos.y - h0, z: w.pz - pos.z };
+      let cause = '';
+      if (pop && lastW) {
+        const dd = w.dist - lastW.dist, dp = Math.hypot(piv.x - lastW.piv.x, piv.y - lastW.piv.y, piv.z - lastW.piv.z);
+        if (Math.abs(dd) > 0.2) {
+          if (dd > 0) cause = 'out';
+          else {
+            const m = Math.min(w.free, w.thin, w.ahead, w.crown);
+            const by = m === w.crown ? 'crown' : m === w.free ? 'wall' : m === w.thin ? 'trunk' : 'ahead';
+            cause = 'in:' + by + (w.dist <= Math.min(w.free, w.crown) + 1e-4 && -dd > (lastW.dist - w.target) * 0.6 ? ':snap' : ':ease');
+          }
+        } else if (dp > 0.15) cause = Math.abs(piv.y - lastW.piv.y) > Math.hypot(piv.x - lastW.piv.x, piv.z - lastW.piv.z) ? 'pivot:y' : 'pivot:xz';
+        else cause = 'other';
+        res.causes[cause] = (res.causes[cause] || 0) + 1;
+      }
+      cam.getWorldDirection(LOOK);
+      const turnA = lastLook ? Math.acos(Math.min(1, LOOK.dot(lastLook))) : 0;
+      if (lastLook && turnA > 0.2) { res.lookPop++; ev('lookPop', { a: +turnA.toFixed(2) }); }
+      (lastLook ??= new T.Vector3()).copy(LOOK);
+      lastW = { dist: w.dist, piv };
       lastArm = arm;
       if (inside) { res.inside++; res.labels[inside] = (res.labels[inside] || 0) + 1; ev('inside', { what: inside }); }
       else if (near) { res.near++; res.labels[near] = (res.labels[near] || 0) + 1; if (frame % 3 === 0) ev('near', { what: near }); }
       if (inCrown) { res.crown++; if (frame % 3 === 0) ev('crown'); }
       if (ground) { res.ground++; ev('ground'); }
-      if (pop) { res.pop++; ev('pop', { arm: +arm.toFixed(2) }); }
+      if (pop) { res.pop++; if (S.pops.length < 3000) S.pops.push({ route: r.id, cause, arm: +arm.toFixed(2), x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), spin: spin > 0, free: +w.free.toFixed(2), thin: +w.thin.toFixed(2), ahead: +w.ahead.toFixed(2), crown: +w.crown.toFixed(2), dist: +w.dist.toFixed(2), want: +w.want.toFixed(2) }); }
       if (frame % o.every === 0 && !(rig.heroAlpha < 0.5)) {
         p.world.update(cam, 0);
         const k = cover();
         if (k !== null) { res.sampled++; res.coverSum += k; if (k > o.coverMax) { res.foliage++; ev('foliage', { cover: +k.toFixed(2) }); } }
       }
-      if (t - bestT > 4) { res.stuck++; let k = idx; while (k < n - 1 && acc[k] - acc[idx] < 5) k++; if (k >= n - 2) break; startAt(k); idx = k; bestProg = acc[k]; bestT = t; if (mount) mount.position.copy(body.position); rig.snap(body.position); lastArm = -1; }
+      if (t - bestT > 4) { res.stuck++; let k = idx; while (k < n - 1 && acc[k] - acc[idx] < 5) k++; if (k >= n - 2) break; startAt(k); idx = k; bestProg = acc[k]; bestT = t; if (mount) mount.position.copy(body.position); rig.snap(body.position); lastArm = -1; lastW = null; lastLook = null; }
     }
     if (mount) mount.stable();
     res.coverMean = res.sampled ? +(res.coverSum / res.sampled).toFixed(3) : null; delete res.coverSum;
@@ -199,16 +222,18 @@
   S.report = () => {
     const by = {};
     for (const s of S.stats) {
-      const k = by[s.kind] ??= { routes: 0, metres: 0, frames: 0, inside: 0, near: 0, crown: 0, ground: 0, pop: 0, sampled: 0, foliage: 0, stuck: 0, errors: 0, labels: {} };
+      const k = by[s.kind] ??= { routes: 0, metres: 0, frames: 0, inside: 0, near: 0, crown: 0, ground: 0, pop: 0, lookPop: 0, sampled: 0, foliage: 0, stuck: 0, errors: 0, labels: {}, causes: {} };
       k.routes++; if (s.error) { k.errors++; continue; }
-      for (const f of ['frames', 'inside', 'near', 'crown', 'ground', 'pop', 'sampled', 'foliage', 'stuck']) k[f] += s[f];
+      for (const f of ['frames', 'inside', 'near', 'crown', 'ground', 'pop', 'lookPop', 'sampled', 'foliage', 'stuck']) k[f] += s[f];
+      for (const c in s.causes) k.causes[c] = (k.causes[c] || 0) + s.causes[c];
       k.metres += s.len;
       for (const l in s.labels) k.labels[l] = (k.labels[l] || 0) + s.labels[l];
     }
     for (const k in by) by[k].metres = Math.round(by[k].metres);
-    const all = { frames: 0, inside: 0, near: 0, crown: 0, ground: 0, pop: 0, sampled: 0, foliage: 0 };
+    const all = { frames: 0, inside: 0, near: 0, crown: 0, ground: 0, pop: 0, lookPop: 0, sampled: 0, foliage: 0 }, causes = {};
+    for (const k in by) for (const c in by[k].causes) causes[c] = (causes[c] || 0) + by[k].causes[c];
     for (const k in by) for (const f in all) all[f] += by[k][f];
-    return JSON.stringify({ opts: S.opts, when: new Date().toISOString(), all, by, stats: S.stats, events: S.events });
+    return JSON.stringify({ opts: S.opts, when: new Date().toISOString(), all, causes, by, stats: S.stats, events: S.events, pops: S.pops });
   };
   return 'cambot ready';
 })();

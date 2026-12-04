@@ -64,6 +64,7 @@ export class CameraRig {
   /** lane R: scripted shots (a ride, a conversation) scale the arm by this, eased (src/game/stage.ts) */
   stageScale = 1; private stageK = 1;
   private readonly probe = new THREE.Vector3();
+  readonly why = { want: 0, free: 0, thin: 0, ahead: 0, crown: 0, target: 0, dist: 0, crane: 0, aside: 0, px: 0, py: 0, pz: 0 };
   private readonly cranes = ARM.cranes.map((a) => ({ a, free: 0 }));
   private readonly sides = ARM.sides.flatMap((a) => [{ turn: -1 as const, a, free: 0 }, { turn: 1 as const, a, free: 0 }]);
   private readonly thin = (h: number): boolean => this.physics.isThin(h, POST.radius);
@@ -180,6 +181,7 @@ export class CameraRig {
     const free = this.reach(this.dir, want, i.exclude);
     // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
     let target = third ? this.thinHold(free, i.exclude, i.portrait ? POST.clearTall : POST.clear) : free;
+    const w = this.why; w.want = want; w.free = free; w.thin = target; w.ahead = w.crown = want;
     // trunks, posts and crowns block like walls: the arm never stays past them (lane R: easing in on them
     // let a turning view sweep the lens through a trunk); only the look-ahead below is eased
     let hard = target;
@@ -191,14 +193,15 @@ export class CameraRig {
       this.from.copy(this.pivot); this.from.x += mx * mc; this.from.z += mz * mc;
       if (Math.abs(turn) > 0.02 || this.from.distanceToSquared(this.pivot) > 1e-4) {
         const ahead = this.physics.sphereCastWhere(this.from, this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift), LENS, want, Layer.World, i.exclude, this.solid);
-        if (ahead < want) target = Math.min(target, Math.max(ARM.min * 0.5, ahead - SKIN));
+        if (ahead < want) { w.ahead = Math.max(ARM.min * 0.5, ahead - SKIN); target = Math.min(target, w.ahead); }
       }
     }
     this.lastYaw = yaw; this.lastFeetX = i.feet.x; this.lastFeetZ = i.feet.z;
     // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN)
-    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = hard = Math.max(CROWN_MIN, c - SKIN); }
+    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = hard = w.crown = Math.max(CROWN_MIN, c - SKIN); }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
     this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
+    w.target = target; w.dist = this.dist; w.crane = this.crane; w.px = this.pivot.x; w.py = this.pivot.y; w.pz = this.pivot.z;
     this.tp.copy(this.pivot).addScaledVector(this.dir, this.dist);
     // a wall at the lens's elbow fills that side of the picture: the lens steps away as far as the other side has room
     let asideWant = 0;
