@@ -198,7 +198,7 @@ const SPECS: Record<MatId, MatSpec> = {
   rock: { make: () => pbr('rock_mossy'), uv: 3.4, tag: 'stone' },
   char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
   blocks: { make: () => greyStone('stone_blocks', 0x989898), uv: 3.2, tag: 'stone' },   // (the texture is tan: cooled to grey stone)
-  floor: { make: () => greyStone('stone_floor', 0xa8a8a8), uv: 3.0, tag: 'stone' },
+  floor: { make: () => greyStone('stone_floor', 0x8c8c8c), uv: 3.0, tag: 'stone' },
   roof: { make: shakes, uv: 2.4, tag: 'stone' },
   rust: { make: () => pbr('metal_rust', { metalness: 0.6, color: 0x80604c }), uv: 2.0, tag: 'metal' },   // (the texture is pale ochre: lit, it read as cream wood)
   plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },

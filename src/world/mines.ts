@@ -1289,7 +1289,7 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   for (const dx of [-1.1, 0.1, 1.2]) glow.fires.push({ x: FX + dx, y: Y + 1.5, z: FZ - 0.4, size: 2.4 });
   glow.smokes.push({ x: FX, y: Y + 5.8, z: FZ - 3.2, size: 1.6 });
   glow.lamp(FX, Y + 3, FZ - 4.5, 0xff6a20, 54, 24, 0.25);
-  glow.lamp(FX, Y + 6.5, FZ - 9, 0xff8a3c, 120, 60, 0.12, true);   // lit, the furnace carries the whole hall
+  glow.lamp(FX, Y + 2.6, FZ - 5.5, 0xff8a3c, 210, 55, 0.12, true);   // lit, the furnace mouth lights the hall from low down: bright near it, raking across the floor, the vault left dark
   for (const x of [FX - 10, FX + 10]) glow.lamp(x, Y + 1.6, 43, 0xff6a1c, 9, 9, 0.2);   // the two basins
   // bellows (the quest pulls its chain at forge + (-5, 3))
   const BX = -33.5, BZ = 58.5;
