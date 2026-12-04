@@ -50,7 +50,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
-    key: 'minescave3', canopy: false, uniforms,
+    key: 'minescave7', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
       attribute vec3 aCvLit;
@@ -115,14 +115,19 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         alb *= tint * mix( 1.0, ( 0.78 + 0.44 * big ) * strata, rockW );
         alb *= mix( 1.0, 0.9 + 0.2 * cvNoise( p * 0.4 ), mM );      // stone-to-stone variation
         alb = mix( alb, vec3( dot( alb, vec3( 0.3333 ) ) ) * vec3( 0.95, 0.97, 1.02 ), 0.62 * mM );   // grey dwarven stone: the textures are orange
-        alb *= mix( 1.0, 0.78, mM * up );
+        // a hall's floor: dark flags, each its own shade, with black joints; boots have worn lanes of it smooth
+        float cvFl = mM * up;
+        float cvFlag = cvNoise( p * vec3( 1.3, 0.0, 1.3 ) + 7.0 );
+        float cvWorn = smoothstep( 0.38, 0.62, cvNoise( p * vec3( 0.13, 0.0, 0.13 ) + 31.0 ) ) * smoothstep( 0.35, 0.8, ra.y );
+        alb *= mix( 1.0, ( 0.3 + 0.26 * cvFlag ) * mix( 0.4, 1.0, smoothstep( 0.3, 0.75, ra.y ) ), cvFl );
+        alb = mix( alb, alb * vec3( 1.12, 0.96, 0.82 ), cvFl * 0.6 );
         alb *= mix( 1.0, 0.64, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
         // a wall is not one sheet: damp runs down it in streaks from the vault, and whole reaches of it are darker
         float cvWall = mM * ( 1.0 - up ) * ( 1.0 - cvVault );
         float cvDamp = smoothstep( 0.5, 0.8, cvNoise( p * vec3( 0.6, 0.06, 0.6 ) + 11.0 ) ) * smoothstep( 0.35, 0.65, cvNoise( p * 0.07 + 4.0 ) );
         alb *= mix( 1.0, mix( 1.0, 0.5, cvDamp ) * ( 0.74 + 0.5 * cvNoise( p * 0.09 + 2.0 ) ), cvWall );
         alb *= mix( 1.0, 0.6, cvVault );
-        cvRough = clamp( ra.x * mix( 1.0, 0.6, mM * up ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.26, 1.0 );
+        cvRough = clamp( ra.x * mix( 1.0, mix( 0.62, 0.3, cvWorn ), cvFl ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.2, 1.0 );
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
         // worked ore rock: thin copper-gold veins
@@ -147,6 +152,14 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         // pool of firelight has something to stand against
         cvEmit += diffuseColor.rgb * vec3( 0.05, 0.085, 0.15 ) * ( 1.0 - smoothstep( 0.0, 0.45, cvLl ) ) * mix( 0.55, 1.0, smoothstep( -0.2, 0.6, n.y ) );
         cvNrm = normalize( n + dn * 0.85 );
+        // The lamps are baked, so nothing glints. A worn flag seen at a low angle throws the pooled firelight
+        // back: that sheen, broken by each stone's own tilt, is what makes a floor read as stone under fire.
+        {
+          vec3 cvV = normalize( cameraPosition - p );
+          float cvNV = clamp( dot( cvNrm, cvV ), 0.0, 1.0 ), cvFr = pow( 1.0 - cvNV, 4.0 );
+          float cvTilt = smoothstep( 0.3, 0.8, dot( dn.xz, cvV.xz ) * 2.6 + 0.2 );     // faces that lean toward the eye
+          cvEmit += cvLit * vec3( 1.2, 0.82, 0.5 ) * uCvBake * cvFl * ( 0.15 + 0.85 * cvWorn ) * ( cvFr * 1.6 + 0.03 ) * cvTilt * smoothstep( 0.25, 0.7, ra.y );
+        }
       }`,
     fragmentNormal: /* glsl */ `
       normal = normalize( ( viewMatrix * vec4( cvNrm, 0.0 ) ).xyz );
