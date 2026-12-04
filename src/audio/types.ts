@@ -89,6 +89,7 @@ export const SFX_GROUPS = {
     'hoof_gallop_ground', 'hoof_gallop_wood', 'hoof_gallop_stone', 'hoof_gallop_water',
     'horse_whinny', 'horse_snort', 'horse_breath', 'mount_whistle', 'tack_creak',
   ],
+  doors: ['door_creak', 'door_latch', 'door_slam_soft'],
   ui: [
     'ui_tap', 'ui_open', 'ui_close', 'ui_error', 'quest_accept', 'quest_step', 'quest_complete',
     'level_up', 'loot_common', 'loot_rare', 'loot_legendary', 'xp_tick', 'discover',

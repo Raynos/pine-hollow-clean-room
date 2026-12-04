@@ -174,6 +174,24 @@ and a gallop strike carries a low drop of the body.
 |                               | every 1.3 to 1.9 s until it recovers   |
 | the rider is thrown           | `horse_whinny`, higher (spooked)       |
 
+## Doors
+
+`src/world/hinges.ts` calls `doorSwing(id, pos, open)` when a door
+starts to open or shut, and `doorShut(id, pos)` when the leaf comes home
+(`src/audio/doors.ts`):
+
+| id               | when                                            |
+|------------------|-------------------------------------------------|
+| `door_creak`     | every swing; its length is the swing time, read |
+|                  | from `swing.ts` (about 0.6 s open, 1.3 s shut)  |
+| `door_latch`     | the leaf reaches shut: frame knock, bolt drops  |
+| `door_slam_soft` | the hunter runs through (over 4.5 m/s): the     |
+|                  | leaf bangs its stop halfway through the swing   |
+
+Doors whose id names the mill, a mine, a forge, a vault or a gate are
+heavy: the same sounds about a fourth lower and louder. `door_wood`
+stays for other wooden things.
+
 ## Music
 
 `audio.music(state)` is a request. The score decides:

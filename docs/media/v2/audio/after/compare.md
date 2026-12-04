@@ -198,6 +198,9 @@ after. A dash: the sound did not exist before.
 | horse_breath         |      - |   -15.1 |     - |  -30.1 |     -/  0.5k |
 | mount_whistle        |      - |   -21.4 |     - |  -22.0 |     -/  2.2k |
 | tack_creak           |      - |    -9.5 |     - |  -29.9 |     -/  1.1k |
+| door_creak           |      - |   -13.5 |     - |  -26.9 |     -/  0.6k |
+| door_latch           |      - |   -11.7 |     - |  -27.2 |     -/  0.7k |
+| door_slam_soft       |      - |    -6.1 |     - |  -20.5 |     -/  0.1k |
 | ui_tap               |  -40.8 |   -16.7 | -56.0 |  -34.8 |   2.4/  1.4k |
 | ui_open              |  -22.2 |   -17.6 | -36.3 |  -32.0 |   1.4/  1.4k |
 | ui_close             |  -23.1 |   -17.0 | -37.9 |  -32.0 |   1.1/  1.1k |

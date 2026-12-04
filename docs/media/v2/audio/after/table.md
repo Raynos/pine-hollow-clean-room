@@ -262,6 +262,16 @@ played once, not positioned, in the forest space, at default volumes.
 
 ![riding](sheet-riding.png)
 
+## doors
+
+| sound              | peak |  pre | LUFS-M | LUFS-I | len s | cent | lo mi hi |
+|--------------------|-----:|-----:|-------:|-------:|------:|-----:|---------:|
+| door_creak         |-13.5 |-18.1 |  -26.9 |  -28.9 |  1.25 |  0.6k|37 63  0 |
+| door_latch         |-11.7 | -2.3 |  -27.2 |  -33.0 |  1.15 |  0.7k|78 18  3 |
+| door_slam_soft     | -6.1 |  4.6 |  -20.5 |  -26.9 |  1.32 |  0.1k|87 13  0 |
+
+![doors](sheet-doors.png)
+
 ## ui
 
 | sound              | peak |  pre | LUFS-M | LUFS-I | len s | cent | lo mi hi |

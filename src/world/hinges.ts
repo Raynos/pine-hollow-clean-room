@@ -6,7 +6,7 @@
 // The rules as numbers are in ./swing.ts.
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
-import { audio } from '../audio/audio';
+import { doorShut, doorSwing } from '../audio/doors';
 import { SWING, awayFrom, ease, pressing, sweeps, type Leaf } from './swing';
 
 export interface Hinge extends Leaf {
@@ -64,7 +64,7 @@ export function nearestHinge(x: number, y: number, z: number): Hinge | null {
 
 function sound(d: Hinge, open: boolean): void {
   doorwayOf(d, _c);
-  audio.play('door_wood', { pos: { x: _c.x, y: _c.y + 1.2, z: _c.z }, volume: open ? 0.6 : 0.4, pitch: open ? 1 : 0.82 });
+  doorSwing(d.id, { x: _c.x, y: _c.y + 1.2, z: _c.z }, open);   // the creak, as long as the swing (src/audio/doors.ts)
 }
 
 /** Open (away from (x, z)) or shut, as the prompt asks. */
@@ -98,5 +98,6 @@ export function updateHinges(dt: number, x: number, y: number, z: number, r: num
     const next = ease(d.a, d.target, dt);
     if (level && sweeps(d, d.a, next, x, z, r)) continue;   // hold still: never shove the hunter
     d.a = next; pose(d);
+    if (d.a === 0 && d.target === 0) { doorwayOf(d, _c); doorShut(d.id, { x: _c.x, y: _c.y + 1.1, z: _c.z }); } // the latch
   }
 }

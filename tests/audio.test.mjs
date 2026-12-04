@@ -144,6 +144,27 @@ test('riding: gaits by speed, a hoof id for every gait and ground, paired strike
   for (const h of hooves) { assert.equal(h.id, 'hoof_trot_stone'); assert.ok(h.o.pos && h.o.volume > 0 && h.o.volume <= 1); }
 });
 
+test('doors: the creak lasts the swing, heavy doors sound lower, a flung door bangs, the latch clicks', async () => {
+  const { swingTime, doorSwing, doorShut, FLING } = await load('/src/audio/doors.ts');
+  const { SWING } = await load('/src/world/swing.ts');
+  const { audio } = await load('/src/audio/audio.ts');
+  const open = swingTime(0, SWING.open), shut = swingTime(SWING.open, 0);
+  assert.ok(open > 0.2 && open < 2 && shut > open && shut < 4, `swing ${open} / ${shut} s`);
+  const heard = [];
+  const real = audio.play, speed = audio.listenerSpeed;
+  audio.play = (id, o) => heard.push({ id, o });
+  try {
+    const at = { x: 0, y: 1, z: 0 };
+    doorSwing('cabin:door', at, true); doorSwing('cabin:door', at, false); doorShut('cabin:door', at);
+    doorSwing('mill:door', at, true);
+    audio.listenerSpeed = FLING + 1; doorSwing('cabin:door', at, true);
+  } finally { audio.play = real; audio.listenerSpeed = speed; }
+  assert.deepEqual(heard.map((h) => h.id), ['door_creak', 'door_creak', 'door_latch', 'door_creak', 'door_creak', 'door_slam_soft']);
+  assert.ok(Math.abs(heard[0].o.len - open) < 1e-9 && Math.abs(heard[1].o.len - shut) < 1e-9);
+  assert.ok(heard[3].o.pitch < heard[0].o.pitch, 'the mill door is heavier');
+  assert.ok(heard[5].o.delay > 0, 'the bang comes as the leaf reaches its stop');
+});
+
 // the mix, as measured (scripts/audio-measure.mjs after; levels set by scripts/audio-mix.mjs)
 function measured(t) {
   const file = new URL('../docs/media/v2/audio/after/measure.json', import.meta.url);

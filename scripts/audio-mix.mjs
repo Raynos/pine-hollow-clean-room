@@ -82,6 +82,10 @@ const TARGETS = [
   [/^horse_breath$/, -30],
   [/^mount_whistle$/, -22],
   [/^tack_creak$/, -29],
+  // doors: a creak you notice, a latch you barely do, a bang when flung
+  [/^door_creak$/, -27],
+  [/^door_latch$/, -27],
+  [/^door_slam_soft$/, -20],
   // the world
   [/^(rope_creak|zipline_attach|canoe_paddle)$/, -28],
   [/^(door_wood|chest_open|lever_pull)$/, -22],
