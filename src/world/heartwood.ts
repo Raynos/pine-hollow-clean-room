@@ -15,7 +15,7 @@ import { Layer, type Physics } from '../core/physics';
 import { patchMaterial, texPair } from '../core/gfx';
 import { mulberry32 } from '../core/noise';
 import type { Lamps } from './lamps';
-import type { Lamp } from './kit';
+import { bakeLampLight, type Lamp } from './kit';
 import { SdfScene, type SdfField } from './sdf';
 import { meshField, chunkGeometry, lastMeshStats, type CaveChunk } from './cavemesh';
 import { HEART, Heartpine } from './heartpine';
@@ -324,16 +324,16 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
       uWoodA: { value: wood.map }, uWoodN: { value: wood.nra }, uBarkA: { value: bark.map }, uBarkN: { value: bark.nra },
       uAxis: { value: new THREE.Vector2(MANA.x, MANA.z) }, uArenaY: { value: p.Fa }, uArena: { value: new THREE.Vector2(p.arena.c[0], p.arena.c[1]) },
     },
-    vertexPars: 'attribute vec2 aCave; varying vec2 vCave; varying vec3 vHwN; varying vec4 vMatW; varying float vFloorM;',
+    vertexPars: 'attribute vec2 aCave; attribute vec3 aLampLit; varying vec2 vCave; varying vec3 vHwN; varying vec4 vMatW; varying float vFloorM; varying vec3 vHwLit;',
     vertexMain: /* glsl */ `
-      vCave = aCave; vHwN = normalize( mat3( modelMatrix ) * objectNormal );
+      vCave = aCave; vHwLit = aLampLit; vHwN = normalize( mat3( modelMatrix ) * objectNormal );
       float hwM = floor( aCave.x + 0.5 );
       vMatW = vec4( hwM == 0.0 || hwM == 4.0, hwM == 1.0, hwM == 2.0, hwM == 3.0 ); vFloorM = float( hwM == 4.0 );`,
     fragmentPars: /* glsl */ `
       #define PH_FAR_SHADE 0.0
       uniform sampler2D uWoodA; uniform sampler2D uWoodN; uniform sampler2D uBarkA; uniform sampler2D uBarkN;
       uniform vec2 uAxis; uniform float uArenaY; uniform vec2 uArena;
-      varying vec2 vCave; varying vec3 vHwN; varying vec4 vMatW; varying float vFloorM;
+      varying vec2 vCave; varying vec3 vHwN; varying vec4 vMatW; varying float vFloorM; varying vec3 vHwLit;
       ${GLSL_NOISE}
       vec3 hwTri( sampler2D t, vec3 p, vec3 w ) { return texture2D( t, p.zy ).rgb * w.x + texture2D( t, p.xz ).rgb * w.y + texture2D( t, p.xy ).rgb * w.z; }
       // whiteout-blended triplanar normal from packed RG normal maps, world space
@@ -359,9 +359,12 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float ringF = rr * 2.4 + hwN( p * 0.35 ) * 2.2 + hwN( p * 1.7 ) * 0.3;
         float late = 0.7 * smoothstep( 0.78, 0.97, fract( ringF ) ) + 0.5 * smoothstep( 0.93, 1.0, fract( ringF * 0.2 ) );
         float check = smoothstep( 0.035, 0.0, abs( hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * 9.0, rr * 0.08, 0.0 ) ) - 0.5 ) ) * smoothstep( 0.55, 0.75, hwN( p * 0.21 ) );
-        vec3 floorC = mix( vec3( 0.42, 0.28, 0.17 ), vec3( 0.19, 0.11, 0.065 ), clamp( late, 0.0, 1.0 ) ) * ( 0.8 + 0.4 * lum );
+        vec3 floorC = mix( vec3( 0.29, 0.2, 0.13 ), vec3( 0.08, 0.05, 0.035 ), clamp( late, 0.0, 1.0 ) ) * ( 0.45 + 1.1 * lum );
         floorC *= 1.0 - 0.6 * check;
         heart = mix( heart, floorC, up * ( 0.55 + 0.45 * vFloorM ) );
+        // walls: long furrows up the grain, as bark has, so the hollow is not a smooth drum
+        float fur = hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * max( rr, 3.0 ) * 0.85, p.y * 0.05, rr * 0.2 ) ) * 0.7 + hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * max( rr, 3.0 ) * 2.6, p.y * 0.11, 4.0 ) ) * 0.3;
+        heart *= mix( 1.0, mix( 0.34, 1.12, smoothstep( 0.34, 0.6, fur ) ), 1.0 - up );
         vec3 col = heart * wWood;
         if ( wBark > 0.01 ) col += hwTri( uBarkA, p * 0.25, w ) * vec3( 0.72, 0.6, 0.5 ) * wBark;
         // sap-stained: darker, redder, wet
@@ -390,15 +393,17 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         amount *= 1.0 + 1.2 * smoothstep( uArenaY - 3.0, uArenaY, p.y );
         float pulse = 0.55 + 0.45 * sin( uTime * 1.3 + p.y * 0.35 + hwN( p * 0.1 ) * 4.0 );
         float stutter = step( 0.18, fract( sin( floor( uTime * 2.7 + p.y * 0.04 ) * 12.9898 ) * 43758.5453 ) );
-        hwGlow = vec3( 1.0, 0.42, 0.08 ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * 2.6;
-        hwGlow += vec3( 1.0, 0.45, 0.1 ) * late * up * 0.08 * amount;
+        float vGate = smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) ) * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained );
+        hwGlow = vec3( 1.0, 0.36, 0.05 ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * 1.2;
+        hwGlow += col * vec3( 1.0, 0.5, 0.16 ) * smoothstep( 0.09, 0.0, vn ) * vGate * 0.9;
+        hwGlow += vec3( 1.0, 0.36, 0.05 ) * late * up * 0.15 * amount;
         // the crown floor: wavy channels of sap all running to the centre, where the king drinks
         if ( arenaK > 0.0 ) {
           vec2 d = p.xz - uArena; float rA = length( d );
           float ch = abs( fract( atan( d.y, d.x ) * 1.4324 + hwN( p * 0.18 ) * 0.5 + rA * 0.02 ) - 0.5 );
           float chan = smoothstep( 0.035 + fwidth( ch ), 0.0, ch ) * smoothstep( 27.0, 24.0, rA ) * smoothstep( 2.0, 5.0, rA ) * up;
           float ringC = smoothstep( 0.18, 0.0, abs( rA - 5.0 ) ) * up;
-          hwGlow += vec3( 1.0, 0.4, 0.07 ) * ( chan + ringC ) * arenaK * ( 0.6 + 0.4 * sin( uTime * 1.1 - rA * 0.4 ) ) * 2.2;
+          hwGlow += vec3( 1.0, 0.36, 0.05 ) * ( chan + ringC ) * arenaK * ( 0.6 + 0.4 * sin( uTime * 1.1 - rA * 0.4 ) ) * 1.9;
           diffuseColor.rgb *= 1.0 - 0.5 * ( chan + ringC ) * arenaK;
         }
         hwNw = hwTriN( uWoodN, tp, n, w, 1.1 * ( 1.0 - wFun ) );
@@ -406,7 +411,8 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
     fragmentNormal: /* glsl */ `
       normal = normalize( ( viewMatrix * vec4( hwNw, 0.0 ) ).xyz );
       roughnessFactor = hwRough;`,
-    fragmentEnd: 'outgoingLight += hwGlow;',
+    // sap light baked per vertex (every lantern, pool and the cradle), then the veins' own light
+    fragmentEnd: '{ float hl = dot( vHwLit, vec3( 0.3333 ) ), hd = clamp( 1.0 - 3.2 * ( 1.0 - dot( hwNw, normalize( vHwN ) ) ), 0.25, 1.0 ); outgoingLight += diffuseColor.rgb * mix( vec3( hl ) * vec3( 1.08, 0.94, 0.76 ), vHwLit, 0.45 ) * ( hl / ( hl + 0.6 ) ) / ( 1.0 + hl * 0.7 ) * 0.36 * hd; } outgoingLight += hwGlow;',
   });
   return MAT;
 }
@@ -415,12 +421,17 @@ let GLOW: THREE.MeshBasicMaterial | null = null;
 function glowMaterial(): THREE.MeshBasicMaterial {
   if (GLOW) return GLOW;
   // vertex colour = brightness of the piece (pools dim and rippling, the cradle's heart brightest)
-  GLOW = patchMaterial(new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 2.0, 0.5), vertexColors: true }), {
+  GLOW = patchMaterial(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.25, 0.022), vertexColors: true }), {
     key: 'heartglow',
     fragmentEnd: /* glsl */ `
       { vec3 q = vPhWorld; float pool = step( vColor.g, 0.2 );
         float rip = 0.78 + 0.22 * sin( q.x * 2.3 + uTime * 0.9 + sin( q.z * 1.7 ) ) * sin( q.z * 2.1 - uTime * 0.6 + sin( q.x * 1.3 ) );
-        outgoingLight *= mix( 0.75 + 0.25 * sin( uTime * 1.6 + q.y * 0.5 + q.x * 0.3 ), rip, pool ); }`,
+        float sw = 0.5 + 0.5 * sin( q.y * 5.0 + sin( q.x * 4.3 + uTime * 0.5 ) * 2.2 + sin( q.z * 4.7 - uTime * 0.37 ) * 2.2 );
+        outgoingLight *= mix( ( 0.75 + 0.25 * sin( uTime * 1.6 + q.y * 0.5 + q.x * 0.3 ) ) * ( 0.45 + 0.65 * sw ), rip, pool );
+        outgoingLight += vec3( 0.22, 0.08, 0.01 ) * sw * sw * sw * ( 1.0 - pool ) * vColor.g;
+        // a lit body, not a disc: it deepens to red-orange where it turns away from the eye
+        float fc = abs( dot( normalize( cross( dFdx( q ), dFdy( q ) ) ), normalize( cameraPosition - q ) ) );
+        outgoingLight *= mix( vec3( 1.0 ), mix( vec3( 0.42, 0.2, 0.1 ), vec3( 1.15, 1.2, 1.5 ), fc * fc ), 1.0 - pool ); }`,
   });
   return GLOW;
 }
@@ -493,7 +504,7 @@ class Props {
   }
   /** an amber pool surface (disc slightly under the floor) */
   pool(x: number, y: number, z: number, rx: number, rz: number): void {
-    const b = this.bright; this.bright = 0.13;
+    const b = this.bright; this.bright = 0.3;
     this.glowMesh(new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2), x, y, z, rx, 1, rz);
     this.bright = b;
     this.lamp(x, y + 0.8, z, 11, 13, 0.04);
@@ -502,7 +513,7 @@ class Props {
   lift(q: P3): void {
     const [x, y, z] = q;
     this.pool(x, y + 0.04, z, 1.25, 1.25);
-    this.bright = 0.35; this.glowMesh(new THREE.CylinderGeometry(0.16, 0.3, 3.2, 10, 1, true), x, y + 1.6, z); this.bright = 1;
+    this.bright = 0.6; this.glowMesh(new THREE.CylinderGeometry(0.16, 0.3, 3.2, 10, 1, true), x, y + 1.6, z); this.bright = 1;
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * TAU;
       this.root([[x + Math.cos(a) * 1.5, y - 0.2, z + Math.sin(a) * 1.5], [x + Math.cos(a) * 1.35, y + 1.6, z + Math.sin(a) * 1.35], [x + Math.cos(a + 0.5) * 0.7, y + 3.1, z + Math.sin(a + 0.5) * 0.7], [x, y + 3.7, z]], [0.17, 0.14, 0.1, 0.06], 0.1);
@@ -606,6 +617,13 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
     lamps.add(q.lamps);
     propTris += (pb.wood.index ? pb.wood.index.count : 0) / 3 + pb.glow.getAttribute('position').count / 3;
   }
+  // Sap light baked into the wood: only five lights are live at once, and the hollow was black
+  // between them. The cradle and the pools count for more here than their live lights do.
+  {
+    const cr = p.cradle, lit = [...pr.lamps, ...pc.lamps].map((l) => ({ ...l, intensity: l.intensity * 1.2, dist: l.dist * 1.2 }));
+    lit.push({ x: cr[0], y: p.Fc + 2.4, z: cr[2], color: 0xff8a30, intensity: 30, dist: 30, flicker: 0 });
+    bakeLampLight(group, lit, { wrap: 0.35, solid: (x, y, z) => field.eval(x, y, z) > 0.25 });
+  }
   // The realm switch hides the 'heartwood' group outside the tree; the crown is part of the tree's
   // silhouette, so it moves up beside the group as soon as the group is added to the scene.
   group.addEventListener('added', () => { if (group.parent && crown.parent === group) group.parent.add(crown); });
@@ -692,13 +710,13 @@ function buildProps(pr: Props, p: Plan, pc: Props): void {
   const cc = p.chamber.c, Fc = p.Fc;
   {
     const [x, , z] = p.cradle, top = Fc + 0.55;
-    pr.glowMesh(new THREE.SphereGeometry(0.75, 20, 14), x, top + 1.0, z, 1, 1.2, 1);
-    pr.bright = 0.6; pr.glowMesh(new THREE.TorusGeometry(1.9, 0.06, 6, 48).rotateX(-Math.PI / 2), x, top + 0.01, z); pr.bright = 1;
+    pr.glowMesh(new THREE.SphereGeometry(0.75, 28, 18), x, top + 1.25, z, 1.45, 1.55, 1.45);
+    pr.bright = 0.9; pr.glowMesh(new THREE.TorusGeometry(1.9, 0.06, 6, 48).rotateX(-Math.PI / 2), x, top + 0.01, z); pr.bright = 1;
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU + 0.2;
       pr.claw(x, z, top, 2.05, a, 2.9, 0.34);
     }
-    pr.lamp(x, top + 1.2, z, 24, 26, 0.1);
+    pr.lamp(x, top + 1.3, z, 38, 28, 0.1, 0xff9a48);
     // root tendrils from the dais out across the floor
     for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5, L = 4 + R() * 4; pr.root([[x + Math.cos(a) * 2.0, Fc + 0.2, z + Math.sin(a) * 2.0], [x + Math.cos(a + 0.1) * (2 + L * 0.5), Fc + 0.12, z + Math.sin(a + 0.1) * (2 + L * 0.5)], [x + Math.cos(a + 0.2) * (2 + L), Fc + 0.02, z + Math.sin(a + 0.2) * (2 + L)]], [0.22, 0.16, 0.06], 0.05); }
   }
