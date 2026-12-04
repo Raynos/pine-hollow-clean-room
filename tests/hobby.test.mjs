@@ -118,9 +118,13 @@ test('caches pay once, rumours are heard from the people who carry them, recipes
   assert.deepEqual(h.openCache(c, p), [], 'only once');
   const item = D.CACHES.find((x) => !x.item.startsWith('recipe:'));
   const n0 = p.count(item.item); h.openCache(item, p); assert.equal(p.count(item.item), n0 + 1);
-  // talking with someone hears their rumours, once
-  const toasts = []; game.bus?.on?.('toast', (t) => toasts.push(t));
-  const teller = D.CACHES.find((x) => !h.caches.has(x.id)).rumour.npc;
+  // talking with someone: they say the rumour after their own lines, once, and it is kept
+  const told = D.CACHES.find((x) => !h.caches.has(x.id) && x.rumour.npc === 'huntmaster');
+  const lines = game.talk('huntmaster');
+  assert.ok(lines.some((l) => l.text === told.rumour.text), 'the huntmaster tells it');
+  assert.ok(h.heard.has(told.id));
+  assert.ok(!game.talk('huntmaster').some((l) => l.text === told.rumour.text), 'only once');
+  const teller = D.CACHES.find((x) => !h.caches.has(x.id) && !h.heard.has(x.id)).rumour.npc;
   const heard = h.talked(teller);
   assert.ok(heard.length >= 1 && heard.every((x) => x.rumour.npc === teller));
   assert.deepEqual(h.talked(teller), []);

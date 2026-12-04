@@ -10,6 +10,7 @@ import { Happenings, type HappeningHost } from './happenings';
 import { MOUNTS } from './data/mounts';
 import { Save, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
 import { Hobby } from './hobby/hobby';
+import type { CacheDef } from './hobby/data';
 
 export interface GameOptions {
   bus?: EventBus;
@@ -154,14 +155,17 @@ export class Game {
     const npc = NPCS[npcId];
     if (npc) this.player.safeLoc = npc.loc;
     const lines = this.quests.talk(npcId);
-    this.hear(npcId);
+    // lane V: they say what they know of a hidden cache, once, after their own lines
+    const told = this.hear(npcId);
     this.touch();
-    return lines;
+    return told.length ? [...lines, ...told.map((c) => ({ who: npc?.name ?? '', text: c.rumour.text }))] : lines;
   }
 
   /** lane V: whoever the hunter talks or trades with tells what they know of hidden caches (into the journal). */
-  hear(npcId: string): void {
-    for (const c of this.hobby.talked(npcId)) this.bus.emit('toast', { text: `A rumour of the ${c.name}: written in your journal`, kind: 'info' });
+  hear(npcId: string): CacheDef[] {
+    const told = this.hobby.talked(npcId);
+    if (told.length) this.bus.emit('toast', { text: `Rumour${told.length > 1 ? 's' : ''} of a hidden cache: written in your journal`, kind: 'info' });
+    return told;
   }
 
   setSafe(loc: LocId): void { this.player.safeLoc = loc; this.touch(); }

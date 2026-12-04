@@ -18,7 +18,7 @@ import {
   BENCHES, BENCH_REACH, CACHE_REACH, CACHE_SENSE, HARVEST_DRIFT, HARVEST_REACH, HARVEST_TIME, NODE_KINDS, NODE_SEE, PUZZLE_REACH,
   RECIPE_BY_ID, type BenchId, type NodeKind,
 } from './data';
-import { layRealm, type CacheSite, type NodeSite, type PuzzleSite, type RealmRoutes } from './lay';
+import { layRealm, type CacheSite, type NodeSite, type PuzzleSite, type RealmRoutes, type SiteProbe } from './lay';
 import { physicsProbe } from './probe';
 import { pieceLabel } from './puzzles';
 import type { Gift } from './hobby';
@@ -104,17 +104,31 @@ export class HobbyView {
   private readonly lit = new Map<string, THREE.Object3D>();
   private readonly plates = new Map<string, Marker>();
   private realm: Realm = 'forest';
+  private readonly probe: SiteProbe;
+  private readonly laid = new Set<Realm>();
 
   constructor(private readonly d: HobbyDeps) {
     this.group.name = 'hobby';
-    const probe = physicsProbe(d.physics);
-    for (const realm of REALMS) {
-      const r = layRealm(realm, d.routes, probe);
-      this.nodes.push(...r.nodes); this.caches.push(...r.caches); if (r.puzzle) this.puzzles.push(r.puzzle);
+    this.probe = physicsProbe(d.physics);
+    for (const b of Object.values(BENCHES)) {
+      const a = ANCHORS[b.anchor]; if (!a) continue;
+      this.add({ kind: 'bench', id: 'bench:' + b.id, realm: b.realm, x: a.x, y: a.y, z: a.z, reach: BENCH_REACH, obj: null, bench: b.id });
     }
-    for (const n of this.nodes) this.add({ kind: 'node', id: n.id, realm: n.realm, x: n.x, y: n.y, z: n.z, reach: HARVEST_REACH, obj: this.place(nodeShape(n.kind), n.x, n.y, n.z, n.yaw), node: n });
-    for (const c of this.caches) this.add({ kind: 'cache', id: c.id, realm: c.realm, x: c.x, y: c.y, z: c.z, reach: CACHE_REACH, obj: this.place(this.named(prop('cache'), 'hobby:cache:' + c.id), c.x, c.y, c.z, c.yaw), cache: c });
-    for (const p of this.puzzles) {
+    d.scene.add(this.group);
+    d.bus.on('playerHurt', () => this.stop('You flinch and drop what you were gathering.'));
+    this.marks();
+  }
+
+  /** Lay a realm's hobbies the first time the hunter is in it (the forest about 80 ms, a realm a few):
+   *  the cost falls in the realm's entry, not in the game's start. */
+  private layOut(realm: Realm): void {
+    if (this.laid.has(realm)) return;
+    this.laid.add(realm);
+    const r = layRealm(realm, this.d.routes, this.probe);
+    this.nodes.push(...r.nodes); this.caches.push(...r.caches); if (r.puzzle) this.puzzles.push(r.puzzle);
+    for (const n of r.nodes) this.add({ kind: 'node', id: n.id, realm: n.realm, x: n.x, y: n.y, z: n.z, reach: HARVEST_REACH, obj: this.place(nodeShape(n.kind), n.x, n.y, n.z, n.yaw), node: n });
+    for (const c of r.caches) this.add({ kind: 'cache', id: c.id, realm: c.realm, x: c.x, y: c.y, z: c.z, reach: CACHE_REACH, obj: this.place(this.named(prop('cache'), 'hobby:cache:' + c.id), c.x, c.y, c.z, c.yaw), cache: c });
+    for (const p of r.puzzle ? [r.puzzle] : []) {
       p.pieces.forEach((s, i) => {
         const o = this.place(this.named(prop(p.def.prop), `hobby:piece:${p.def.prop}`), s.x, s.y, s.z, s.yaw);
         this.add({ kind: 'piece', id: s.id, realm: p.realm, x: s.x, y: s.y, z: s.z, reach: PUZZLE_REACH, obj: o, puzzle: p, piece: i });
@@ -123,14 +137,10 @@ export class HobbyView {
       this.add({ kind: 'note', id: p.note.id, realm: p.realm, x: p.note.x, y: p.note.y, z: p.note.z, reach: PUZZLE_REACH, obj: this.place(this.named(prop('scroll'), 'hobby:note'), p.note.x, p.note.y, p.note.z, p.note.yaw), puzzle: p });
       this.add({ kind: 'chest', id: p.chest.id, realm: p.realm, x: p.chest.x, y: p.chest.y, z: p.chest.z, reach: CACHE_REACH + 0.4, obj: this.place(this.named(prop('vault'), 'hobby:chest'), p.chest.x, p.chest.y, p.chest.z, p.chest.yaw), puzzle: p });
     }
-    for (const b of Object.values(BENCHES)) {
-      const a = ANCHORS[b.anchor]; if (!a) continue;
-      this.add({ kind: 'bench', id: 'bench:' + b.id, realm: b.realm, x: a.x, y: a.y, z: a.z, reach: BENCH_REACH, obj: null, bench: b.id });
-    }
-    d.scene.add(this.group);
-    d.bus.on('playerHurt', () => this.stop('You flinch and drop what you were gathering.'));
     this.refresh();
   }
+  /** Every realm laid at once (tests and debugging: `__ph.hobby.layAll()`). */
+  layAll(): void { for (const realm of REALMS) this.layOut(realm); }
 
   private named(g: THREE.Group, name: string): THREE.Group { g.name = name; return g; }
   private place(g: THREE.Group, x: number, y: number, z: number, yaw: number): THREE.Group {
@@ -162,6 +172,7 @@ export class HobbyView {
   update(dt: number, feet: THREE.Vector3, realm: Realm): void {
     const g = this.d.game, h = g.hobby, now = g.playTime;
     this.realm = realm;
+    this.layOut(realm);
     if (!this.harvesting) { this.feetX = feet.x; this.feetZ = feet.z; }
     if (this.harvesting) {
       const hv = this.harvesting;
