@@ -75,6 +75,10 @@ export const RESPAWN_DELAY = 3.5;
 export const REACH: Record<Interactable['kind'], number> = { npc: 3.4, vendor: 3.4, board: 3, target: 2.8, ride: 4, collectible: 2.4 };
 /** Collectibles are picked up automatically this close. */
 export const AUTO_COLLECT = 1.6;
+/** Metres: on the forest floor another zone takes over only once its nearest place is this much nearer than the current zone's. */
+export const ZONE_HOLD = 30;
+/** Metres moved between two reads of the zone that count as a jump (no ZONE_HOLD). */
+export const ZONE_JUMP = 40;
 const COLLECT_PROP: Record<string, string> = { journal: 'scroll', runes: 'rune', songleaves: 'leaf', notes: 'scroll' };
 
 // ------------------------------------------------------------------------------------------------
@@ -192,6 +196,8 @@ export class Director {
   private readonly respawnP: Vec3 = { x: 0, y: 0, z: 0 };
   private readonly fellAt: Vec3 = { x: 0, y: 0, z: 0 };
   private zoneSeen: ZoneId | null = null;
+  /** where the zone was last read (a jump since skips ZONE_HOLD) */
+  private readonly zoneAt = { x: 0, z: 0 };
   private realmSeen: Realm | null = null;
   private readonly offs: (() => void)[] = [];
 
@@ -678,13 +684,22 @@ export class Director {
     else if (realm === 'heartwood') zone = 'hush';
     else {
       zone = 'stillwater';
-      let bd = Infinity;
+      let bd = Infinity, held = Infinity;
+      const was = this.zoneSeen;
       for (let n = 0; n < this.forestIx.length; n++) {
         const i = this.forestIx[n], l = this.locPos[i];
         if (!l) continue;
-        const d = (l.x - p.x) * (l.x - p.x) + (l.z - p.z) * (l.z - p.z);
-        if (d < bd) { bd = d; zone = FOREST_ZONES[this.locIds[i]]; }
+        const d = (l.x - p.x) * (l.x - p.x) + (l.z - p.z) * (l.z - p.z), z = FOREST_ZONES[this.locIds[i]];
+        if (d < bd) { bd = d; zone = z; }
+        if (z === was && d < held) held = d;
       }
+      // the zone is the nearest place's, but a road that only grazes another zone's place keeps the
+      // zone it is in: "The Hush, Levels 13-15" flashed at level 5 on the ring road by the root door
+      // and on the crag road under the lookout (docs/REVIEW-R3-INTERIM.md, M2). A jump (a respawn, a
+      // ride's end) takes the nearest at once.
+      const walked = Math.hypot(p.x - this.zoneAt.x, p.z - this.zoneAt.z) < ZONE_JUMP;
+      if (walked && was && zone !== was && held < Infinity && Math.sqrt(bd) + ZONE_HOLD > Math.sqrt(held)) zone = was;
+      this.zoneAt.x = p.x; this.zoneAt.z = p.z;
     }
     let name = '', bd = PLACE_RADIUS * PLACE_RADIUS, disc = -1;
     const dr2 = DISCOVER_RADIUS * DISCOVER_RADIUS, known = this.game.player.discovered;
