@@ -44,7 +44,7 @@ import { Actors, propRing } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
-import { HERE, roomAt } from './world/plan';
+import { HERE, doorOf, roomAt } from './world/plan';
 import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
@@ -416,6 +416,9 @@ async function boot(): Promise<void> {
     if (!hold) physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
+    // lane W: no mount indoors. Set down inside astride (a teleport, a load), she is on foot there and the
+    // animal waits outside the door (src/game/mount.ts waitOutside)
+    if (HERE.room && mount.aboard) { const d = doorOf(HERE.room.f); mount.waitOutside(d.x, d.y, d.z, d.nx, d.nz); }
     const speed = Math.hypot(v.x, v.z);
     stride += speed * sdt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
