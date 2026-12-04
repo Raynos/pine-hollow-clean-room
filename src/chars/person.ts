@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { AX, AY, AZ, G, MAT, MeshB, Skel, clamp, ell, lerp, mul, rgb, samp, sm, v3, vnoise, w1, wJoint, wmix, type RGB, type V3, type VOpt, type W } from './build';
 import { FACE, FACE0, Face, buildHead, type FaceLook } from './head';
-import { charMaterial, type CharU } from './material';
+import { charMaterial, type CharFx, type CharU } from './material';
 
 export interface Look {
   skin: number; hair: number; eyes: number;
@@ -113,7 +113,8 @@ export function skeleton(F: Face): Skel {
   return S;
 }
 
-export function buildPerson(look: Look = HUNTER, detail = 1): Person {
+/** `fx`: the enemy people's hit flash, dissolve and glow (src/chars/material.ts CharFx); unset for everyone else */
+export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Person {
   const F = new Face(look.face), S = skeleton(F), B = new MeshB(), det = detail;
   const skin = rgb(look.skin), tunic = rgb(look.tunic), jerkin = rgb(look.jerkin), trousers = rgb(look.trousers), boots = rgb(look.boots), belt = rgb(look.belt), metal = rgb(look.metal), cloak = rgb(look.cloak), hair = rgb(look.hair);
   const hips = S.i('hips'), spine = S.i('spine'), chest = S.i('chest'), neck = S.i('neck'), head = S.i('head');
@@ -331,7 +332,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
     B.tube([0.285, 0.3, 0.315].map((y) => v3(o.x, o.y + y, o.z)), (t) => [0.016 + 0.014 * Math.sin(t * Math.PI), 0.02 + 0.03 * Math.sin(t * Math.PI)], 6, w1(pb), { caps: true, of });
     B.tube([-0.93, -1.0, -1.12, -1.3, -1.4, -1.43].map((y) => v3(o.x, o.y + y, o.z)), (t) => [0.02 + 0.058 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5) * (t > 0.92 ? 0.8 : 1), 0.012 - 0.006 * t], 8, w1(pb), { caps: true, of });
   }
-  const { mat, u } = charMaterial();
+  const { mat, u } = charMaterial({ fx });
   u.uHair.value.setRGB(hair[0], hair[1], hair[2]);
   u.uEyeA.value.set(FACE.eyeX, FACE.eyeW * look.face.eye, FACE.hu * look.face.eye, FACE.hl * look.face.eye);
   u.uEyeB.value.set(FACE.tilt, FACE.mouthY, FACE.lipHalf, FACE.browY);

@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Avatar, type AvatarPose, type GroundProbe } from '../avatar';
 import { LIFE_LOOKS, HUNTER } from '../../chars/person';
 import { buildMount } from '../../world/beasts';
-import type { Pose as RigPose, RigInst } from '../../world/rigs';
+import type { Pose as RigPose, SkinRig } from '../../world/rigs';
 import { MOUNTS } from '../data/mounts';
 import { groundNormal } from '../../world/layout';
 import type { Hunter, HunterSim } from './hunters';
@@ -34,7 +34,7 @@ export interface CrowdWorld {
 interface Body {
   h: Hunter;
   near: Avatar | null; far: Avatar | null; cur: Avatar | null;
-  horse: RigInst | null; horsePose: RigPose; seat: THREE.Vector3 | null; spine: THREE.Bone | null;
+  horse: SkinRig | null; horsePose: RigPose; seat: THREE.Vector3 | null; spine: THREE.Bone | null;
   pos: THREE.Vector3; yaw: number; speed: number; stride: number;
   /** the horse while its rider is off it: where it stands */
   hx: number; hz: number; hyaw: number; mountT: number; seated: boolean;

@@ -3,9 +3,10 @@
 // so rotation.x pitches (negative swings a hanging limb forward), .y yaws, .z rolls.
 import * as THREE from 'three';
 import { envMap, patchMaterial, texPair } from '../core/gfx';
-import type { Archetype } from '../game/types';
+import type { Archetype, Vec3 } from '../game/types';
 import { BEAR, BOAR, KING, STAG, WOLF, buildBeast } from './beasts';
 import { buildCrawler } from './crawlers';
+import { buildPersonRig } from './personrig';
 
 export type RGB = [number, number, number];
 export interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1: number; sx: number; sy: number; c?: RGB; g?: number }
@@ -192,8 +193,31 @@ export interface Pose {
   state: string; t: number; dur: number; atk: string;
   /** seconds since spawn, for idle motion */ time: number;
   hit: number; phase: number; aggro: boolean; dying: number;
+  /** rigs that stand in the world themselves (people, `RigInst.world`): the enemy as the sim has it, read-only */ body?: PoseBody;
+  /** the attack's own id (the kind is `atk`) */ atkId?: string;
+  /** seconds since the last pose, and metres from the camera (for detail) */ dt?: number; camD?: number;
+  /** where the one it fights stands (feet), when the view knows */ focus?: Vec3 | null;
 }
-export interface RigInst { mesh: THREE.SkinnedMesh; u: SkinUniforms; pose(p: Pose): void; height: number; radius: number; head: THREE.Bone; kind: string }
+/** What a person needs of an enemy to stand, aim and fall in the world (src/game/ai/types.ts Enemy fits it). */
+export interface PoseBody {
+  readonly id: number; readonly pos: Vec3; readonly yaw: number; readonly vel: Vec3; readonly scale: number;
+  readonly attackTarget: Vec3; readonly lastHitDir: Vec3; readonly groundNormal: Vec3;
+}
+/** One skinned mesh posed from the sim (beasts, crawlers, the old bipeds, mounts): one draw. */
+export interface SkinRig { mesh: THREE.SkinnedMesh; u: SkinUniforms; pose(p: Pose): void; height: number; radius: number; head: THREE.Bone; kind: string }
+/** What the enemy view (src/world/creatures.ts) needs of a rig. */
+export interface RigInst {
+  /** the thing to add to the scene: one skinned mesh, or a person's group of meshes */ mesh: THREE.Object3D;
+  u: SkinUniforms; pose(p: Pose): void; height: number; radius: number; head: THREE.Object3D; kind: string;
+  /** frees its geometry and materials */ dispose(): void;
+  /** true: the rig places itself from `Pose.body` (the view leaves its transform alone) */ world?: boolean;
+  /** shadow casting on or off (default: the mesh's own flag) */ shadow?(on: boolean): void;
+  /** share of the dying time the body takes to fall before the dissolve starts (default 0.45) */ settle?: number;
+  /** where a gun's muzzle is in the world, if one is in its hands */ muzzle?(out: THREE.Vector3): boolean;
+  /** where a burning thing in its hand is (a fire pot), if it holds one */ hot?(out: THREE.Vector3): boolean;
+}
+/** Which enemy a rig is for, beyond its archetype (people take their look from it). */
+export interface RigFor { def?: string; rare?: boolean; elite?: boolean; seed?: number }
 
 const S = Math.sin, C = Math.cos;
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
@@ -209,7 +233,7 @@ export const QUADS: Record<string, QuadSpec> = {
   king: { len: 1.65, h: 1.45, chest: 0.44, belly: 0.31, neck: 0.62, neckUp: 0.82, head: 0.52, skull: 0.155, snout: 0.078, leg: 0.088, tail: 0.2, ears: 0.15, antlers: 1.5, mane: true, hump: 0.13, ruff: 1 },
 };
 
-export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): RigInst {
+export function buildQuad(q: QuadSpec, base: RGB, skin: Skin): SkinRig {
   const R = new RigBuilder(); R.color = base;
   const dark: RGB = [base[0] * 0.55, base[1] * 0.55, base[2] * 0.55], light: RGB = [Math.min(1, base[0] * 1.35), Math.min(1, base[1] * 1.3), Math.min(1, base[2] * 1.2)];
   const zb = -q.len * 0.5, zf = q.len * 0.5, h = q.h;
@@ -383,7 +407,7 @@ function human(R: RigBuilder, s: BipedSpec, base: RGB, hip: number, sh: number):
   if (s.ears) for (const sx of [-1, 1]) R.panel([[V(sx * Hd * 0.78, sh + Hd * 1.3, 0), 'head'], [V(sx * Hd * 0.8, sh + Hd * 1.62, Hd * 0.1), 'head'], [V(sx * Hd * 1.25, sh + Hd * 2.15, -Hd * 0.35), 'head']], skinC);
 }
 
-export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): RigInst {
+export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): SkinRig {
   const R = new RigBuilder(); R.color = base;
   const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5], light: RGB = [Math.min(1, base[0] * 1.4), Math.min(1, base[1] * 1.4), Math.min(1, base[2] * 1.3)];
   const H = s.h, hip = H * 0.52, sh = H * 0.82, boxy = s.style === 'automaton' || s.style === 'engine';
@@ -490,7 +514,7 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): RigInst {
 }
 
 // ---------------------------------------------------------------------------------------------
-export function buildFlyer(base: RGB, skin: Skin, owl: boolean): RigInst {
+export function buildFlyer(base: RGB, skin: Skin, owl: boolean): SkinRig {
   const R = new RigBuilder(); R.color = base; const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5];
   const k = owl ? 1.5 : 0.6, span = owl ? 1.5 : 0.75;
   R.bone('root', null, 0, 0, 0); R.bone('head', 'root', 0, 0.06 * k, 0.26 * k);
@@ -525,7 +549,7 @@ export function buildFlyer(base: RGB, skin: Skin, owl: boolean): RigInst {
   };
 }
 
-export function buildWisp(base: RGB): RigInst {
+export function buildWisp(base: RGB): SkinRig {
   const R = new RigBuilder(); R.color = [0.05, 0.05, 0.05];
   R.bone('root', null, 0, 0, 0); R.bone('head', 'root', 0, 0, 0); R.bone('ring', 'root', 0, 0, 0); R.bone('ring2', 'root', 0, 0, 0);
   R.blob('head', V(0, -0.2, 0), V(0, 0.2, 0), [[0, 0.02], [0.2, 0.15], [0.5, 0.2], [0.8, 0.15], [1, 0.02]], { seg: 10, g: 1.4 });
@@ -544,11 +568,17 @@ export function buildWisp(base: RGB): RigInst {
   };
 }
 
-/** Pick and build the rig for an enemy archetype. */
-export function buildRig(a: Archetype, tint: number, boss: boolean): RigInst {
-  const r = buildRig0(a, tint, boss); r.u.uH.value = r.height * ((r.mesh.userData.barkH as number | undefined) ?? 1); return r;
+/** A skinned rig as the view takes it: it frees its one mesh. */
+export function viewRig(r: SkinRig): RigInst {
+  r.u.uH.value = r.height * ((r.mesh.userData.barkH as number | undefined) ?? 1);
+  return { ...r, pose: r.pose, dispose: () => { r.mesh.geometry.dispose(); (r.mesh.material as THREE.Material).dispose(); } };
 }
-function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
+/** Pick and build the rig for an enemy archetype. People (`human`) are the person rig (src/world/personrig.ts), their look from `o`. */
+export function buildRig(a: Archetype, tint: number, boss: boolean, o: RigFor = {}): RigInst {
+  if (a === 'human') return buildPersonRig(tint, boss, o);
+  return viewRig(buildRig0(a, tint, boss));
+}
+function buildRig0(a: Exclude<Archetype, 'human'>, tint: number, boss: boolean): SkinRig {
   const c = hex(tint, 1.9); const f = hex(tint, 1.0);
   switch (a) {
     case 'wolf': return buildBeast(WOLF, f);
@@ -556,7 +586,6 @@ function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
     case 'bear': return buildBeast(BEAR, f);
     case 'stag': return buildBeast(STAG, f);
     case 'king': return buildBeast(KING, c);
-    case 'human': { const t0 = hex(tint), m = (t0[0] + t0[1] + t0[2]) / 3, t: RGB = [(t0[0] + m) / 2, (t0[1] + m) / 2, (t0[2] + m * 1.1) / 2], l = 0.036 / Math.max(0.01, m); return buildBiped(boss ? { ...BIPEDS.human, accent: [0.24, 0.15, 0.04], pack: true } : BIPEDS.human, [t[0] * l, t[1] * l, t[2] * l], 'cloth'); }
     case 'automaton': return buildBiped(BIPEDS.automaton, hex(tint, 1.6), 'bronze');
     case 'engine': return buildBiped(BIPEDS.engine, hex(tint, 1.6), 'bronze');
     case 'sentinel': return buildBiped(BIPEDS.sentinel, c, 'pale');

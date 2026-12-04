@@ -2,7 +2,7 @@
 // abdomen. Eight legs of three joints each, fangs on hinged jaws, feelers, eight lit eyes.
 // Built on the rig builder in rigs.ts (its exports are only used inside functions: the two files import each other).
 import * as THREE from 'three';
-import { RigBuilder, V, skinMaterial, type Pose, type RGB, type RigInst, type Ring } from './rigs';
+import { RigBuilder, V, skinMaterial, type Pose, type RGB, type Ring, type SkinRig } from './rigs';
 
 const S = Math.sin, C = Math.cos, PI = Math.PI;
 const c01 = (x: number): number => Math.max(0, Math.min(1, x));
@@ -17,7 +17,7 @@ const LEGS: { z: number; fx: number; fz: number; knee: number }[] = [
   { z: -0.14, fx: 0.64, fz: -0.74, knee: 0.42 },
 ];
 
-export function buildCrawler(base: RGB, size = 1): RigInst {
+export function buildCrawler(base: RGB, size = 1): SkinRig {
   const R = new RigBuilder(); R.color = base;
   const k = size, h = 0.3 * k;
   const P = (x: number, y: number, z: number): THREE.Vector3 => V(x * k, h + y * k, z * k);

@@ -30,10 +30,10 @@ import { FightHud } from './ui/fighthud';
 import { TellFx } from './game/tellfx';
 import { bus } from './game/events';
 import { locPos } from './world/locs';
-import { buildRig, type RigInst, type Pose } from './world/rigs';
+import { buildRig, viewRig, type RigInst, type Pose } from './world/rigs';
 import { buildMount } from './world/beasts';
 import { Hud, type Layout, type Marker } from './ui/hud';
-import { ELITES, NPCS, QUESTS, ZONES } from './game/data';
+import { ELITES, ENEMIES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
 import { realmAt, placeName, Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
@@ -118,6 +118,7 @@ async function boot(): Promise<void> {
   bus.on('playerHurt', ({ amount }) => mountedCombat.hurt(amount, game.player.maxHp));
   const sim = new EnemySim(world);
   const creatures = new Creatures(sim, fx);
+  creatures.cam = gfx.camera.position;
   gfx.scene.add(creatures.group);
   const pt = { x: 0, y: 0, z: 0 };
   const tellfx = new TellFx(gfx.scene, sim.cones);   // cone tells (game/tellfx.ts)
@@ -187,6 +188,7 @@ async function boot(): Promise<void> {
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
   const probe = { pos: player.body.position, vel: player.velocity, alive: true, radius: 0.35, height: 1.8, level: 1, crouching: false, sinceShot: 99 };
+  creatures.focus = probe.pos;
   if (q.has('w')) arsenal.equip(q.get('w') as WeaponId);
   // ---- HUD
   // Waypoints lead to the next threshold when the goal is on another level (a door, a lift, a cart): the
@@ -294,24 +296,57 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
-  // debug: ?zoo=state[,attack] lines every creature rig up along the track
-  const zoo: { rig: RigInst; pose: Pose }[] = [];
+  // debug: ?zoo=state[,attack] lines every creature rig up along the track. People (archetype human: the
+  // poacher at 4, and from 14 the poacher, trapper, Garrick Vane and the two rares) stand on the ground
+  // themselves; `zoo=windup,rifle` takes an attack's id or kind. `zh` holds time still: drive it from the
+  // console with __zoo.pose({ state, atk: kind or { [def]: id }, dur, aggro }) and __zoo.adv(seconds).
+  const zoo: { rig: RigInst; pose: Pose; def: string; body: { id: number; pos: THREE.Vector3; yaw: number; vel: THREE.Vector3; scale: number; attackTarget: THREE.Vector3; lastHitDir: THREE.Vector3; groundNormal: THREE.Vector3 } | null }[] = [];
+  const zooHold = q.has('zh'); let zooStep: ((dt: number) => void) | null = null;
   const hz = q.get('zoo') === 'hunter' ? new HunterZoo(q, avatar, groundHeight, [at[0], at[1], Number(q.get('at')?.split(',')[2] ?? 0)]) : null;
   if (q.has('zoo') && !hz) {
     const [state, atk] = q.get('zoo')!.split(',');
-    const kinds: [Archetype, number][] = [['wolf', 0x6b6052], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x4a4038], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc]];
-    const off = Number(q.get('zi') ?? 0);
-    kinds.slice(off, q.has('zn') ? off + Number(q.get('zn')) : undefined).forEach(([a, tint], i) => {
-      const rig = q.has('zm') ? buildMount((['horse', 'elk', 'ram'] as const)[(off + i) % 3]) : buildRig(a, tint, false);   // ?zm: the three mounts in turn
-      const x = at[0] - 3 + (i % 4) * 2.2, z = at[1] - 5 - Math.floor(i / 4) * 3.2;
-      rig.mesh.position.set(x, groundHeight(x, z) + (a === 'bat' || a === 'owl' || a === 'wisp' ? 1.4 : 0), z); rig.mesh.rotation.y = 0.6;
+    const kinds: [Archetype, number, string?, boolean?][] = [['wolf', 0x6b6052], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x5a5148, 'ar_gunner'], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc],
+      ['human', 0x5a5148, 'ar_gunner'], ['human', 0x4f4a3f, 'ar_skirm'], ['human', 0x4a3f36, 'b_chief'], ['human', 0x5a5148, 'ar_gunner', true], ['human', 0x4f4a3f, 'ar_skirm', true]];
+    const off = Number(q.get('zi') ?? 0), gap = Number(q.get('zg') ?? 2.2), yaw0 = Number(q.get('zy') ?? 0.6);
+    kinds.slice(off, q.has('zn') ? off + Number(q.get('zn')) : undefined).forEach(([a, tint, def, rare], i) => {
+      const boss = def === 'b_chief', rig = q.has('zm') ? viewRig(buildMount((['horse', 'elk', 'ram'] as const)[(off + i) % 3])) : buildRig(a, tint, boss, { def, rare, seed: 3 + i * 7 });
+      const x = at[0] - 3 + (i % 4) * gap, z = at[1] - 5 - Math.floor(i / 4) * 3.2, y = groundHeight(x, z) + (a === 'bat' || a === 'owl' || a === 'wisp' ? 1.4 : 0);
+      let body = null;
+      if (rig.world) {
+        const n = new THREE.Vector3(groundHeight(x - 0.3, z) - groundHeight(x + 0.3, z), 0.6, groundHeight(x, z - 0.3) - groundHeight(x, z + 0.3)).normalize();
+        body = { id: 1 + i, pos: new THREE.Vector3(x, y, z), yaw: yaw0, vel: new THREE.Vector3(), scale: boss ? 1.1 : 1, attackTarget: new THREE.Vector3(x + Math.sin(yaw0) * 12, y + Number(q.get('zt') ?? 0) + 1.1, z + Math.cos(yaw0) * 12), lastHitDir: new THREE.Vector3(-Math.sin(yaw0), 0, -Math.cos(yaw0)), groundNormal: n };
+      } else { rig.mesh.position.set(x, y, z); rig.mesh.rotation.y = yaw0; }
       gfx.scene.add(rig.mesh);
-      zoo.push({ rig, pose: { gait: 0, pace: state === 'run' ? 1 : state === 'walk' ? 0.3 : 0, state: state || 'idle', t: 0, dur: 1, atk: atk || 'melee', time: i, hit: 0, phase: 0, aggro: state !== 'idle', dying: 0 } });
+      const A = def ? ENEMIES[def]?.attacks.find((t) => t.id === atk || t.kind === atk) : undefined;
+      zoo.push({ rig, def: def ?? '', body, pose: { gait: 0, pace: state === 'run' ? 1 : state === 'walk' ? 0.3 : 0, state: state || 'idle', t: 0, dur: 1, atk: A?.kind ?? (atk || 'melee'), atkId: A?.id ?? '', time: i, hit: 0, phase: 0, aggro: state !== 'idle', dying: 0, body: body ?? undefined, focus: body ? body.attackTarget : null } });
     });
+    const stepZoo = (dt: number): void => {
+      for (const z of zoo) {
+        const p = z.pose; p.time += dt; p.gait += dt * (p.pace > 0.5 ? 11 : 5) * (p.pace > 0 ? 1 : 0); p.dt = dt;
+        if (zooHold) { p.t += dt; if (p.state === 'dying') p.dying = Math.min(1, p.t / Math.max(0.1, p.dur)); } else p.t = (p.t + dt * 0.6) % 1;
+        if (z.body) { const s = p.state === 'chase' ? 4.5 : p.state === 'wander' ? 1.6 : 0; z.body.vel.set(Math.sin(z.body.yaw) * s, 0, Math.cos(z.body.yaw) * s); if (s) z.body.pos.addScaledVector(z.body.vel, dt).setY(groundHeight(z.body.pos.x, z.body.pos.z)); }
+        if (z.body) p.camD = z.body.pos.distanceTo(gfx.camera.position);
+        z.rig.pose(p);
+        if (z.rig.world) { const settle = z.rig.settle ?? 0.45; z.rig.u.uDissolve.value = p.dying > settle ? Math.min(1, (p.dying - settle) / (1 - settle) * 1.05) : 0; }
+      }
+    };
+    zooStep = zooHold ? null : stepZoo;
+    (window as unknown as Record<string, unknown>).__zoo = {
+      zoo,
+      pose: (o: { state: string; atk?: string | Record<string, string>; dur?: number; aggro?: boolean; dying?: number; hit?: number }) => {
+        for (const z of zoo) {
+          const id = typeof o.atk === 'string' ? o.atk : o.atk?.[z.def] ?? '', A = ENEMIES[z.def]?.attacks.find((t) => t.id === id || t.kind === id);
+          Object.assign(z.pose, { state: o.state, t: 0, dur: o.dur ?? 1, atk: A?.kind ?? id, atkId: A?.id ?? id, aggro: o.aggro ?? o.state !== 'idle', dying: o.dying ?? 0 });
+          z.rig.u.uFlash.value = o.hit ?? 0;
+        }
+      },
+      adv: (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) stepZoo(1 / 60); },
+    };
+    if (zooHold) stepZoo(1 / 60);
   }
 
   const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
@@ -438,7 +473,7 @@ async function boot(): Promise<void> {
       if (going.t >= 0.8) going = null;
     } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(wdt, gfx.fog.far);
-    for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
+    zooStep?.(dt);
     if (!hz) avatar.setHidden(rig.fp > 0.55 || rig.heroAlpha < 0.5);
     if (attract) {
       // title shot: from low over the Stillwater, Hollow Lodge on its bluff with the morning sun behind it; a slow drift in.

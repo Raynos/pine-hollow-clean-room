@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { envMap } from '../core/gfx';
 import { furShadowLod } from './lod';
-import { RigBuilder, V, skinMaterial, type Bind, type Pose, type RGB, type RigInst, type Ring } from './rigs';
+import { RigBuilder, V, skinMaterial, type Bind, type Pose, type RGB, type Ring, type SkinRig } from './rigs';
 
 /** One cross-section: z along the body, the centre's height, half the width, half the height. */
 type St = [z: number, cy: number, hw: number, hh: number];
@@ -197,7 +197,7 @@ export const RAM: BeastSpec = {
 
 const MOUNT_SPECS = { horse: [HORSE, 0x3b2618], elk: [ELK, 0x3e2e20], ram: [RAM, 0x54493e] } as const;
 /** Riding animals, built on the beasts' anatomy. `mesh.userData.seat` is where a rider sits, in the rig's own space; it rides the `spine` bone. */
-export function buildMount(kind: keyof typeof MOUNT_SPECS, tint?: number): RigInst {
+export function buildMount(kind: keyof typeof MOUNT_SPECS, tint?: number): SkinRig {
   const [spec, own] = MOUNT_SPECS[kind], t = tint ?? own;
   return buildBeast(spec, [((t >> 16) & 255) / 255, ((t >> 8) & 255) / 255, (t & 255) / 255].map((v) => Math.pow(v, 2.2)) as RGB);
 }
@@ -215,7 +215,7 @@ function at(sts: St[], z: number): St {
   return sts[sts.length - 1];
 }
 
-export function buildBeast(s: BeastSpec, base: RGB): RigInst {
+export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
   const R = new RigBuilder(); R.color = base;
   const bi = (n: string): number => R.bones.indexOf(R.by[n]);
   const B = s.bones;

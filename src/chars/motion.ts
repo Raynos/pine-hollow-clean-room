@@ -16,7 +16,11 @@ export interface MotionIn {
   /** 0 to 1 through a climb over a log or low wall; absent or negative otherwise */ climb?: number;
   /** where the player looks: yaw as above, pitch up */ look: { yaw: number; pitch: number } | null;
   /** ground height under (x, z) near yHint; writes the normal when asked */ ground: (x: number, z: number, yHint: number, n?: V3) => number;
+  /** hands placed by the caller (enemy people, src/world/personrig.ts), [left, right]; they win over every other hand target */ hands?: readonly (HandAim | null)[];
+  /** a last pose laid over the bones before they go to the world (enemy people: recoil, flinch, the fall) */ post?: (b: Record<string, THREE.Bone>, root: THREE.Object3D) => void;
 }
+/** A hand where the caller wants it, in the body's own frame (x left, y up, z forward, from the feet): the wrist, the elbow's pole, the hand's rotation; k blends it in, curl closes the fingers */
+export interface HandAim { p: V3; pole: V3; q: THREE.Quaternion; k: number; curl: number }
 interface Foot { s: number; down: boolean; x: number; y: number; z: number; yaw: number; n: V3; lx: number; ly: number; lz: number; lyaw: number; tau: number; step: boolean; pitch: number; cx: number; cy: number; cz: number; ex: number; ez: number; a: V3 }
 
 /** Critically damped spring (Holden): state [x, v] toward goal. */
@@ -273,6 +277,7 @@ export class Animator {
     for (const n of ['L', 'R']) { b['eye' + n].rotation.set(-this.gazeP, this.gaze, 0, 'YXZ'); b['lid' + n].rotation.set(0.1 + bl * 0.72 - this.gazeP * 0.5, 0, 0); }
     // the hood's peak lags the head
     const tip = b.hoodTip; tip.rotation.set(spring(this.sTip, clamp(-fwdAcc * 0.012 - speed * 0.035 - air * this.vy * 0.03, -0.5, 0.4), 0.14, dt), 0, spring(this.sTipX, clamp(this.yawRate * 0.05, -0.4, 0.4), 0.14, dt));
+    if (i.post) i.post(b, P.root);
     P.root.updateMatrixWorld(true);
     this.headFwd.set(0, -0.25, 1).normalize().transformDirection(hdB.matrixWorld);
     this.first = false;
@@ -285,6 +290,8 @@ export class Animator {
   /** where a hand must be: on a weapon, a zipline bar, a paddle, a knee. Null leaves the arm to its swing. */
   private armTarget(ai: number, i: MotionIn, holdK: number, rideK: number, lookP: number, sway: number, t: number): { p: V3; pole: V3; q: THREE.Quaternion; k: number; curl: number } | null {
     const o = this._ik, s = ai ? -1 : 1, P = this.P, r = this.ride, aim = _q3.copy(this.rootQ).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), -lookP));
+    const own = i.hands?.[ai];
+    if (own && own.k > 0.001) { o.p.copy(own.p).applyQuaternion(this.rootQ).add(i.pos); o.pole.copy(own.pole).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(own.q); o.k = Math.min(1, own.k); o.curl = own.curl; return o; }
     const model = (x: number, y: number, z: number, pivot = false) => { o.p.set(x, y, z); if (pivot) o.p.sub(_x.set(0, 1.42, 0)).applyQuaternion(_q2.setFromAxisAngle(_y.set(1, 0, 0), -lookP)).add(_x.set(0, 1.42, 0)); return o.p.applyQuaternion(this.rootQ).add(i.pos); };
     if (this.climb >= 0) {   // both hands plant on the top ahead, then push it down past the hips
       const c = this.climb, k = Math.sin(Math.PI * Math.min(1, c * 1.15)); model(s * 0.2, lerp(1.12, 0.86, sm(0.25, 0.9, c)), lerp(0.42, 0.12, sm(0.2, 0.9, c)));

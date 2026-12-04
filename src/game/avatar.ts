@@ -7,19 +7,23 @@ import { shared } from '../core/gfx';
 import { rgb, v3, type V3 } from '../chars/build';
 import { Cloak, type Cap } from '../chars/cloth';
 import { buildGear, holdOf, type Carry } from '../chars/gear';
-import { charMaterial, syncCharLight } from '../chars/material';
-import { Animator, type Ride } from '../chars/motion';
+import { charMaterial, syncCharLight, type CharFx } from '../chars/material';
+import { Animator, type HandAim, type Ride } from '../chars/motion';
 import { HUNTER, buildPerson, type Look, type Person } from '../chars/person';
 import { ITEMS } from './data/items';
 
-export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; /** on a mount: legs either side of the saddle */ astride?: boolean; ride?: 'hang' | 'paddle' | 'sit'; /** 0 to 1 through a climb over a log or low wall (controller.climbing); absent or negative otherwise */ climb?: number }
+export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; /** on a mount: legs either side of the saddle */ astride?: boolean; ride?: 'hang' | 'paddle' | 'sit'; /** 0 to 1 through a climb over a log or low wall (controller.climbing); absent or negative otherwise */ climb?: number;
+  /** enemy people (src/world/personrig.ts): hands placed in the body's frame, and a pose laid over the motion (chars/motion.ts MotionIn) */ hands?: readonly (HandAim | null)[]; post?: (b: Record<string, THREE.Bone>, root: THREE.Object3D) => void }
 export type GroundProbe = (x: number, z: number, yHint: number, n?: V3) => number;
 
+let CONTACT: THREE.Texture | null = null;
+/** one soft disc for every person's feet (shared: never disposed with an avatar) */
 function contactTexture(): THREE.Texture {
+  if (CONTACT) return CONTACT;
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
   const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(0,0,0,0.62)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.3)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
+  return (CONTACT = new THREE.CanvasTexture(c));
 }
 
 export class Avatar {
@@ -38,12 +42,12 @@ export class Avatar {
   private readonly worn: boolean;
   /** `look`: another person on the same rig (the lodge's hunters, src/game/life/crowd.ts). `cloak` false: no
    *  cloak on the back (townsfolk). `scale`: [girth, height] of the whole body (dwarves, elves). */
-  constructor(o: { phone?: boolean; ground?: GroundProbe; look?: Look; cloak?: boolean; scale?: [number, number] } = {}) {
+  constructor(o: { phone?: boolean; ground?: GroundProbe; look?: Look; cloak?: boolean; scale?: [number, number]; /** enemy people: hit flash, dissolve, glow on every material */ fx?: CharFx; /** false: no contact shadows under the feet */ contact?: boolean } = {}) {
     this.worn = o.cloak ?? true;
-    const P = this.person = buildPerson(o.look ?? HUNTER, o.phone ? 0.5 : 1); this.anim = new Animator(P);
+    const P = this.person = buildPerson(o.look ?? HUNTER, o.phone ? 0.5 : 1, o.fx); this.anim = new Animator(P);
     this.ground = o.ground ?? ((_x, _z, y, n) => { n?.set(0, 1, 0); return y; });
     this.group.add(P.root);
-    const cm = charMaterial({ double: true });
+    const cm = charMaterial({ double: true, fx: o.fx });
     this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest')); if (this.worn) this.group.add(this.cloak.mesh);
     if (o.scale) P.root.scale.set(o.scale[0], o.scale[1], o.scale[0]);
     this.gear = new THREE.SkinnedMesh(buildGear(P, this.carry), P.mat); this.gear.bind(P.mesh.skeleton, P.mesh.bindMatrix);
@@ -54,7 +58,7 @@ export class Avatar {
     const cg = new THREE.BufferGeometry(); this.cpos = new THREE.BufferAttribute(new Float32Array(24), 3); this.ccol = new THREE.BufferAttribute(new Float32Array(32), 4);
     cg.setAttribute('position', this.cpos); cg.setAttribute('color', this.ccol); cg.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1]), 2)); cg.setIndex([0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7]);
     const cmat = new THREE.MeshBasicMaterial({ map: contactTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-    this.contact = new THREE.Mesh(cg, cmat); this.contact.frustumCulled = false; this.contact.renderOrder = 1; this.group.add(this.contact);
+    this.contact = new THREE.Mesh(cg, cmat); this.contact.frustumCulled = false; this.contact.renderOrder = 1; if (o.contact !== false) this.group.add(this.contact);
     this.mats = [P.mat, cm.mat]; this.dbgU = [P.u.uDbg, cm.u.uDbg]; this.hoodU = [P.u.uHoodAxis, cm.u.uHoodAxis];
     this.capBones = [['hips', 'chest', 0.125, 0.07], ['hips', 'chest', 0.125, -0.07], ['hips', 'hips', 0.158, 0.055], ['hips', 'hips', 0.158, -0.055], ['thighL', 'shinL', 0.1, 0], ['thighR', 'shinR', 0.1, 0], ['shinL', 'footL', 0.075, 0], ['shinR', 'footR', 0.075, 0], ['upperL', 'foreL', 0.062, 0], ['upperR', 'foreR', 0.062, 0], ['foreL', 'handL', 0.05, 0], ['foreR', 'handR', 0.05, 0]];
     for (const c of this.capBones) this.caps.push({ a: v3(), b: v3(), r: c[2] });
@@ -97,7 +101,7 @@ export class Avatar {
     this.wasGround = p.grounded; this.lastVy = p.vy;
     A.update({
       dt, pos: feet, yaw: target + Math.PI, vel: this.vel, grounded: p.grounded, crouch: p.crouch && !ride, swimming: p.swimming, ride, climb: p.climb,
-      hold: aiming ? holdOf(this.carry.drawn) : null, look: this.gaze ? { yaw: camYaw + Math.PI, pitch: this.pitch } : null, ground: this.ground,
+      hold: aiming ? holdOf(this.carry.drawn) : null, look: this.gaze ? { yaw: camYaw + Math.PI, pitch: this.pitch } : null, ground: this.ground, hands: p.hands, post: p.post,
     });
     for (const u of this.hoodU) u.value.copy(A.headFwd);
     // cloak: capsules from the bones, the wind from the room

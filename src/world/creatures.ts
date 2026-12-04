@@ -6,12 +6,17 @@ import type { EnemySim } from '../game/ai/sim';
 import type { Enemy } from '../game/ai/types';
 import { bus } from '../game/events';
 import type { Fx } from '../fx/fx';
+import type { Vec3 } from '../game/types';
+import { personBuild } from './personrig';
 import { buildRig, type Pose, type RigInst } from './rigs';
 
 interface View { rig: RigInst; pose: Pose; key: string; enemy: Enemy | null; seen: number; glow: THREE.Color; tint: [number, number, number] }
 
 const ZONE_GLOW: Record<string, number> = { stillwater: 0xff9a2a, ashridge: 0xff7a22, brakkenhold: 0xff5a18, silverbough: 0x58e8d0, hush: 0xc8ff5a };
 const _v = new THREE.Vector3(), _c = new THREE.Color();
+/** pooled views kept per kind: a person is a group of meshes, so fewer of those */
+const POOL = { rig: 6, world: 2 };
+function castShadow(r: RigInst, on: boolean): void { if (r.shadow) r.shadow(on); else r.mesh.castShadow = on; }
 
 export class Creatures {
   readonly group = new THREE.Group();
@@ -24,6 +29,11 @@ export class Creatures {
   private readonly shotGeo = new THREE.SphereGeometry(1, 10, 8);
   private readonly discGeo = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
   private readonly lineGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
+  /** the camera, for the people's detail (main sets it) */
+  cam: THREE.Vector3 | null = null;
+  /** where the hunter stands (feet), for the people's aim between shots (main sets it) */
+  focus: Vec3 | null = null;
+  private shotSeen = -1;
 
   constructor(private readonly sim: EnemySim, private readonly fx: Fx) {
     this.teleMat = new THREE.ShaderMaterial({
@@ -75,11 +85,12 @@ export class Creatures {
 
   private acquire(e: Enemy): View {
     const tint = e.rare ? (e.def.rareTint ?? e.def.tint ?? 0x6b6052) : (e.def.tint ?? 0x6b6052);
-    const key = `${e.def.archetype}:${tint}:${e.boss ? 1 : 0}`;
+    const person = e.def.archetype === 'human';
+    const key = person ? `human:${e.def.id}:${e.rare ? 1 : 0}:${e.boss ? 1 : 0}:${e.elite ? 1 : 0}` : `${e.def.archetype}:${tint}:${e.boss ? 1 : 0}`;
     const free = this.pool.get(key);
     let v = free && free.length ? free.pop()! : null;
     if (!v) {
-      const rig = buildRig(e.def.archetype, e.rare ? (e.def.tint ?? tint) : tint, !!e.boss);
+      const rig = person ? buildRig('human', e.def.tint ?? tint, !!e.boss, { def: e.def.id, rare: e.rare, elite: !!e.elite, seed: e.id }) : buildRig(e.def.archetype, e.rare ? (e.def.tint ?? tint) : tint, !!e.boss);
       v = { rig, key, enemy: null, seen: 0, glow: new THREE.Color(), tint: [1, 1, 1], pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 0, atk: '', time: Math.random() * 10, hit: 0, phase: 0, aggro: false, dying: 0 } };
     }
     v.enemy = e;
@@ -87,7 +98,7 @@ export class Creatures {
     if (e.def.archetype === 'wisp') v.glow.setHex(tint);
     v.rig.u.uGlow.value.copy(v.glow); v.rig.u.uGlowAmt.value = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
     v.rig.u.uDissolve.value = 0; v.rig.u.uFlash.value = 0;
-    v.rig.mesh.castShadow = e.def.archetype !== 'wisp';
+    castShadow(v.rig, e.def.archetype !== 'wisp');
     v.pose.gait = Math.random() * 6; v.pose.dying = 0;
     this.group.add(v.rig.mesh);
     return v;
@@ -95,7 +106,7 @@ export class Creatures {
   private release(id: number, v: View): void {
     this.group.remove(v.rig.mesh); v.enemy = null;
     let list = this.pool.get(v.key); if (!list) { list = []; this.pool.set(v.key, list); }
-    if (list.length < 6) list.push(v); else { v.rig.mesh.geometry.dispose(); (v.rig.mesh.material as THREE.Material).dispose(); }
+    if (list.length < (v.rig.world ? POOL.world : POOL.rig)) list.push(v); else v.rig.dispose();
     this.views.delete(id);
   }
 
@@ -107,22 +118,27 @@ export class Creatures {
 
   update(dt: number): void {
     this.frame++;
+    personBuild.budget = 1;   // at most one person's body built a frame (src/world/personrig.ts)
     for (const e of this.sim.enemies) {
       let v = this.views.get(e.id);
       if (!v) { v = this.acquire(e); this.views.set(e.id, v); }
       v.seen = this.frame;
       const m = v.rig.mesh, p = v.pose;
-      m.position.set(e.pos.x, e.pos.y, e.pos.z); m.rotation.y = e.yaw; m.scale.setScalar(e.scale);
+      if (!v.rig.world) { m.position.set(e.pos.x, e.pos.y, e.pos.z); m.rotation.y = e.yaw; m.scale.setScalar(e.scale); }
       const stride = v.rig.kind === 'quad' ? v.rig.height * e.scale * 1.15 : v.rig.kind === 'biped' ? v.rig.height * e.scale * 0.5 : 0.5 * e.scale;
       p.gait += (e.moveSpeed * dt * Math.PI) / Math.max(0.2, stride);
       p.pace = e.moveSpeed / Math.max(1, e.def.runSpeed);
       p.state = e.state; p.t = e.stateTime; p.dur = e.stateDur; p.atk = e.attack?.kind ?? ''; p.time += dt; p.hit = e.hitFlash; p.phase = e.phase; p.aggro = e.aggro;
       p.dying = e.state === 'dying' ? (e.stateDur > 0 ? e.stateTime / e.stateDur : 1) : 0;
+      if (v.rig.world) { p.body = e; p.atkId = e.attack?.id ?? ''; p.dt = dt; p.camD = this.cam ? Math.hypot(e.pos.x - this.cam.x, e.pos.y - this.cam.y, e.pos.z - this.cam.z) : 0; p.focus = this.focus; }
       v.rig.pose(p);
       v.rig.u.uFlash.value = e.hitFlash;
       // the body falls and settles in full view (the first 45% of its dying time), then goes
-      v.rig.u.uDissolve.value = p.dying > 0.45 ? Math.min(1, (p.dying - 0.45) / 0.55 * 1.05) : 0;
-      if (p.dying > 0.55) m.castShadow = false;
+      const settle = v.rig.settle ?? 0.45;
+      v.rig.u.uDissolve.value = p.dying > settle ? Math.min(1, (p.dying - settle) / (1 - settle) * 1.05) : 0;
+      if (p.dying > settle + 0.1) castShadow(v.rig, false);
+      // a fire pot in the hand burns
+      if (v.rig.hot?.(_v)) this.fx.flame(_v, 0.07, dt);
       // windup glow: creatures brighten as they commit to an attack
       const base = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
       v.rig.u.uGlowAmt.value = base * (e.state === 'windup' ? 1 + 1.6 * Math.min(1, e.stateTime / Math.max(0.1, e.stateDur)) : e.aggro ? 1.15 : 0.8);
@@ -148,11 +164,13 @@ export class Creatures {
     for (let i = T.length; i < this.tele.length; i++) this.tele[i].visible = false;
 
     // ---- enemy shots
-    const S = this.sim.shots;
+    const S = this.sim.shots, seen = this.shotSeen;
     for (let i = 0; i < S.length; i++) {
       let mesh = this.shotMeshes[i];
       if (!mesh) { mesh = new THREE.Mesh(this.shotGeo, new THREE.MeshBasicMaterial({ color: 0xffffff })); mesh.frustumCulled = false; this.shotMeshes[i] = mesh; this.group.add(mesh); }
       const s = S[i]; const owner = this.views.get(s.owner);
+      // a new shot from a gun in someone's hands: a flash at its muzzle
+      if (s.id > seen) { this.shotSeen = Math.max(this.shotSeen, s.id); if (owner?.rig.muzzle?.(_v) && s.kind !== 'lob') { this.fx.glow(_v, 0.35, 0.05, 0.07, [7, 4.2, 1.8]); this.fx.burst(_v, 5, 3, 0.1, 0.025, [4, 2.4, 1]); } }
       _c.copy(owner ? owner.glow : _c.setHex(0xff8a30));
       const lob = s.kind === 'lob' || s.splash > 0;
       (mesh.material as THREE.MeshBasicMaterial).color.setRGB(2 + _c.r * 5, 2 + _c.g * 5, 2 + _c.b * 5);
