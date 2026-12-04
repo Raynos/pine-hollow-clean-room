@@ -35,7 +35,7 @@ export const SITE_YAW: Record<string, number> = { lodge: -0.9, cabin: 2.6, mill:
 export const BUILDINGS: BuildingDef[] = [
   { id: 'lodge', name: 'Hollow Lodge', site: 'lodge', kind: 'hub', lx: -3, lz: 0, w: 9.5, d: 15, storeys: [{ y: 0.7, h: 3.3 }], rise: 3.6, door: { wall: 'e', at: 0 }, wall: 0.36 },
   { id: 'cabin', name: "Ranger's Cabin", site: 'cabin', kind: 'hub', lx: 0, lz: 0, w: 5.2, d: 6.4, storeys: [{ y: 0.45, h: 2.7 }], rise: 2.0, door: { wall: 'e', at: -0.6 }, wall: 0.32 },
-  { id: 'mill', name: 'Alder Watermill', site: 'mill', kind: 'hub', lx: 0, lz: 0, w: 6.4, d: 7.4, storeys: [{ y: 0.12, h: 2.73 }, { y: 3.0, h: 2.3 }], rise: 2.5, door: { wall: 's', at: 0.6 }, wall: 0.45 },
+  { id: 'mill', name: 'Alder Watermill', site: 'mill', kind: 'hub', lx: 0, lz: 0, w: 6.4, d: 7.4, storeys: [{ y: 0.35, h: 2.5 }, { y: 3.0, h: 2.3 }], rise: 2.5, door: { wall: 's', at: 0.6 }, wall: 0.45 },
   { id: 'foreman', name: "Foreman's Cabin", site: 'sawmill', kind: 'hub', lx: -13, lz: -8, w: 5, d: 6, storeys: [{ y: 0.5, h: 2.7 }], rise: 1.9, door: { wall: 'e', at: 0.5 }, wall: 0.32 },
   { id: 'engine', name: 'Engine House', site: 'sawmill', kind: 'plain', lx: -5.7, lz: 5.6, w: 2.8, d: 4, storeys: [{ y: 0.3, h: 2.3 }], rise: 1.1, door: { wall: 'w', at: 0.4 }, wall: 0.28 },
 ];

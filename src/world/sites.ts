@@ -4,6 +4,7 @@ import type { Physics } from '../core/physics';
 import { Kit, type MatId } from './kit';
 import { SITE_YAW, building } from './plan';
 import { logShell } from './shell';
+import { furnish } from './rooms';
 import { crossings, groundHeight, poi, POND } from './layout';
 import type { Lamps } from './lamps';
 
@@ -65,7 +66,8 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   // local +x faces the trail and the pond
   const k = new Kit(p.x, y, p.z, SITE_YAW.lodge);
   // main hall: ridge along z, 9.5 wide, 15 long, porch on +x (src/world/plan.ts)
-  const fy = logShell(k, building('lodge'), { windows: { e: [-4.6, 4.6], w: [-5, 0, 5], n: [-2.2, 2.2], s: [-2.2, 2.2] }, chimney: 'n', over: 0.9 });
+  const fy = logShell(k, building('lodge'), { windows: { e: [-4.6, 4.6], w: [-5, 0, 5], n: [-2.2, 2.2] }, chimney: 'n', over: 0.9 }); // (the south wall is the bunk room's)
+  furnish(k, 'lodge');
   // porch deck, posts, shed roof, steps
   k.box('planks', 3.3, fy - 0.08, 0, 3.2, 0.16, 15.4); k.box('stone', 3.3, fy / 2 - 0.3, 0, 3.0, fy + 0.3, 15.0, { solid: false });
   for (let i = 0; i < 6; i++) { const z = -7.4 + i * 2.96; k.log('logs', 4.7, fy, z, 4.7, fy + 2.75, z, 0.13, { seg: 8, solid: true }); if (i < 5 && i !== 2) k.fence('old', [[4.7, fy, z], [4.7, fy, z + 2.96]], 0.95, { solid: true }); }
@@ -144,7 +146,7 @@ function tannerCamp(physics: Physics, lamps: Lamps): THREE.Group {
 function rangerCabin(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('cabin'); const k = new Kit(p.x, groundHeight(p.x, p.z), p.z, SITE_YAW.cabin);
   // (the south window stood behind the chimney: it looks north now, to the watch platform)
-  const fy = logShell(k, building('cabin'), { windows: { e: [1.9], w: [0], n: [0] }, chimney: 's' });
+  const fy = logShell(k, building('cabin'), { windows: { e: [1.9], w: [0], n: [0] }, chimney: 's' }); furnish(k, 'cabin');
   k.box('planks', 3.5, fy - 0.07, 0, 1.9, 0.14, 5.4); k.stairs('planks', 5.6, 0, -0.6, 4.45, fy, -0.6, 1.5);
   for (const z of [-2.6, 2.6]) k.log('logs', 4.3, fy, z, 4.3, fy + 2.3, z, 0.1, { seg: 7, solid: true });
   k.box('roof', 3.55, fy + 2.5, 0, 2.5, 0.1, 6.2, { roll: -0.22 }); k.lantern(4.2, fy + 1.95, -1.9, { intensity: 9, dist: 12 });

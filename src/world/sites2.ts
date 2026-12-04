@@ -8,6 +8,7 @@ import type { Lamps } from './lamps';
 import { crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './sites';
 import { SITE_YAW, building } from './plan';
 import { glazed, lining, logShell, stoneWall } from './shell';
+import { furnish } from './rooms';
 
 let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 export interface Spinner { group: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number; id: string }
@@ -85,7 +86,7 @@ function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
   for (const sx of [-1.9, -0.9]) k.beam('rust', sx, 0.2, -8, sx, 0.2, 8, 0.07, 0.1);
   k.box('dark', -1.4, 0.42, -2, 1.5, 0.3, 3.4); k.log('bark', -1.4, 0.95, -5, -1.4, 0.95, 1.6, 0.42, { seg: 10, solid: true });
   // engine house beside the shed, its stack up through the roof (src/world/plan.ts 'engine')
-  { const e = building('engine'); logShell(k, e, { door: 'engine', windows: { s: [0] } }); const top = e.storeys[0].y + e.storeys[0].h; k.log('rust', e.lx, top + 0.4, e.lz + 0.8, e.lx, 6.8, e.lz + 0.8, 0.24, { seg: 9 }); k.smoke(e.lx, 7.1, e.lz + 0.8, 1.2); }
+  { const e = building('engine'); logShell(k, e, { door: 'engine', windows: { s: [0] } }); const top = e.storeys[0].y + e.storeys[0].h; k.log('rust', e.lx + 0.6, top + 0.4, e.lz + 0.8, e.lx + 0.6, 6.8, e.lz + 0.8, 0.24, { seg: 9 }); k.smoke(e.lx + 0.6, 7.1, e.lz + 0.8, 1.2); furnish(k, 'engine'); }
   // yard: log decks, lumber stacks, a wagon, the foreman's cabin
   for (let d = 0; d < 2; d++) for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) { const z = 14 + d * 8 + (rnd() - 0.5) * 0.5; const x = -6 + i * 0.95 + row * 0.47 + d * 9; k.log('bark', x, 0.45 + row * 0.82, z - 3.2, x + (rnd() - 0.5) * 0.2, 0.45 + row * 0.82, z + 3.2, 0.44, { seg: 9 }); }
   k.collider(-4, 1.2, 14, 5, 2.4, 6.6); k.collider(5, 1.2, 22, 5, 2.4, 6.6);
@@ -93,7 +94,7 @@ function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
   // wagon
   k.box('old', 12.5, 0.95, 6, 1.7, 0.14, 3.6); for (const sx of [-1, 1]) { k.box('old', 12.5 + sx * 0.85, 1.25, 6, 0.08, 0.5, 3.6, { solid: false }); for (const sz of [-1.2, 1.2]) k.log('dark', 12.5 + sx * 0.95, 0.55, 6 + sz, 12.5 + sx * 1.05, 0.55, 6 + sz, 0.55, { seg: 14 }); }
   k.beam('old', 12.5, 0.8, 7.8, 12.5, 0.35, 10.6, 0.1); k.collider(12.5, 0.7, 6, 2, 1.4, 3.8);
-  const fy = logShell(k, building('foreman'), { windows: { e: [-1.6], s: [0] }, chimney: 'n' });
+  const fy = logShell(k, building('foreman'), { windows: { e: [-1.6], s: [0] }, chimney: 'n' }); furnish(k, 'foreman');
   k.stairs('planks', -9.2, 0, -7.5, -10.4, fy, -7.5, 1.4); k.lantern(-10.3, fy + 2.1, -6.4, { intensity: 9, dist: 12 });
   lampPost(k, 5.6, 0, -10.5, 2.4); lampPost(k, -6, 0, 10.5, 0.4); lampPost(k, 13, 0, 0, -1.6);
   woodpile(k, 6.2, 0, 10, 4, 0); barrel(k, -4.6, 0, -9.6); barrel(k, -5.4, 0, -9.2, 0.9); crate(k, 3.2, 0.12, 7.6, 0.9, 0.2);
@@ -117,6 +118,7 @@ function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.G
   glazed(k, hx - T / 2, g0 + 1.5, -2.2, 1.1, 1.0, Math.PI / 2, T);
   for (const z of [-2, 2]) glazed(k, -hx + T / 2, g0 + 1.58, z, 1.1, 1.0, -Math.PI / 2, T);
   k.hinge('door', 0.6, g0, hz - T / 2, 0, 1.24, 2.1, { wall: T });
+  k.box('stone', 0.6, (g0 - 0.17 - 1.0) / 2, hz + 0.35, 1.7, g0 - 0.17 + 1.0, 0.7); // the doorstep
   for (const sd of [1, -1]) { const zz = hz - T / 2 + sd * (T / 2 + 0.03); k.box('old', 0.6, g0 + 2.2, zz, 1.7, 0.16, 0.1, { solid: false }); for (const e of [-1, 1]) k.box('old', 0.6 + e * 0.7, g0 + 1.05, zz, 0.14, 2.2, 0.1, { solid: false }); }
   // the upper floor: boards on beams, a hole for the stair up the west wall, a rail round it
   k.box('planks', 0.65, fy - 0.075, 0, 4.2, 0.15, B.d - 2 * T); k.box('planks', -2.1, fy - 0.075, 2.275, 1.3, 0.15, 1.95); k.box('planks', -2.1, fy - 0.075, -2.475, 1.3, 0.15, 1.55);
@@ -131,6 +133,7 @@ function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.G
   for (const s of [-1, 1]) { const zz = s * 3.7; k.hull([[-3.2, fy + 2.25, zz - 0.16], [3.2, fy + 2.25, zz - 0.16], [0, fy + 4.8, zz - 0.16], [-3.2, fy + 2.25, zz + 0.16], [3.2, fy + 2.25, zz + 0.16], [0, fy + 4.8, zz + 0.16]]); k.tri('planks', [[-3.04, fy + 2.3, zz - s * 0.16], [3.04, fy + 2.3, zz - s * 0.16], [0, fy + 4.7, zz - s * 0.16]]); }
   for (const z of [-3.4, 0, 3.4]) k.beam('dark', -3.04, fy + 2.2, z, 3.04, fy + 2.2, z, 0.15, 0.2);
   k.box('stone', -1.6, 4.6, -4.0, 1.3, 9.4, 0.9); k.smoke(-1.6, 9.6, -4.0, 0.9);
+  furnish(k, 'mill');
   // a lamp on each floor
   k.lantern(0.8, fy - 0.55, 1.2, { intensity: 6, dist: 8 }); k.log('black', 0.8, fy - 0.24, 1.2, 0.8, fy - 0.45, 1.2, 0.012, { seg: 4 });
   k.log('black', 0, fy + 2.2, 0, 0, fy + 1.75, 0, 0.012, { seg: 4 }); k.lantern(0, fy + 1.62, 0, { intensity: 6, dist: 8 });

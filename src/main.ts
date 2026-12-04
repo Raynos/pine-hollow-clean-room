@@ -337,7 +337,7 @@ async function boot(): Promise<void> {
       wx.rain += (want - wx.rain) * Math.min(1, dt * 0.08);
       // indoors (src/world/plan.ts): no rain falls, the haze thins, the room sounds like a room, and the
       // camera arm comes in to a tight over-the-shoulder view
-      env.indoors = !!HERE.room; rig.distScale = HERE.room ? 0.62 : 1;
+      env.indoors = !!HERE.room; rig.distScale = HERE.room ? 0.62 : 1; rig.craneOk = !HERE.room;
       env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open && !HERE.room ? wx.rain : 0;
     }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));

@@ -71,7 +71,7 @@ export const RESPAWN_DELAY = 3.5;
 export const REACH: Record<Interactable['kind'], number> = { npc: 3.4, vendor: 3.4, board: 3, target: 2.8, ride: 4, collectible: 2.4 };
 /** Collectibles are picked up automatically this close. */
 export const AUTO_COLLECT = 1.6;
-const COLLECT_PROP: Record<string, string> = { journal: 'scroll', runes: 'rune', songleaves: 'leaf' };
+const COLLECT_PROP: Record<string, string> = { journal: 'scroll', runes: 'rune', songleaves: 'leaf', notes: 'scroll' };
 
 // ------------------------------------------------------------------------------------------------
 // Internals
