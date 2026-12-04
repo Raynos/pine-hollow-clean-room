@@ -560,7 +560,9 @@ export class Hud {
     this.slow -= dt;
     if (this.slow <= 0) {
       this.slow = 0.2;
-      const qid = game.quests.tracked ?? game.quests.active()[0];
+      const showQuest = (id: string) => QUESTS[id]?.kind !== 'happening' || game.happenings.visibleQuest === id;
+      const tracked = game.quests.tracked;
+      const qid = tracked && showQuest(tracked) ? tracked : game.quests.active().find(showQuest);
       let html = ''; this.hasMarker = false;
       if (qid && QUESTS[qid]) {
         const q = QUESTS[qid]; const objs = game.quests.objectiveText(qid);
@@ -572,10 +574,10 @@ export class Hud {
       if (nx) html += `<p class="next">${nx}</p>`;
       navUpdate(pos, this.hasMarker ? this.markerPos : null, performance.now());
       fogStep(pos, realmOf(pos));
-      const hp2 = game.happenings.active;
+      const hp2 = game.happenings.visibleQuest ? game.happenings.active : null;
       if (hp2) html += `<div class="ph-happen"><h4><small>Happening · ${Math.ceil(hp2.timeLeft)}s</small>${hp2.name}</h4>${hp2.waves > 0 ? `<p>Wave ${Math.min(hp2.wave + 1, hp2.waves)} of ${hp2.waves} · ${hp2.alive} left</p>` : ''}</div>`;
       const df = game.happenings.defense;
-      if (df.running && !hp2) html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
+      if (df.running && !hp2 && QUESTS[df.quest]?.kind !== 'happening') html += `<div class="ph-happen"><p>Wave ${Math.min(df.wave + 1, df.waves)} of ${df.waves} · ${df.alive} left</p></div>`;
       if (html !== this.questHtml) { this.questHtml = html; this.quest.innerHTML = html; }
       let tonics = 0, cd = 0; for (const s of p.inventory) if (ITEMS[s.item]?.kind === 'consumable') { tonics += s.count; cd = Math.max(cd, p.cooldown(s.item)); }
       if (this.set('ton', tonics)) { this.tonicCt.textContent = String(tonics); this.btn.tonic.classList.toggle('hide', tonics === 0); }

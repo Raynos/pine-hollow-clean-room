@@ -164,5 +164,6 @@ export interface GameEvents {
   /** a hunter calls out (src/game/life/chat.ts): who, the words, where they are */
   hunterCall: { id: string; text: string; pos: Vec3 };
   /** a happening's warning, before it starts: where, how long until it starts */
+  hornAnswer: { id: string };
   happeningHerald: { id: string; pos: Vec3; inS: number };
 }

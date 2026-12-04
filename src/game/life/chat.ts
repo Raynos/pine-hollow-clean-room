@@ -102,7 +102,7 @@ export class Chat {
     switch (id) {
       case 'mark': this.later(wait, () => { if (h && to?.at) { this.mark(to.at, to.atName ?? ''); this.say(h, this.pick(MARKED), []); } }); break;
       case 'thanks': break;
-      case 'coming': this.later(wait, () => { if (h) this.say(h, this.pick(GLAD), []); if (to?.at) this.mark(to.at, to.atName ?? ''); }); break;
+      case 'coming': if (to?.event) this.bus.emit('hornAnswer', { id: to.event }); this.later(wait, () => { if (h) this.say(h, this.pick(GLAD), []); if (to?.at) this.mark(to.at, to.atName ?? ''); }); break;
       case 'busy': this.later(wait, () => { if (h) this.say(h, this.pick(BUSY), []); }); break;
       case 'hand': this.later(wait, () => this.comeHelp()); break;
       case 'seen': this.later(wait, () => { if (!this.callSighting(true)) { const q = this.nearest(); if (q) this.say(q, this.pick(QUIET), []); } }); break;

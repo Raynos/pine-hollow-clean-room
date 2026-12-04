@@ -346,6 +346,7 @@ async function boot(): Promise<void> {
   hud.setMountOwned(game.mounts.size > 0);
   hud.onUse = () => {
     if (!canUse()) return;
+    if (hud.prompt?.startsWith('Join: ') && game.happenings.join()) return;
     if (life.use()) return;
     if (homeFirst && home.use()) return;
     if (hobbyFirst && hobby.use()) return;
@@ -645,7 +646,7 @@ async function boot(): Promise<void> {
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
     hobbyFirst = !!hobby.prompt && !life.prompt && !mount.nearby && (!focus || hobby.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z));
     homeFirst = !!home.prompt && !life.prompt && !mount.nearby && (!focus || home.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z)) && (!hobbyFirst || home.dist < hobby.dist); if (homeFirst) hobbyFirst = false;
-    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
+    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : game.happenings.invitation ? 'Join: ' + game.happenings.invitation : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
