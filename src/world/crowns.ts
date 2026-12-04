@@ -1,30 +1,51 @@
-// The trees' crowns as volumes, for the camera (lane N step 4). The boughs and leaves have no colliders
-// (only trunks do), so the third-person lens swung back into a young spruce sat among its needles. Each
-// tree's crown is taken as a simple volume, by species, scaled by the tree's height:
-//   spruce: a cone from its lowest drooping bough tips to the top;
-//   pine and birch: an ellipsoid round the upper crown.
-// The fractions follow src/world/treegen.ts (crown start, bough length and droop of each model; see
-// CROWN), and stand in for bounds the tree models could report themselves (treegen.ts is another
-// lane's: for the lead, a TreeModel { crown0, reach } would make these exact).
+// The trees' crowns as volumes, for the camera (lane N step 4, re-fitted by lane R). The boughs and
+// leaves have no colliders (only trunks do), so the third-person lens swung back into a young spruce sat
+// among its needles. Each tree's crown is taken as a simple volume, scaled by the tree's height: a
+// frustum, widest at its lowest boughs and narrowing to its top, set off the trunk's foot by the way
+// the trunk leans.
+//
+// Lane R fitted the numbers to the leaf cards of the models src/world/treegen.ts builds now (pine and
+// birch crowns are many small masses on limbs; their ellipsoids left a third of the leaves outside):
+// per species and model variant (forest.ts draws variant % 2), the 3rd percentile and the top of the
+// leaves' height, the 90th percentile of their reach in the lowest and the highest tenth of the crown,
+// and the mean of their place across (the lean). tests/crowns.test.mjs checks the fit against the
+// models: most leaves inside, and the volume not much fatter than the leaves.
 import { Species, type TreeInst } from './layout';
 
-/** per species: crown bottom and top as fractions of the tree's height, widest radius as a fraction */
-export const CROWN = {
-  // buildSpruce: crown0 = 0.2..0.32 H; boughs L up to 5.4 * 1.22 of H = 30, sloping down 0.3 rad and
-  // sagging at the base, so the lowest tips hang near 0.13 H, about 0.2 H out from the trunk
-  [Species.Spruce]: { lo: 0.13, hi: 1, r: 0.2, cone: true },
-  // buildPine: crown0 = 0.58..0.66 H; limbs L 6.2..2.4 of H = 27, rising 0.12..0.75 rad
-  [Species.Pine]: { lo: 0.55, hi: 1, r: 0.22, cone: false },
-  // buildBirch: limbs from 0.34 H, L 3.6..1.4 of H = 15, rising 0.5..1 rad
-  [Species.Birch]: { lo: 0.3, hi: 1, r: 0.2, cone: false },
-} as const;
+export interface CrownShape {
+  /** crown bottom and top, fractions of the tree's height */
+  lo: number; hi: number;
+  /** reach at the bottom and at the top, fractions of the height */
+  r0: number; r1: number;
+  /** the crown's middle off the trunk's foot, fractions of the height, in the model's frame (per variant) */
+  off: readonly (readonly [number, number])[];
+}
 
-export interface Crown { x: number; z: number; y0: number; y1: number; r: number; cone: boolean }
+/** per species, fitted to the lod-0 leaf cards of treegen.ts (scratch fit: lane R) */
+export const CROWN: Partial<Record<Species, CrownShape>> = {
+  // buildPine: limbs from 0.56..0.64 H, masses of needles on each limb and twig, the widest low down
+  [Species.Pine]: { lo: 0.58, hi: 1.05, r0: 0.23, r1: 0.15, off: [[0.012, -0.017], [0.003, 0.043]] },
+  // buildSpruce: drooping boughs from about 0.14 H to a narrow tip
+  [Species.Spruce]: { lo: 0.13, hi: 1.03, r0: 0.155, r1: 0.05, off: [[0.001, 0.003], [0.003, -0.001]] },
+  // buildBirch: arching limbs from 0.36 H with hanging sprays, wide low, a narrow standing top
+  [Species.Birch]: { lo: 0.31, hi: 1.03, r0: 0.29, r1: 0.14, off: [[-0.029, -0.008], [-0.017, -0.022]] },
+};
+
+/** A crown in the world: from y0 (reach r) to y1 (reach r1), round (x, z). */
+export interface Crown { x: number; z: number; y0: number; y1: number; r: number; r1: number }
 
 export function crownOf(t: TreeInst): Crown | null {
-  const k = (CROWN as Record<number, { lo: number; hi: number; r: number; cone: boolean } | undefined>)[t.sp];
+  const k = CROWN[t.sp];
   if (!k) return null;   // the giants carry their own colliders and realm
-  return { x: t.x, z: t.z, y0: t.y + t.s * k.lo, y1: t.y + t.s * k.hi, r: t.s * k.r, cone: k.cone };
+  const [ox, oz] = k.off[t.variant % k.off.length], c = Math.cos(t.rot), s = Math.sin(t.rot);
+  // as forest.ts places the model: rotated by rot about y, scaled by s / height
+  return { x: t.x + (ox * c + oz * s) * t.s, z: t.z + (-ox * s + oz * c) * t.s, y0: t.y + t.s * k.lo, y1: t.y + t.s * k.hi, r: t.s * k.r0, r1: t.s * k.r1 };
+}
+
+/** The crown's reach at height y (0 outside its height). */
+export function reachAt(c: Crown, y: number): number {
+  if (y < c.y0 || y > c.y1) return 0;
+  return c.r + (c.r1 - c.r) * (y - c.y0) / (c.y1 - c.y0);
 }
 
 /** Is (x, y, z) inside the crown, grown by pad metres? */
@@ -32,10 +53,7 @@ export function inCrown(c: Crown, x: number, y: number, z: number, pad = 0): boo
   if (y < c.y0 - pad || y > c.y1 + pad) return false;
   const d = Math.hypot(x - c.x, z - c.z);
   if (d > c.r + pad) return false;
-  const h = c.y1 - c.y0;
-  if (c.cone) return d <= c.r * Math.min(1, Math.max(0, (c.y1 - y) / h)) + pad;
-  const u = (y - (c.y0 + c.y1) / 2) / (h / 2);
-  return d <= c.r * Math.sqrt(Math.max(0, 1 - Math.min(1, u * u))) + pad;
+  return d <= reachAt(c, Math.min(c.y1, Math.max(c.y0, y))) + pad;
 }
 
 interface V3 { x: number; y: number; z: number }
