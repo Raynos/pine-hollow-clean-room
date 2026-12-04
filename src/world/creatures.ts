@@ -10,10 +10,11 @@ import type { Vec3, EnemyDef } from '../game/types';
 import { CAMPS, ENEMIES } from '../game/data/enemies';
 import { SIM } from '../game/ai/tuning';
 import { locPos } from './locs';
+import {Terrain} from './terrain';
 import { personBuild } from './personrig';
 import { buildRig, type Pose, type RigInst } from './rigs';
 
-interface View { rig: RigInst; pose: Pose; key: string; enemy: Enemy | null; seen: number; glow: THREE.Color; tint: [number, number, number] }
+interface View { rig: RigInst; pose: Pose; key: string; enemy: Enemy | null; seen: number; footOffset:number; glow: THREE.Color; tint: [number, number, number] }
 
 const ZONE_GLOW: Record<string, number> = { stillwater: 0xff9a2a, ashridge: 0xff7a22, brakkenhold: 0xff5a18, silverbough: 0x58e8d0, hush: 0xc8ff5a };
 const _v = new THREE.Vector3(), _c = new THREE.Color();
@@ -51,6 +52,7 @@ export class Creatures {
   private readonly lineGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
   /** the camera, for the people's detail (main sets it) */
   cam: THREE.Vector3 | null = null;
+  terrainVisible=true;
   /** where the hunter stands (feet), for the people's aim between shots (main sets it) */
   focus: Vec3 | null = null;
   private shotSeen = -1;
@@ -104,7 +106,7 @@ export class Creatures {
   onSlam?: (pos: THREE.Vector3, radius: number) => void;
 
   private makeView(rig: RigInst, key: string): View {
-    return { rig, key, enemy: null, seen: 0, glow: new THREE.Color(), tint: [1, 1, 1],
+    return { rig, key, enemy: null, seen: 0, footOffset:0, glow: new THREE.Color(), tint: [1, 1, 1],
       pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 0, atk: '', time: Math.random() * 10,
         hit: 0, phase: 0, aggro: false, dying: 0 } };
   }
@@ -165,7 +167,7 @@ export class Creatures {
   /** world position above an enemy's head (for name plates) */
   headPos(e: Enemy, out: THREE.Vector3): THREE.Vector3 {
     const v = this.views.get(e.id);
-    return out.set(e.pos.x, e.pos.y + (v ? v.rig.height * e.scale : e.def.height) + 0.25, e.pos.z);
+    return out.set(e.pos.x, e.pos.y + (v ? v.rig.height * e.scale + v.footOffset : e.def.height) + 0.25, e.pos.z);
   }
 
   update(dt: number): void {
@@ -177,6 +179,9 @@ export class Creatures {
       v.seen = this.frame;
       const m = v.rig.mesh, p = v.pose;
       if (!v.rig.world) { m.position.set(e.pos.x, e.pos.y, e.pos.z); m.rotation.y = e.yaw; m.scale.setScalar(e.scale); }
+      const offset=this.terrainVisible&&e.grounded&&this.cam ? Terrain.footOffset(e.pos.x,e.pos.y,e.pos.z,this.cam.x,this.cam.z) : 0;
+      v.footOffset=offset;
+      m.position.y=v.rig.world?0:e.pos.y+offset;
       const stride = v.rig.kind === 'quad' ? v.rig.height * e.scale * 1.15 : v.rig.kind === 'biped' ? v.rig.height * e.scale * 0.5 : 0.5 * e.scale;
       p.gait += (e.moveSpeed * dt * Math.PI) / Math.max(0.2, stride);
       p.pace = e.moveSpeed / Math.max(1, e.def.runSpeed);
@@ -184,6 +189,7 @@ export class Creatures {
       p.dying = e.state === 'dying' ? (e.stateDur > 0 ? e.stateTime / e.stateDur : 1) : 0;
       if (v.rig.world) { p.body = e; p.atkId = e.attack?.id ?? ''; p.dt = dt; p.camD = this.cam ? Math.hypot(e.pos.x - this.cam.x, e.pos.y - this.cam.y, e.pos.z - this.cam.z) : 0; p.focus = this.focus; }
       v.rig.pose(p);
+      if(v.rig.world)m.position.y=offset;
       v.rig.u.uFlash.value = e.hitFlash;
       // the body falls and settles in full view (the first 45% of its dying time), then goes
       const settle = v.rig.settle ?? 0.45;

@@ -278,6 +278,26 @@ export class Terrain {
     return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
   }
 
+  /** Match a grounded body's render origin to the same three morphed vertices
+   * as the terrain shader. Simulation and nearby foot placement stay exact. */
+  static footOffset(x:number,y:number,z:number,cx:number,cz:number):number{
+    const dx=x-cx,dz=z-cz,inner=LOD_NEAR-STEP*Math.SQRT2;
+    if(dx*dx+dz*dz<=inner*inner || cullOff('terrain'))return 0;
+    if(Math.abs(x)>GRID_HALF||Math.abs(z)>GRID_HALF||Math.abs(y-Terrain.heightAt(x,z))>.12)return 0;
+    const delta=(vx:number,vz:number)=>{
+      const oddX=((vx+GRID_HALF)/STEP)&1,oddZ=((vz+GRID_HALF)/STEP)&1;
+      if(!oddX&&!oddZ)return 0;
+      const sx=oddX*STEP,sz=oddZ*STEP;
+      const y0=Terrain.heightAt(vx,vz);
+      const coarse=(Terrain.heightAt(vx+sx,vz-sz)+Terrain.heightAt(vx-sx,vz+sz))*.5;
+      return (coarse-y0)*clamp((Math.hypot(vx-cx,vz-cz)-LOD_NEAR)/(LOD_FAR-LOD_NEAR),0,1);
+    };
+    const x0=Math.floor(x/STEP)*STEP,z0=Math.floor(z/STEP)*STEP;
+    const u=(x-x0)/STEP,v=(z-z0)/STEP;
+    if(u+v<=1)return (1-u-v)*delta(x0,z0)+u*delta(x0+STEP,z0)+v*delta(x0,z0+STEP);
+    return (u+v-1)*delta(x0+STEP,z0+STEP)+(1-u)*delta(x0,z0+STEP)+(1-v)*delta(x0+STEP,z0);
+  }
+
   /** Triangle soup of the walkable area for the physics trimesh. */
   static collider(extent = 262): { vertices: Float32Array; indices: Uint32Array } {
     const hf = heightfield();

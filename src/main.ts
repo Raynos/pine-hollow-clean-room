@@ -570,6 +570,7 @@ async function boot(): Promise<void> {
     actors.update(dt, gfx.camera.position, feet);
     if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     panels.update(dt);
+    creatures.terrainVisible=world.terrain.group.visible;
     creatures.update(wdt); tellfx.update();
     audio.watch(dt, sim.enemies, game.player.hp, game.player.maxHp);
     hurtFx = Math.max(0, hurtFx - dt * 1.6);

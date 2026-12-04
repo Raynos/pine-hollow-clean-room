@@ -11,6 +11,7 @@ import { LIFE_LOOKS, HUNTER } from '../../chars/person';
 import { buildMount } from '../../world/beasts';
 import type { Pose as RigPose, SkinRig } from '../../world/rigs';
 import { MOUNTS } from '../data/mounts';
+import {Terrain} from '../../world/terrain';
 import { groundNormal } from '../../world/layout';
 import type { Hunter, HunterSim } from './hunters';
 import { NEED, STEP, type WalkGrid } from './walkgrid';
@@ -255,10 +256,11 @@ export class Crowd {
     if (b.speed > 0.25) b.yaw = Math.atan2(mx, mz);
   }
 
-  private draw(b: Body, dt: number, feet: THREE.Vector3, _cam: THREE.Vector3, nearLod: boolean): void {
+  private draw(b: Body, dt: number, feet: THREE.Vector3, cam: THREE.Vector3, nearLod: boolean): void {
     const h = b.h;
     const a = this.avatar(b, nearLod);
     if (b.cur !== a) { if (b.cur) b.cur.group.visible = false; a.group.visible = true; b.cur = a; b.carry = ''; }
+    a.group.position.y=0;
     const pose = this.sim.pose(h);
     // what they carry: their weapon on the back, in the hands when it is up
     const key = h.def.weapon + (b.aim ? '!' : '');
@@ -266,7 +268,7 @@ export class Crowd {
     // the horse: under the rider on a mounted leg; left standing where they got off otherwise
     const mounted = h.leg.mounted && h.leg.kind === 'walk';
     b.mountT = Math.max(0, Math.min(1, b.mountT + (mounted ? dt : -dt) * 1.6));
-    if (h.def.rides) this.horse(b, dt, mounted);
+    if (h.def.rides) this.horse(b, dt, mounted,cam);
     // facing: the way they go; else the fire, the camp, the target; a look at the player close by
     const toP = Math.atan2(feet.x - b.pos.x, feet.z - b.pos.z), pd = Math.hypot(feet.x - b.pos.x, feet.z - b.pos.z);
     let face = b.yaw;
@@ -288,15 +290,18 @@ export class Crowd {
       a.update(dt, _v, look + Math.PI, P, false);
       return;
     }
+    const offset=Terrain.footOffset(b.pos.x,b.pos.y,b.pos.z,cam.x,cam.z);
     if (sit) {
       // seated on the ground, knees up: the rider's seat pose with the hips brought down to the ground
       P.ride = 'sit'; P.face = b.yaw + Math.PI;
       _v.copy(b.pos); _v.y -= SIT_DROP;
       a.update(dt, _v, look + Math.PI, P, false);
+      a.group.position.y=offset;
       return;
     }
     if (b.speed < 0.25) P.face = b.yaw + Math.PI;
     a.update(dt, b.pos, look + Math.PI, P, !!b.aim);
+    a.group.position.y=offset;
   }
 
   private horseRig(b: Body): SkinRig {
@@ -310,7 +315,7 @@ export class Crowd {
     return b.horse;
   }
 
-  private horse(b: Body, dt: number, mounted: boolean): void {
+  private horse(b: Body, dt: number, mounted: boolean,cam:THREE.Vector3): void {
     const horse = this.horseRig(b), m = horse.mesh;
     m.visible = true;
     let speed = 0;
@@ -329,7 +334,7 @@ export class Crowd {
     P.gait += (speed * dt / cycle) * Math.PI * 2; P.time += dt; P.state = speed > 0.1 ? 'wander' : 'idle';
     horse.pose(P);
     const y = this.ground(b.hx, b.hz, b.pos.y + 1);
-    m.position.set(b.hx, y, b.hz);
+    m.position.set(b.hx,y+Terrain.footOffset(b.hx,y,b.hz,cam.x,cam.z),b.hz);
     groundNormal(b.hx, b.hz, _n);
     const sn = Math.sin(b.hyaw), cs = Math.cos(b.hyaw);
     m.rotation.set(Math.max(-0.6, Math.min(0.6, Math.atan2(_n.x * sn + _n.z * cs, _n.y))), b.hyaw, 0, 'YXZ');
