@@ -145,6 +145,33 @@ test('a beast\'s fur locks thin by a stable shuffle beyond 35 m, never below a s
   }
 });
 
+test('far ground is a quarter of the triangles, and the near ground slides onto exactly that surface', async () => {
+  stubDom();
+  const { Terrain, LOD_CH, LOD_NEAR, LOD_FAR } = await load('/src/world/terrain.ts');
+  const bm = quiet(() => new Terrain()).then((t) => t.group.children[0]);
+  const m = await bm, g = m.geometry, info = m._geometryInfo;
+  assert.ok(m.isBatchedMesh && LOD_CH % 2 === 0 && LOD_NEAR < LOD_FAR);
+  const n = info.length / 2, sum = (a) => a.reduce((s, i) => s + i.indexCount / 3, 0);
+  const fine = sum(info.slice(0, n)), coarse = sum(info.slice(n)), all = (330 * 2) ** 2 / 2;   // 2 m quads over 660 m, 2 triangles each
+  assert.equal(fine, all);
+  assert.ok(coarse <= all / 4 * 1.3, `half density: ${coarse} triangles for ${all}`);   // a quarter, and the skirts
+  // the half-density surface, as Terrain.heightAt cuts 4 m quads (its corners are the ground's own vertices)
+  const S = 4, H = (x, z) => Terrain.heightAt(x, z);
+  const coarseAt = (x, z) => {
+    const x0 = Math.floor((x + 330) / S) * S - 330, z0 = Math.floor((z + 330) / S) * S - 330, u = (x - x0) / S, v = (z - z0) / S;
+    const ha = H(x0, z0), hb = H(x0 + S, z0), hc = H(x0, z0 + S), hd = H(x0 + S, z0 + S);
+    return u + v <= 1 ? ha + (hb - ha) * u + (hc - ha) * v : hd + (hc - hd) * (1 - u) + (hb - hd) * (1 - v);
+  };
+  const p = g.attributes.position.array, my = g.attributes.aMorphY.array;
+  let worst = 0;
+  for (const gi of info.slice(0, n)) for (let k = gi.vertexStart; k < gi.vertexStart + gi.vertexCount; k += 7) {
+    const x = p[k * 3], z = p[k * 3 + 2];
+    if (Math.abs(x) >= 330 || Math.abs(z) >= 330) continue;
+    worst = Math.max(worst, Math.abs(my[k] - coarseAt(x, z)));
+  }
+  assert.ok(worst < 1e-3, `a slid vertex is ${worst} m off the half-density surface`);
+});
+
 test('the canopy town and the sites draw one batch per material, every triangle kept, the town in chunks', async () => {
   stubDom();
   await quiet(async () => {

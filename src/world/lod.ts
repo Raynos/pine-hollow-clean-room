@@ -67,6 +67,8 @@ let forceNext = true;
 const OFF = new Set((typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('nocull') ?? '').split(','));
 /** whether `?nocull=` turns this part off (lane T adds fur, far, sitesmerge, canopymerge, radius, terrain) */
 export const cullOff = (k: string): boolean => OFF.has(k);
+/** the player's view camera (any camera before culling is installed) */
+export const isMainCam = (c: THREE.Camera): boolean => !mainCam || c === mainCam;
 /** instances drawn last frame in the main / shadow pass, of how many; casters left out of the shadow pass */
 export const cullStats = { frames: 0, view: 0, shadow: 0, total: 0, castersOut: 0, casters: 0 };
 

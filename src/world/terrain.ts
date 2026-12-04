@@ -3,12 +3,18 @@ import * as THREE from 'three';
 import { patchMaterial, texPair } from '../core/gfx';
 import { heightfield, GRID_HALF, CRAG, MANA } from './layout';
 import { noise2, smoothstep, clamp, fbm2 } from '../core/noise';
+import { cullOff, isMainCam } from './lod';
 
 const STEP = 2; // metres per quad
+/** lane T: the ground's distance LOD (Terrain.lodMesh): quads per chunk side (even), where the full-density ground
+ *  starts sliding onto the half-density surface and where it is there (metres from the lens, level), skirt depth */
+export const LOD_CH = 30, LOD_NEAR = 120, LOD_FAR = 160, SKIRT = 0.6;
 
 export class Terrain {
   readonly group = new THREE.Group();
   readonly material: THREE.MeshStandardMaterial;
+  /** the LOD's centre (the lens, xz), and where the slide starts and 1 / its length */
+  private readonly lod = { value: new THREE.Vector4(0, 0, 1e9, 0) };
 
   constructor() {
     const hf = heightfield();
@@ -19,9 +25,17 @@ export class Terrain {
       uniforms: {
         tNeedA: { value: need.map }, tNeedN: { value: need.nra }, tMossA: { value: moss.map }, tMossN: { value: moss.nra },
         tTrailA: { value: trail.map }, tTrailN: { value: trail.nra }, tRockA: { value: rock.map }, tRockN: { value: rock.nra },
+        uTerrLod: this.lod,
       },
-      vertexPars: /* glsl */ `attribute vec4 splat; varying vec4 vSplat; varying vec3 vTNormal;`,
-      vertexMain: /* glsl */ `vSplat = splat; vTNormal = normal;`,
+      // lane T: far ground is drawn at half density; between LOD_NEAR and LOD_FAR from the lens the full-density ground
+      // slides its in-between vertices onto the half-density surface (aMorph*), so the swap is never seen (terrainLod)
+      vertexPars: /* glsl */ `attribute vec4 splat; varying vec4 vSplat; varying vec3 vTNormal; attribute float aMorphY; attribute vec3 aMorphN; attribute vec4 aMorphS; uniform vec4 uTerrLod;`,
+      vertexMain: /* glsl */ `float phM = clamp( ( length( transformed.xz - uTerrLod.xy ) - uTerrLod.z ) * uTerrLod.w, 0.0, 1.0 );
+        transformed.y = mix( transformed.y, aMorphY, phM );
+        vSplat = mix( splat, aMorphS, phM ); vTNormal = mix( normal, aMorphN, phM );
+        #ifndef FLAT_SHADED
+        vNormal = normalize( normalMatrix * vTNormal );
+        #endif`,
       fragmentPars: /* glsl */ `
         uniform sampler2D tNeedA; uniform sampler2D tNeedN; uniform sampler2D tMossA; uniform sampler2D tMossN;
         uniform sampler2D tTrailA; uniform sampler2D tTrailN; uniform sampler2D tRockA; uniform sampler2D tRockN;
@@ -87,6 +101,7 @@ export class Terrain {
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= phAO; reflectedLight.indirectSpecular *= phAO;');
     })(this.material.onBeforeCompile);
 
+    if (!cullOff('terrain')) { this.group.add(this.lodMesh()); return; }
     const CH = 55; // quads per chunk side
     const total = (GRID_HALF * 2) / STEP;
     for (let cz = 0; cz < total; cz += CH) for (let cx = 0; cx < total; cx += CH) {
@@ -100,13 +115,26 @@ export class Terrain {
   }
 
   private chunk(cx: number, cz: number, nx: number, nz: number): THREE.BufferGeometry {
-    const hf = heightfield();
-    const H = (x: number, z: number) => hf.h[clamp(z + hf.half, 0, hf.n - 1) * hf.n + clamp(x + hf.half, 0, hf.n - 1)];
     const vx = nx + 1, vz = nz + 1;
     const pos = new Float32Array(vx * vz * 3), nor = new Float32Array(vx * vz * 3), spl = new Float32Array(vx * vz * 4);
-    let p = 0, s = 0;
-    for (let j = 0; j < vz; j++) for (let i = 0; i < vx; i++) {
-      const x = -GRID_HALF + (cx + i) * STEP, z = -GRID_HALF + (cz + j) * STEP;
+    for (let j = 0, k = 0; j < vz; j++) for (let i = 0; i < vx; i++, k++) Terrain.vertex(cx + i, cz + j, pos, nor, spl, k);
+    const idx = Terrain.gridIndices(nx, nz);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setAttribute('splat', new THREE.BufferAttribute(spl, 4));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeBoundingSphere(); g.computeBoundingBox();
+    return g;
+  }
+
+  /** The ground's vertex at grid index (gi, gj): position, normal and splat into the arrays at vertex k. */
+  private static vertex(gi: number, gj: number, pos: Float32Array, nor: Float32Array, spl: Float32Array, k: number): void {
+    const hf = heightfield();
+    const H = (x: number, z: number) => hf.h[clamp(z + hf.half, 0, hf.n - 1) * hf.n + clamp(x + hf.half, 0, hf.n - 1)];
+    let p = k * 3, s = k * 4;
+    {
+      const x = -GRID_HALF + gi * STEP, z = -GRID_HALF + gj * STEP;
       const y = H(x, z);
       pos[p] = x; pos[p + 1] = y; pos[p + 2] = z;
       const dx = H(x + 1, z) - H(x - 1, z), dz = H(x, z + 1) - H(x, z - 1);
@@ -123,14 +151,99 @@ export class Terrain {
       spl[s + 3] = smoothstep(1.6, -0.3, rd) * 0.9;
       s += 4;
     }
-    const idx = Terrain.gridIndices(nx, nz);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-    g.setAttribute('splat', new THREE.BufferAttribute(spl, 4));
-    g.setIndex(new THREE.BufferAttribute(idx, 1));
-    g.computeBoundingSphere(); g.computeBoundingBox();
-    return g;
+  }
+
+  /**
+   * Lane T (docs/PERF.md, round 2): the ground in LOD_CH-quad chunks, each built twice into one BatchedMesh (one
+   * draw): at full density, and at half density (every second vertex: the same heights, normals and splats there)
+   * with a skirt. A chunk whose nearest point is LOD_FAR or more from the lens is drawn at half density, any other
+   * at full. The full-density chunk carries, per vertex, where it lies on the half-density surface (an in-between
+   * vertex: the mean of the two half-density vertices on its edge or quad diagonal, as gridIndices cuts the quad),
+   * and the shader slides it there between LOD_NEAR and LOD_FAR (uTerrLod). Beyond LOD_FAR the two are the same
+   * triangles, so neither a swap nor a seam between a full and a half-density chunk can show; the skirts only
+   * cover rounding along those seams.
+   */
+  private lodMesh(): THREE.BatchedMesh {
+    const total = (GRID_HALF * 2) / STEP, CH = LOD_CH;
+    type Part = { pos: Float32Array; nor: Float32Array; spl: Float32Array; my: Float32Array; mn: Float32Array; ms: Float32Array; idx: Uint32Array };
+    const geo = (q: Part): THREE.BufferGeometry => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(q.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(q.nor, 3));
+      g.setAttribute('splat', new THREE.BufferAttribute(q.spl, 4)); g.setAttribute('aMorphY', new THREE.BufferAttribute(q.my, 1));
+      g.setAttribute('aMorphN', new THREE.BufferAttribute(q.mn, 3)); g.setAttribute('aMorphS', new THREE.BufferAttribute(q.ms, 4));
+      g.setIndex(new THREE.BufferAttribute(q.idx, 1));
+      return g;
+    };
+    const alloc = (nv: number, idx: Uint32Array): Part => ({ pos: new Float32Array(nv * 3), nor: new Float32Array(nv * 3), spl: new Float32Array(nv * 4), my: new Float32Array(nv), mn: new Float32Array(nv * 3), ms: new Float32Array(nv * 4), idx });
+    // one vertex, and the mean of two, at grid indices
+    const two = alloc(2, new Uint32Array(0));
+    const fine: THREE.BufferGeometry[] = [], coarse: THREE.BufferGeometry[] = [], box: number[][] = [];
+    for (let cz = 0; cz < total; cz += CH) for (let cx = 0; cx < total; cx += CH) {
+      const nx = Math.min(CH, total - cx), nz = Math.min(CH, total - cz), vx = nx + 1, vz = nz + 1;
+      // full density, with where each vertex lies on the half-density surface
+      const f = alloc(vx * vz, Terrain.gridIndices(nx, nz));
+      for (let j = 0, k = 0; j < vz; j++) for (let i = 0; i < vx; i++, k++) {
+        const gi = cx + i, gj = cz + j, oi = gi & 1, oj = gj & 1;
+        Terrain.vertex(gi, gj, f.pos, f.nor, f.spl, k);
+        if (!oi && !oj) Terrain.vertex(gi, gj, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi, gj, two.pos, two.nor, two.spl, 1);
+        else if (oi && !oj) Terrain.vertex(gi - 1, gj, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi + 1, gj, two.pos, two.nor, two.spl, 1);
+        else if (!oi && oj) Terrain.vertex(gi, gj - 1, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi, gj + 1, two.pos, two.nor, two.spl, 1);
+        else Terrain.vertex(gi + 1, gj - 1, two.pos, two.nor, two.spl, 0), Terrain.vertex(gi - 1, gj + 1, two.pos, two.nor, two.spl, 1);   // the b-c diagonal
+        f.my[k] = (two.pos[1] + two.pos[4]) / 2;
+        for (let c = 0; c < 3; c++) f.mn[k * 3 + c] = (two.nor[c] + two.nor[3 + c]) / 2;
+        for (let c = 0; c < 4; c++) f.ms[k * 4 + c] = (two.spl[c] + two.spl[4 + c]) / 2;
+      }
+      // half density, every second vertex (chunks start on even indices; LOD_CH is even), and a skirt round it
+      const hx = nx / 2, hz = nz / 2, hvx = hx + 1, hvz = hz + 1, rim = 2 * (hx + hz), nv = hvx * hvz;
+      const grid = Terrain.gridIndices(hx, hz), idx = new Uint32Array(grid.length + rim * 6);
+      idx.set(grid);
+      const h = alloc(nv + rim * 2, idx);
+      for (let j = 0, k = 0; j < hvz; j++) for (let i = 0; i < hvx; i++, k++) Terrain.vertex(cx + 2 * i, cz + 2 * j, h.pos, h.nor, h.spl, k);
+      // the rim, walked round the edge: each rim vertex again, and once SKIRT metres below it
+      const ring: number[] = [];
+      for (let i = 0; i < hx; i++) ring.push(i);
+      for (let j = 0; j < hz; j++) ring.push(j * hvx + hx);
+      for (let i = hx; i > 0; i--) ring.push(hz * hvx + i);
+      for (let j = hz; j > 0; j--) ring.push(j * hvx);
+      ring.forEach((v, r) => {
+        for (const [d, drop] of [[nv + r, 0], [nv + rim + r, SKIRT]] as const) {
+          for (let c = 0; c < 3; c++) h.pos[d * 3 + c] = h.pos[v * 3 + c], h.nor[d * 3 + c] = h.nor[v * 3 + c];
+          for (let c = 0; c < 4; c++) h.spl[d * 4 + c] = h.spl[v * 4 + c];
+          h.pos[d * 3 + 1] -= drop;
+        }
+      });
+      let q = grid.length;
+      for (let r = 0; r < rim; r++) {
+        const a = nv + r, b = nv + (r + 1) % rim, c = nv + rim + r, d = nv + rim + (r + 1) % rim;
+        // facing out: a seam with a full-density chunk is only seen from its side (that chunk is the nearer)
+        idx.set([a, b, c, b, d, c], q); q += 6;
+      }
+      // the half-density chunk is its own morph target
+      h.my.set(Array.from({ length: h.pos.length / 3 }, (_, k) => h.pos[k * 3 + 1])); h.mn.set(h.nor); h.ms.set(h.spl);
+      fine.push(geo(f)); coarse.push(geo(h));
+      box.push([-GRID_HALF + cx * STEP, -GRID_HALF + cz * STEP, -GRID_HALF + (cx + nx) * STEP, -GRID_HALF + (cz + nz) * STEP]);
+    }
+    let nv = 0, ni = 0;
+    for (const g of [...fine, ...coarse]) { nv += g.attributes.position.count; ni += g.index!.count; }
+    const bm = new THREE.BatchedMesh(fine.length * 2, nv, ni, this.material);
+    bm.name = 'terrain'; bm.receiveShadow = true; bm.castShadow = false; bm.perObjectFrustumCulled = true; bm.sortObjects = false;
+    const ids = [...fine, ...coarse].map((g) => { const id = bm.addInstance(bm.addGeometry(g)); g.dispose(); return id; });
+    const N = fine.length, u = this.lod.value;
+    bm.onBeforeRender = function (r, sc, cam, g, m, gr) {
+      if (isMainCam(cam)) {
+        const e = cam.matrixWorld.elements, px = e[12], pz = e[14];
+        u.set(px, pz, LOD_NEAR, 1 / (LOD_FAR - LOD_NEAR));
+        for (let i = 0; i < N; i++) {
+          const [x0, z0, x1, z1] = box[i], dx = Math.max(x0 - px, 0, px - x1), dz = Math.max(z0 - pz, 0, pz - z1);
+          const near = Math.hypot(dx, dz) < LOD_FAR;
+          bm.setVisibleAt(ids[i], near); bm.setVisibleAt(ids[N + i], !near);
+        }
+      }
+      THREE.BatchedMesh.prototype.onBeforeRender.call(this, r, sc, cam, g, m, gr);
+    };
+    for (let i = 0; i < N; i++) bm.setVisibleAt(ids[N + i], false);
+    bm.computeBoundingSphere();
+    return bm;
   }
 
   /** Triangles of an nx by nz grid of quads, rows of nx + 1 vertices: every quad a-b / c-d is cut
