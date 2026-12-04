@@ -100,3 +100,26 @@ test('mounted under an overhang (a giant\'s root flare over the road): the pivot
   assert.ok(d > 2.5, `the lens is ${d.toFixed(2)} m from the rider (0 is inside the wood)`);
   assert.ok(cam.position.y < 1.95 + 0.6, 'the pivot came down out of it');
 });
+
+test('after a ride the view turns to where the hunter is seen clear of the landing\'s frame', async () => {
+  // a timber frame close in front of the landing, across the ride's heading (yaw 0 looks along -z)
+  const frame = (o, d) => (d.z < -0.5 && Math.abs(d.x) < 0.9 ? { dist: 1.6, point: o, normal: o, collider: 9 } : null);
+  const { THREE, r } = await rig({ raycast: frame });
+  const feet = new THREE.Vector3(0, 0, 0);
+  const yaw = r.clearYaw(feet, 0, -1);
+  const off = Math.abs(Math.atan2(Math.sin(yaw), Math.cos(yaw)));
+  assert.ok(off > 0.7, `turned ${off.toFixed(2)} rad off the ride's heading`);
+  // open all round: it keeps the ride's heading
+  const open = await rig({});
+  assert.equal(open.r.clearYaw(feet, 0.4, -1), 0.4);
+  // the stage eases there over the first moment, not in one cut
+  const { Stage, LAND_SHOT } = await load('/src/game/stage.ts');
+  const st = new Stage(open.r);
+  const ride = { id: 'zip', kind: 'zip', t: 1, dur: 2, pos: feet, yaw: 0, pitch: 0, dir: { x: 0, y: 0, z: -1 } };
+  open.r.yaw = 0;
+  st.update(DT, { ride, feet, look: 0, mounted: false, talking: false });
+  let worst = 0, y0 = open.r.yaw;
+  for (let i = 0; i < 60; i++) { st.update(DT, { ride: null, feet, look: 0, mounted: false, talking: false, clearYaw: () => 1.6 }); worst = Math.max(worst, Math.abs(open.r.yaw - y0)); y0 = open.r.yaw; }
+  assert.ok(Math.abs(open.r.yaw - 1.6) < 0.05, `the view at ${open.r.yaw.toFixed(2)}, wanted 1.6`);
+  assert.ok(worst <= LAND_SHOT.max * DT + 1e-9, `turned ${worst.toFixed(3)} rad in a frame`);
+});

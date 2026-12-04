@@ -153,7 +153,8 @@ async function boot(): Promise<void> {
   director.onRideEnd = (id, p0) => {
     // step off onto solid ground: the car itself is not a floor
     // lane N hook: on the floor there, not up to a metre over it, and on dry ground, never in the river
-    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); player.teleport(p.x, p.y + 0.05, p.z); rig.snap(player.body.position); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
+    // lane U: no cut of the camera here: it eases from the ride's end to where she steps off (rig.ts lag)
+    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); player.teleport(p.x, p.y + 0.05, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
   // the far side of every threshold, and the rides and maps of the other realms
   const INSIDE: Record<string, [string, string]> = {
@@ -450,7 +451,7 @@ async function boot(): Promise<void> {
     director.view = rig; director.update(sdt, feet);
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
-    talkFace = stage.update(dt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    talkFace = stage.update(dt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }

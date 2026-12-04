@@ -27,6 +27,9 @@ export const RIDE_SHOT = {
 
 /** A conversation's shot: the arm's scale, the look's pitch, how fast the view swings round (1/s). */
 export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 1.8, letGo: 2.6 } as const;
+/** Lane U: the first moment after a ride: the view turns to where the hunter is seen clear (the rig's
+ *  clearYaw), for `time` seconds, at `rate` (1/s) but never faster than `max` radians a second. */
+export const LAND_SHOT = { time: 1.6, rate: 3.5, max: 1.8, pitch: 0.02 } as const;
 
 export class Stage {
   /** the person being talked to: their live position (the director's interactable) and ref */
@@ -36,6 +39,8 @@ export class Stage {
   private hand = 99;
   /** 0..1: how firmly the shot holds the view (eases up after the player lets go) */
   private grip = 0;
+  /** lane U: seconds left of the after-ride shot, its yaw, and the last ride's heading */
+  private land = 0; private landYaw = 0; private rideYaw = 0;
 
   constructor(private readonly rig: CameraRig, private readonly sight?: { value: { set(x: number, y: number, z: number, w: number): unknown } }) {}
 
@@ -43,7 +48,7 @@ export class Stage {
    * Per frame, after the rig has updated. `look`: the turn the player gave the view this frame (radians).
    * `dest`: a ride's end, for its shot's bearing. Returns the yaw the hunter should face (talk), or null.
    */
-  update(dt: number, o: { ride: RideState | null; feet: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined }): number | null {
+  update(dt: number, o: { ride: RideState | null; feet: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined; clearYaw?: (prefer: number) => number }): number | null {
     const rig = this.rig;
     if (Math.abs(o.look) > 1e-4) { this.hand = 0; this.grip = 0; } else this.hand += dt;
     if (!o.talking) this.talk = null;
@@ -68,10 +73,20 @@ export class Stage {
         yaw = r.yaw + this.side * ('side' in s ? s.side : 0);
       }
       const pitch = s.pitch[0] + (s.pitch[1] - s.pitch[0]) * u;
+      this.rideYaw = r.yaw;
       this.pull(dt, yaw, pitch, s.rate);
       scale = s.scale;
     } else {
-      this.rideId = '';
+      // lane U: the ride is over: the view turns, eased, to where she is seen clear of the landing's frame
+      if (this.rideId) { this.rideId = ''; this.land = LAND_SHOT.time; this.landYaw = o.clearYaw ? o.clearYaw(this.rideYaw) : rig.yaw; this.hand = 99; }
+      if (this.land > 0) {
+        this.land -= dt;
+        if (this.hand < 0.05) this.land = 0;   // the player turned the view: theirs
+        else {
+          const k = Math.min(1, dt * LAND_SHOT.rate), dy = wrap(this.landYaw - rig.yaw) * k, m = LAND_SHOT.max * dt;
+          rig.yaw += Math.max(-m, Math.min(m, dy)); rig.pitch += (LAND_SHOT.pitch - rig.pitch) * k;
+        }
+      }
       if (this.talk) {
         const p = this.talk.pos, f = o.feet;
         face = yawTo(p.x - f.x, p.z - f.z);

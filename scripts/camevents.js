@@ -8,12 +8,13 @@
 //   look  the view turned faster than 6 rad/s (more than 0.2 rad in a 30 Hz frame)
 // and counts them by what was happening (the phase). The bot's own teleports and a door's fade are cuts
 // and are counted apart ('cut'). After the ride it also counts frames where something solid stands
-// between the lens and the hunter's chest ('hidden').
+// between the lens and the hunter's chest ('hidden'), and frames where the middle of the view ends
+// within 3 m past her ('shut': the landing's timber filling the picture).
 //   await window.__camev.run()   the whole sequence; returns the counts per phase as JSON
 (() => {
   const p = window.__ph, T = p.THREE;
   const S = (window.__camev = { phase: 'idle', rows: {}, log: [], on: false, cut: 0 });
-  const LOOK = new T.Vector3(), CH = new T.Vector3(), DIR = new T.Vector3();
+  const LOOK = new T.Vector3(), CH = new T.Vector3(), DIR = new T.Vector3(), FAN = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
   let last = null;
   /** what the arm meets: the label of the first thing on the line from the pivot to where the arm wants the lens */
   const armHit = () => { const w = p.rig.why, cam = p.gfx.camera, o = new T.Vector3(w.px, w.py, w.pz), d = cam.position.clone().sub(o); const l = d.length(); if (l < 1e-3) return null; d.normalize(); const h = p.world.physics.sphereCast(o, d, 0.24, w.want, 1, p.player.body.collider); return h ? (p.world.physics.labels.get(h.collider) || '?') + '@' + h.dist.toFixed(2) : null; };
@@ -40,6 +41,16 @@
       const feet = p.mount.aboard ? p.mount.riderFeet : f;
       CH.set(feet.x, feet.y + 1.2, feet.z); DIR.copy(CH).sub(cam.position); const l = DIR.length(); DIR.normalize();
       const h = p.world.physics.raycast(cam.position, DIR, Math.max(0, l - 0.5), 1, p.player.body.collider);
+      // the view's middle ends just past her (a landing's frame, a wall): rays across it that meet
+      // something solid within 3 m beyond her (shutRays of rays; shut: frames with 2 or more of 5)
+      let shut = 0;
+      for (const da of [-0.4, -0.2, 0, 0.2, 0.4]) {
+        FAN.copy(LOOK).applyAxisAngle(UP, da);
+        const q = p.world.physics.raycast(cam.position, FAN, l + 3, 1, p.player.body.collider);
+        if (q) shut++;
+      }
+      if (shut >= 2) r.shut = (r.shut || 0) + 1;
+      r.rays = (r.rays || 0) + 5; r.shutRays = (r.shutRays || 0) + shut;
       if (h) { r.hidden++; if (S.log.length < 400) S.log.push({ k, what: 'hidden', at: +h.dist.toFixed(2), label: p.world.physics.labels.get(h.collider) || '?' }); }
     }
     last = { now, dist: p.rig.why.dist, c, a, look: LOOK.clone() };
@@ -104,7 +115,7 @@
         await until(() => !D.ride, 40000);
         phase('ride-end'); S.watchHidden = true;
         if (o.stopAfterRide) { await sleep(500); const f = p.player.body.position, st = p.stage; S.notes.push('landed at ' + [f.x, f.y, f.z].map((v) => v.toFixed(1)) + ' ride yaw ' + st.rideYaw?.toFixed(2) + ' clear yaw ' + st.landYaw?.toFixed(2) + ' view yaw ' + p.rig.yaw.toFixed(2)); return JSON.stringify({ rows: S.rows, notes: S.notes, log: S.log }); }
-        await sleep(1000); S.watchHidden = false; phase('after-ride'); await sleep(2000);
+        await sleep(1500); S.watchHidden = false; phase('after-ride'); await sleep(2000);
       } else S.notes.push('zip: ' + (zip ? 'inactive' : 'missing'));
       // ---- through a door into another realm
       const fd = DOORS.find((d) => d.id === (o.door ?? 'gate_outside')) ?? DOORS[0];

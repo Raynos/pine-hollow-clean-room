@@ -103,6 +103,32 @@ export class CameraRig {
   land(impact: number): void { this.landV -= Math.min(impact, 16) * 0.22; }
   snap(feet: THREE.Vector3): void { this.hasY = false; this.smoothY = feet.y; this.lag.set(0, 0, 0); this.hasFeet = false; this.lastStep = 0; this.scaleK = this.distScale; }
 
+  /**
+   * Lane U: the yaw near `prefer` that shows the hunter best from where she stands: the arm has its room
+   * behind her (the arm rule's own sweep) and the view ahead is not filled by something close (the
+   * landing frame of a zipline, a wall). Used for the first moment after a ride.
+   */
+  clearYaw(feet: THREE.Vector3, prefer: number, exclude: number): number {
+    const want = 3.5, lift = 0.11, side = 0.62 / want, pitch = 0.06;
+    this.pivot.set(feet.x, feet.y + 1.62, feet.z);
+    let best = prefer, bestS = -Infinity;
+    for (let k = -8; k < 8; k++) {
+      const yaw = prefer + k * Math.PI / 8;
+      const room = this.reach(this.armDir(this.probe, yaw, pitch, 0, side, lift), want, exclude);
+      const thin = this.thinHold(this.pivot, this.probe, room, exclude, POST.clear);
+      // how far the view sees past her: a fan of rays across the middle of the picture, at hip and brow
+      let open = 0;
+      for (const da of [-0.5, -0.25, 0, 0.25, 0.5]) for (const dy of [-0.6, 0.2]) {
+        this.at3.set(-Math.sin(yaw + da), 0, -Math.cos(yaw + da)); this.from.copy(this.pivot); this.from.y += dy;
+        const h = this.physics.raycast(this.from, this.at3, 8, Layer.World, exclude);
+        open += (h ? h.dist : 8) / 10;
+      }
+      const s = Math.min(room, thin) + open * 0.6 - Math.abs(k) * 0.1;
+      if (s > bestS) { bestS = s; best = yaw; }
+    }
+    return best;
+  }
+
   /** where the last thinHold first met a thin thing on its arm (Infinity: none) */
   private thinFirst = Infinity;
   /** Lane R: the length a trunk or a post leaves the arm: passed while it stays well in front of the lens,
