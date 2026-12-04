@@ -92,6 +92,7 @@ export function arm(M: HandMats, s: ArmSpec): THREE.Group {
   const heel = new THREE.Mesh(new THREE.SphereGeometry(0.021, 12, 10).scale(1, 0.8, 1.5), M.leather); heel.position.set(-0.03, -0.008, 0.012); shape.add(heel);
   const back = new THREE.Mesh(new RoundedBoxGeometry(0.058, 0.006, 0.05, 2, 0.003), M.hide); back.position.set(0.002, 0.0135, 0.006); shape.add(back);
   for (const f of FINGERS) { const k = new THREE.Mesh(new THREE.SphereGeometry(f[5] * 1.18, 10, 8).scale(1, 0.8, 1.1), M.hide); k.position.set(f[0], 0.006, f[1] + 0.004); shape.add(k); }
+  for (let i = 0; i < 3; i++) { const a = FINGERS[i], b = FINGERS[i + 1], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2 + 0.012; const gr = new THREE.Mesh(new THREE.BoxGeometry(0.0022, 0.004, 0.05), M.dark); gr.position.set(x * 0.92, 0.0128, z + 0.025); gr.rotation.y = -x * 4; shape.add(gr); }
   for (const z of [-0.012, 0.012]) { const seam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.0016, 0.0018), M.dark); seam.position.set(0.002, 0.0168, 0.006 + z); shape.add(seam); }
   FINGERS.forEach((f, i) => shape.add(finger(M.leather, f, i === 0 && s.pose.index ? s.pose.index : s.pose.curl)));
   // thumb: from the heel, by pose
@@ -108,10 +109,10 @@ export function arm(M: HandMats, s: ArmSpec): THREE.Group {
   fore.position.copy(shape.position).add(Z.set(0, 0, 0.046)).applyQuaternion(hand.quaternion);
   fore.quaternion.setFromUnitVectors(DOWN, Yv.set(s.toward[0], s.toward[1], s.toward[2]).normalize());
   const tube = (mat: THREE.Material, rTop: number, rBot: number, len: number, y: number, seg = 16): THREE.Mesh => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, seg).translate(0, -len / 2, 0), mat); m.position.y = -y; fore.add(m); return m; };
-  tube(M.leather, 0.034, 0.043, 0.075, -0.012).scale.z = 0.86;     // the glove's gauntlet
-  tube(M.dark, 0.0445, 0.0445, 0.011, 0.05).scale.z = 0.86;        // its strap
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.013, 0.004), M.brass); buckle.position.set(0, -0.0555, 0.039); fore.add(buckle);
-  tube(M.sleeve, 0.038, 0.05, 0.46, 0.055);                         // the sleeve
+  tube(M.leather, 0.03, 0.039, 0.075, -0.012).scale.z = 0.8;       // the glove's gauntlet: narrower than the hand at the wrist
+  tube(M.dark, 0.0398, 0.0405, 0.013, 0.048).scale.z = 0.8;        // its strap
+  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.013, 0.004), M.brass); buckle.position.set(0, -0.0545, 0.0325); fore.add(buckle);
+  tube(M.sleeve, 0.0355, 0.05, 0.46, 0.055);                        // the sleeve
   for (const [y, r] of [[0.1, 0.041], [0.2, 0.0435]] as const) { const fold = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0045, 6, 18).rotateX(Math.PI / 2), M.sleeve); fold.position.y = -y; fold.rotation.z = 0.12; fore.add(fold); }
   if (s.bracer) {
     tube(M.leather, 0.042, 0.047, 0.17, 0.085);
