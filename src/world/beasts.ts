@@ -24,6 +24,8 @@ export interface BeastSpec {
   /** the coat: how dark the back runs, the pale underside, how far it reaches, how pale the legs are */
   coat: { back: number; pale: RGB; under: number; legs: number; mask: number };
   fangs?: boolean; tusks?: number;
+  /** antler span, metres */
+  antlers?: number;
   /** how high the tail lifts at a run, and how far the head hangs at rest */
   tailUp: number; headLow: number;
 }
@@ -62,6 +64,42 @@ export const BOAR: BeastSpec = {
   fur: { body: 0.062, ruff: 0.08, ridge: 0.15, tail: 0 },
   coat: { back: 0.5, pale: [0.3, 0.25, 0.2], under: 0.35, legs: -0.55, mask: 0.2 },
   tusks: 0.085, tailUp: 1.6, headLow: 0.12,
+};
+
+/** A red deer stag: 1.25 m at the shoulder, a long neck carried high, antlers, legs like canes on small hooves. */
+export const STAG: BeastSpec = {
+  trunk: [[-0.68, 1.1, 0.04, 0.06], [-0.62, 1.08, 0.12, 0.15], [-0.48, 1.04, 0.165, 0.215], [-0.28, 1.02, 0.17, 0.215], [-0.05, 1.0, 0.17, 0.22], [0.15, 0.985, 0.18, 0.245], [0.32, 0.975, 0.175, 0.265], [0.45, 0.985, 0.15, 0.24], [0.55, 1.01, 0.11, 0.18], [0.61, 1.03, 0.06, 0.11]],
+  neck: [[0.48, 1.06, 0.12, 0.2], [0.58, 1.18, 0.115, 0.168], [0.68, 1.32, 0.096, 0.132], [0.77, 1.45, 0.08, 0.104], [0.84, 1.55, 0.066, 0.082]],
+  skull: [[0.8, 1.55, 0.04, 0.05], [0.86, 1.585, 0.068, 0.07], [0.93, 1.585, 0.066, 0.064], [1.0, 1.565, 0.052, 0.052], [1.08, 1.535, 0.038, 0.042], [1.16, 1.51, 0.032, 0.036], [1.21, 1.495, 0.03, 0.032], [1.225, 1.49, 0.014, 0.016]],
+  jaw: [[0.92, 1.525, 0.045, 0.03], [1.05, 1.495, 0.03, 0.02], [1.19, 1.468, 0.022, 0.012]],
+  bones: { hips: [1.06, -0.5], spine: [1.02, -0.1], chest: [0.99, 0.36], neck: [1.08, 0.52], head: [1.56, 0.85], jaw: [1.52, 0.94] },
+  front: { x: 0.12, top: [1.0, 0.42], mid: [0.72, 0.36], low: [0.38, 0.385], foot: [0.05, 0.39], r: [0.1, 0.056, 0.037, 0.033], deep: 1.5 },
+  rear: { x: 0.125, top: [1.06, -0.5], mid: [0.74, -0.36], low: [0.46, -0.6], foot: [0.05, -0.56], r: [0.145, 0.072, 0.037, 0.031], deep: 1.7 },
+  foot: [0.038, 0.07, 0.055], hoof: true,
+  tail: { at: [1.16, -0.68], len: 0.16, r: 0.03, droop: 1.2 },
+  ears: { at: [0.062, 1.635, 0.85], h: 0.13, w: 0.07, out: 0.9 },
+  eye: [0.064, 1.6, 0.95], eyeR: 0.013,
+  fur: { body: 0.05, ruff: 0.11, ridge: 0.06, tail: 0.05 },
+  coat: { back: 0.7, pale: [0.5, 0.42, 0.32], under: 0.5, legs: -0.35, mask: 0.3 },
+  antlers: 0.8, tailUp: 1.4, headLow: 0.05,
+};
+
+/** A brown bear: a metre at the shoulder, a hump, a broad skull with a short muzzle, flat feet. */
+export const BEAR: BeastSpec = {
+  trunk: [[-0.78, 0.82, 0.06, 0.08], [-0.7, 0.8, 0.2, 0.22], [-0.52, 0.78, 0.28, 0.31], [-0.3, 0.77, 0.3, 0.33], [-0.05, 0.77, 0.3, 0.34], [0.2, 0.79, 0.3, 0.37], [0.4, 0.8, 0.28, 0.36], [0.55, 0.8, 0.23, 0.3], [0.65, 0.8, 0.15, 0.2]],
+  neck: [[0.52, 0.82, 0.24, 0.3], [0.66, 0.84, 0.2, 0.24], [0.8, 0.86, 0.17, 0.19]],
+  skull: [[0.76, 0.86, 0.1, 0.12], [0.84, 0.88, 0.175, 0.17], [0.94, 0.875, 0.172, 0.16], [1.03, 0.845, 0.13, 0.12], [1.09, 0.81, 0.092, 0.092], [1.16, 0.798, 0.082, 0.08], [1.21, 0.792, 0.074, 0.07], [1.235, 0.788, 0.04, 0.04]],
+  jaw: [[0.98, 0.765, 0.11, 0.055], [1.09, 0.74, 0.07, 0.036], [1.19, 0.732, 0.05, 0.022]],
+  bones: { hips: [0.8, -0.55], spine: [0.78, -0.1], chest: [0.8, 0.38], neck: [0.84, 0.6], head: [0.87, 0.82], jaw: [0.76, 0.98] },
+  front: { x: 0.22, top: [0.72, 0.42], mid: [0.46, 0.38], low: [0.2, 0.4], foot: [0.06, 0.41], r: [0.165, 0.118, 0.092, 0.086], deep: 1.3 },
+  rear: { x: 0.22, top: [0.78, -0.55], mid: [0.48, -0.42], low: [0.22, -0.58], foot: [0.06, -0.55], r: [0.215, 0.138, 0.098, 0.088], deep: 1.4 },
+  foot: [0.085, 0.2, 0.07],
+  tail: { at: [0.9, -0.76], len: 0.1, r: 0.035, droop: 1.3 },
+  ears: { at: [0.13, 1.03, 0.86], h: 0.07, w: 0.085, out: 0.5 },
+  eye: [0.105, 0.905, 0.99], eyeR: 0.012,
+  fur: { body: 0.11, ruff: 0.14, ridge: 0.14, tail: 0.05 },
+  coat: { back: 0.8, pale: [0.36, 0.28, 0.2], under: 0.25, legs: -0.25, mask: 0.5 },
+  fangs: true, tailUp: 0.3, headLow: 0.18,
 };
 
 const S = Math.sin, C = Math.cos, PI = Math.PI;
@@ -154,6 +192,14 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
       R.blob('jaw', V(sx * (j[2] + k * 0.42), j[1] + k * 0.55, j[0] + k * 0.2), V(sx * (j[2] + k * 0.5), j[1] + k * 1.05, j[0] - k * 0.05), [[0, 0.011], [1, 0.002]], { seg: 6, c: [0.84, 0.8, 0.66] });
     }
   }
+  if (s.antlers) for (const sx of [-1, 1]) {
+    const a = s.antlers, k = s.skull[1], horn: RGB = [0.5, 0.42, 0.3];
+    const b0 = V(sx * k[2] * 0.6, k[1] + k[3] * 0.85, k[0] + 0.02);
+    const beam = [b0, b0.clone().add(V(sx * a * 0.2, a * 0.28, -a * 0.14)), b0.clone().add(V(sx * a * 0.46, a * 0.6, -a * 0.1)), b0.clone().add(V(sx * a * 0.5, a * 0.95, a * 0.12))];
+    for (let i = 0; i < 3; i++) R.blob('head', beam[i], beam[i + 1], [[0, 0.026 * a * (1 - i * 0.25) + 0.007], [1, 0.026 * a * (1 - (i + 1) * 0.27) + 0.005]], { seg: 6, c: horn });
+    R.blob('head', b0.clone().lerp(beam[1], 0.3), b0.clone().add(V(sx * a * 0.14, a * 0.1, a * 0.34)), [[0, 0.016 * a], [1, 0.003]], { seg: 5, c: horn });
+    for (let i = 1; i < 4; i++) { const q = beam[i].clone().lerp(beam[i - 1], 0.3); R.blob('head', q, q.clone().add(V(sx * a * 0.08 * (i % 2 ? 1 : -0.4), a * 0.25, a * 0.2)), [[0, 0.014 * a + 0.004], [1, 0.003]], { seg: 5, c: horn, g: i === 3 ? 0.25 : 0 }); }
+  }
   // ---- tail
   { const rs: Ring[] = []; const prof = T.tuft ? [1, 1, 0.8, 0.7, 0.6, 0.2] : [0.5, 0.95, 1.1, 1.05, 0.8, 0.22];
     for (let i = 0; i < prof.length; i++) { const t = i / (prof.length - 1), seg = Math.min(2, Math.floor(t * 3)), w = t * 3 - seg; const r = T.r * prof[i]; rs.push({ p: t0.clone().addScaledVector(td, T.len * t), r: 1, sx: r, sy: r, b0: bi(['tail', 'tail2', 'tail3'][seg]), b1: bi(['hips', 'tail', 'tail2'][seg]), w1: w < 0.01 ? 0.5 : 0 }); }
@@ -178,8 +224,9 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     }
   };
   const F = s.fur;
-  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], 0.05, 15, (up) => F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98), (z) => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; }, 0.45);
-  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], 0.042, 14, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => z < (s.neck[0][0] + s.neck[s.neck.length - 1][0]) / 2 ? 'chest' : 'neck', 0.7);
+  const span = s.trunk[s.trunk.length - 1][0] - s.trunk[0][0], big = span > 1.3 ? 19 : 15;
+  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 22, big, (up) => F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98), (z) => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; }, 0.45);
+  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 26, 14, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => z < (s.neck[0][0] + s.neck[s.neck.length - 1][0]) / 2 ? 'chest' : 'neck', 0.7);
   // cheek ruff
   cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
   if (F.tail > 0) for (let i = 0; i < 46; i++) {

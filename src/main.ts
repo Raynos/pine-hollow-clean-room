@@ -253,7 +253,7 @@ async function boot(): Promise<void> {
     const [state, atk] = q.get('zoo')!.split(',');
     const kinds: [Archetype, number][] = [['wolf', 0x6b6052], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x4a4038], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc]];
     const off = Number(q.get('zi') ?? 0);
-    kinds.slice(off).forEach(([a, tint], i) => {
+    kinds.slice(off, q.has('zn') ? off + Number(q.get('zn')) : undefined).forEach(([a, tint], i) => {
       const rig = buildRig(a, tint, false);
       const x = at[0] - 3 + (i % 4) * 2.2, z = at[1] - 5 - Math.floor(i / 4) * 3.2;
       rig.mesh.position.set(x, groundHeight(x, z) + (a === 'bat' || a === 'owl' || a === 'wisp' ? 1.4 : 0), z); rig.mesh.rotation.y = 0.6;

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { envMap, patchMaterial, texPair } from '../core/gfx';
 import type { Archetype } from '../game/types';
-import { BOAR, WOLF, buildBeast } from './beasts';
+import { BEAR, BOAR, STAG, WOLF, buildBeast } from './beasts';
 
 export type RGB = [number, number, number];
 export interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1: number; sx: number; sy: number; c?: RGB; g?: number }
@@ -578,8 +578,8 @@ function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
   switch (a) {
     case 'wolf': return buildBeast(WOLF, f);
     case 'boar': return buildBeast(BOAR, f);
-    case 'bear': return buildQuad(QUADS.bear, f, 'fur');
-    case 'stag': return buildQuad(QUADS.stag, f, 'fur');
+    case 'bear': return buildBeast(BEAR, f);
+    case 'stag': return buildBeast(STAG, f);
     case 'king': return buildQuad(QUADS.king, c, 'pale');
     case 'human': { const t0 = hex(tint), m = (t0[0] + t0[1] + t0[2]) / 3, t: RGB = [(t0[0] + m) / 2, (t0[1] + m) / 2, (t0[2] + m * 1.1) / 2], l = 0.036 / Math.max(0.01, m); return buildBiped(boss ? { ...BIPEDS.human, accent: [0.24, 0.15, 0.04], pack: true } : BIPEDS.human, [t[0] * l, t[1] * l, t[2] * l], 'cloth'); }
     case 'automaton': return buildBiped(BIPEDS.automaton, hex(tint, 1.6), 'bronze');
