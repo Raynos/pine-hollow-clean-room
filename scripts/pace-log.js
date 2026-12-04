@@ -15,13 +15,19 @@
   p.bus.on('levelUp', ({level}) => tally.levels.push([level,time()]));
 
   const groups = new Map();
-  for (const d of Object.values(QUESTS)) groups.set(d.name,d.kind==='main'?'main':'side');
+  const rewards = new Map(Object.values(QUESTS).map(d=>[d.name,{def:d,count:quests.timesDone(d.id)}]));
   for (const d of [...Object.values(ENEMIES),...Object.values(BOSSES),...Object.values(ELITES)])
     groups.set(d.name,'kills');
   for (const name of ['gathering','crafting','a hidden cache',...PUZZLES.map(p=>p.name)])
     groups.set(name,'hobbies');
   p.bus.on('xp', ({amount,source}) => {
-    tally.xp[groups.get(source) ?? 'exploration'] += amount;
+    const reward = rewards.get(source);
+    let group = groups.get(source) ?? 'exploration';
+    if (reward && quests.timesDone(reward.def.id) > reward.count) {
+      reward.count = quests.timesDone(reward.def.id);
+      group = reward.def.kind === 'main' ? 'main' : 'side';
+    }
+    tally.xp[group] += amount;
     tally.sources[source] = (tally.sources[source] ?? 0) + amount;
   });
 })()

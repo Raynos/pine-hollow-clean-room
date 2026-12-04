@@ -37,7 +37,7 @@ try {
         log:__bot.log,metres:w.metres,ridden:w.ridden,deaths:__bot.deaths()+${previous?.deaths??0},
         pos:__ph.player.body.position.toArray(),step:__ph.game.quests.tracked};
     })()`);
-writeFileSync(out,JSON.stringify(state,null,2));
+    writeFileSync(out,JSON.stringify(state,null,2));
     writeFileSync(out+'.save.json',JSON.stringify(await b.evaluate('__ph.game.snapshot()')));
     console.log(Math.round(state.time),state.last,Math.round(state.metres),Math.round(state.ridden));
     if (state.last==='THE_END') break;
