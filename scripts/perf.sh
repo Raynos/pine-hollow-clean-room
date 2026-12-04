@@ -5,7 +5,7 @@
 #   cpu med/p95   performance.now() around the game's own requestAnimationFrame callback (src/main.ts
 #                 frame: simulation, world streaming, three's scene walk and GL command submission; not
 #                 GPU time) over ~5 s. Headless numbers on a busy machine are rough.
-# Prints one table, writes the raw rows as JSON, and exits 1 when a forest camera is over its tier's budget.
+# Prints one table, writes the raw rows as JSON, and exits 1 when a camera is over its tier's ceiling (perf-report.mjs).
 # Usage: PH_PORT=<port> [PERF_Q=&more=query] scripts/perf.sh [-b] [-o rows.json] [-t desktop|phone] [camera ...]
 #   -b  also print the per-object breakdown (main and shadow pass) of each camera
 #   -n  do not fail over budget

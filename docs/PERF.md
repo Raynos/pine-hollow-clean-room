@@ -131,17 +131,202 @@ What the objects say (`scripts/perf.sh -b`):
    camera) are the single biggest non-streamed cost; they are frustum
    culled already and visible from everywhere.
 
-Ranked cuts, biggest first, all invisible by construction:
+## The cuts
 
-| # | cut                                            | where      |
-|---|------------------------------------------------|------------|
-| 1 | per-instance view culling of the streamed      | lod.ts     |
-|   | batches, shadow casters kept only when their   |            |
-|   | shadow can reach the view                      |            |
-| 2 | creature and people rigs get a pose-proof      | lod.ts     |
-|   | bounding sphere, so three can cull them        |            |
-| 3 | every other caster left out of the shadow pass | lod.ts     |
-|   | when its shadow cannot reach the view          |            |
-| 4 | fur locks out of the far shadow cascade        | hook for   |
-|   |                                                | beasts.ts  |
-| 5 | phone: deadwood / rock / cliff radii           | needs lead |
+All of them in `src/world/lod.ts` (new) except the giants, which are
+one marked block in `forest.ts`. None of them changes what is drawn on
+screen: each leaves out only a draw whose pixels cannot be seen.
+
+| # | cut                                          | commit  |
+|---|----------------------------------------------|---------|
+| 1 | streamed batches culled per instance; other  | 9e6c190 |
+|   | casters out of the sun's pass when their     |         |
+|   | shadow cannot reach the view; rigs culled by |         |
+|   | a pose-proof sphere                          |         |
+| 2 | giant firs on the shared models instanced,   | 14d5dac |
+|   | so they are culled per instance too          |         |
+| 3 | each caster batch casts per cascade, through | f713c4c |
+|   | shadow-only copies; exact shadow sweep       |         |
+| 4 | single casters left out of a cascade their   | f646964 |
+|   | shadow cannot reach                          |         |
+
+How each works:
+
+- **View.** Every frame the camera moves, each instanced batch of
+  `forest.ts` and `scatter.ts` (`frustumCulled = false`, filled by
+  distance) is reordered so the instances whose bounding sphere (grown
+  1.5 m for wind sway) touches the view come first; the main pass draws
+  only that prefix. The owner's buffer is copied the moment it refills
+  (its `instanceMatrix.version` moves), so streaming is untouched.
+- **Shadow.** An instance can only darken the frame if the sphere,
+  swept 500 m down the sunlight, enters the view within the shadow
+  distance. Cut 3 makes this exact (the swept segment is clipped
+  against all eight planes) and per cascade: a caster batch casts
+  through two shadow-only copies on layer 30 (seen by the sun's shadow
+  cameras only), each holding what one cascade's slice of the view
+  needs. The slices are three's own, read each frame from
+  `SunLightShadow.updateMatrices`, fade bands included.
+- **Single casters** (sites, canopy town, giants a clearing reshapes,
+  creatures, people) get the same test for the whole sun pass
+  (`castShadow` off for that pass only) and per cascade (an empty draw
+  range for that one draw).
+- **Rigs.** `RigBuilder.build` turns frustum culling off for every
+  skinned mesh. Each gets a fixed sphere instead: its rest shape's,
+  grown by half and by 1.5 m, which holds any pose, so three culls it.
+
+What each saved, triangles / calls for the whole frame, desktop:
+
+| cut                                | first          | fight          |
+|------------------------------------|----------------|----------------|
+| base                               | 4.53 M / 767   | 4.74 M / 744   |
+| 1: batches per instance            | -1.60 M / -4   | -2.02 M / -16  |
+| 1: rig spheres                     | -310 k / -23   | -290 k / -50   |
+| 1: casters by their shadow         | -30 k / -37    | -80 k / -75    |
+| 2: giants instanced                | (+90 k) / -67  | n/a            |
+| 3: per cascade, exact sweep        | -130 k / -39   | -330 k / -97 * |
+| 4: single casters per cascade      | -80 k / -2     | -80 k / -5     |
+| **after**                          | 2.43 M / 594   | 1.95 M / 507   |
+
+Rows 1 come from switching each part off (`?nocull=batch`, `cast`,
+`rig`; `PERF_Q='&nocull=rig' scripts/perf.sh`). Cut 2 was measured on
+four desktop cameras before cut 3: the giants' shadows were then kept
+by the loose sweep, which cut 3 made exact. * fight: cuts 2 and 3
+together.
+
+## After (f646964)
+
+| camera    | tier    | calls      | tris            | cpu ms    |
+|-----------|---------|------------|-----------------|-----------|
+| first     | desktop | 767 > 594  | 4.53 M > 2.43 M | 6.2 > 4.7 |
+| lodge     | desktop | 714 > 472  | 4.27 M > 1.91 M | 7.4 > 5.2 |
+| heartpine | desktop | 463 > 263  | 3.92 M > 1.51 M | 4.8 > 4.6 |
+| fight     | desktop | 744 > 507  | 4.74 M > 1.95 M | 6.3 > 5.5 |
+| mines     | desktop | 386 > 303  |  532 k >  339 k | 3.4 > 2.8 |
+| canopy    | desktop | 460 > 233  | 4.36 M > 1.42 M | 3.7 > 3.4 |
+| heartwood | desktop | 131 > 64   |  240 k >  166 k | 2.9 > 2.1 |
+| first     | phone   | 576 > 451  | 3.50 M > 1.82 M | 6.1 > 4.3 |
+| lodge     | phone   | 515 > 389  | 3.22 M > 1.36 M | 5.3 > 4.5 |
+| heartpine | phone   | 432 > 290  | 3.23 M > 1.31 M | 5.1 > 4.0 |
+| fight     | phone   | 563 > 380  | 4.07 M > 1.38 M | 6.2 > 5.4 |
+| mines     | phone   | 318 > 254  |  466 k >  291 k | 3.0 > 2.6 |
+| canopy    | phone   | 373 > 194  | 2.81 M > 1.12 M | 3.3 > 3.2 |
+| heartwood | phone   | 122 > 67   |  205 k >  163 k | 2.4 > 2.6 |
+
+Frame time is the median of the frame callback's CPU time, before >
+after. It is rough: headless Chrome on a machine shared with other
+agents, every camera capped at 60 Hz both before and after, and the
+GPU's share is not measured at all. The CPU saving (up to 2 ms at the
+lodge) is three's scene walk and GL submission for draws that are now
+skipped. Triangles and calls are exact and repeat to a few
+hundred triangles.
+
+What is left at the first frame, desktop: 1.38 M main (giant firs
+293 k, canopy town 289 k, terrain 157 k, spruce 149 k, creatures 86 k,
+ferns 83 k, deadwood 63 k, sites 61 k in 181 calls) and 1.05 M shadow
+(canopy town 384 k, spruce 239 k, giants 170 k, creatures 109 k).
+
+## The budget
+
+| tier    | target triangles | target calls | ceiling (fails)  |
+|---------|------------------|--------------|------------------|
+| desktop | 1.8 M            | 450          | 2.7 M / 650      |
+| phone   | 1.0 M            | 300          | 2.0 M / 500      |
+
+- **Target**: what a forest view (first, lodge, heartpine, fight)
+  should cost, whole frame. `perf.sh` marks a camera over it "over
+  budget". Desktop keeps the starting point. Phone is raised from
+  600 k / 250 to 1.0 M / 300: the phone draws the same forest in the
+  same fog, and after every invisible cut its forest views are 1.3 to
+  1.8 M. 600 k would mean thinning or shortening what can be seen
+  (below), which is the lead's call; 1.0 M needs most of the items
+  there.
+- **Ceiling**: about 10% over the worst camera now. Any camera over
+  it fails `scripts/perf.sh` (exit 1), so a regression is caught.
+- Desktop is over target at three cameras (first 2.43 M, fight
+  1.95 M, lodge 1.91 M; calls 594 at first). The rest of the way needs
+  visible or structural changes, listed next.
+
+## Proof
+
+`docs/media/v2/perf/`: for every camera and tier, `<cam>-<tier>-
+before.jpg` (base 1beb3b8), `-after.jpg` (f646964) and `-diff.png`
+(absolute difference x8), shot by `scripts/perf-shots.sh` on a fixed
+60 Hz clock and seeded random (`tools/media/init.js`), frame 600;
+`diff.txt` has the numbers (`scripts/perf-diff.mjs`).
+
+Every pair is at the noise floor: mean difference 0.00 to 0.11 of
+255, under 0.25% of pixels off by more than 16, except fight (0.40 /
+1.25%). Two runs of the base itself differ by 0.04 at the lodge and
+0.5 to 1.0 at the fight. What moves is the hunter's cloth coat (its
+simulation is not repeatable), and at the fight the poachers, whose
+fight is not repeatable either. Nothing else differs: no tree, rock,
+shadow or creature appears, vanishes or shifts. The fight's red hurt
+flash is held off in the shots (`perf-shots.sh`), since when a blow
+lands differs run to run.
+
+## Needs the lead's call
+
+Each saves triangles or calls but would change what can be seen, or
+needs a file another lane owns. Savings are measured at the first
+frame, desktop, unless noted.
+
+1. **Fur locks out of the far shadow cascade.** Hook ready:
+   `furShadowLod` in `lod.ts`; `beasts.ts` must call it (below). A
+   beast is 15.5 k triangles, mostly fur, drawn up to three times.
+   Fur locks beyond 29 m are finer than the far cascade's texels, so
+   it should not show, but it is untested because `beasts.ts` is not
+   mine. Up to about 100 k at the fight (creature shadows are 210 k).
+2. **Fur LOD in the main pass beyond 35 m** (`beasts.ts`, `rigs.ts`):
+   most of a beast's 15.5 k triangles are locks. Creatures are 86 k
+   main at the first frame. Visible as a smoother outline.
+3. **Phone radii for deadwood, rocks and cliff pieces** (`scatter.ts`):
+   the phone streams them as far as desktop (95, 130, 260 m). Pulling
+   deadwood to 60 m on the phone pops branches at the edge of the fog.
+   Deadwood, rocks and cliffs are 150 k at the first frame (desktop);
+   a shorter radius saves part of that.
+4. **A far LOD for the giant firs** (`forest.ts`): 293 k main and
+   170 k shadow, 6 k leaf triangles each, seen from everywhere. A
+   2 k-triangle crown beyond 120 m would save roughly 200 k (an
+   estimate); a swap
+   that far up is likely visible as a change of silhouette.
+5. **Canopy town**: 289 k main and 384 k shadow, the four districts
+   as one mesh per material each. Its shadow does fall into view from
+   the forest floor. Splitting each district into chunks would let
+   culling work per chunk (an estimate: 150 k or more); a far LOD
+   would be visible.
+6. **Calls: sites** (`sites*.ts`, `kit.ts`): 181 main and 73 shadow
+   calls for 61 k triangles. Merging a site's small meshes per material
+   (one draw per site and material) would bring desktop under 450
+   calls. Invisible, but `kit.ts` is the main session's.
+7. **Terrain** (`terrain.ts`): 157 k in 26 chunks at full density.
+   A distance LOD for far chunks might save half; seams and popping
+   need care.
+
+## The hook the main session must add
+
+In `src/world/beasts.ts`, `buildBeast` (not applied: the file is the
+main session's):
+
+```ts
+import { furShadowLod } from './lod';
+// just before the leg-fur loop
+//   `if (!s.tame && F.body > 0) for (const [n, L, sx] of legs)`:
+const furFrom = (R as unknown as { idx: number[] }).idx.length;
+// after `const mesh = R.build(mat);`:
+furShadowLod(mesh, furFrom);
+```
+
+Everything else is installed by one line in `World.build`
+(`installCulling(this.gfx, [this.forest.group, this.scatter.group])`).
+
+## The guard
+
+- `tests/budget.test.mjs` (node, `pnpm test`): each tree model's
+  triangles per LOD stay within 10% of today's (spruce 7.7 k near,
+  0.9 k mid; pine 0.65 k / 0.11 k; birch 0.63 k / 0.09 k); and the
+  culling, on a synthetic grid, draws every instance in view, puts in
+  each cascade every caster whose shadow can reach it, and little else.
+- Whole-frame triangles and calls can only be counted in a browser:
+  `PH_PORT=<port> scripts/perf.sh` exits 1 when any camera is over its
+  tier's ceiling (`scripts/perf-report.mjs`), and marks forest views
+  over the target.
