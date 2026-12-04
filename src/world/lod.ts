@@ -30,7 +30,15 @@ interface Batch {
   r0: number; c0: THREE.Vector3;
   /** a caster batch's shadow: one shadow-only copy per sun cascade, each holding the casters that cascade needs */
   casc: { mesh: THREE.InstancedMesh; n: number; order: Int32Array }[] | null;
+  /** lane T: a level of detail, drawn only for instances whose crown distance lies in [min, max] (userData.lodRange) */
+  rng: LodRange | null;
+  /** per instance: x, z and the crown's lowest and highest y, for `rng` */
+  crown: Float32Array;
 }
+/** A batch that is one level of detail of a model: drawn for the instances `min` to `max` metres from the camera,
+ * the distance measured to the crown, the vertical segment from `lo` to `hi` (model units, times the instance's
+ * y scale) above the instance's origin. Put on `mesh.userData.lodRange` before installCulling. */
+export interface LodRange { min: number; max: number; lo: number; hi: number }
 
 /** Margin (m) on every bounding sphere: wind sway (forest.ts windMain, scatter.ts PLANT_WIND) moves tips by well
  * under this, and it covers the shadow filter's reach (a few texels of the far cascade). */
@@ -44,7 +52,7 @@ const batches: Batch[] = [];
 let casters: THREE.Mesh[] = [];
 const hidden: THREE.Mesh[] = [];
 const _m = new THREE.Matrix4(), _s = new THREE.Sphere();
-const _lastCam = new THREE.Matrix4(), _lastProj = new THREE.Matrix4();
+const _lastCam = new THREE.Matrix4(), _lastProj = new THREE.Matrix4(), _camPos = new THREE.Vector3();
 const view = new THREE.Frustum();
 /** the view frustum's six planes and two at the shadow distances: where a shadow can be seen, in all and per cascade */
 const planes8 = (): THREE.Plane[] => Array.from({ length: 8 }, () => new THREE.Plane());
@@ -116,6 +124,12 @@ function snapshot(b: Batch): void {
       x = X; y = Y; z = Z; sc *= Math.sqrt(Math.max(mw[0] * mw[0] + mw[1] * mw[1] + mw[2] * mw[2], mw[4] * mw[4] + mw[5] * mw[5] + mw[6] * mw[6], mw[8] * mw[8] + mw[9] * mw[9] + mw[10] * mw[10]));
     }
     b.sph[i * 4] = x; b.sph[i * 4 + 1] = y; b.sph[i * 4 + 2] = z; b.sph[i * 4 + 3] = r0 * sc + MARGIN;
+    if (b.rng) {
+      if (b.crown.length < n * 4) b.crown = new Float32Array(Math.max(n, 16) * 4);
+      // (the batches with a range are the giants, in the forest group: world space is the instance's own)
+      const sy = Math.hypot(s[o + 4], s[o + 5], s[o + 6]);
+      b.crown[i * 4] = s[o + 12]; b.crown[i * 4 + 1] = s[o + 14]; b.crown[i * 4 + 2] = s[o + 13] + b.rng.lo * sy; b.crown[i * 4 + 3] = s[o + 13] + b.rng.hi * sy;
+    }
   }
   b.n = n; b.order.fill(-1, 0, n);
   if (b.casc) for (const c of b.casc) {
@@ -138,22 +152,30 @@ export function cullBatch(b: Batch): void {
   if (tmp.ord.length < n) { tmp.ord = new Int32Array(n * 2); tmp.flag = new Uint8Array(n * 2); tmp.sub = new Int32Array(n * 2); }
   const ord = tmp.ord, flag = tmp.flag;
   flag.fill(0, 0, n);
+  // lane T: a level of detail leaves out (as if out of view) the instances outside its distance range
+  if (b.rng) {
+    const R = b.rng, cr = b.crown, c = _camPos;
+    for (let i = 0; i < n; i++) {
+      const d = crownDist(c.x, c.y, c.z, cr[i * 4], cr[i * 4 + 1], cr[i * 4 + 2], cr[i * 4 + 3]);
+      if (d < R.min || d > R.max) flag[i] = 2;
+    }
+  }
   // the view set first, in the owner's order (so a still camera keeps a still buffer)
   let v = 0;
-  for (let i = 0; i < n; i++) if (sphereIn(P, sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3])) { ord[v++] = i; flag[i] = 1; }
+  for (let i = 0; i < n; i++) if (!flag[i] && sphereIn(P, sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3])) { ord[v++] = i; flag[i] = 1; }
   let s = v;
   if (b.casc) {
     // each cascade's copy: the casters whose shadow can reach that cascade's slice of the view, in the owner's order
     b.casc.forEach((c, ci) => {
       let k = 0;
-      for (let i = 0; i < n; i++) if (shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3], seenC[ci])) tmp.sub[k++] = i;
+      for (let i = 0; i < n; i++) if (flag[i] !== 2 && shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3], seenC[ci])) tmp.sub[k++] = i;
       c.n = k; cullStats.shadow += k;
       for (let i = k; i < n; i++) tmp.sub[i] = -1;
       writeSubset(c.mesh, b.src, tmp.sub, k, c.order, n);
     });
   } else if (m.castShadow) for (let i = 0; i < n; i++) if (!flag[i] && shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3])) { ord[s++] = i; flag[i] = 1; }
   let t = s;
-  for (let i = 0; i < n; i++) if (!flag[i]) ord[t++] = i;
+  for (let i = 0; i < n; i++) if (flag[i] !== 1) ord[t++] = i;
   b.view = v; b.shadow = s;
   cullStats.view += v; if (!b.casc) cullStats.shadow += s; cullStats.total += n;
   // rewrite only when the order changed
@@ -179,7 +201,7 @@ export function registerBatch(mesh: THREE.InstancedMesh): Batch {
   const extra: Batch['extra'] = [];
   for (const k in g.attributes) { const a = g.attributes[k]; if ((a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) extra.push({ attr: a as THREE.InstancedBufferAttribute, src: new Float32Array(0) }); }
   if (mesh.instanceColor) extra.push({ attr: mesh.instanceColor, src: new Float32Array(0) });
-  const b: Batch = { mesh, src: new Float32Array(0), extra, n: 0, ver: -1, sph: new Float32Array(0), order: new Int32Array(0), view: 0, shadow: 0, r0: g.boundingSphere!.radius, c0: g.boundingSphere!.center.clone(), casc: null };
+  const b: Batch = { mesh, src: new Float32Array(0), extra, n: 0, ver: -1, sph: new Float32Array(0), order: new Int32Array(0), view: 0, shadow: 0, r0: g.boundingSphere!.radius, c0: g.boundingSphere!.center.clone(), casc: null, rng: (mesh.userData.lodRange as LodRange | undefined) ?? null, crown: new Float32Array(0) };
   // A caster batch with no per-instance data but its matrices casts through two shadow-only copies, one per sun
   // cascade (same geometry and material, on LAYER_SHADOW), so each cascade draws only the casters it needs.
   if (mesh.castShadow && !extra.length) {
@@ -214,6 +236,7 @@ export function registerBatch(mesh: THREE.InstancedMesh): Batch {
 export function setView(cam: THREE.Camera, shadowFar: number, slices: [number, number][] = [[0, shadowFar], [0, shadowFar]]): void {
   view.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
   const f = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), fp = f.dot(p);
+  _camPos.copy(p);
   const cut = (pl: THREE.Plane[], from: number, to: number): void => {
     for (let i = 0; i < 6; i++) pl[i].copy(view.planes[i]);
     pl[6].normal.copy(f); pl[6].constant = -fp - from;        // at least `from` along the view
@@ -311,6 +334,68 @@ export function furShadowLod(mesh: THREE.Mesh, furFrom: number): void {
   };
   mesh.onAfterShadow = (_r, _o, _c, shadowCam) => { if (sunShadow && shadowCam === sunShadow.getCamera(1)) g.setDrawRange(keep.start, keep.count); };
 }
+/** Distance from (x, y, z) to the vertical segment at (cx, cz) from y0 to y1. */
+export function crownDist(x: number, y: number, z: number, cx: number, cz: number, y0: number, y1: number): number {
+  return Math.hypot(cx - x, cz - z, Math.max(0, y0 - y, y - y1));
+}
+/** Lane T: the giant firs' far crown takes over from `GIANT_FAR[0]` to `GIANT_FAR[1]` metres (crown distance),
+ * the two cross-faded by a screen dither in between, so no tree swaps at once. The crown runs from LO to HI. */
+export const GIANT_FAR: [number, number] = [120, 136];
+export const GIANT_CROWN = { lo: 0.45 * 165, hi: 165 };
+/**
+ * The shader side of a cross-faded level of detail (for patchMaterial): `near` fades out and `far` fades in over
+ * [d0, d1] of crown distance, measured per instance as `crownDist` does, so the whole tree fades together. The
+ * same screen-space dither on both, the one drawing exactly where the other does not.
+ */
+export function crownFade(which: 'near' | 'far', [d0, d1]: [number, number] = GIANT_FAR, { lo, hi } = GIANT_CROWN): { vertexPars: string; vertexMain: string; fragmentPars: string; fragmentColor: string } {
+  const f = (v: number): string => v.toFixed(2);
+  return {
+    vertexPars: 'varying float vPhCF;',
+    vertexMain: /* glsl */ `
+      {
+        #ifdef USE_INSTANCING
+          vec3 phCB = instanceMatrix[3].xyz; float phCS = length( instanceMatrix[1].xyz );
+        #else
+          vec3 phCB = modelMatrix[3].xyz; float phCS = length( modelMatrix[1].xyz );
+        #endif
+        float phCY = max( 0.0, max( phCB.y + ${f(lo)} * phCS - cameraPosition.y, cameraPosition.y - phCB.y - ${f(hi)} * phCS ) );
+        vPhCF = clamp( ( length( vec3( phCB.x - cameraPosition.x, phCY, phCB.z - cameraPosition.z ) ) - ${f(d0)} ) / ${f(d1 - d0)}, 0.0, 1.0 );
+      }`,
+    fragmentPars: 'varying float vPhCF;',
+    fragmentColor: `{ float phCI = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( phCI ${which === 'near' ? '<' : '>='} vPhCF ) discard; }`,
+  };
+}
+const gates: (() => void)[] = [];
+/** A single mesh's crown level (crownFade `which`, not instanced, not a caster): it is drawn only while the
+ *  cross-fade can draw any of it, by its crown distance from the lens (set each view frame, installCulling). */
+export function crownGate(mesh: THREE.Mesh, which: 'near' | 'far', [d0, d1]: [number, number] = GIANT_FAR, { lo, hi } = GIANT_CROWN): void {
+  gates.push(() => {
+    if (OFF.has('far')) return;
+    const e = mesh.matrixWorld.elements, sy = Math.hypot(e[4], e[5], e[6]);
+    const d = crownDist(_camPos.x, _camPos.y, _camPos.z, e[12], e[14], e[13] + lo * sy, e[13] + hi * sy);
+    mesh.visible = which === 'near' ? d <= d1 + 1 : d >= d0 - 1;
+  });
+}
+/**
+ * A far model of foliage cards (treegen.ts `card`: rows of three vertices, the middle one the spine, two cells a
+ * row): each row's two cells become one, edge to edge, so the card keeps its outline, its bend and its texture and
+ * loses the slight cupping across it. Half the triangles. Returns null if the geometry is not all such cards.
+ */
+export function flattenCards(g: THREE.BufferGeometry): THREE.BufferGeometry | null {
+  const a = g.index!.array, out: number[] = [];
+  for (let i = 0; i < a.length; i += 12) {
+    const p = a[i];
+    // cell k=0: (p, p+1, p+3, p+1, p+4, p+3); cell k=1 the same from p+1
+    if (i + 12 > a.length || a[i + 1] !== p + 1 || a[i + 2] !== p + 3 || a[i + 4] !== p + 4 || a[i + 6] !== p + 1 || a[i + 7] !== p + 2 || a[i + 10] !== p + 5) return null;
+    out.push(p, p + 2, p + 3, p + 2, p + 5, p + 3);
+  }
+  const f = new THREE.BufferGeometry();
+  for (const k in g.attributes) f.setAttribute(k, g.attributes[k]);
+  f.setIndex(out); f.boundingSphere = g.boundingSphere?.clone() ?? null; f.boundingBox = g.boundingBox?.clone() ?? null;
+  if (!f.boundingSphere) f.computeBoundingSphere();
+  return f;
+}
+
 /**
  * Lane T: the triangles of `g` (world-space vertices) grouped by the `cell`-metre grid cell their centre lies in,
  * one geometry per cell, so a big mesh can be culled a chunk at a time (batch.ts). The triangles and their
@@ -373,6 +458,7 @@ export function installCulling(gfx: Gfx, batchRoots: THREE.Object3D[]): void {
   gfx.scene.onBeforeRender = ((renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: unknown) => {
     prev.call(gfx.scene, renderer, scene, camera, target);
     if (camera !== mainCam) return;
+    _camPos.setFromMatrixPosition(camera.matrixWorld); for (const g of gates) g();   // lane T: single crowns' levels
     if (tick++ % 30 === 0) scan(gfx.scene);   // enemies, riders and mounts come and go
     const cam = camera as THREE.PerspectiveCamera;
     let moved = forceNext || !_lastCam.equals(cam.matrixWorld) || !_lastProj.equals(cam.projectionMatrix);

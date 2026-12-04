@@ -112,6 +112,21 @@ function stubDom() {
 }
 const quiet = async (f) => { const w = console.warn, i = console.info; console.warn = () => {}; console.info = () => {}; try { return await f(); } finally { console.warn = w; console.info = i; } };
 
+test('the giant firs\' far crown is the near one with flat cards: half the triangles, the same cards', async () => {
+  const t = await load('/src/world/treegen.ts'), lod = await load('/src/world/lod.ts');
+  for (const seed of [11, 23, 37]) {
+    const m = t.buildGiant(seed), far = lod.flattenCards(m.leaf);
+    assert.ok(far, `giant ${seed}: its crown is not all cards`);
+    assert.equal(tris(far) * 2, tris(m.leaf), `giant ${seed}: ${tris(far)} far for ${tris(m.leaf)} near`);
+    assert.ok(tris(far) <= 3100, `giant ${seed}: far crown ${tris(far)} triangles, budget 3100`);
+    // every far triangle's corners are corners of the near card (the outline is kept)
+    const near = new Set(m.leaf.index.array), a = far.index.array;
+    for (let i = 0; i < a.length; i++) assert.ok(near.has(a[i]));
+  }
+  // the cross-fade: the near crown is drawn to the end of the band, the far from its start
+  assert.ok(lod.GIANT_FAR[0] < lod.GIANT_FAR[1] && lod.GIANT_FAR[0] >= 100);
+});
+
 test('the canopy town and the sites draw one batch per material, every triangle kept, the town in chunks', async () => {
   stubDom();
   await quiet(async () => {
