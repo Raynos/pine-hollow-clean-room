@@ -93,6 +93,18 @@ function clothMaterial(color: number, weave: number, key: string): THREE.Materia
   const m = new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
   return patchMaterial(m, { canopy: true, key: 'kitcloth' + key });
 }
+/** The moonwell's water: dark and deep, lit from below by slow nets of light, the sky on it at a low angle.
+ *  (It was one flat cyan.) */
+function moonWater(): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: 0x06151b, roughness: 0.08, metalness: 0 });
+  return patchMaterial(m, { key: 'kitmoonwater2', fragmentEnd: /* glsl */ `
+    { vec3 q = vPhWorld; vec3 V = normalize( cameraPosition - q );
+      float a = sin( q.x * 2.6 + uTime * 0.5 + sin( q.z * 1.9 - uTime * 0.31 ) * 1.6 ), b = sin( q.z * 3.1 - uTime * 0.43 + sin( q.x * 2.3 + uTime * 0.27 ) * 1.6 );
+      float net = pow( 1.0 - abs( a * b ), 6.0 ), swell = 0.5 + 0.5 * sin( q.x * 0.9 + q.z * 0.7 + uTime * 0.6 );
+      float fr = pow( 1.0 - clamp( V.y, 0.0, 1.0 ), 3.0 );
+      vec3 deep = vec3( 0.006, 0.05, 0.075 ), lit = vec3( 0.07, 0.5, 0.6 );
+      outgoingLight = outgoingLight * 0.3 + deep + lit * ( 0.04 + 0.1 * swell + 0.7 * net ) * ( 1.0 - 0.5 * fr ) + vec3( 0.5, 0.66, 0.78 ) * fr * 0.16; }` });
+}
 /** Molten metal: a bright melt drifting under a broken, darker crust (in world space, so runs join). */
 function molten(): THREE.Material {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.24, 0.02), fog: true });
@@ -160,7 +172,7 @@ const SPECS: Record<MatId, MatSpec> = {
   // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
   silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
   silk: { make: () => { const m = basic(0x8e987c, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
-  moonpool: { make: () => { const m = basic(0x0c1c22, 0.06, 0, 'mp') as THREE.MeshStandardMaterial; m.emissive.setHex(0x2a92a4); m.emissiveIntensity = 1.0; return m; }, uv: 1, tag: 'stone' },
+  moonpool: { make: moonWater, uv: 1, tag: 'stone' },
   // window glass. From outside it is a lit room behind a pane: a warm glow that hides most of the room (the
   // lodge's windows are its welcome from across the yard). From inside it clears to plain glass.
   glass: { make: () => {
