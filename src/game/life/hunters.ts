@@ -122,7 +122,7 @@ export class HunterSim {
           // set them back along the route until they are out of sight
           let d = L.len;
           while (d > 0 && this.at(L, d, start) < VIEW + 20) d -= 4;
-          if (d <= 0) this.stayAt(h, dest, 0); else { L.d = d; this.seek(L, L.d); this.place(h, 0); }
+          if (d <= 0) { h.x = dest.x; h.z = dest.z; this.stayAt(h, dest, 0); } else { L.d = d; this.seek(L, L.d); this.place(h, 0); }
           n++; continue;
         }
       }
@@ -142,7 +142,9 @@ export class HunterSim {
   }
 
   /** The player was moved without walking (a respawn, a door, the end of a ride): no view to keep. */
-  cut(): void { this.cutNext = true; }
+  /** Counts cuts, so the drawn bodies know to take up their hunters' points at once. */
+  cuts = 0;
+  cut(): void { this.cutNext = true; this.cuts++; }
 
   /** Hunters within r metres of a point. */
   within(x: number, z: number, r: number): Hunter[] { return this.hunters.filter((h) => d2(h.x, h.z, x, z) <= r * r); }
@@ -198,6 +200,13 @@ export class HunterSim {
     h.hp = h.maxHp * 0.5;
     const f = this.nearestFire(h.x, h.z);
     if (f) this.walkTo(h, f, this.time, 'rest'); else h.leg = this.stay('rest', null, this.time, 60);
+  }
+
+  /** Debug and shots: put a hunter at a point, doing `kind` there for `dur` seconds (a cut: no view kept). */
+  placeAt(h: Hunter, x: number, z: number, kind: 'hunt' | 'rest' = 'hunt', dur = 120): void {
+    h.x = x; h.z = z; h.sx = x; h.sz = z; h.sT = 3;
+    h.leg = this.stay(kind, null, this.time, dur); h.leg.cx = x; h.leg.cz = z; h.leg.r = 3;
+    this.cut();
   }
 
   /** Walk this hunter to a point to do something there (a chat reply: come and help, come and see). */
@@ -282,7 +291,8 @@ export class HunterSim {
     } else {
       h.speed = 0;
       if ((h.sT -= dt) <= 0) {
-        const a = h.rng() * Math.PI * 2, r = L.r * Math.sqrt(h.rng());
+        // round a fire they keep to a ring, out of the flames; on a hunt anywhere in the camp
+        const a = h.rng() * Math.PI * 2, r = L.kind === 'rest' ? L.r * (0.75 + 0.25 * h.rng()) : L.r * Math.sqrt(h.rng());
         h.sx = L.cx + Math.sin(a) * r; h.sz = L.cz + Math.cos(a) * r; h.sT = L.kind === 'rest' ? 20 + h.rng() * 30 : 5 + h.rng() * 9;
       }
     }
@@ -425,7 +435,7 @@ export class HunterSim {
   private stayAt(h: Hunter, pl: Place, t: number, kind?: 'hunt' | 'rest', dur?: number): void {
     const k = kind ?? (pl.kind === 'fire' ? 'rest' : 'hunt');
     h.leg = this.stay(k, pl, t, dur ?? (k === 'rest' ? 45 + h.rng() * 60 : 70 + h.rng() * 90));
-    h.sx = h.x; h.sz = h.z; h.sT = 1 + h.rng() * 3;
+    const wait = 1 + h.rng() * 3; h.sx = h.x; h.sz = h.z; h.sT = k === 'rest' ? 0 : wait;   // at a fire: step out of it at once
   }
 
   /** Move a leg's cursor to distance d along its route. */

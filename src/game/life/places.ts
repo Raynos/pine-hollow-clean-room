@@ -2,7 +2,7 @@
 // rest), and the road graph that joins them. Pure: no three.js, no DOM.
 import { CAMPS } from '../data/enemies';
 import { NPCS } from '../data/npcs';
-import { PATHS, WORLD_HALF, resample } from '../../world/layout';
+import { PATHS, WORLD_HALF, groundHeight, resample } from '../../world/layout';
 import { loc } from '../../world/locs';
 import { spot } from '../../world/placement';
 import { buildGraph, findRoute, polyLength, type P2 } from '../../ui/route';
@@ -39,6 +39,20 @@ export function places(): Place[] {
     out.push({ id: 'fire:' + n.loc, kind: 'fire', x: s ? s.x : l.pos.x, z: s ? s.z : l.pos.z, ref: n.loc, level: [1, 15], r: 2.2 });
   }
   return (PLACES = out);
+}
+
+/** In the game, move each settlement's fire place onto the real campfire there (src/world/lamps.ts
+ *  `fires`), if one burns within 30 m of the settlement's centre. */
+export function settleFires(fires: readonly { x: number; y: number; z: number; size: number }[]): void {
+  // a campfire on the ground: not a hearth indoors, nor a brazier on a post
+  const camp = fires.filter((f) => f.size >= 0.75 && Math.abs(f.y - groundHeight(f.x, f.z)) < 0.8);
+  for (const p of places()) {
+    if (p.kind !== 'fire') continue;
+    const l = loc(p.ref); if (!l) continue;
+    let best: { x: number; z: number } | null = null, bd = 30 * 30;
+    for (const f of camp) { const d = (f.x - l.pos.x) ** 2 + (f.z - l.pos.z) ** 2; if (d < bd) { bd = d; best = f; } }
+    if (best) { p.x = best.x; p.z = best.z; p.r = 2.4; }
+  }
 }
 
 export function place(id: string): Place | undefined { return places().find((p) => p.id === id); }

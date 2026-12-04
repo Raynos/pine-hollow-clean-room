@@ -19,6 +19,20 @@ export const HUNTER: Look = {
   hood: true, face: FACE0,
 };
 
+/** The lodge's hunters (src/game/life/roster.ts): the same rig, their own cloaks, jerkins and skin. */
+export const LIFE_LOOKS: Record<string, Look> = {
+  tamsin: { ...HUNTER, skin: 0xc89a78, hair: 0x6a3a1c, eyes: 0x4a5a3a, cloak: 0x5a3a2a, tunic: 0x7a6e58, jerkin: 0x5c3e26, face: { ...FACE0, eye: 1.12, jaw: 0.94, lips: 1.08, asym: 0.03 } },
+  oskar: { ...HUNTER, skin: 0xa67c5c, hair: 0x1e1610, eyes: 0x3a2a1a, cloak: 0x2e3a3e, tunic: 0x5e5a50, jerkin: 0x3a2a20, trousers: 0x2c2a26, hood: false, face: { ...FACE0, eye: 0.98, jaw: 1.12, brow: 1.15, nose: 1.08 } },
+  edda: { ...HUNTER, skin: 0xd4ab8a, hair: 0x8a6a40, eyes: 0x4e6a78, cloak: 0x4a5a2c, tunic: 0x8a7a5a, jerkin: 0x6a4a2a, face: { ...FACE0, eye: 1.1, jaw: 0.92, cheek: 1.08 } },
+  corin: { ...HUNTER, skin: 0x8e6448, hair: 0x241a12, eyes: 0x3a2a1c, cloak: 0x3a2c22, tunic: 0x6a5e4a, jerkin: 0x4a3a2e, boots: 0x2a2018, face: { ...FACE0, jaw: 1.08, nose: 1.1, brow: 1.1 } },
+  hesk: { ...HUNTER, skin: 0xb08060, hair: 0x5a3a22, eyes: 0x4a3a24, cloak: 0x5e4a30, tunic: 0x6e5a40, jerkin: 0x3e2c1e, trousers: 0x40362a, hood: false, face: { ...FACE0, eye: 0.96, jaw: 1.16, nose: 1.12, brow: 1.18, asym: 0.04 } },
+  wren: { ...HUNTER, skin: 0xd8b090, hair: 0xa06a30, eyes: 0x5a6a3a, cloak: 0x6a5a34, tunic: 0x8e8268, jerkin: 0x5a4430, face: { ...FACE0, eye: 1.16, jaw: 0.9, nose: 0.94, cheek: 1.05 } },
+  pell: { ...HUNTER, skin: 0x7a5440, hair: 0x14100c, eyes: 0x2a2018, cloak: 0x34302a, tunic: 0x5a5244, jerkin: 0x2e241c, belt: 0x1e1610, hood: false, face: { ...FACE0, eye: 0.95, jaw: 1.18, brow: 1.2, lips: 0.92 } },
+  ysolde: { ...HUNTER, skin: 0xc29070, hair: 0x3a2414, eyes: 0x5a4a30, cloak: 0x4e2e30, tunic: 0x7e705a, jerkin: 0x54382a, face: { ...FACE0, eye: 1.12, jaw: 0.93, lips: 1.1, cheek: 1.1 } },
+  mattias: { ...HUNTER, skin: 0xb48868, hair: 0x9a948a, eyes: 0x5a5a50, cloak: 0x3c4434, tunic: 0x6a6656, jerkin: 0x46382a, hood: false, face: { ...FACE0, eye: 0.94, jaw: 1.05, nose: 1.14, brow: 1.2, cheek: 0.94, asym: 0.04 } },
+  bryn: { ...HUNTER, skin: 0x9a6e50, hair: 0x2a1a10, eyes: 0x3a2a18, cloak: 0x6a4a22, tunic: 0x7a6a4e, jerkin: 0x4e3424, face: { ...FACE0, eye: 1.06, jaw: 1.02, lips: 1.04 } },
+};
+
 export interface Person {
   root: THREE.Group; mesh: THREE.SkinnedMesh; skel: Skel; bone: Record<string, THREE.Bone>; look: Look; face: Face;
   mat: THREE.MeshStandardMaterial; u: CharU; tris: number; detail: number;

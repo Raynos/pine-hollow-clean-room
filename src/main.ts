@@ -45,6 +45,7 @@ import { TriggerLatch } from './game/trigger';
 import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } from './ui/atlas';
 import { allLocs } from './world/locs';
 import { RIDE_BY_ID } from './game/data/rides';
+import { Life } from './game/life/life';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -163,6 +164,8 @@ async function boot(): Promise<void> {
   });
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
+  // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
+  const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires });
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
@@ -271,7 +274,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, life, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -398,6 +401,7 @@ async function boot(): Promise<void> {
       audio.setAmbienceParams({ rain: wx.rain, water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
     }
     actors.update(dt, gfx.camera.position, feet);
+    life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     panels.update(dt);
     creatures.update(dt);
     hurtFx = Math.max(0, hurtFx - dt * 1.6);
@@ -439,7 +443,7 @@ async function boot(): Promise<void> {
         if (!npc && (!it.active || it.spent)) continue;
         const m = markerOf.get(it.id)!; m.mark = it.mark; m.name = it.label; list.push(m);
       }
-      hud.markers = list;
+      list.push(...life.markers); hud.markers = list;
       const a = director.area; const key = a.name + a.zone;
       if (key !== placeKey) { placeKey = key; const z = ZONES[a.zone]; hud.setPlace(a.name || z.name, 'Levels ' + z.levels[0] + ' – ' + z.levels[1]); }
     }
