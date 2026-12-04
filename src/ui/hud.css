@@ -227,7 +227,7 @@
 .ph-hint .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 #ui[data-layout="desktop"] .ph-hint { bottom: 196px; font-size: 15px; }
 #ui[data-layout="portrait"] .ph-hint { bottom: auto; top: calc(36% + var(--st)); }
-#ui[data-layout="landscape"] .ph-hint { bottom: auto; top: calc(28% + var(--st)); }
+#ui[data-layout="landscape"] .ph-hint { bottom: auto; top: calc(62% + var(--st)); max-width: 52vw; }   /* under the waypoint, between the thumbs */
 
 /* safe ground caption, under the place name */
 .ph-caption { position: absolute; left: 50%; top: calc(17% + var(--st)); transform: translateX(-50%); font-family: var(--serif); font-size: 14px; letter-spacing: 0.22em; text-transform: uppercase; opacity: 0; transition: opacity 0.6s; white-space: nowrap; }

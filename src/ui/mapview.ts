@@ -380,7 +380,8 @@ export function drawMinimap(cv: HTMLCanvasElement, o: MiniOpts): number {
   for (const c of cluster(marks, 1)) {
     const m = (c.lead as typeof marks[number]).m;
     if (m.mark) { ctx.font = `700 ${12 * u}px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(10,8,4,0.85)'; ctx.strokeText(m.mark, c.x, c.y); ctx.fillStyle = '#ffb648'; ctx.fillText(m.mark, c.x, c.y); }
-    else { ctx.beginPath(); ctx.arc(c.x, c.y, (c.n > 1 ? 3 : 2.3) * u, 0, 6.283); ctx.fillStyle = m.kind === 'npc' ? '#bfe59a' : '#e3c27a'; ctx.fill(); ctx.lineWidth = 1 * u; ctx.strokeStyle = 'rgba(10,8,4,0.8)'; ctx.stroke(); }
+    else if (m.kind === 'npc') { ctx.beginPath(); ctx.arc(c.x, c.y, (c.n > 1 ? 3 : 2.4) * u, 0, 6.283); ctx.fillStyle = '#bfe59a'; ctx.fill(); ctx.lineWidth = 1 * u; ctx.strokeStyle = 'rgba(10,8,4,0.8)'; ctx.stroke(); }
+    else { const r = (c.n > 1 ? 2.8 : 2.3) * u; ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(Math.PI / 4); ctx.fillStyle = 'rgba(16,12,6,0.85)'; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.lineWidth = 1.1 * u; ctx.strokeStyle = '#f3e6c4'; ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.restore(); }   // things to use: a hollow cream diamond, never mistaken for a foe
   }
   // enemies: con colour by level, an arrow when well above or below, a crown mark for elites and bosses
   const myY = o.pos.y;
@@ -405,7 +406,8 @@ export function drawMinimap(cv: HTMLCanvasElement, o: MiniOpts): number {
       ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(uy, ux) + Math.PI / 2);
       ctx.beginPath(); ctx.moveTo(0, -7.5 * u); ctx.lineTo(4.6 * u, -1.5 * u); ctx.lineTo(-4.6 * u, -1.5 * u); ctx.closePath(); ctx.fillStyle = INK.gold; ctx.fill(); ctx.restore();
       drawDiamond(ctx, x, y, 3.6 * u);
-      const dist = Math.round(Math.hypot(o.quest.x - o.pos.x, o.quest.z - o.pos.z));
+      const flat = Math.hypot(o.quest.x - o.pos.x, o.quest.z - o.pos.z);
+      const dist = Math.round(NAV.route && NAV.realm === realm ? Math.max(NAV.left, flat) : flat);   // the walk, as the waypoint says
       ctx.font = `600 ${9.5 * u}px ${SANS}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const tx = R + ux * (max - 15 * u), ty = R + uy * (max - 15 * u), label = dist >= 1000 ? `${(dist / 1000).toFixed(1)} km` : `${dist} m`;
       ctx.lineWidth = 3 * u; ctx.strokeStyle = 'rgba(10,8,4,0.9)'; ctx.strokeText(label, tx, ty); ctx.fillStyle = '#f6dc9c'; ctx.fillText(label, tx, ty);
