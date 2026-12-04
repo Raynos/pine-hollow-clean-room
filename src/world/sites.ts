@@ -145,6 +145,7 @@ function dock(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('dock'); const dx = POND.x - p.x, dz = POND.z - p.z; const yaw = Math.atan2(dx, dz);
   const k = new Kit(p.x, 0.55, p.z, yaw); // deck height above the pond; local +z runs out over the water
   const L = 15;
+  { const s = k.world(0, 0, -1); DOCKS.push({ x: s.x, z: s.z, yaw, len: L, w: 2.3 }); }
   for (let i = 0; i < Math.round(L / 0.32); i++) k.box('old', (rnd() - 0.5) * 0.06, 0, -1 + i * 0.32, 2.2 + (rnd() - 0.5) * 0.12, 0.07, 0.29, { yaw: (rnd() - 0.5) * 0.03, solid: false });
   k.collider(0, -0.1, L / 2 - 1, 2.3, 0.3, L + 0.4, 'wood');
   for (let z = 0; z <= L - 1; z += 3.4) for (const s of [-1, 1]) { k.log('bark', s * 1.05, -3.2, z, s * 1.05, 0.5 + (z > L - 3 ? 0.5 : 0), z, 0.12, { seg: 7, solid: true }); k.beam('old', -1.05, -0.12, z, 1.05, -0.12, z, 0.12, 0.14); }
@@ -198,8 +199,13 @@ function rangerCabin(physics: Physics, lamps: Lamps): THREE.Group {
   return k.finish(physics, 'cabin');
 }
 
+/** Read-only records for the maps (src/ui/mapview.ts): every bridge (ends and width) and dock (start, yaw, length, width). */
+export const BRIDGES: { ax: number; az: number; bx: number; bz: number; w: number }[] = [];
+export const DOCKS: { x: number; z: number; yaw: number; len: number; w: number }[] = [];
+
 /** Plank bridge on log piles from world (ax, az) to (bx, bz); deck sits just above both banks. */
 export function bridge(physics: Physics, lamps: Lamps, ax: number, az: number, bx: number, bz: number, width = 3.2, lantern = true): THREE.Group {
+  BRIDGES.push({ ax, az, bx, bz, w: width });
   const ya = groundHeight(ax, az), yb = groundHeight(bx, bz); const len = Math.hypot(bx - ax, bz - az); const yaw = Math.atan2(bx - ax, bz - az);
   const k = new Kit(ax, ya + 0.12, az, yaw); const rise = yb - ya; const arch = 0.5;
   const H = (z: number) => rise * (z / len) + Math.sin((z / len) * Math.PI) * arch;

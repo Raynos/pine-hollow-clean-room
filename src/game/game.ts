@@ -95,6 +95,7 @@ export class Game {
     this.player.unlockWeapon(STARTER_WEAPON);
     for (const [id, n] of STARTER_ITEMS) this.player.addItem(id, n);
     this.quests.autoStartMain();
+    this.chartData = {}; this.charts?.load({});
     if (this.persist && write) Save.save();
   }
 
@@ -146,6 +147,10 @@ export class Game {
 
   onSaved(): void { this.bus.emit('saved', {}); }
 
+  /** The maps' own state (fog of discovery), kept by the UI and saved with the game. */
+  charts: { save(): Record<string, string>; load(c: Record<string, string>): void } | null = null;
+  chartData: Record<string, string> = {};
+
   snapshot(): SaveData {
     const defeated: Record<string, number> = {};
     const now = Date.now();
@@ -154,6 +159,7 @@ export class Game {
       v: 1, savedAt: now, playTime: Math.round(this.playTime),
       player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
       collected: [...this.collected], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
+      charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
     };
   }
 
@@ -168,5 +174,6 @@ export class Game {
     if (d.safeLoc) this.player.safeLoc = d.safeLoc;
     this.playTime = d.playTime;
     this.settings = { ...d.settings };
+    this.chartData = { ...(d.charts ?? {}) }; this.charts?.load(this.chartData);
   }
 }

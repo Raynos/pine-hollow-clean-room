@@ -429,6 +429,8 @@
 .lg-npc { width: 8px; height: 8px; border-radius: 50%; background: #bfe59a; }
 .lg-shop { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--gold); background: radial-gradient(circle, var(--gold) 0 25%, #2a2414 30%); }
 .lg-poi { width: 7px; height: 7px; transform: rotate(45deg); border: 1.4px solid var(--gold); }
+.lg-link { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--gold); background: #17130b; }
+.lg-route { width: 16px; height: 0; border-top: 3px dashed #ffd36e; }
 .pp-scale { position: absolute; right: calc(14px + var(--sr)); bottom: calc(16px + var(--sb)); text-align: center; font-size: 10.5px; color: #eee4c8; text-shadow: 0 1px 2px #000; pointer-events: none; }
 .pp-scale i { display: block; height: 6px; margin: 0 auto 3px; border: 1.5px solid #eee4c8; border-top: 0; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
 .pp-uncharted { position: absolute; inset: 0; display: none; place-items: center; padding: 70px 24px 24px;

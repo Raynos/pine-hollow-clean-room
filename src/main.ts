@@ -24,7 +24,7 @@ import { buildRig, type RigInst, type Pose } from './world/rigs';
 import { Hud, type Layout, type Marker } from './ui/hud';
 import { ELITES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
-import { realmAt, Director, RESPAWN_DELAY } from './game/director';
+import { realmAt, placeName, Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
@@ -36,6 +36,9 @@ import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
 import { TriggerLatch } from './game/trigger';
+import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } from './ui/atlas';
+import { allLocs } from './world/locs';
+import { RIDE_BY_ID } from './game/data/rides';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -72,6 +75,7 @@ async function boot(): Promise<void> {
   gfx.scene.add(fx.group);
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
   const game = new Game({});
+  game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
   if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
   if (q.has('all')) for (const w of WEAPON_ORDER) game.player.unlockWeapon(w);
@@ -167,6 +171,27 @@ async function boot(): Promise<void> {
     }
     return hop < 0 ? null : links[hop].from;
   };
+  // Doors and rides for the maps, at both ends, each with the name of where it leads
+  const nameNear = (p: P3): string => {
+    let best = '', bd = 90;
+    for (const l of allLocs()) { const n = placeName(l.id as never); if (!n) continue; const d = Math.hypot(l.pos.x - p.x, (l.pos.y - p.y) * 2, l.pos.z - p.z); if (d < bd) { bd = d; best = n; } }
+    return best;
+  };
+  const buildLinks = (): MapLink[] => {
+    const out: MapLink[] = []; director.rideLinks();
+    for (const d of DOORS) { const o = door(d.to); if (!o) continue; out.push({ id: d.id, kind: 'door', x: d.x, y: d.y, z: d.z, realm: realmAt(d.x, d.y + 1, d.z), to: nameNear(o), toRealm: realmAt(o.x, o.y + 1, o.z) }); }
+    for (const it of director.interactables) {
+      if (it.kind !== 'ride') continue;
+      const def = RIDE_BY_ID[it.ref], dest = director.rideDest(it.ref); if (!def || !dest) continue;
+      const kind = def.kind as LinkKind, from = it.pos;
+      out.push({ id: it.ref, kind, x: from.x, y: from.y, z: from.z, realm: realmAt(from.x, from.y + 1, from.z), to: nameNear(dest), toRealm: realmAt(dest.x, dest.y + 1, dest.z) });
+      // a one-way ride (the canoe, the zipline) is marked where it lets off too
+      if (!RIDE_BY_ID[it.ref + '_back'] && !RIDE_BY_ID[it.ref + '_down'] && !RIDE_BY_ID[it.ref + '_up'] && !def.reverseOf)
+        out.push({ id: it.ref + ':end', kind, x: dest.x, y: dest.y, z: dest.z, realm: realmAt(dest.x, dest.y + 1, dest.z), to: nameNear(from), toRealm: realmAt(from.x, from.y + 1, from.z), arrive: true });
+    }
+    return out;
+  };
+  setLinks(buildLinks()); setInterval(() => setLinks(buildLinks()), 5000);   // rides settle on their paths after boot
   const resolve = (id: string) => {
     const t = director.resolve(id); if (!t) return t;
     const f = player.body.position, now = performance.now();
@@ -218,7 +243,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;

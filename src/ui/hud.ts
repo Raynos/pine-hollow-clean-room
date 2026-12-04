@@ -13,6 +13,7 @@ import { bus } from '../game/events';
 import { ITEMS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
 import { icon } from './icons';
 import { drawMinimap } from './mapview';
+import { NAV, navUpdate, realmOf, fogStep } from './atlas';
 import { Hints, hintText, type FireKind } from './hints';
 
 export type Layout = 'portrait' | 'landscape' | 'desktop';
@@ -51,7 +52,7 @@ export class Hud {
   private readonly d: HudDeps;
   private readonly root: HTMLElement;
   private readonly hpFill: HTMLElement; private readonly hpLag: HTMLElement; private readonly xpFill: HTMLElement; private readonly lvl: HTMLElement; private readonly hpNum: HTMLElement;
-  private readonly mini: HTMLCanvasElement; private readonly zone: HTMLElement;
+  private readonly mini: HTMLCanvasElement; private readonly miniN: HTMLElement; private readonly zone: HTMLElement;
   private readonly quest: HTMLElement; private readonly cross: HTMLElement; private readonly crossParts: HTMLElement[]; private readonly arc: HTMLElement;
   private readonly hit: HTMLElement; private readonly dmgDir: HTMLElement; private readonly plates: HTMLElement;
   private readonly boss: HTMLElement; private readonly bossName: HTMLElement; private readonly bossSub: HTMLElement; private readonly bossFill: HTMLElement; private readonly bossLag: HTMLElement;
@@ -88,7 +89,7 @@ export class Hud {
     const xp = el('div', 'ph-bar xp', '', bars); this.xpFill = el('i', '', '', xp);
     this.hpNum = el('div', 'ph-hpnum', '', bars);
     // minimap + zone + menu
-    const mini = el('div', 'ph-mini', '<canvas></canvas><div class="n">N</div>', r); this.mini = mini.querySelector('canvas')!;
+    const mini = el('div', 'ph-mini', '<canvas></canvas><div class="n">N</div>', r); this.mini = mini.querySelector('canvas')!; this.miniN = mini.querySelector('.n')!;
     mini.addEventListener('pointerup', () => this.onMenu?.('map'));
     this.zone = el('div', 'ph-zone', '', r);
     const menu = el('div', 'ph-menu', '', r);
@@ -459,6 +460,8 @@ export class Hud {
         const mid = game.quests.currentMarker(qid); const mp = mid ? this.d.resolve(mid) : undefined;
         if (mp) { this.markerPos.x = mp.x; this.markerPos.y = mp.y; this.markerPos.z = mp.z; this.hasMarker = true; }
       }
+      navUpdate(pos, this.hasMarker ? this.markerPos : null, performance.now());
+      fogStep(pos, realmOf(pos));
       const hp2 = game.happenings.active;
       if (hp2) html += `<div class="ph-happen"><h4><small>Happening · ${Math.ceil(hp2.timeLeft)}s</small>${hp2.name}</h4>${hp2.waves > 0 ? `<p>Wave ${Math.min(hp2.wave + 1, hp2.waves)} of ${hp2.waves} · ${hp2.alive} left</p>` : ''}</div>`;
       const df = game.happenings.defense;
@@ -471,7 +474,8 @@ export class Hud {
     // waypoint
     let showWay = false;
     if (this.hasMarker && !this.talking) {
-      const m = this.markerPos; const dist = Math.hypot(m.x - pos.x, m.y - pos.y, m.z - pos.z);
+      // the diamond points along the route (a road node ahead, round water), the distance is what is left to walk
+      const m = NAV.next ?? this.markerPos; const dist = NAV.next && NAV.route ? Math.max(NAV.left, Math.hypot(this.markerPos.x - pos.x, this.markerPos.z - pos.z)) : Math.hypot(m.x - pos.x, m.y - pos.y, m.z - pos.z);
       if (dist > 9) {
         const front = this.project(m.x, m.y + 2.4, m.z);
         let x = _v.x, y = _v.y; const padX = 34, top = this.layout === 'portrait' ? 190 : 70, bot = this.h - (this.layout === 'desktop' ? 150 : 300);
@@ -488,7 +492,10 @@ export class Hud {
     this.mapT -= dt;
     if (this.mapT <= 0) {
       this.mapT = 0.1;
-      drawMinimap(this.mini, pos, yaw, this.layout === 'desktop' ? 0.62 : 0.5, sim.enemies, this.markers, this.hasMarker ? this.markerPos : null);
+      const rotate = game.settings.minimapRotate === true, realm = realmOf(pos);
+      drawMinimap(this.mini, { pos, yaw, level: p.level, realm, rotate, scale: this.layout === 'desktop' ? 0.62 : this.layout === 'portrait' ? 0.5 : 0.46, enemies: sim.enemies, markers: this.markers, quest: this.hasMarker ? this.markerPos : null, t: performance.now() / 1000 });
+      const nr = rotate && realm !== 'heartwood' ? yaw : 0;
+      if (this.set('nrot', Math.round(nr * 100))) { const st = this.miniN.style; st.left = `${(50 + Math.sin(nr) * 50).toFixed(2)}%`; st.top = `calc(${(50 - Math.cos(nr) * 50).toFixed(2)}% + 3px)`; st.transform = 'translate(-50%, -50%)'; }
       const zk = (this.cache.zoneName as string) ?? '';
       if (zk !== this.zoneKey) { this.zoneKey = zk; const zh = zk.replace(/^[^<]{12,}?, ([^<]+)/, '$1'); this.zone.innerHTML = zh; this.zone.classList.toggle('long', zh.indexOf('<') > 19); }   // "Cinder Lookout, Second Landing" names its landing
     }
