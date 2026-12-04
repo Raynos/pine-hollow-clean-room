@@ -461,12 +461,16 @@ export class Gfx {
   }
 
   /** Compile with the render target and shadow settings used by each pass. */
-  async warm(): Promise<void> {
+  async warm(hiddenRoots?:THREE.Object3D[]): Promise<void> {
     const r = this.renderer, target = r.getRenderTarget(), shadows = r.shadowMap.enabled;
     let world, weapons;
     try {
       r.setRenderTarget(this.rtScene);
-      world = r.compileAsync(this.scene, this.camera);
+      // Three compiles invisible descendants too. Indoor entry needs the
+      // hidden actor pools, but surface materials warm at the outdoor door.
+      const source=hiddenRoots ? new THREE.Group() : this.scene;
+      if(hiddenRoots)source.children=this.scene.children.filter(o=>!hiddenRoots.includes(o));
+      world = r.compileAsync(source, this.camera, this.scene);
       r.shadowMap.enabled = false;
       weapons = r.compileAsync(this.viewScene, this.viewCamera);
     } finally {

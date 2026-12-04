@@ -26,7 +26,7 @@ import { NPCS } from '../data';
 
 export interface LifeDeps {
   scene: THREE.Object3D;
-  world: CrowdWorld & { floorY(x: number, yHint: number, z: number): number | null; physics?: Physics };
+  world: CrowdWorld & { ready?(realm:'forest'):boolean; floorY(x: number, yHint: number, z: number): number | null; physics?: Physics };
   phone: boolean;
   start: { x: number; z: number };
   seed?: number;
@@ -231,7 +231,7 @@ export class Life {
     this.chat?.update(dt, feet);
     this.chatUI?.update(!floor);
     this.workTime += dt;
-    this.rounds(dt, feet);
+    if(this.d.world.ready?.('forest')!==false)this.rounds(dt,feet);
     if (this.d.npcs) this.stations.update(dt,feet,this.d.npcs,this.d.world,id=>!!TASKS[id],this.talkWith);
     this.finds?.update(feet, floor);
     // plates for the bodies that show

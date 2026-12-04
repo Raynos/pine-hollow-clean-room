@@ -13,6 +13,8 @@
 //
 // Material ids written into the cave mesh (aCave.x): 0 natural rock, 1 masonry, 2 worked ore rock,
 // 3 crystal-lit rock. The cave shader blends triplanar texture pairs by id; see caveMaterial().
+import { caveLight, restoreLamp } from './cavelight';
+import {packedCave} from './cavepack';
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { patchMaterial, shared, texPair } from '../core/gfx';
@@ -1278,7 +1280,8 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   R = rng(1234);
   BAKE = [];
   onProgress?.(0.02);
-  const chunks = await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
+  const lighting=caveLight('minesLight');
+  const chunks = await packedCave('mines') ?? await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
   const meshMs = performance.now() - t0;
   const group = new THREE.Group(); group.name = 'mines';
   // props, one Kit per area so each area culls on its own
@@ -1313,8 +1316,10 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   onProgress?.(0.7);
   // bake every lamp (and the bake-only glows) into the rock, then build the chunk meshes
   const tb = performance.now();
-  const lit = await bakeCave(chunks, [...kits.flatMap((k) => k.lamps), ...BAKE], (f) => onProgress?.(0.7 + 0.2 * f));
-  bakeLampLight(group, [...kits.flatMap((k) => k.lamps), ...BAKE], { wrap: 0.3, solid: (x, y, z) => F.eval(x, y, z) > 0.25 });
+  const cache=await lighting;
+  const saved=chunks.map(c=>cache?.get('chunk:'+c.key));
+  const lit = saved.every(a=>a!==undefined) ? saved : await bakeCave(chunks, [...kits.flatMap((k) => k.lamps), ...BAKE], (f) => onProgress?.(0.7 + 0.2 * f));
+  bakeLampLight(group, [...kits.flatMap((k) => k.lamps), ...BAKE], { restored:restoreLamp(cache), wrap: 0.3, solid: (x, y, z) => F.eval(x, y, z) > 0.25 });
   const bakeMs = performance.now() - tb;
   const cave = new THREE.Group(); cave.name = 'mines:cave';
   const mat = caveMaterial();

@@ -30,6 +30,13 @@ export default defineConfig(async ({ command }) => {
     // The compat distribution embeds its entire WASM module in the JavaScript
     // initializer. Emit those same bytes as WASM so the browser can stream it.
     plugins: [{
+      name:'bake-static-caves',apply:'build',enforce:'pre',
+      async transform(_source,id){
+        if(!id.endsWith('/src/world/caveurls.ts'))return;
+        const {bakeCaves}=await import('./scripts/prebake-caves.mjs');
+        return await bakeCaves((asset:Parameters<typeof this.emitFile>[0])=>this.emitFile(asset));
+      },
+    },{
       name: 'rapier-wasm-asset', apply: 'build', enforce: 'pre',
       transform(code,id) {
         if (!id.endsWith('/rapier3d-compat/dist/rapier.mjs')) return;
