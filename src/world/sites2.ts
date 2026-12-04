@@ -28,14 +28,17 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   for (let i = 1; i <= 4; i++) {
     const L = i * LV, east = i % 2 === 1, sx = east ? 1 : -1;
     // deck with a stair opening on one side (x 2.4..4.6, z -3.6..3.6)
-    k.box('old', -sx * 1.4, L - 0.08, 0, 7.6, 0.16, S * 2);           // main part
-    k.box('old', sx * 4.9, L - 0.08, 0, 0.6, 0.16, S * 2);             // outer strip
-    k.box('old', sx * 3.5, L - 0.08, -4.4, 2.2, 0.16, 1.6); k.box('old', sx * 3.5, L - 0.08, 4.4, 2.2, 0.16, 1.6);
+    // (walk: the Ashcloaks on each landing stand, spawn and fight on its boards; src/world/kit.ts DECKS)
+    k.box('old', -sx * 1.4, L - 0.08, 0, 7.6, 0.16, S * 2, { walk: true });           // main part
+    k.box('old', sx * 4.9, L - 0.08, 0, 0.6, 0.16, S * 2, { walk: true });             // outer strip
+    k.box('old', sx * 3.5, L - 0.08, -4.4, 2.2, 0.16, 1.6, { walk: true }); k.box('old', sx * 3.5, L - 0.08, 4.4, 2.2, 0.16, 1.6, { walk: true });
     for (const s of [-1, 1]) { k.beam('logs', -S, L - 0.3, s * S, S, L - 0.3, s * S, 0.24, 0.3); k.beam('logs', s * S, L - 0.3, -S, s * S, L - 0.3, S, 0.24, 0.3); }
     for (let j = -2; j <= 2; j++) k.beam('char', -S, L - 0.25, j * 1.7, S, L - 0.25, j * 1.7, 0.14, 0.2);
     // flight from the level below: rises along +z on the east side, along -z on the west
     const dir = east ? 1 : -1;
     k.stairs('old', sx * 3.5, L - LV, -dir * 3.6, sx * 3.5, L, dir * 3.6, 2.0, { rail: true });
+    // ...and the flight is a deck too (an invisible ramp 2 cm over the stair's own, which is not one), so a hound can follow up it
+    { const run = 7.2, len = Math.hypot(run, LV); k.collider(sx * 3.5, L - LV / 2 - 0.1, 0, 2.0, 0.2, len, 'wood', dir > 0 ? 0 : Math.PI, -Math.atan2(LV, run)); }
     // railings round the edge, with a gap of charred, broken rail for drama
     const R = S - 0.12;
     k.fence('char', [[-R, L, -R], [0, L, -R], [R, L, -R]], 1.05); k.fence('char', [[R, L, -R], [R, L, 0], [R, L, R]], 1.05);
