@@ -99,7 +99,7 @@ function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
   k.stairs('planks', -9.2, 0, -7.5, -10.4, fy, -7.5, 1.4); k.lantern(-10.3, fy + 2.1, -6.4, { intensity: 9, dist: 12 });
   lampPost(k, 5.6, 0, -10.5, 2.4); lampPost(k, -6, 0, 10.5, 0.4); lampPost(k, 13, 0, 0, -1.6);
   woodpile(k, 6.2, 0, 10, 4, 0); barrel(k, -4.6, 0, -9.6); barrel(k, -5.4, 0, -9.2, 0.9); crate(k, 3.2, 0.12, 7.6, 0.9, 0.2);
-  k.campfire(-8, 0, 2, 0.9); bench(k, -8.9, 0, 4.1, 0.3, 1.6); k.anchor('npc:sawyer', 3.2, 4.6); // (the bench stood against the engine house)
+  k.campfire(-8.6, k.seat(-8.6, 0.4, 0.9), 0.4, 0.9); bench(k, -8.6, 0, -1.4, 0, 1.6); k.anchor('npc:sawyer', 3.2, 4.6); // (moved out of the engine house's new footprint)
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'sawmill');
 }

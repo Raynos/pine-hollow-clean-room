@@ -103,8 +103,27 @@
       }
       H.setHinge(d, was);
     }
+    // room to fight in each enemy camp on the forest floor (a report, not a finding): the share of its
+    // ground, on a 1 m grid inside its radius, where a body fits (no solid at knee to head height) and
+    // stands on footing no steeper than the hunter can run on
+    const { CAMPS } = await import('/src/game/data/enemies.ts'), { loc } = await import('/src/world/locs.ts');
+    const camps = [];
+    for (const c of CAMPS) {
+      const l = loc(c.loc); if (!l || l.realm !== 'forest') continue;
+      let all = 0, open = 0;
+      for (let dx = -c.radius; dx <= c.radius; dx += 1) for (let dz = -c.radius; dz <= c.radius; dz += 1) {
+        if (dx * dx + dz * dz > c.radius * c.radius) continue;
+        const x = l.pos.x + dx, z = l.pos.z + dz; if (L.waterLevel(x, z) > L.groundHeight(x, z) + 0.3) continue;
+        all++;
+        const hit = ph.raycast(o.set(x, L.groundHeight(x, z) + 3, z), down, 4, 1), base = hit ? hit.point.y : L.groundHeight(x, z);
+        if (hitsAt(x, base + 0.75, z, 0.35).length || hitsAt(x, base + 1.4, z, 0.35).length) continue;
+        if (Math.abs(L.groundHeight(x + 0.5, z) - L.groundHeight(x - 0.5, z)) > 0.6 || Math.abs(L.groundHeight(x, z + 0.5) - L.groundHeight(x, z - 0.5)) > 0.6) continue;
+        open++;
+      }
+      camps.push({ id: c.id, loc: c.loc, r: c.radius, open: all ? +(open / all).toFixed(2) : 0 });
+    }
     const counts = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, v.length]));
-    return JSON.stringify({ solids: n, counts, out });
+    return JSON.stringify({ solids: n, counts, out, camps });
   };
   return 'audit ready';
 })();
