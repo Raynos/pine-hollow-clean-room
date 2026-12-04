@@ -14,7 +14,7 @@ import type { Game } from './game';
 import type { EnemySim, WorldQuery } from './ai/sim';
 import type { HappeningHost } from './happenings';
 import { needOf } from './quests';
-import { CRAG, MANA, PATHS, POIS, RIVER_LOWER, resample } from '../world/layout';
+import { CRAG, MANA, PATHS, POIS, RIVER_LOWER, WEIR, resample } from '../world/layout';
 import type { GroundHit } from './ai/types';
 import { allLocs, INNER, loc as worldLoc } from '../world/locs';
 
@@ -410,6 +410,18 @@ export class Director {
       // moored at the near bank: the first strokes carry it out to midstream
       { const w = river[i0][3] ?? 5, bx = fa.x - out[0], bz = fa.z - out[2], bl = Math.hypot(bx, bz) || 1, K = Math.min(10, out.length / 3 - 1);
         for (let i = 0; i < K; i++) { const q = 1 - i / K, o = Math.max(0, w - 1.1) * q * q * (3 - 2 * q); out[i * 3] += (bx / bl) * o; out[i * 3 + 2] += (bz / bl) * o; } }
+      // the Castor Weir's log pile lies down the middle of the channel: the canoe swings out to pass
+      // it on the wide side and back to midstream below it (tests/rides.test.mjs)
+      { const s = Math.sin(WEIR.yaw), c = Math.cos(WEIR.yaw), flat = WEIR.half + 2.4, ease = 8;
+        for (let i = 0; i < out.length; i += 3) {
+          const ex = out[i] - WEIR.x, ez = out[i + 2] - WEIR.z, along = Math.abs(ex * c - ez * s), side = ex * s + ez * c;
+          if (along > flat + ease || side >= WEIR.pass) continue;
+          const q = Math.min(1, (flat + ease - along) / ease), k = q * q * (3 - 2 * q), o = (WEIR.pass - side) * k;
+          out[i] += s * o; out[i + 2] += c * o;
+        } }
+      // `toBack`: it stops that far up the river from the point by its destination (src/game/landing.ts
+      // then sets the hunter down at the destination)
+      for (let back = 0; def.toBack && out.length > 6 && back < def.toBack; out.length -= 3) { const n = out.length; back += Math.hypot(out[n - 3] - out[n - 6], out[n - 1] - out[n - 4]); }
     } else {
       const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z;
       const L = Math.hypot(dx, dy, dz);

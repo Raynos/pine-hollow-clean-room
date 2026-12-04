@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { Kit, ANCHORS } from './kit';
-import { crossings, groundHeight, poi, CRAG } from './layout';
+import { crossings, groundHeight, poi, CRAG, WEIR } from './layout';
 import type { Lamps } from './lamps';
 import { crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './sites';
 import { SITE_YAW, building } from './plan';
@@ -250,7 +250,7 @@ export function buildSites2(physics: Physics, lamps: Lamps, spinners: Spinner[])
   ANCHORS['npc:jory'] = { x: -146.6, y: 0, z: 209.6, ground: true };
   g.add(lookout(physics, lamps), sawmill(physics, lamps), watermill(physics, lamps, spinners), ashcloakCamp(physics, lamps), listeningStones(physics, lamps));
   g.add(blind(physics, lamps, 124, 152, 2.2), blind(physics, lamps, -146, 150, 0.6, false), blind(physics, lamps, -60, 52, -1.2));
-  g.add(beaverDam(physics, 110, 85, 0.66, 2.75));
+  g.add(beaverDam(physics, WEIR.x, WEIR.z, WEIR.yaw, WEIR.y));
   // where tracks meet the river: east track below the mill, the ring road twice
   // (each track bridge runs from the track's own graded ground on one bank to the other, on its line)
   for (const c of crossings('east')) g.add(bridge(physics, lamps, c.a[0], c.a[1], c.b[0], c.b[1]));

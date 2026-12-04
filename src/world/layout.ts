@@ -66,7 +66,12 @@ export const RIVER_LOWER: [number, number, number, number][] = [
   [-28, 166, 0.5, 7], [-58, 168, 0.0, 22], [-88, 168, 0.0, 34], [-116, 180, 0.0, 16], [-150, 197, -0.5, 6],
   [-195, 216, -1.1, 6], [-262, 236, -1.8, 6], [-330, 250, -2.2, 6],
 ];
-export const WATERFALL = { top: [170, -175, 30.6] as const, bottom: [161, -165, 6.6] as const, width: 8 };
+/** Castor Weir, the beaver dam in the lower river (src/world/sites2.ts): centre, yaw, water level.
+ *  Its log pile lies down the middle of the channel, `half` m each way along the river. The Alder
+ *  Canoe passes it on the wide (+yaw-normal) side, its keel `pass` m off the pile's middle
+ *  (src/game/director.ts). */
+export const WEIR = { x: 110, z: 85, yaw: 0.66, y: 2.75, half: 7.5, pass: 3.0 };
+export const WATERFALL ={ top: [170, -175, 30.6] as const, bottom: [161, -165, 6.6] as const, width: 8 };
 
 export const POIS: Poi[] = [
   { id: 'start', name: 'South Track', x: 2, z: 226, r: 15, clear: true },
