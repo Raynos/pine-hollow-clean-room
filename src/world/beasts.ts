@@ -418,7 +418,7 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
   }
   const belly = (up: number): number => 1 + (F.belly ?? 0) * sm(-up, 0.1, 0.8);
   cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 44, big, (up, z) => plated && up > 0.12 && z > pz0 - span * 0.02 && z < pz1 ? 0 : (F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98)) * belly(up), (z) => trunkW(z), 0.45);
-  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => { const t = c01((z - s.neck[0][0]) / (s.neck[s.neck.length - 1][0] - s.neck[0][0])); return t < 0.5 ? ['chest', 'neck', t * 2] : ['neck', 'head', (t - 0.5) * 1.2]; }, 0.7);
+  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => F.ruff * (up > 0.8 && F.body ? F.ridge / F.body * 0.8 : 1), (z) => { const t = c01((z - s.neck[0][0]) / (s.neck[s.neck.length - 1][0] - s.neck[0][0])); return t < 0.5 ? ['chest', 'neck', t * 2] : ['neck', 'head', (t - 0.5) * 1.2]; }, 0.7);
   // cheek ruff
   cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
   if (F.tail > 0) for (let i = 0; i < 300; i++) {   // a brush: many narrow locks lying close along it
