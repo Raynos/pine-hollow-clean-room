@@ -35,6 +35,8 @@ export interface SaveData {
   at?: SavedPlace | null;
   /** lane V: gathering, recipes, loads, upgrades, caches, puzzles, buy-back (Hobby.toJSON; validated by Hobby.fromJSON) */
   hobby?: unknown;
+  /** lane Y: the lodge as a home: stash, Rested, trophies, the daily board, deeds, tallies (Home.toJSON; validated by Home.fromJSON) */
+  home?: unknown;
 }
 
 export interface Journey {
@@ -92,6 +94,7 @@ export function parseSave(raw: unknown): SaveData | null {
     at: parsePlace(raw.at), beaten: strs(raw.beaten ?? Object.keys(defeated)),
     journey: parseJourney(raw.journey),
     hobby: raw.hobby,
+    home: raw.home,
   };
 }
 
