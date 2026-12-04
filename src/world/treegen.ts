@@ -243,37 +243,64 @@ export function buildPine(seed: number, lod: number): TreeModel {
     segs: lod === 0 ? 9 : 5, uRep: 2, vScale: 1 / 1.3, cap: true, windTip: 1, color: barkCol,
     shape: (a, _i, y) => (y < 1.1 ? 1 + 0.12 * Math.sin(a * 3 + seed) * (1 - Math.max(y, 0) / 1.1) : 1),
   });
-  const crown0 = H * (0.58 + rnd() * 0.08);
+  const crown0 = H * (0.56 + rnd() * 0.08);
   const tint = [0.56, 0.64 + rnd() * 0.05, 0.42];
-  const base = new THREE.Vector3(), radial = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3(), tip = new THREE.Vector3();
-  const puff = (c: THREE.Vector3, d: THREE.Vector3, size: number, shade: number, n: number) => {
-    side.crossVectors(d, UP); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize();
-    for (let k = 0; k < n; k++) {
-      const s2 = side.clone(); rot(s2, d, (k / n) * Math.PI + rnd() * 0.4);
-      nrm.crossVectors(s2, d).normalize(); if (nrm.y < 0) nrm.negate();
-      nrm.addScaledVector(d, 0.6).addScaledVector(UP, 0.35).normalize();
-      const b2 = c.clone().addScaledVector(d, -size * 0.42);
-      card(leaf, b2, d, s2, { cell: CELL.pine, len: size, width: size * 1.08, segs: 1, bend: 0.04, nrm, tint, ao0: 0.5 * shade, ao1: shade, wind: 0.8, vCrop: 0.26, curl: 0.02 });
+  const base = new THREE.Vector3(), radial = new THREE.Vector3(), tang = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3(), tip = new THREE.Vector3();
+  const d = new THREE.Vector3(), b2 = new THREE.Vector3(), q = new THREE.Vector3();
+  const limbCol = (_j: number, _y: number, c: number[]) => { c[0] = 1.35; c[1] = 0.84; c[2] = 0.52; };
+  // A mass of needles on the end of a limb or a side twig: one card lying near flat, which is what is seen
+  // from under the tree, and upright cards crossed through it, which is what is seen from the side.
+  const puff = (c: THREE.Vector3, out: THREE.Vector3, size: number, shade: number, ups: number, w0: number): void => {
+    d.set(out.x, 0.16 + rnd() * 0.12, out.z).normalize();
+    side.crossVectors(d, UP).normalize(); rot(side, d, (rnd() - 0.5) * 0.5);
+    nrm.set(out.x * 0.35, 1, out.z * 0.35).normalize();
+    b2.copy(c).addScaledVector(d, -size * 0.5);
+    card(leaf, b2, d, side, { cell: CELL.pine, len: size, width: size * 1.1, segs: 1, bend: 0.12, nrm, tint, ao0: 0.5 * shade, ao1: 0.88 * shade, wind0: w0, wind: w0 + 0.45, vCrop: 0.27, curl: 0.1 });
+    const a0 = rnd() * Math.PI;
+    for (let k = 0; k < ups; k++) {
+      const an = a0 + (k / ups) * Math.PI + (rnd() - 0.5) * 0.4;
+      side.set(Math.cos(an), 0, Math.sin(an));
+      d.set(out.x * 0.4 + (rnd() - 0.5) * 0.3, 1, out.z * 0.4 + (rnd() - 0.5) * 0.3).normalize();
+      nrm.crossVectors(side, d).normalize(); if (nrm.dot(out) < 0) nrm.negate();
+      nrm.addScaledVector(UP, 0.7).normalize();
+      b2.copy(c).addScaledVector(d, -size * 0.36);
+      card(leaf, b2, d, side, { cell: CELL.pine, len: size * 0.92, width: size * 1.08, segs: 1, bend: 0.03, nrm, tint, ao0: 0.48 * shade, ao1: 1.1 * shade, wind0: w0, wind: w0 + 0.55, vCrop: 0.27, curl: 0.02 });
     }
   };
-  const limbs = lod === 0 ? 9 : 5;
+  const limbs = lod === 0 ? 13 : 6;
   for (let i = 0; i < limbs; i++) {
     const t = (i + rnd() * 0.8) / limbs;
-    const y = lerp(crown0, H - 1.2, t), az = i * 2.4 + rnd() * 0.8;
-    const L = lerp(6.2, 2.4, t) * (0.8 + rnd() * 0.4), el = lerp(0.12, 0.75, t) + rnd() * 0.2;
+    const y = lerp(crown0, H - 1.6, t), az = i * 2.4 + rnd() * 0.8;
+    const L = lerp(6.0, 2.2, Math.pow(t, 1.2)) * (0.75 + rnd() * 0.5), el = lerp(0.05, 0.72, t) + rnd() * 0.2;
     radial.set(Math.sin(az), 0, Math.cos(az));
+    tang.crossVectors(UP, radial);
     dir.copy(radial).multiplyScalar(Math.cos(el)).addScaledVector(UP, Math.sin(el));
     center(y, base);
-    const p0 = base.clone(), p1 = base.clone().addScaledVector(dir, L * 0.5).add(new THREE.Vector3(0, -L * 0.04, 0));
-    tip.copy(base).addScaledVector(dir, L).add(new THREE.Vector3(0, L * 0.12, 0));
-    if (lod === 0) tube(bark, [p0, p1, tip.clone()], [rad(y) * 0.5, rad(y) * 0.3, 0.03], { segs: 5, uRep: 1, vScale: 0.6, color: (_j, _y, c) => { c[0] = 1.35; c[1] = 0.84; c[2] = 0.52; }, windBase: 0.7, windTip: 1 });
-    const shade = lerp(0.62, 1.0, t);
-    const d2 = dir.clone().add(new THREE.Vector3(0, 0.55, 0)).normalize();
-    puff(tip, d2, (3.6 + rnd() * 1.3) * (lod === 0 ? 1 : 1.2), shade, lod === 0 ? 3 : 2);
-    if (lod === 0) puff(p1.clone().add(new THREE.Vector3(0, 0.5, 0)), d2, 2.9 + rnd(), shade * 0.85, 2);
+    const p0 = base.clone(), p1 = base.clone().addScaledVector(dir, L * 0.5).add(new THREE.Vector3(0, -L * 0.05, 0));
+    tip.copy(base).addScaledVector(dir, L).add(new THREE.Vector3(0, L * 0.14, 0));
+    if (lod === 0) tube(bark, [p0, p1, tip.clone()], [rad(y) * 0.5, rad(y) * 0.3, 0.03], { segs: 5, uRep: 1, vScale: 0.6, color: limbCol, windBase: 0.7, windTip: 1 });
+    const shade = lerp(0.6, 1.0, t) * (0.9 + rnd() * 0.2);
+    if (lod !== 0) {
+      puff(tip, radial, (3.9 + rnd() * 1.2), shade, 1, 0.7);
+      if (L > 3.6) puff(q.copy(p1).addScaledVector(tang, (rnd() - 0.5) * 2.4).add(new THREE.Vector3(0, 0.7, 0)), radial, 3.6 + rnd(), shade * 0.85, 1, 0.5);
+      continue;
+    }
+    puff(tip, radial, 2.9 + rnd() * 0.9, shade, 2, 0.7);
+    // side twigs off the outer half of the limb, each to a mass of its own
+    const twigs = L > 4.4 ? 4 : L > 3 ? 3 : 2;
+    for (let k = 0; k < twigs; k++) {
+      const u = lerp(0.42, 0.86, (k + rnd() * 0.6) / twigs), sgn = k % 2 ? 1 : -1;
+      b2.copy(p1).lerp(tip, (u - 0.5) * 2); if (u < 0.5) b2.copy(p0).lerp(p1, u * 2);
+      const from = b2.clone();
+      q.copy(from).addScaledVector(tang, sgn * (0.8 + rnd() * 1.1)).addScaledVector(radial, 0.2 + rnd() * 0.5); q.y += 0.35 + rnd() * 0.5;
+      tube(bark, [from, q.clone()], [0.035, 0.012], { segs: 3, uRep: 1, vScale: 0.5, color: limbCol, windBase: 0.5, windTip: 0.8 });
+      d.copy(radial).addScaledVector(tang, sgn * 0.6).normalize();
+      puff(q.clone(), d.clone(), 2.3 + rnd() * 0.9, shade * lerp(0.74, 0.98, u), 1 + (k & 1), 0.55);
+    }
   }
-  center(H - 0.5, base);
-  puff(base, UP, 4.4, 1.05, lod === 0 ? 3 : 2);
+  center(H - 0.9, base);
+  radial.set(Math.sin(ph), 0, Math.cos(ph));
+  puff(base, radial, lod === 0 ? 3.2 : 4.4, 1.05, lod === 0 ? 2 : 1, 0.9);
   if (lod === 0) for (let i = 0; i < 5; i++) {
     const y = lerp(H * 0.3, crown0, rnd()), az = rnd() * 6.283, L = 0.6 + rnd() * 1.6;
     center(y, base); radial.set(Math.sin(az), -0.1 + rnd() * 0.3, Math.cos(az)).normalize();
@@ -291,35 +318,56 @@ export function buildBirch(seed: number, lod: number): TreeModel {
   const rad = (y: number) => R * (1 - 0.86 * Math.min(1, y / H)) + 0.012 + (y < 0.6 ? 0.07 * (1 - Math.max(y, 0) / 0.6) : 0);
   const ys = lod === 0 ? [-0.6, 0, 0.6, 2, 4, 6.5, 9, 11.5, 13.5, 15] : [-0.6, 0.6, 5, 10, 15];
   tube(bark, ys.map((y) => center(y, new THREE.Vector3())), ys.map(rad), { segs: lod === 0 ? 7 : 4, uRep: 1, vScale: 1 / 1.6, cap: true, windTip: 1 });
-  const tint = [0.86, 0.7, 0.5 + rnd() * 0.1];
+  const tint = [0.7, 0.72, 0.5 + rnd() * 0.1];
   const base = new THREE.Vector3(), radial = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3(), tip = new THREE.Vector3();
-  const spray = (c: THREE.Vector3, d: THREE.Vector3, size: number, shade: number, n: number) => {
-    side.crossVectors(d, radial); if (side.lengthSq() < 0.01) side.set(1, 0, 0); side.normalize();
+  const down = new THREE.Vector3(), at = new THREE.Vector3();
+  // A birch's leaves hang: thin twigs fall from the limb, each a small spray. `lean` is the way out of the crown.
+  const spray = (c: THREE.Vector3, lean: THREE.Vector3, size: number, shade: number, n: number, w0: number): void => {
+    const a0 = rnd() * Math.PI;
     for (let k = 0; k < n; k++) {
-      const s2 = side.clone(); rot(s2, d, (k / n) * Math.PI + rnd() * 0.5);
-      nrm.crossVectors(s2, d).normalize(); if (nrm.dot(radial) < 0) nrm.negate();
-      nrm.addScaledVector(UP, 0.7).normalize();
-      card(leaf, c, d, s2, { cell: CELL.birch, len: size, width: size * 0.95, segs: lod === 0 ? 2 : 1, bend: 0.1, nrm, tint, ao0: 0.6 * shade, ao1: shade, wind: 1.6, curl: 0.03 });
+      const an = a0 + (k / n) * Math.PI + (rnd() - 0.5) * 0.5;
+      side.set(Math.cos(an), 0, Math.sin(an));
+      down.set(lean.x * 0.4 + (rnd() - 0.5) * 0.35, -1, lean.z * 0.4 + (rnd() - 0.5) * 0.35).normalize();
+      nrm.crossVectors(side, down).normalize(); if (nrm.dot(lean) < 0) nrm.negate();
+      nrm.addScaledVector(UP, 0.8).normalize();
+      card(leaf, c, down, side, { cell: CELL.birch, len: size, width: size * 0.92, segs: lod === 0 ? 2 : 1, bend: 0.08, nrm, tint, ao0: 0.62 * shade, ao1: shade, wind0: w0, wind: w0 + 1.1, curl: 0.03 });
     }
   };
-  const n = lod === 0 ? 10 : 6;
+  const n = lod === 0 ? 14 : 7;
   for (let i = 0; i < n; i++) {
     const t = (i + rnd() * 0.7) / n;
-    const y = lerp(H * 0.34, H - 0.8, t), az = i * 2.4 + rnd();
-    const L = lerp(3.6, 1.4, t) * (0.8 + rnd() * 0.4), el = lerp(0.5, 1.0, t);
+    const y = lerp(H * 0.36, H - 0.8, t), az = i * 2.4 + rnd();
+    const L = lerp(3.8, 1.3, t) * (0.8 + rnd() * 0.4), el = lerp(0.55, 1.05, t);
     radial.set(Math.sin(az), 0, Math.cos(az));
     dir.copy(radial).multiplyScalar(Math.cos(el)).addScaledVector(UP, Math.sin(el));
     center(y, base);
-    tip.copy(base).addScaledVector(dir, L);
-    if (lod === 0) tube(bark, [base.clone(), base.clone().lerp(tip, 0.55).add(new THREE.Vector3(0, 0.12, 0)), tip.clone()], [rad(y) * 0.5, 0.03, 0.012], { segs: 4, uRep: 1, vScale: 0.6, color: (_j, _y, c) => { c[0] = 0.5; c[1] = 0.42; c[2] = 0.36; }, windBase: 0.6, windTip: 1 });
-    const shade = lerp(0.7, 1.0, t);
-    const down = new THREE.Vector3(radial.x * 0.45, -0.9, radial.z * 0.45).normalize();
-    spray(tip, down, 3.3 + rnd() * 1.2, shade, 2);
-    if (lod === 0) spray(base.clone().lerp(tip, 0.55), down, 2.6 + rnd(), shade * 0.9, 2);
+    tip.copy(base).addScaledVector(dir, L).addScaledVector(radial, L * 0.25); tip.y -= L * 0.12;   // the limb climbs, then arches out
+    const mid = base.clone().addScaledVector(dir, L * 0.6);
+    if (lod === 0) tube(bark, [base.clone(), mid.clone(), tip.clone()], [rad(y) * 0.5, 0.03, 0.01], { segs: 4, uRep: 1, vScale: 0.6, color: (_j, _y, c) => { c[0] = 0.5; c[1] = 0.42; c[2] = 0.36; }, windBase: 0.6, windTip: 1 });
+    const shade = lerp(0.72, 1.02, t) * (0.92 + rnd() * 0.16);
+    if (lod !== 0) {
+      spray(tip, radial, 2.9 + rnd(), shade, 2, 0.5);
+      if (L > 2.2) spray(mid, radial, 2.6 + rnd(), shade * 0.9, 1, 0.3);
+      continue;
+    }
+    spray(tip, radial, 1.9 + rnd() * 0.8, shade, 2, 0.5);
+    const hangs = L > 3 ? 3 : L > 1.8 ? 2 : 1;
+    for (let k = 0; k < hangs; k++) {
+      const u = lerp(0.3, 0.85, (k + rnd() * 0.7) / hangs);
+      if (u < 0.6) at.copy(base).lerp(mid, u / 0.6); else at.copy(mid).lerp(tip, (u - 0.6) / 0.4);
+      at.x += (rnd() - 0.5) * 0.7; at.z += (rnd() - 0.5) * 0.7; at.y += 0.15;
+      spray(at, radial, 1.7 + rnd() * 0.8, shade * lerp(0.8, 0.98, u), 2, 0.3 * u);
+    }
   }
-  radial.set(1, 0, 0);
-  center(H - 2.2, base);
-  spray(base, UP, 3.4, 1.0, 2);
+  // the top of the crown: a few sprays standing up before they tip over
+  for (let k = 0; k < (lod === 0 ? 3 : 1); k++) {
+    center(H - 1.6 - k * 0.5, base);
+    const an = k * 2.1 + seed; radial.set(Math.sin(an), 0, Math.cos(an));
+    side.set(Math.cos(an), 0, -Math.sin(an));
+    dir.set(radial.x * 0.35, 1, radial.z * 0.35).normalize();
+    nrm.copy(radial).addScaledVector(UP, 0.8).normalize();
+    card(leaf, base, dir, side, { cell: CELL.birch, len: lod === 0 ? 2.3 : 3.2, width: lod === 0 ? 2.1 : 2.9, segs: 1, bend: 0.1, nrm, tint, ao0: 0.7, ao1: 1.04, wind0: 0.6, wind: 1.6, curl: 0.03 });
+  }
   return { bark: bark.build(), leaf: leaf.build(), height: H, radius: R };
 }
 

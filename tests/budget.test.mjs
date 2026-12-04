@@ -16,8 +16,9 @@ const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
 // Triangles per instance, bark + leaf, as built at the base of lane P (seeds as src/world/forest.ts builds
 // them). A model may grow a little (10 %); past that, its LOD rings and the budget have to be looked at again.
+// (The lead raised pine and birch from 655/113 and 629/92 when their crowns were rebuilt as many small masses.)
 const TREES = {
-  pine: [655, 113], spruce: [7745, 931], birch: [629, 92],
+  pine: [1403, 161], spruce: [7745, 931], birch: [1073, 120],
 };
 
 test('tree models stay within their triangle budget per LOD', async () => {
