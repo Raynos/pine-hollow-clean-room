@@ -492,6 +492,8 @@ export class Hud {
         let x = _v.x, y = _v.y; const padX = 34, top = this.layout === 'portrait' ? 190 : 70, bot = this.h - (this.layout === 'desktop' ? 150 : 300);
         if (!front) { x = this.w - x; y = bot; }
         x = Math.max(padX, Math.min(this.w - padX, x)); y = Math.max(top, Math.min(bot, y));
+        // never on the hunter: a mark that falls on her body in third person sits over her head instead
+        if (this.project(pos.x, pos.y + 1.95, pos.z) && Math.abs(x - _v.x) < 84 && y > _v.y - 40) y = Math.max(top, _v.y - 52);
         this.way.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
         if (this.set('wd', Math.round(dist))) this.wayText.textContent = `${Math.round(dist)} m`;
         showWay = true;
