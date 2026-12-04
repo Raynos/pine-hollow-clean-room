@@ -172,7 +172,7 @@ function buildRevolver(): ViewModel {
   b.add(arm(hands(), { pose: TRIGGER, fingers: [0, -0.16, -1], back: [1, 0, 0], toward: [0.3, -0.5, 1], onBar: true })).position.set(0, -0.062, 0.034);
   return {
     id: 'revolver', root: b.g, bow: false, muzzle: new THREE.Vector3(0, 0.052, -0.27), sight: new THREE.Vector3(0, 0.0745, 0.02),
-    hip: new THREE.Vector3(0.13, -0.13, -0.33), hipRot: new THREE.Euler(0.03, 0.05, 0), adsDist: 0.34,
+    hip: new THREE.Vector3(0.155, -0.118, -0.47), hipRot: new THREE.Euler(0.03, 0.1, -0.06), adsDist: 0.34,   // (held up and out: at -0.13, 0.33 m off the eye the hand was below the screen, a gun afloat)
     animate(s) {
       const c = s.cycle;
       cylG.rotation.z = (s.ammo + (1 - Math.min(1, c * 2.5))) * (Math.PI / 3);
@@ -319,7 +319,7 @@ function buildPistol(): ViewModel {
   b.add(arm(hands(), { left: true, pose: GRIP, fingers: [0.55, -0.1, -0.85], back: [-0.85, 0, -0.55], toward: [-0.5, -0.45, 1], onBar: true })).position.set(0.004, -0.07, 0.022);
   return {
     id: 'pistol', root: b.g, bow: false, muzzle: new THREE.Vector3(0, 0.047, -0.165), sight: new THREE.Vector3(0, 0.0715, 0.03),
-    hip: new THREE.Vector3(0.125, -0.125, -0.33), hipRot: new THREE.Euler(0.02, 0.04, 0), adsDist: 0.35,
+    hip: new THREE.Vector3(0.15, -0.112, -0.47), hipRot: new THREE.Euler(0.02, 0.09, -0.06), adsDist: 0.35,   // (as the revolver: the hand in the frame)
     animate(s) { const c = s.cycle; slide.position.z = s.ammo === 0 && !s.reload ? 0.04 : c < 0.5 ? Math.sin(c * 2 * Math.PI) * 0.045 : 0; },
   };
 }
