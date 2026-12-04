@@ -5,6 +5,8 @@
 // hurt them most (the sim's `foe` hook). A hunter brought to nothing sits wounded until the player
 // helps them up with the interact key, for a thank-you and a few coins.
 // Drawn here, for the lead to restyle: the tracer or arrow streak (fx.tracerLine) and the muzzle flash.
+// Lane N: the enemies' shots meet the hunters (./volley.ts), and a hunt beyond the player's sight is
+// settled by rule (./farfight.ts).
 import * as THREE from 'three';
 import type { EnemySim } from '../ai/sim';
 import type { Enemy, FoeTarget } from '../ai/types';
@@ -13,11 +15,14 @@ import type { Game } from '../game';
 import type { Fx } from '../../fx/fx';
 import { audio } from '../../audio/audio';
 import type { SfxId } from '../../audio/types';
-import { QUESTS, WEAPONS } from '../data';
+import { CAMPS, QUESTS, WEAPONS } from '../data';
+import type { CampDef } from '../types';
 import type { WeaponId } from '../types';
 import { Claims, PLAYER } from './claims';
 import type { Hunter, HunterSim } from './hunters';
 import type { Crowd } from './crowd';
+import { Volley, type Shield } from './volley';
+import { FarFights, type FarHunter } from './farfight';
 
 /** How far each weapon reaches for a hunter, its time between shots, and a damage factor. */
 const ARMS: Record<string, { range: number; every: number; k: number; arrow: boolean }> = {
@@ -37,12 +42,15 @@ const AIM = 0.9, HIT = 0.8, SAFE_STOP = true;
 
 interface Fighter {
   h: Hunter;
+  /** what enemy shots meet (./volley.ts): the body's capsule */
+  shield: Shield;
   foe: FoeTarget & { pos: THREE.Vector3 };
   target: Enemy | null;
   aimT: number; coolT: number; calm: number;
 }
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3();
+const CAMP_BY_ID = new Map(CAMPS.map((c) => [c.id, c]));
 const matchId = (spec: string | string[], id: string | undefined): boolean => !!id && (Array.isArray(spec) ? spec.includes(id) : spec === id);
 
 export interface FightDeps {
@@ -58,11 +66,19 @@ export class Fight {
   private readonly offs: (() => void)[] = [];
   /** the down hunter the player stands by, if any (for the interact prompt) */
   near: Hunter | null = null;
+  /** lane N: enemy shots against the hunters, and hunts settled by rule out of sight */
+  readonly volley = new Volley();
+  readonly far = new FarFights();
+  private time = 0; private payT = 0;
+  private readonly shields: Shield[] = [];
+  private readonly fh: FarHunter = { id: '', level: 1, weapon: 'rifle', hp: 1, maxHp: 1 };
 
   constructor(private readonly hs: HunterSim, private readonly crowd: Crowd, private readonly d: FightDeps) {
     for (const h of hs.hunters) {
       const pos = new THREE.Vector3(h.x, 0, h.z);
-      const fi: Fighter = { h, target: null, aimT: 0, coolT: 0, calm: 99, foe: { pos, radius: 0.35, height: 1.75, sinceShot: 99, hurt: (n, _from, enemy) => this.hurt(fi, n, enemy) } };
+      const fi: Fighter = { h, target: null, aimT: 0, coolT: 0, calm: 99, foe: { pos, radius: 0.35, height: 1.75, sinceShot: 99, hurt: (n, _from, enemy) => this.hurt(fi, n, enemy) },
+        // what enemy shots meet: the body's capsule, where fi.foe.pos is (copied from the body each frame)
+        shield: { id: h.def.id, get x() { return pos.x; }, get y() { return pos.y; }, get z() { return pos.z; }, r: 0.35, h: 1.75, hurt: (n, _from, enemy) => this.hurt(fi, n, enemy) } };
       this.f.set(h.def.id, fi);
     }
     // every hit on an enemy, the player's and the hunters', goes on its tally
@@ -134,7 +150,8 @@ export class Fight {
 
   /** Per frame, after the hunters and their bodies moved. */
   update(dt: number, feet: THREE.Vector3): void {
-    this.px = feet.x; this.pz = feet.z;
+    this.px = feet.x; this.pz = feet.z; this.time += dt;
+    const shields = this.shields; shields.length = 0;
     if ((this.wantT -= dt) <= 0) { this.wantT = 1; this.refreshWanted(); }
     if ((this.purgeT -= dt) <= 0) { this.purgeT = 5; this.purge(); }
     this.near = null;
@@ -144,16 +161,47 @@ export class Fight {
       fi.calm += dt; fi.foe.sinceShot += dt;
       // out of a fight a while, a hunter's wounds close
       if (fi.calm > 10 && h.leg.kind !== 'down' && h.hp < h.maxHp) h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.03 * dt);
-      if (!b?.shown || !h.body) { fi.target = null; if (b) b.aim = null; continue; }
+      if (!b?.shown || !h.body) { fi.target = null; if (b) b.aim = null; this.farHunt(fi, dt); continue; }
+      this.far.stop(h.def.id);
       fi.foe.pos.copy(b.pos);
       if (h.leg.kind === 'down') {
         const dd = Math.hypot(b.pos.x - feet.x, b.pos.z - feet.z);
         if (dd < nd && Math.abs(b.pos.y - feet.y) < 2) { nd = dd; this.near = h; }
         continue;
       }
+      shields.push(fi.shield);
       this.fight(fi, dt, b);
     }
+    // the sim moved its shots this frame (it updates before life): those that meet a hunter stop there
+    this.volley.update(dt, this.d.sim, shields);
+    if ((this.payT -= dt) <= 0) { this.payT = 0.5; this.payOwed(); }
   }
+
+  /** A camp one of the player's open kills wants: the far rule leaves it to the player. */
+  private questCamp(c: CampDef): boolean {
+    for (const o of this.wanted) {
+      if (o.camp && o.camp !== c.id) continue;
+      if (o.zone && o.zone !== c.zone) continue;
+      if (c.enemies.some((en) => matchId(o.enemy, en.def))) return true;
+    }
+    return false;
+  }
+
+  /** A hunter with no body: a hunt at a camp out there goes on by rule (./farfight.ts). */
+  private farHunt(fi: Fighter, dt: number): void {
+    const h = fi.h, c = h.leg.kind === 'hunt' && h.leg.to.startsWith('camp:') ? CAMP_BY_ID.get(h.leg.to.slice(5)) : undefined;
+    if (!c) { this.far.stop(h.def.id); return; }
+    const f = this.fh; f.id = h.def.id; f.level = h.def.level; f.weapon = h.def.weapon; f.hp = h.hp; f.maxHp = h.maxHp;
+    const r = this.far.step(dt, this.time, f, { id: c.id, n: c.enemies.reduce((n, en) => n + en.count, 0), level: c.level, respawn: c.respawn }, this.questCamp(c));
+    h.hp = f.hp;
+    if (r) fi.calm = 0;
+    if (r !== 'fell') return;
+    this.hs.fell(h);
+    this.d.bus.emit('hunterDown', { id: h.def.id, pos: { x: h.x, y: 0, z: h.z } });
+  }
+
+  /** Animals the far rule took, owed by a camp that has filled: out of the sim, out of sight. */
+  private payOwed(): void { this.far.payOut(this.d.sim, this.time, this.px, this.pz); }
 
   private fight(fi: Fighter, dt: number, b: NonNullable<ReturnType<Crowd['body']>>): void {
     const h = fi.h, arm = ARMS[h.def.weapon] ?? ARM0;
