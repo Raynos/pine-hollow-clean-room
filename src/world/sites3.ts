@@ -16,7 +16,7 @@ interface Rock { x: number; y: number; z: number; sx: number; sy: number; sz: nu
 function rocks(physics: Physics, list: Rock[], name: string): THREE.Mesh {
   const pos: number[] = [], idx: number[] = []; const v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const r of list) {
-    const g = new THREE.IcosahedronGeometry(1, 3).toNonIndexed(); const p = g.getAttribute('position'); const base = pos.length / 3; const ph = rnd() * 40; const yaw = r.yaw ?? rnd() * 6.28;
+    const g = new THREE.IcosahedronGeometry(1, 3); const p = g.getAttribute('position'); const base = pos.length / 3; const ph = rnd() * 40; const yaw = r.yaw ?? rnd() * 6.28;
     q.setFromAxisAngle(up, yaw);
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p as THREE.BufferAttribute, i);

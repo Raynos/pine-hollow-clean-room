@@ -6,7 +6,7 @@
 // window.__bot = { log, god, stop(), clock(), walk: { metres, tps } }
 (async () => {
   const p = window.__ph; if (!p) return 'no __ph';
-  const { QUESTS, WEAPONS, LOOT } = await import('/src/game/data/index.ts');
+  const { QUESTS, WEAPONS, LOOT, CAMPS } = await import('/src/game/data/index.ts');
   const side = window.__side && QUESTS[window.__side];
   const { realmAt } = await import('/src/game/director.ts');
   const q = p.game.quests, P = p.game.player, D = p.director;
@@ -72,15 +72,35 @@
       if (i < 4) { const edge = chain(-sx * 3.5, Li, dir * 4.5); const mid = lk(-sx * 1.4, Li, 0); link(edge, mid); }
       else chain(1.5, Li, -4.6);
     }
-    return { N, adj, roads };
+    const lookoutEntrance = N[prev];
+    // The anchor sits above the opening for the top flight. Approach from
+    // solid decking, outside the cab's east wall then across its south side.
+    chain(3.85, LV * 4, -4.65); chain(4.35, LV * 4, -3.35);
+    chain(4.35, LV * 4, 1.9); chain(2.4, LV * 4, 2.1);
+    chain(1.6, LV * 4, 3.4); chain(-1.95, LV * 4, 3.7);
+    return { N, adj, roads, lookoutEntrance, zipApproach: N[prev] };
   })() : null;
   const realmPaths = new Map();
+  // A clear sightline between canopy platforms need not have a floor.
+  const clearWalk = (a,b) => {
+    if (!p.world.los(a.x,a.y+1,a.z,b.x,b.y+1,b.z)) return false;
+    if (realmAt(a.x,a.y+0.5,a.z) !== 'canopy') return true;
+    const distance=Math.hypot(b.x-a.x,b.z-a.z);
+    if(distance>25) return false;
+    const n=Math.max(1,Math.ceil(distance));
+    for(let i=1;i<=n;i++){
+      const t=i/n, y=a.y+(b.y-a.y)*t;
+      const floor=p.world.floorY(a.x+(b.x-a.x)*t,y+0.65,a.z+(b.z-a.z)*t);
+      if(floor===null || Math.abs(floor-y)>0.8)return false;
+    }
+    return true;
+  };
   if (W) {
     const [{ realmMap }, mines, canopy, heart] = await Promise.all([
       import('/scripts/realmnav.mjs'), import('/src/world/mines.ts'),
       import('/src/world/canopy.ts'), import('/src/world/heartwood.ts'),
     ]);
-    const clear = (a, b) => p.world.los(a.x, a.y + 1, a.z, b.x, b.y + 1, b.z);
+    const clear = clearWalk;
     for (const [realm, routes] of [['mines', mines.mineRoutes()], ['canopy', canopy.canopyRoutes()], ['heartwood', heart.heartRoutes()]])
       realmPaths.set(realm, realmMap(routes, clear));
   }
@@ -98,7 +118,8 @@
     const pts = []; for (let u = s1; u >= 0; u = from[u]) pts.push(NAV.N[u]); pts.reverse();
     if (!isFinite(dist[s1])) return [g];
     // straight off the road when the road would wind more than twice the straight line
-    if (dist[s1] > Math.hypot(g.x - f.x, g.z - f.z) * 2.2 && Math.abs(g.y - f.y) < 2) return [g];
+    if (dist[s1] > Math.hypot(g.x - f.x, g.z - f.z) * 2.2 && Math.abs(g.y - f.y) < 2 &&
+        p.world.los(f.x, f.y + 1, f.z, g.x, g.y + 1, g.z)) return [g];
     pts.push(g); return pts;
   };
   /** go to (x, y, z) and stop within `arrive` m; true when there */
@@ -127,7 +148,7 @@
     if (here === 'forest') route = plan(f, goal);
     else {
       const near = Math.hypot(x - f.x, z - f.z) < 14 && Math.abs(y - f.y) < 2;
-      route = near && p.world.los(f.x, f.y + 1, f.z, x, y + 1, z) ? [goal] : realmPaths.get(here)?.(f, goal);
+      route = near && clearWalk(f,goal) ? [goal] : realmPaths.get(here)?.(f, goal);
       if (!route) route = [...(local(f, goal) ?? []), goal];
     }
     W.key = key; W.route = route; W.i = 0; W.arrive = arrive; W.stuckT = 0; W.tries = 0; W.bestI = 0; W.bestD = 1e9; W.side = 1; W.age = 0;
@@ -174,6 +195,15 @@
   const hands = window.__starter ? (await import('/scripts/starterhands.mjs')).starterHands(p, timer, bot) : null;
   const fight = (pred, home) => {
     const f = feet();
+    if (W && home && p.player.swimming && home.y > f.y + 1) {
+      target = null; goNear(home, 3); return;
+    }
+    if (W && home && realmAt(home.x,home.y+0.5,home.z)==='canopy' &&
+        Math.abs(f.y-home.y)>6) {
+      // A bird above the next deck is not a waypoint. Reach the deck by
+      // its stairs before acquiring a target, including after being knocked off.
+      target = null; goNear(home, 3); return;
+    }
     if (!hands && home && Math.hypot(home.x - f.x, home.y - f.y, home.z - f.z) > 48) {
       target = null;
       goNear(home, 8);
@@ -206,7 +236,17 @@
       p.hud.onUse();
       wait = 3;
     } else if (W) {
-      if (goNear(it.pos, 1.2)) {
+      const platform = NAV.zipApproach;
+      const zip = it.ref === 'zip_anchor' || it.ref === 'zip_crag';
+      let stance = zip ? platform : it.pos;
+      if (it.ref === 'archive_loom') {
+        // The loom hangs off the archive. Use it from the deck on its inner
+        // side, within the target's ordinary 2.8 m interaction radius.
+        const home = D.resolve('archive'), dx=home.x-it.pos.x, dz=home.z-it.pos.z;
+        const scale=2.25/Math.hypot(dx,dz);
+        stance={x:it.pos.x+dx*scale,y:it.pos.y,z:it.pos.z+dz*scale};
+      }
+      if (goNear(stance, stance!==it.pos ? 0.4 : 1.2)) {
         const f = feet();
         p.rig.yaw = Math.atan2(f.x - it.pos.x, f.z - it.pos.z);
       }
@@ -254,14 +294,30 @@
       case 'reach': { const l = D.resolve(o.loc); if (l) { if (W) goNear(l, Math.max(1.5, Math.min(5, (o.radius ?? 14) * 0.3))); else tp(l.x + 1.5, l.y, l.z + 1.5); } break; }
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
-      case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id) && (!o.camp || e.camp === o.camp), home); if (!target && W && home) { if (hands) hands.search(home, go); else goNear(home, 6); } break; }
+      case 'kill': {
+        const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy];
+        // At the dam the local pack is on the bank beyond the creek. Running
+        // after an unrelated wolf across the water can lead back and forth
+        // across the quest's leash without ever reaching its pack.
+        let camp = o.camp, ground = home;
+        if (id === 'sq_dam' && W) {
+          const local = nearest(e => e.def.id==='sw_wolf' && e.camp==='c_sw_beaverdam');
+          const wolf = local ?? nearest(e => e.def.id==='sw_wolf' && e.camp);
+          camp = wolf?.camp ?? 'c_sw_beaverdam';
+          const def = CAMPS.find(c=>c.id===camp);
+          if (def) ground = D.resolve(def.loc);
+        }
+        fight(e => ids.includes(e.def.id) && (!camp || e.camp === camp), ground);
+        if (!target && W && ground) { if (hands) hands.search(ground, go); else goNear(ground, 6); }
+        break;
+      }
       case 'boss': {
         // A boss moving overhead is not a destination. Finish the stairs to its
         // arena before aiming, even when a gap in the decking gives a sightline.
         if (W && home && (Math.abs(feet().y - home.y) > 1.2 || W.arena === id)) {
           W.arena = id; target = null;
           const entrance = step.marker === 'lookout_top'
-            ? NAV.N.findLast(n => n.path === 'lookout') : home;
+            ? NAV.lookoutEntrance : home;
           if (!goNear(entrance, 1.4)) break;
           W.arena = null;
         }
@@ -295,7 +351,7 @@
         if (d > 0.1 && d < 8 && Math.abs(f.y - target.pos.y) < 3) {
           const x = f.x + 2 * dx / d, z = f.z + 2 * dz / d;
           const ground = p.world.floorY(x, f.y + 0.8, z);
-          if (ground !== null && Math.abs(ground - f.y) < 0.9 &&
+          if (ground !== null && p.world.waterY(x,z) < ground && Math.abs(ground - f.y) < 0.9 &&
               p.world.los(f.x, f.y + 0.8, f.z, x, f.y + 0.8, z)) p.dbg.my = -1;
         }
       }
@@ -337,7 +393,14 @@
       if (W.tries === 2 || W.tries === 6) {
         // a path round it on a grid to the route point ahead (or a little past it)
         let k = W.i; while (k < r.length - 1 && Math.hypot(r[k].x - f.x, r[k].z - f.z) < 8) k++;
-        const way = local(f, r[k]);
+        // A distant destination can lie outside the local grid. Route around
+        // the obstacle ahead in walking-sized segments, keeping the final
+        // destination and its own floor in the route.
+        const goal = r[k], distance = Math.hypot(goal.x - f.x, goal.z - f.z);
+        const step = Math.min(1, 16 / Math.max(1, distance));
+        const ahead = step === 1 ? goal : { x: f.x + (goal.x - f.x) * step,
+          y: f.y, z: f.z + (goal.z - f.z) * step };
+        const way = local(f, ahead);
         if (way && way.length) { r.splice(W.i, k - W.i, ...way); W.bestD = 1e9; return; }
       }
       if (W.tries < 12) {

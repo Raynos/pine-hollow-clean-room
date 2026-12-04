@@ -226,7 +226,7 @@ function finishSheet(ctx: CanvasRenderingContext2D, w: number, h: number, tone: 
   ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
   ctx.restore();
 }
-const finished = new Map<HTMLCanvasElement, HTMLCanvasElement>();
+const finished = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
 /** A layer's sheet with the atlas's paper and grade on it (the forest is painted in it already). */
 export function sheet(L: MapLayer): HTMLCanvasElement {
   const src = L.canvas(); if (src === base) return src;

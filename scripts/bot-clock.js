@@ -38,7 +38,8 @@
         }
       }
       present = performance.now() >= deadline - 2;
-      frame(now);
+      if (window.__audit) { if (present) window.__audit.counts.presented++; window.__audit.frame(frame, now); }
+      else frame(now);
     } while (performance.now() < deadline && !present);
     setTimeout(batch, 0);
   }

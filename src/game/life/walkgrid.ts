@@ -116,7 +116,7 @@ export class WalkGrid {
       const n = SIDE * SIDE;
       while (t.at < n) {
         this.probeCell(t, t.at++);
-        if ((t.at & 31) === 0 && this.clock() - t0 > ms) return true;
+        if ((t.at & 7) === 0 && this.clock() - t0 > ms) return true;
       }
       this.finish(t); this.queue.shift();
       if (this.clock() - t0 > ms) return this.queue.length > 0;

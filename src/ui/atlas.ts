@@ -17,7 +17,9 @@ let version = 0;
 export const layerVersion = (): number => version;
 /** Add (or replace) the painted map for a realm. `bounds` are world x/z covered by the canvas (north = -z up). */
 export function registerMapLayer(realm: Realm, canvas: () => HTMLCanvasElement, bounds: MapBounds, project?: MapLayer['project']): void {
-  LAYERS.set(realm, { canvas, bounds, project }); version++;
+  // The painted chart stays the same until this realm is registered again.
+  let painted: HTMLCanvasElement | undefined;
+  LAYERS.set(realm, { canvas: () => painted ??= canvas(), bounds, project }); version++;
 }
 /** A world point in a layer's own coordinates. */
 export function layerXY(realm: Realm, x: number, y: number, z: number): [number, number] {
