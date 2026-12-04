@@ -169,7 +169,7 @@ function molten(): THREE.Material {
         // plates of crust that drift on the melt, split by cracks the heat shows through
         float crack = 1.0 - smoothstep( 0.0, 0.06, abs( moN( q * 3.3 + vec2( - t * 0.03, t * 0.02 ) ) - 0.5 ) );
         float crust = smoothstep( 0.5, 0.62, h ) * ( 1.0 - crack * 0.9 );
-        vec3 melt = mix( vec3( 1.0, 0.2, 0.02 ), vec3( 1.0, 0.7, 0.2 ), smoothstep( 0.55, 0.2, h ) ) * ( 1.5 + 1.4 * smoothstep( 0.46, 0.16, h ) ) * ( 0.93 + 0.07 * sin( t * 1.7 + q.x * 2.0 ) );
+        vec3 melt = mix( vec3( 1.0, 0.2, 0.02 ), vec3( 1.0, 0.7, 0.2 ), ( 1.0 - smoothstep( 0.2, 0.55, h ) ) ) * ( 1.5 + 1.4 * ( 1.0 - smoothstep( 0.16, 0.46, h ) ) ) * ( 0.93 + 0.07 * sin( t * 1.7 + q.x * 2.0 ) );
         diffuseColor.rgb = mix( melt, vec3( 0.075, 0.03, 0.018 ) + vec3( 0.45, 0.07, 0.0 ) * c * 0.3, crust );
       }`);
   };

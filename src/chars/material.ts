@@ -39,9 +39,9 @@ const FX_DISSOLVE = /* glsl */ `
 const FX_END = /* glsl */ `
       {
         float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
-        float veins = smoothstep( 0.05, 0.0, vn ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein * step( vMsk.w, -1.5 );   // in the cloak's weave only (its sheet marks w -2)
+        float veins = ( 1.0 - smoothstep( 0.0, 0.05, vn ) ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein * step( vMsk.w, -1.5 );   // in the cloak's weave only (its sheet marks w -2)
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
-        float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
+        float edge = uDissolve > 0.0 ? ( 1.0 - smoothstep( 0.0, 0.12, phDn - ( uDissolve * 1.15 - 0.08 ) ) ) : 0.0;
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + edge * 9.0 );
         // (on a person a flat flash blanks the face and the clothes: the figure brightens and its rim flares)
         { float fr = 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight = outgoingLight * ( 1.0 + uFlash * 1.5 ) + vec3( 1.0, 0.8, 0.55 ) * uFlash * ( 0.008 + 0.11 * fr * fr ); }

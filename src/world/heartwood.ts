@@ -361,8 +361,8 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float ringF = rr * 2.4 + hwN( p * 0.35 ) * 2.2 + hwN( p * 1.7 ) * 0.3;
         float late = 0.85 * smoothstep( 0.7, 0.97, fract( ringF ) ) + 0.5 * smoothstep( 0.93, 1.0, fract( ringF * 0.2 ) );
         // one ring in five runs with sap: a thin lit line in its groove
-        float sapRing = smoothstep( 0.955, 0.975, fract( ringF * 0.2 ) ) * smoothstep( 1.0, 0.985, fract( ringF * 0.2 ) );
-        float check = smoothstep( 0.035, 0.0, abs( hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * 9.0, rr * 0.08, 0.0 ) ) - 0.5 ) ) * smoothstep( 0.55, 0.75, hwN( p * 0.21 ) );
+        float sapRing = smoothstep( 0.955, 0.975, fract( ringF * 0.2 ) ) * ( 1.0 - smoothstep( 0.985, 1.0, fract( ringF * 0.2 ) ) );
+        float check = ( 1.0 - smoothstep( 0.0, 0.035, abs( hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * 9.0, rr * 0.08, 0.0 ) ) - 0.5 ) ) ) * smoothstep( 0.55, 0.75, hwN( p * 0.21 ) );
         vec3 floorC = mix( vec3( 0.2, 0.135, 0.09 ), vec3( 0.045, 0.028, 0.02 ), clamp( late, 0.0, 1.0 ) ) * ( 0.45 + 1.1 * lum );
         floorC *= 1.0 - 0.6 * check;
         heart = mix( heart, floorC, up * ( 0.55 + 0.45 * vFloorM ) ); hwUp = up;
@@ -377,7 +377,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         col += heart * vec3( 0.75, 0.45, 0.3 ) * wSap;
         // pale bracket fungus, gills underneath
         float gill = 0.75 + 0.25 * sin( length( p.xz ) * 40.0 + hwN( p * 3.0 ) * 6.0 );
-        col += mix( vec3( 0.86, 0.80, 0.66 ), vec3( 0.62, 0.55, 0.45 ) * gill, smoothstep( 0.0, -0.5, n.y ) ) * ( 0.85 + 0.3 * hwN( p * 2.0 ) ) * wFun;
+        col += mix( vec3( 0.86, 0.80, 0.66 ), vec3( 0.62, 0.55, 0.45 ) * gill, ( 1.0 - smoothstep( -0.5, 0.0, n.y ) ) ) * ( 0.85 + 0.3 * hwN( p * 2.0 ) ) * wFun;
         // drained wood: patches gone grey and dry
         float drained = smoothstep( 0.6, 0.78, hwN( p * 0.045 + 3.0 ) ) * ( 1.0 - wFun );
         col = mix( col, vec3( dot( col, vec3( 0.3, 0.5, 0.2 ) ) ) * vec3( 0.95, 0.92, 0.88 ), drained * 0.75 );
@@ -393,7 +393,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         vec3 vp = p * vec3( 0.5, 0.11, 0.5 ) + vec3( hwN( p * 0.27 ), 0.0, hwN( p * 0.27 + 9.0 ) ) * 1.4;
         float vn = abs( hwN( vp + 3.1 ) - 0.5 ), vb = abs( hwN( vp * vec3( 2.6, 1.6, 2.6 ) + 5.0 ) - 0.5 );
         float vw = 0.0055 + min( fwidth( vn ) * 0.9, 0.009 );
-        float veins = smoothstep( vw, 0.0, vn ) + 0.5 * smoothstep( 0.004 + min( fwidth( vb ) * 0.9, 0.008 ), 0.0, vb ) * smoothstep( 0.06, 0.0, vn );
+        float veins = smoothstep( vw, 0.0, vn ) + 0.5 * smoothstep( 0.004 + min( fwidth( vb ) * 0.9, 0.008 ), 0.0, vb ) * ( 1.0 - smoothstep( 0.0, 0.06, vn ) );
         veins *= smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) );
         float amount = 0.55 * wWood + 1.4 * wSap + 0.25 * wBark + 0.35 * up;
         amount *= 1.0 + 1.2 * smoothstep( uArenaY - 3.0, uArenaY, p.y );
@@ -401,14 +401,14 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float stutter = step( 0.18, fract( sin( floor( uTime * 2.7 + p.y * 0.04 ) * 12.9898 ) * 43758.5453 ) );
         float vGate = smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) ) * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained );
         hwGlow = vec3( 1.0, 0.36, 0.05 ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * 1.2;
-        hwGlow += col * vec3( 1.0, 0.5, 0.16 ) * smoothstep( 0.09, 0.0, vn ) * vGate * 0.9;
+        hwGlow += col * vec3( 1.0, 0.5, 0.16 ) * ( 1.0 - smoothstep( 0.0, 0.09, vn ) ) * vGate * 0.9;
         hwGlow += vec3( 1.0, 0.4, 0.06 ) * ( late * 0.04 + sapRing * 1.5 ) * up * amount * ( 1.0 - 0.85 * arenaK );   // (in daylight on the crown the rings are wood, not light)
         // the crown floor: wavy channels of sap all running to the centre, where the king drinks
         if ( arenaK > 0.0 ) {
           vec2 d = p.xz - uArena; float rA = length( d );
           float ch = abs( fract( atan( d.y, d.x ) * 1.4324 + hwN( p * 0.18 ) * 0.5 + rA * 0.02 ) - 0.5 );
-          float chan = smoothstep( 0.035 + fwidth( ch ), 0.0, ch ) * smoothstep( 27.0, 24.0, rA ) * smoothstep( 2.0, 5.0, rA ) * up;
-          float ringC = smoothstep( 0.18, 0.0, abs( rA - 5.0 ) ) * up;
+          float chan = smoothstep( 0.035 + fwidth( ch ), 0.0, ch ) * ( 1.0 - smoothstep( 24.0, 27.0, rA ) ) * smoothstep( 2.0, 5.0, rA ) * up;
+          float ringC = ( 1.0 - smoothstep( 0.0, 0.18, abs( rA - 5.0 ) ) ) * up;
           hwGlow += vec3( 1.0, 0.36, 0.05 ) * ( chan + ringC ) * arenaK * ( 0.6 + 0.4 * sin( uTime * 1.1 - rA * 0.4 ) ) * 1.9;
           diffuseColor.rgb *= 1.0 - 0.5 * ( chan + ringC ) * arenaK;
         }
@@ -875,7 +875,7 @@ function buildMotes(field: SdfField, p: Plan): THREE.Points {
         transformed += vec3( sin( t * 2.3 + aSeed * 9.0 ) * 0.8, mod( t * 2.0, 3.0 ) - 1.5, cos( t * 1.7 + aSeed * 5.0 ) * 0.8 );
         vMoteA = sin( fract( t * 0.66 ) * 3.14159 ); }`,
     fragmentPars: 'varying float vMoteA;',
-    fragmentEnd: 'outgoingLight *= vMoteA * smoothstep( 0.5, 0.1, length( gl_PointCoord - 0.5 ) );',
+    fragmentEnd: 'outgoingLight *= vMoteA * ( 1.0 - smoothstep( 0.1, 0.5, length( gl_PointCoord - 0.5 ) ) );',
   });
   const pts = new THREE.Points(g, m);
   pts.frustumCulled = false;

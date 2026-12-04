@@ -73,14 +73,14 @@ export class Water {
           vec3 refl = mix( trees, sky * 0.62, smoothstep( tl - 0.1, tl + 0.26, R.y ) * mix( 0.3, 1.0, gap ) );
           // the fall, mirrored: a bright column on the water toward it
           vec2 toF = uFall.xy - vPhWorld.xz; float dF = length( toF );
-          float fcol = smoothstep( 0.965, 0.998, dot( normalize( R.xz + 1e-4 ), toF / max( dF, 0.01 ) ) ) * smoothstep( 0.02, 0.16, R.y ) * smoothstep( 0.95, 0.35, R.y ) * smoothstep( 70.0, 12.0, dF );
+          float fcol = smoothstep( 0.965, 0.998, dot( normalize( R.xz + 1e-4 ), toF / max( dF, 0.01 ) ) ) * smoothstep( 0.02, 0.16, R.y ) * ( 1.0 - smoothstep( 0.35, 0.95, R.y ) ) * ( 1.0 - smoothstep( 12.0, 70.0, dF ) );
           refl = mix( refl, vec3( 0.78, 0.85, 0.87 ), fcol * 0.85 );
           // sunlit canopy shade also dims the reflection a little so the pond sits in its hollow
           outgoingLight = mix( outgoingLight, refl, F );
           diffuseColor.a = max( diffuseColor.a, F );
           // foam: shoreline lace on flowing water, streaks in rapids
           float sp = length( vWater.yz );
-          float lace = smoothstep( 0.2, 0.06, wDepth ) * smoothstep( 0.0, 0.05, wDepth ) * smoothstep( 0.35, 0.75, wF( vPhWorld.xz * 2.4 - vWater.yz * uTime * 3.0 ) );
+          float lace = ( 1.0 - smoothstep( 0.06, 0.2, wDepth ) ) * smoothstep( 0.0, 0.05, wDepth ) * smoothstep( 0.35, 0.75, wF( vPhWorld.xz * 2.4 - vWater.yz * uTime * 3.0 ) );
           float streak = smoothstep( 0.72, 0.95, wF( vPhWorld.xz * vec2( 1.6, 1.6 ) - vWater.yz * uTime * 5.0 ) ) * smoothstep( 0.35, 0.9, sp );
           // the plunge: churned white under the fall, breaking into drifting rafts further out
           vec2 fd = vPhWorld.xz - uFall.xy; float fr = length( fd );

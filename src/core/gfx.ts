@@ -352,7 +352,7 @@ export class Gfx {
           c = max( c - vec3( 0.7 ), vec3( 0.0 ) ); // only real highlights throw shafts; open hazy sky does not veil the frame
           acc += c * w; tw += w; w *= 0.975; uv += d;
         }
-        float fall = smoothstep( 1.5, 0.05, len );
+        float fall = ( 1.0 - smoothstep( 0.05, 1.5, len ) );
         gl_FragColor = vec4( acc / tw * fall * uAmt, 1.0 );
       }`, { tSrc: { value: null }, uSun: { value: new THREE.Vector2() }, uAmt: { value: 0 }, uAspect: { value: 1 } });
     this.mFinal = postMat(/* glsl */ `

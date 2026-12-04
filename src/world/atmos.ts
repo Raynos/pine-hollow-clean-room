@@ -54,7 +54,7 @@ export class Atmos {
           float fwd = max( dot( vd, uSun ), 0.0 );
           float dist = distance( cameraPosition, b + axis * aDims.y * 0.3 );
           // forward scattering: beams blaze when you look toward the sun, stay faint from the side
-          vA = aDims.z * ( 0.2 + 1.5 * fwd * fwd ) * smoothstep( 170.0, 60.0, dist ) * smoothstep( 3.0, 14.0, dist );
+          vA = aDims.z * ( 0.2 + 1.5 * fwd * fwd ) * ( 1.0 - smoothstep( 60.0, 170.0, dist ) ) * smoothstep( 3.0, 14.0, dist );
           vA *= 0.75 + 0.25 * sin( uTime * 0.23 + aBase.w );
           gl_Position = projectionMatrix * viewMatrix * vec4( wp, 1.0 );
         }`,
@@ -67,7 +67,7 @@ export class Atmos {
           float x = vUv.x * 2.0 - 1.0;
           float streak = 0.55 + 0.45 * noise( vec2( vUv.x * 7.0 + vSeed, vSeed ) ) ;
           float prof = exp( - x * x * 3.2 ) * streak;
-          float along = smoothstep( 0.0, 0.1, vUv.y ) * smoothstep( 1.0, 0.45, vUv.y );
+          float along = smoothstep( 0.0, 0.1, vUv.y ) * ( 1.0 - smoothstep( 0.45, 1.0, vUv.y ) );
           float dust = 0.8 + 0.2 * noise( vec2( vUv.x * 3.0 + vSeed, vUv.y * 14.0 - uTime * 0.05 ) );
           gl_FragColor = vec4( uColor * prof * along * dust * vA * uAmt * 0.3, 1.0 );
         }`,
@@ -99,13 +99,13 @@ export class Atmos {
           vec3 vd = normalize( p - cameraPosition );
           float fwd = max( dot( vd, uSun ), 0.0 );
           float tw = 0.5 + 0.5 * sin( uTime * ( 1.0 + aSeed * 2.0 ) + aSeed * 50.0 );
-          vA = ( 0.12 + 0.9 * fwd * fwd * fwd ) * tw * smoothstep( 13.0, 6.0, d ) * smoothstep( 0.4, 1.6, d );
+          vA = ( 0.12 + 0.9 * fwd * fwd * fwd ) * tw * ( 1.0 - smoothstep( 6.0, 13.0, d ) ) * smoothstep( 0.4, 1.6, d );
           gl_PointSize = uPx * ( 0.9 + aSeed * 1.6 ) / max( d, 0.5 );
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uColor; uniform float uAmt; varying float vA;
-        void main() { vec2 c = gl_PointCoord - 0.5; float a = smoothstep( 0.5, 0.05, length( c ) ); gl_FragColor = vec4( uColor * a * vA * uAmt * 1.6, 1.0 ); }`,
+        void main() { vec2 c = gl_PointCoord - 0.5; float a = ( 1.0 - smoothstep( 0.05, 0.5, length( c ) ) ); gl_FragColor = vec4( uColor * a * vA * uAmt * 1.6, 1.0 ); }`,
     });
     // --- soft rain: thin streaks falling through the same wrapping volume ------------------------
     const RN = phone ? 900 : 1600;

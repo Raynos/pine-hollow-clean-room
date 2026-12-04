@@ -40,7 +40,7 @@ export class Sky {
           // haze toward the horizon
           vec3 fogC = uFogColor + vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.5 + s8 * s8 * s8 * s8 * 0.8 ) * uScatter;
           sky = mix( sky, fogC * 1.25, exp( - h * 5.5 ) * 0.92 );
-          if ( d.y < 0.0 ) sky = mix( sky, fogC, smoothstep( 0.0, -0.12, d.y ) );
+          if ( d.y < 0.0 ) sky = mix( sky, fogC, ( 1.0 - smoothstep( -0.12, 0.0, d.y ) ) );
           gl_FragColor = vec4( sky, 1.0 );
         }`,
     });
