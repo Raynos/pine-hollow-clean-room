@@ -88,7 +88,7 @@ const SPECS: Record<MatId, MatSpec> = {
   rope: { make: () => basic(0x8a7658, 1, 0, 'rp'), uv: 1, tag: 'wood' },
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
-  glow: { make: () => emissive(4.2, 1.9, 0.5), uv: 1, tag: 'wood', shadow: false },
+  glow: { make: () => emissive(2.3, 0.9, 0.2), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
   moon: { make: () => emissive(0.85, 2.1, 2.5), uv: 1, tag: 'wood', shadow: false },
   // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
@@ -114,7 +114,7 @@ const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
 
 interface Acc { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
-export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number }
+export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; /** stands inside a room (src/world/rooms.ts): lit first when the hunter is indoors, last when outside */ room?: boolean }
 export interface Fire { x: number; y: number; z: number; size: number }
 export interface BoxOpts { yaw?: number; pitch?: number; roll?: number; solid?: boolean; walk?: boolean }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();

@@ -21,3 +21,6 @@ shot hunter "all&lvl=2&ui=desktop&nohud&at=-40,128,0.6&look=-40,128,3.4,1.2,1.5,
 shot wolf "all&lvl=4&ui=desktop&nohud&zoo=idle&zi=0&zn=1&at=-40,128,0&look=-43,123,2.5,-0.97,0.75,0.55"
 shot horse "all&lvl=4&ui=desktop&nohud&zoo=idle&zm=1&zn=1&at=-40,128,0&look=-43,123,4,2.2,1.3,1.1"
 shot title "attract=0"
+# round 2 (the rest of round 2 is shot by: node tools/media/shoot.mjs --view d golden/<name>)
+INSIDE="(async()=>{const m=await import('/src/world/plan.ts');const f=m.footprints().find(q=>q.b.id==='lodge');const d=m.doorOf(f),p=window.__ph;const x=d.x-d.nx*1.6,z=d.z-d.nz*1.6;p.player.teleport(x,d.y+0.1,z);p.rig.yaw=Math.atan2(d.nx,d.nz);p.rig.pitch=0.04;p.rig.snap(p.player.body.position);return 'in'})()"
+shot lodge-interior "all&lvl=2&ui=desktop&nohud" "$INSIDE"

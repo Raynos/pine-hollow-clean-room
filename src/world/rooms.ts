@@ -49,6 +49,19 @@ export const PIECES: Record<string, Piece> = {
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const q = P(a * (w / 2 - 0.1), b * (d / 2 - 0.1)); k.box('dark', q[0], y + 0.37, q[1], 0.08, 0.74, 0.08, { yaw, solid: false }); }
     { const q = P(0, 0); k.box('dark', q[0], y + 0.66, q[1], w - 0.24, 0.1, d - 0.24, { yaw, solid: false }); }
     k.collider(x, y + 0.4, z, w, 0.8, d, 'wood', yaw);
+    // a table somebody eats and works at: mugs, a trencher with a loaf, a folded blanket, a knife
+    if (w >= 1.5) {
+      const top = y + 0.79, n = 2 + ((rnd() * 3) | 0);
+      for (let i = 0; i < n; i++) {
+        const q = P((rnd() - 0.5) * (w - 0.6), (rnd() - 0.5) * (d - 0.36)), mm: MatId = i % 2 ? 'bronze' : 'old';
+        k.log(mm, q[0], top, q[1], q[0], top + 0.11, q[1], 0.04, { seg: 8, r2: 0.036 });
+        k.box(mm, q[0] + 0.05, top + 0.06, q[1], 0.03, 0.06, 0.014, { yaw: rnd() * 3, solid: false });
+      }
+      { const q = P(w * 0.24, d * 0.1); k.log('plate', q[0], top, q[1], q[0], top + 0.014, q[1], 0.14, { seg: 12 }); k.box('hide', q[0], top + 0.06, q[1], 0.2, 0.09, 0.12, { yaw: yaw + 0.5, solid: false });
+        k.box('plate', q[0] + 0.2, top + 0.006, q[1] + 0.05, 0.18, 0.006, 0.022, { yaw: yaw + 1.1, solid: false }); }
+      { const q = P(-w * 0.32, -d * 0.08); k.box('hide', q[0], top + 0.035, q[1], 0.44, 0.07, 0.32, { yaw: yaw + 0.25, solid: false }); k.box('canvas', q[0], top + 0.095, q[1], 0.4, 0.05, 0.28, { yaw: yaw + 0.25, solid: false }); }
+      { const q = P(w * 0.02, -d * 0.2); k.log('old', q[0], top, q[1], q[0], top + 0.05, q[1], 0.11, { seg: 10, r2: 0.13 }); }
+    }
   },
   /** a plank bench, len along x */
   bench: (k, x, y, z, yaw, o) => {
@@ -67,7 +80,12 @@ export const PIECES: Record<string, Piece> = {
     { const q = P(0, -0.1); k.box('stone', q[0], (y + 1.4 + y + top) / 2, q[1], w * 0.7, top - 1.4, 0.6, { yaw }); }
     { const q = P(0, 0.55); k.box('stone', q[0], y + 0.04, q[1], w + 0.3, 0.08, 0.5, { yaw, solid: false }); }
     { const q = P(0, 0); k.box('ember', q[0], y + 0.06, q[1], w - 0.9, 0.06, 0.5, { yaw, solid: false }); for (const a of [-0.25, 0.25]) { const r = P(a, 0); k.log('bark', r[0], y + 0.12, r[1] - 0.2, r[0] + 0.05, y + 0.18, r[1] + 0.2, 0.07, { seg: 6 }); }
-      const wq = k.world(q[0], y + 0.3, q[1]); k.fires.push({ x: wq.x, y: wq.y, z: wq.z, size: 0.45 }); k.lamp(P(0, 0.6)[0], y + 0.6, P(0, 0.6)[1], 0xff8a3a, 9, 7, 0.35); }
+      const wq = k.world(q[0], y + 0.3, q[1]); k.fires.push({ x: wq.x, y: wq.y, z: wq.z, size: 0.45 }); k.lamp(P(0, 0.6)[0], y + 0.6, P(0, 0.6)[1], 0xff8a3a, 14, 8, 0.35); }
+    // split wood stacked beside it, a pot on its hook, a poker leaning on the stone
+    for (let i = 0; i < 7; i++) { const row = i < 4 ? 0 : 1, q = P(w / 2 + 0.3 + (rnd() - 0.5) * 0.04, -0.1 + (i - (row ? 5.5 : 1.5)) * 0.15); k.log('bark', q[0] - 0.02, y + 0.08 + row * 0.14, q[1], q[0] + 0.02, y + 0.08 + row * 0.14, q[1], 0.07, { seg: 6 }); }
+    { const a = P(w / 2 + 0.12, -0.1), b = P(w / 2 + 0.48, -0.1); k.log('bark', a[0], y + 0.08, a[1], b[0], y + 0.08, b[1], 0.07, { seg: 6 }); }
+    { const q = P(0, 0.05); k.log('plate', q[0], y + 0.5, q[1], q[0], y + 0.72, q[1], 0.14, { seg: 10, r2: 0.16 }); k.log('dark', q[0], y + 0.72, q[1], q[0], y + 1.08, q[1], 0.012, { seg: 4 }); }
+    { const q = P(-w / 2 - 0.12, 0.42); k.log('rust', q[0], y, q[1], q[0] + 0.04, y + 0.9, q[1] - 0.14, 0.012, { seg: 4 }); }
   },
   /** an iron stove with a pipe up to `top` */
   stove: (k, x, y, z, yaw, o) => {
@@ -105,7 +123,7 @@ export const PIECES: Record<string, Piece> = {
   /** a hide rug, w by d */
   rug: (k, x, y, z, yaw, o) => { k.box('hide', x, y + 0.012, z, o.w ?? 2.0, 0.02, o.d ?? 1.3, { yaw, solid: false }); },
   /** a lantern standing on whatever is at height `top` (a table), lit */
-  lamp: (k, x, y, z, _yaw, o) => { k.lantern(x, y + (o.top ?? 0.79) + 0.12, z, { intensity: 4, dist: 6, size: 0.13 }); },
+  lamp: (k, x, y, z, _yaw, o) => { k.lantern(x, y + (o.top ?? 0.79) + 0.12, z, { intensity: 8, dist: 7, size: 0.13 }); },
   /** a wall rack at shoulder height: antlers, a spare bow, coiled rope */
   rack: (k, x, y, z, yaw, o) => {
     const len = o.len ?? 1.4, P = frame(x, z, yaw);
@@ -257,9 +275,11 @@ function lodgeBack(k: Kit, b: BuildingDef, fy: number): void {
 export function furnish(k: Kit, id: string): void {
   const b = building(id), floors = b.storeys.map((s) => s.y);
   if (id === 'lodge') { lodgeBack(k, b, floors[0]); floors.push(floors[0] + 2.55); }
+  const l0 = k.lamps.length;
   for (const p of ROOMS[id] ?? []) {
     const fn = PIECES[p.piece]; if (!fn) throw new Error('no piece ' + p.piece);
     fn(k, b.lx + p.u, floors[p.storey ?? 0], b.lz + p.v, p.yaw ?? 0, p.o ?? {});
   }
+  for (let i = l0; i < k.lamps.length; i++) k.lamps[i].room = true;
   for (const f of FINDS[id] ?? []) k.anchor(f.id, b.lx + f.u, b.lz + f.v, floors[f.storey ?? 0] + f.top + 0.02);
 }
