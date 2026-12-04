@@ -7,9 +7,11 @@
 // Everything unported is listed in window.__gpu.
 import * as G from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraPosition, diffuseColor, dot, exp, float, floor, fract, length, max, mix, normalMap, normalWorldGeometry, normalize, output, pass, positionGeometry, positionWorld,
-  pow, sin, smoothstep, sqrt, saturate, texture, transformNormalToView, uniform, vec2, vec3, vec4,
+  Fn, abs, attribute, cameraPosition, diffuseColor, dot, exp, float, floor, fract, length, max, mix, mrt, normalMap, normalView, normalWorldGeometry, normalize, output, packNormalToRGB, pass,
+  positionGeometry, positionWorld, pow, sample, screenUV, sin, smoothstep, sqrt, saturate, texture, transformNormalToView, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -202,6 +204,23 @@ export async function initGpu(r: G.WebGPURenderer, f: Frame, sunDir: G.Vector3):
   pipeline = new G.RenderPipeline(r);
   const scenePass = pass(f.scene, f.camera, { samples: f.quality.msaa });
   const hdr = scenePass.getTextureNode('output');
+  if (SITES2 && q.has('full')) {
+    // &full: what the port is for. The scene writes normal and velocity beside its colour; GTAO at half size laid
+    // over the lit picture, TRAA, then bloom, shafts and the room's grade (brasscap's 'one' road, no veil).
+    r.toneMapping = G.NoToneMapping; r.outputColorSpace = G.LinearSRGBColorSpace; pipeline.outputColorTransform = false;
+    const sp = pass(f.scene, f.camera);
+    sp.setMRT(mrt({ output, normal: packNormalToRGB(normalView), velocity }));
+    const depth = sp.getTextureNode('depth'), lit = sp.getTextureNode('output'), nrm = sp.getTextureNode('normal');
+    const occN = ao(depth, sample((uv: unknown) => unpackRGBToNormal(nrm.sample(uv as never).rgb)), f.camera);
+    occN.resolutionScale = 0.5; occN.useTemporalFiltering = !q.has('notraa'); occN.radius.value = 1.2; occN.thickness.value = 1.5;
+    const occ = occN.getTextureNode().sample(screenUV).r;
+    let h: unknown = vec4(lit.rgb.mul(q.has('noao') ? float(1) : occ), lit.a);
+    if (!q.has('notraa')) h = traa(h as never, depth, sp.getTextureNode('velocity'), f.camera);
+    const glow2 = bloom(h as never, 1, 0.6, 0.75);
+    pipeline.outputNode = grade(h, glow2, shafts(glow2.getTextureNode()));
+    gpuLog.notes.push('post &full: MRT (normal, velocity) + GTAO half size + TRAA + BloomNode + grade + shafts; no MSAA');
+    return;
+  }
   if (SITES2) {
     // the room's own grade writes display colour, as the old final pass does
     r.toneMapping = G.NoToneMapping; r.outputColorSpace = G.LinearSRGBColorSpace; pipeline.outputColorTransform = false;
