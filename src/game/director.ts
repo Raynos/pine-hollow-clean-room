@@ -212,6 +212,8 @@ export class Director {
       b.on('playerDied', () => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; this.fellAt.x = this.pp.x; this.fellAt.y = this.pp.y; this.fellAt.z = this.pp.z; }),
       // a boss fight is its own checkpoint: fall to one and you get up at the edge of its arena, not back at the last hub
       b.on('bossStart', (e) => { const a = BOSSES[e.boss]?.arena; if (a && worldLoc(a)) g.setSafe(a); }),
+      // walking onto a settlement's safe ground checks the hunter in there (Continue comes back to it; the save is written)
+      b.on('safeGround', (e) => { if (e.inside && !g.player.dead && g.player.safeLoc !== e.loc) g.setSafe(e.loc); }),
     );
   }
 
@@ -761,6 +763,30 @@ export class Director {
       if (s && this.groundSpot(s.x, s.y, s.z, worldLoc(s.loc)?.realm ?? 'forest')) { this.respawnLoc = s.loc; return this.respawnP; }
     }
     return this.lastSafePoint();
+  }
+
+  /**
+   * Where Continue stands the hunter after a reload: the saved spot when it is on a settlement's safe
+   * ground (and has a floor), facing the way they faced; else the last safe settlement they checked in
+   * at (or the boss arena that is their checkpoint), on open ground facing down its road; else, when
+   * they never checked in anywhere, the new-game spawn. A new object.
+   */
+  resumePoint(saved: { x: number; y: number; z: number; yaw: number } | null): { x: number; y: number; z: number; yaw: number; from: 'saved' | 'safe' | 'start' } {
+    if (!this.warm) this.warmUp();
+    if (saved && this.sim.safeAt(saved.x, saved.y + 0.5, saved.z)) {
+      const y = this.world.floorY(saved.x, saved.y + 1.5, saved.z);
+      if (y !== null && Math.abs(y - saved.y) < 1.5 && this.world.waterY(saved.x, saved.z) < y + 0.3) return { x: saved.x, y, z: saved.z, yaw: saved.yaw, from: 'saved' };
+    }
+    const id = this.game.player.safeLoc, l = id && id !== 'start' ? this.locOf(id) : undefined;
+    if (l) {
+      this.fellAt.x = l.x; this.fellAt.y = l.y; this.fellAt.z = l.z;
+      const p = this.respawnPoint(), lk = this.respawnLook;
+      // facing: down the road for a settlement (respawnLoc set), else the way into the arena
+      const yaw = this.respawnLoc ? Math.atan2(-(lk.x - p.x), -(lk.z - p.z)) : Math.atan2(-(l.x - p.x), -(l.z - p.z));
+      return { x: p.x, y: p.y, z: p.z, yaw: Number.isFinite(yaw) ? yaw : 0, from: 'safe' };
+    }
+    const s = worldLoc('start')!.pos;
+    return { x: s.x, y: this.world.floorY(s.x, s.y + 2, s.z) ?? s.y, z: s.z, yaw: 0, from: 'start' };
   }
 
   /** Settlement nearest the fall, in its realm; known ones (discovered, or the last safe place) first. */

@@ -8,7 +8,7 @@ import { PlayerState } from './player';
 import { QuestLog, type LocLookup } from './quests';
 import { Happenings, type HappeningHost } from './happenings';
 import { MOUNTS } from './data/mounts';
-import { Save, type SaveData, type Settings } from './save';
+import { Save, type SavedPlace, type SaveData, type Settings } from './save';
 
 export interface GameOptions {
   bus?: EventBus;
@@ -75,6 +75,8 @@ export class Game {
       bus.on('questStarted', touch), bus.on('questStep', touch), bus.on('questDone', touch),
       bus.on('levelUp', touch), bus.on('loot', touch), bus.on('coins', touch), bus.on('weaponUnlocked', touch),
       bus.on('weaponEquipped', touch), bus.on('happeningEnd', touch), bus.on('playerRespawn', touch),
+      // xp from a kill or a find is kept even when the page goes seconds later (written on hide at the latest)
+      bus.on('xp', touch),
     );
     if (this.persist) Save.attach(this);
   }
@@ -104,6 +106,7 @@ export class Game {
     for (const [id, n] of STARTER_ITEMS) this.player.addItem(id, n);
     this.quests.autoStartMain();
     this.chartData = {}; this.charts?.load({});
+    this.resumeAt = null;
     if (this.persist && write) Save.save();
   }
 
@@ -119,6 +122,13 @@ export class Game {
   }
 
   hasSave(): boolean { return this.persist && Save.exists(); }
+
+  /** Where the hunter stands now, or null while not in play (the title, dead, on a ride): set by the world layer, written with every save. */
+  where: (() => SavedPlace | null) | null = null;
+  /** The place from the loaded save (then the last one written): Continue stands the hunter there when it is safe ground (Director.resumePoint). */
+  resumeAt: SavedPlace | null = null;
+  /** Write on page hide even if nothing was marked: the hunter is in play and has a place to keep. */
+  wantsSave(): boolean { return this.persist && !this.quiet && !!this.where?.(); }
 
   /** Per frame. Allocation-free. */
   update(dt: number, pos: Vec3, look: LocLookup): void {
@@ -160,6 +170,7 @@ export class Game {
   chartData: Record<string, string> = {};
 
   snapshot(): SaveData {
+    const w = this.where?.(); if (w) this.resumeAt = { x: w.x, y: w.y, z: w.z, yaw: w.yaw };
     const defeated: Record<string, number> = {};
     const now = Date.now();
     for (const [k, t] of this.defeated) if (t > now) defeated[k] = t;
@@ -168,6 +179,7 @@ export class Game {
       player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
       mounts: [...this.mounts], collected: [...this.collected], finds: [...this.finds], sights: [...this.sights], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
+      at: this.resumeAt,
     };
   }
 
@@ -187,5 +199,6 @@ export class Game {
     this.playTime = d.playTime;
     this.settings = { ...d.settings };
     this.chartData = { ...(d.charts ?? {}) }; this.charts?.load(this.chartData);
+    this.resumeAt = d.at ?? null;
   }
 }

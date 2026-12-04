@@ -35,7 +35,7 @@ import { buildMount } from './world/beasts';
 import { Hud, type Layout, type Marker } from './ui/hud';
 import { ELITES, ENEMIES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
-import { realmAt, placeName, Director, RESPAWN_DELAY } from './game/director';
+import { realmAt, placeName, Director, RESPAWN_DELAY, RESPAWN_GRACE } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
@@ -163,6 +163,9 @@ async function boot(): Promise<void> {
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
+  // Continue: back on the safe ground the hunter saved on, or at the settlement they last checked in at (Director.resumePoint), never the new-game spawn; debug URLs keep their own spawn
+  game.where = () => attract || game.player.dead || director.ride || going ? null : { x: player.body.position.x, y: player.body.position.y, z: player.body.position.z, yaw: rig.yaw };
+  if ([...q.keys()].every((k) => k === 'go' || k === 'ui' || k === 'tier' || k === 'continue')) { const r = director.resumePoint(game.resumeAt); player.teleport(r.x, r.y + 0.1, r.z); at[0] = r.x; at[1] = r.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE); }
   const env = new RealmEnv(gfx);
   env.surface = [world.terrain.group, world.forest.group, world.heart.group, world.scatter.group, world.atmos.group, world.sky.mesh, ...gfx.scene.children.filter((c) => /^(sites|water|canopy)/.test(c.name))];
   const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);

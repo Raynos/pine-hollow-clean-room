@@ -29,10 +29,23 @@ export interface SaveData {
   settings: Settings;
   /** per-layer map data kept by the UI (the fog of discovery, src/ui/atlas.ts); opaque strings */
   charts?: Record<string, string>;
+  /** where the hunter stood (feet) and faced when this was written; Continue uses it on safe ground */
+  at?: SavedPlace | null;
 }
 
-/** Whatever owns the game state (Game). */
-export interface Savable { snapshot(): SaveData; restore(d: SaveData): void; onSaved?(): void }
+/** A spot in the world and the way the camera faced (CameraRig yaw). */
+export interface SavedPlace { x: number; y: number; z: number; yaw: number }
+
+/** Whatever owns the game state (Game). `wantsSave`: write on page hide even with nothing marked changed (the hunter has moved). */
+export interface Savable { snapshot(): SaveData; restore(d: SaveData): void; onSaved?(): void; wantsSave?(): boolean }
+
+/** A saved place, or null when it is not four finite numbers. */
+export function parsePlace(raw: unknown): SavedPlace | null {
+  if (!isObj(raw)) return null;
+  const { x, y, z, yaw } = raw;
+  const ok = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  return ok(x) && ok(y) && ok(z) && ok(yaw) ? { x, y, z, yaw } : null;
+}
 
 function storage(): Storage | null {
   try { return typeof localStorage === 'undefined' ? null : localStorage; } catch { return null; }
@@ -66,6 +79,7 @@ export function parseSave(raw: unknown): SaveData | null {
     safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
     settings,
     charts: isObj(raw.charts) ? Object.fromEntries(Object.entries(raw.charts).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},
+    at: parsePlace(raw.at),
   };
 }
 
@@ -83,9 +97,12 @@ export class SaveManager {
     this.src = src;
     if (this.listening || typeof window === 'undefined' || typeof document === 'undefined') return;
     this.listening = true;
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.flush(); });
-    window.addEventListener('pagehide', () => this.flush());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') this.hide(); });
+    window.addEventListener('pagehide', () => this.hide());
   }
+
+  /** The page is going away (hidden, closed, reloaded): write what changed, and where the hunter stands. */
+  hide(): void { if (this.dirty || this.src?.wantsSave?.()) this.save(); }
 
   detach(): void { this.src = null; this.cancel(); }
 
