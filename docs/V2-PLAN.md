@@ -422,10 +422,16 @@ the build keeps going.
   from the same game code as `037a0a6`.
 - Board 0 (the V1 baseline):
   https://claude.ai/artifact/2yYnDE28YAfraUtEgkmGpj
+- Merged: lane E (`32b6682`: right click toggles sights, held
+  actions toggle, hints once, both maps repainted with roads, fog,
+  routes and links) and lane C stage 1 (`7d5ff3e`: colliders as
+  drawn, footing, climbing, graded roads; the snag bot's road events
+  went from 48 to 0).
 - Running, each in its own worktree, merged by the main session:
-  lane C (colliders, footing, snag bot), lane D (grounded enemies,
-  slots, safe ground, camps re-sited), lane E (trackpad input, then
-  the maps), lane A (the renderer spike), lane B (the hunter).
+  lane D (grounded enemies, slots, safe ground, camps re-sited),
+  lane G (audio), lane C stage 2 (hinged doors, enterable shells,
+  rooms, a placement audit), lane A (the renderer spike), lane B
+  (the hunter).
 - The camera boom is rebuilt and merged (`ea97cce`): six tight
   spots before and after in `docs/media/v2/stage1/`.
 - Staffing revised (see Lanes). The two Fable subagents already
@@ -443,4 +449,11 @@ the build keeps going.
   aimed view, the pistol's hands under the desktop HUD bar.
 - Lane A rows 4 to 7 wait on the spike's answer. Meanwhile the main
   session takes renderer-independent graphics: the first-person
-  view (done), then creatures (wolf and boar first).
+  view (done), then creatures.
+- Creatures (`f442202`, `3d89176`): wolf, boar, stag and bear
+  are on a new anatomy builder (`src/world/beasts.ts`) with a
+  tufted coat and a four-beat walk, trot and gallop. Next: the
+  trapper, the crawler, the sentinel, the Hollow King, the rest.
+- Owed after lane C stage 2: the main session dresses the rooms
+  (it builds structure and a named furniture table only). Owed by
+  lane C stage 1: a climb animation (`controller.climbing`).
