@@ -33,12 +33,13 @@
       for (const [name, sg, mode] of [['in', 1, 'run'], ['out', -1, 'walk'], ['sprint', 1, 'sprint']]) {
         // start 3.5 m out (1.3 m in, rooms are small) on one side, walk to 2.5 m out (1.2 m in) on the other
         H.setHinge(d, 0);
-        const s0 = sg > 0 ? 3.5 : 1.3, e0 = sg > 0 ? 1.2 : 2.5;
+        const s0 = sg > 0 ? (d.id.endsWith(':back') ? 2.0 : 3.5) : 1.3, e0 = sg > 0 ? 1.2 : 2.5;
         const sx = c.x + nx * s0 * sg, sz = c.z + nz * s0 * sg, ex = c.x - nx * e0 * sg, ez = c.z - nz * e0 * sg;
         pl.teleport(sx, (p.world.floorY(sx, d.y + 0.5, sz) ?? d.y) + 0.05, sz);
         walk(c.x + nx * 0.8 * sg, c.z + nz * 0.8 * sg, 4, mode);
         const left = walk(ex, ez, 5, mode);
-        r[name] = left < 0.6 ? 'through' : 'stopped ' + left.toFixed(1) + ' m short';
+        const dy = body.position.y - d.y;
+        r[name] = Math.abs(dy) > 0.5 ? 'off the floor by ' + dy.toFixed(1) + ' m' : left < 0.6 ? 'through' : 'stopped ' + left.toFixed(1) + ' m short';
         r[name + 'Angle'] = +d.a.toFixed(2);
       }
       // stand still in the leaf's way and order it shut: it must hold, and the hunter must not move

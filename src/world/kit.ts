@@ -300,7 +300,12 @@ export class Kit {
       const pivot = doorLeaf(d.hx, d.y, d.hz, d.yaw, d.w, d.h, this.lamps);
       pivot.name = name + ':door:' + d.id; g.add(pivot);
       if (!physics) continue;
-      addHinge(physics, name + ':' + d.id, pivot, d.hx, d.y, d.hz, d.yaw, d.w, d.h, LEAF_T, name + ':door');
+      const hg = addHinge(physics, name + ':' + d.id, pivot, d.hx, d.y, d.hz, d.yaw, d.w, d.h, LEAF_T, name + ':door');
+      // the plug: while the door is shut the whole doorway is as solid as the wall (a thin leaf alone
+      // leaves slits at the jambs and can be stepped over by a query that samples in strides)
+      { const was = physics.label; physics.label = name + ':plug';
+        hg.plug = physics.addBox(d.cx, d.y + d.h / 2, d.cz, d.w / 2 + 0.05, d.h / 2, d.wall / 2, { x: 0, y: Math.sin(d.yaw / 2), z: 0, w: Math.cos(d.yaw / 2) }, 'wood', Layer.World);
+        physics.label = was; }
       if (d.ward) {
         const was = physics.label; physics.label = name + ':ward';
         physics.addBox(d.cx, d.y + d.h / 2, d.cz, d.w / 2 + 0.05, d.h / 2, d.wall / 2, { x: 0, y: Math.sin(d.yaw / 2), z: 0, w: Math.cos(d.yaw / 2) }, 'ward', Layer.Ward);

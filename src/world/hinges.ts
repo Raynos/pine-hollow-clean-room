@@ -19,6 +19,8 @@ export interface Hinge extends Leaf {
   idle: number;
   pivot: THREE.Object3D;
   handle: number;
+  /** a wall-thick box filling the doorway, solid only while the door is shut (-1: none) */
+  plug: number;
   physics: Physics;
 }
 
@@ -31,6 +33,7 @@ function pose(d: Hinge): void {
   d.pivot.rotation.y = yaw;
   _q.y = Math.sin(yaw / 2); _q.w = Math.cos(yaw / 2);
   d.physics.moveCollider(d.handle, d.hx + c * d.w / 2, d.y + d.h / 2, d.hz - s * d.w / 2, _q);
+  if (d.plug >= 0) d.physics.setEnabled(d.plug, d.a === 0 && d.target === 0);
 }
 
 /** Register a built door: its pivot (already placed at the hinge) and its collider. */
@@ -38,7 +41,7 @@ export function addHinge(physics: Physics, id: string, pivot: THREE.Object3D, hx
   const was = physics.label; physics.label = label;
   const handle = physics.addBox(hx, y + h / 2, hz, w / 2, h / 2, t / 2, undefined, 'wood', Layer.World);
   physics.label = was;
-  const d: Hinge = { id, hx, hz, yaw, w, t, y, h, a: 0, target: 0, idle: 0, pivot, handle, physics };
+  const d: Hinge = { id, hx, hz, yaw, w, t, y, h, a: 0, target: 0, idle: 0, pivot, handle, plug: -1, physics };
   pose(d); HINGES.push(d);
   return d;
 }
@@ -68,6 +71,7 @@ function sound(d: Hinge, open: boolean): void {
 export function toggleHinge(d: Hinge, x: number, z: number): void {
   if (d.target !== 0) { d.target = 0; sound(d, false); }
   else { d.target = awayFrom(d, x, z); d.idle = 0; sound(d, true); }
+  pose(d);
 }
 
 /** Set a door's angle at once (tests, a save); it stays there. */
@@ -87,7 +91,7 @@ export function updateHinges(dt: number, x: number, y: number, z: number, r: num
     if (!close && d.a === 0 && d.target === 0) continue;
     const level = Math.abs(y - d.y) < 1.6;
     // walked into, or walked at: give way
-    if (level && d.target === 0 && (blockedBy === d.handle || ((wx !== 0 || wz !== 0) && pressing(d, x, z, wx, wz)))) { d.target = awayFrom(d, x, z); d.idle = 0; sound(d, true); }
+    if (level && d.target === 0 && (blockedBy === d.handle || blockedBy === d.plug && d.plug >= 0 || ((wx !== 0 || wz !== 0) && pressing(d, x, z, wx, wz)))) { d.target = awayFrom(d, x, z); d.idle = 0; sound(d, true); pose(d); }
     // left alone: shut
     if (d.target !== 0) { d.idle = near(d, x, y, z, SWING.nearby) ? 0 : d.idle + dt; if (d.idle > SWING.idle) { d.target = 0; sound(d, false); } }
     if (d.a === d.target) continue;
