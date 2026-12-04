@@ -4,7 +4,7 @@
 import type { DialogueLine, GameEvents, LocId, Objective, QuestDef, Vec3, WeaponId } from './types';
 import { bus as defaultBus, type EventBus } from './events';
 import { BOSSES, CAMPS, ELITES, HAPPENINGS, ITEMS, MAIN_QUEST_ORDER, NPCS, QUESTS, WEAPONS } from './data';
-import { REPLIES } from './data/replies';
+import { repliesFor } from './data/replies';
 import type { PlayerState } from './player';
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'done';
@@ -190,6 +190,14 @@ export class QuestLog {
     return true;
   }
 
+  private weaponWords(text: string): string {
+    if (!text.includes('{dryGear}') && !text.includes('{shots}')) return text;
+    const w = this.player.activeWeapon ?? this.player.loadout.find(Boolean);
+    const bow = w === 'bow' || w === 'starstring', crossbow = w === 'crossbow';
+    const gear = !w ? 'kit' : bow ? 'bowstring' : crossbow ? 'crossbow string' : w === 'thunderbore' ? 'pressure chamber' : 'cartridges';
+    return text.replace('{dryGear}',gear).replace('{shots}',bow ? 'arrows' : crossbow ? 'bolts' : 'shots');
+  }
+
   track(id: string | null): void { if (id === null || this.run(id)) this.tracked = id; }
 
   /**
@@ -207,7 +215,7 @@ export class QuestLog {
         const o = objs[i];
         if (o.kind !== 'talk' || o.npc !== npcId || r.have[i] >= 1) continue;
         scene = r.def.id + '/' + r.def.steps[r.step].id + '/' + npcId;
-        this.lines.push(...o.lines);
+        this.lines.push(...o.lines.map(line => ({ ...line, text: this.weaponWords(line.text) })));
         this.progress(r, i, 1);
         handled = true;
         break;
@@ -228,10 +236,10 @@ export class QuestLog {
     if (!handled && npc && npc.barks.length) {
       const n = this.barkIx.get(npcId) ?? 0;
       this.barkIx.set(npcId, n + 1);
-      this.lines.push({ who: npc.name, text: npc.barks[n % npc.barks.length] });
+      this.lines.push({ who: npc.name, text: this.weaponWords(npc.barks[n % npc.barks.length]) });
     }
     if (!scene && npcId === 'huntmaster') scene = 'board/marks/huntmaster';
-    if (scene && REPLIES[npcId] && !this.replies.has(scene))
+    if (scene && repliesFor(scene,npcId).length && !this.replies.has(scene))
       this.lines.splice(1, 0, { who: 'You', text: '', reply: { scene, npc: npcId } });
     this.talking = false;
     const out = this.lines.slice();
@@ -393,7 +401,7 @@ export class QuestLog {
     if (j.replies && typeof j.replies === 'object') {
       for (const [key,value] of Object.entries(j.replies)) {
         const npc = key.split('/')[2];
-        if (typeof value === 'number' && Number.isInteger(value) && REPLIES[npc]?.[value]) this.replies.set(key,value);
+        if (typeof value === 'number' && Number.isInteger(value) && repliesFor(key,npc)[value]) this.replies.set(key,value);
       }
     }
     let eventLoaded = false;

@@ -9,7 +9,7 @@ import type { Arsenal } from '../game/arsenal';
 import type { EnemySim } from '../game/ai/sim';
 
 import type { Creatures } from '../world/creatures';
-import { REPLIES } from '../game/data/replies';
+import { repliesFor } from '../game/data/replies';
 import type { DialogueLine, Vec3, WeaponId } from '../game/types';
 import { bus } from '../game/events';
 import { ITEMS, NPCS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
@@ -277,9 +277,9 @@ export class Hud {
     let height = this.talkText.offsetHeight;
     for (const line of this.lines) {
       if (line.reply) {
-        this.talkText.replaceChildren(); this.replyButtons(line.reply.npc);
+        this.talkText.replaceChildren(); this.replyButtons(line.reply);
         height = Math.max(height,this.talkText.offsetHeight);
-        for (const [,answer] of REPLIES[line.reply.npc]) {
+        for (const [,answer] of repliesFor(line.reply.scene,line.reply.npc)) {
           this.talkText.textContent=answer;
           height=Math.max(height,this.talkText.offsetHeight);
         }
@@ -299,13 +299,13 @@ export class Hud {
       this.more.textContent = this.d.input.promptTouch ? 'Tap' : 'E';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
-      if (l.reply) this.replyButtons(l.reply.npc);
+      if (l.reply) this.replyButtons(l.reply);
     } else {
       this.sub.classList.remove('hide'); this.sub.innerHTML = ''; const b = el('b', '', '', this.sub); b.textContent = l.who; this.sub.append(' ' + l.text);
     }
   }
-  private replyButtons(npc: string): void {
-    const choices = REPLIES[npc];
+  private replyButtons(reply: NonNullable<DialogueLine['reply']>): void {
+    const choices = repliesFor(reply.scene,reply.npc);
     choices.forEach(([text], index) => {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'pp-btn sm';
@@ -318,7 +318,7 @@ export class Hud {
   private chooseReply(index: number): void {
     const reply = this.lines[this.lineI]?.reply;
     if (!reply) return;
-    const pair = REPLIES[reply.npc]?.[index];
+    const pair = repliesFor(reply.scene,reply.npc)[index];
     if (!pair) return;
     this.d.game.quests.replies.set(reply.scene,index);
     this.d.game.touch();
