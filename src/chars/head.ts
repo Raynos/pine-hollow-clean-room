@@ -99,9 +99,9 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
     for (let j = 0; j <= NT; j++) {
       const u = j / NT, y = 0.1 - (0.1 - e) * u ** 1.4;
       const vol = (1 - (0.45 + (style === 'shag' ? 0 : 0.47 * fr)) * sm(0.6, 1, u)) * (1 + 0.14 * n1(a, u));
-      rows[j].push(B.v(pt(a, y, T * vol, Math.max(y, hang)), w1(head), { c: mul(o.hair, 0.84 + 0.2 * (0.5 + 0.5 * n1(a * 1.7, u + 2)) + 0.1 * u), m: MAT.hair, ao: 1 - 0.3 * sm(0.6, 1, u) }));
+      rows[j].push(B.v(pt(a, y, T * vol, Math.max(y, hang)), w1(head), { c: mul(o.hair, 0.84 + 0.2 * (0.5 + 0.5 * n1(a * 1.7, u + 2)) + 0.1 * u), m: MAT.hair, ao: 1 - 0.3 * sm(0.6, 1, u), fx: j === NT ? 0.5 : 0 }));
     }
-    { const lip = style === 'shag' ? 1 : 1 - fr; rows[NT + 1].push(B.v(pt(a, e + 0.005, 0.0008, e + 0.005), w1(head), { c: mul(o.hair, 0.9 - 0.4 * lip), m: MAT.hair, ao: 0.95 - 0.5 * lip })); }
+    { const lip = style === 'shag' ? 1 : 1 - fr; rows[NT + 1].push(B.v(pt(a, e + 0.005, 0.0008, e + 0.005), w1(head), { c: mul(o.hair, 0.9 - 0.4 * lip), m: MAT.hair, ao: 0.95 - 0.5 * lip, fx: 0.8 })); }
   }
   B.loft(rows);
   B.cap(rows[0], v3(origin.x, origin.y + 0.111 + T, origin.z - 0.004), w1(head), v3(0, 1, 0), { c: mul(o.hair, 0.9), m: MAT.hair });
@@ -131,7 +131,7 @@ function buildBeard(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, len: nu
       const y = lerp(top, bot, v), q = F.sect(y), sa = Math.sin(a), ca = Math.cos(a), x = q.W * Math.sign(sa) * Math.abs(sa) ** q.e;
       const off = (0.0012 + (0.009 + 0.013 * len) * sm(0, 0.42, v) * (1 - 0.4 * sm(0.8, 1, v))) * (1 - 0.6 * sm(0.95, 1.3, aa)) * (1 + 0.16 * Math.sin(a * 9 + v * 5 + seed));
       const edge = sm(0, 0.3, v) * (1 - 0.8 * sm(1.1, 1.32, aa)), hc = col(0.5 + 0.5 * Math.sin(a * 7 + seed));   // stubble where the beard begins
-      row.push(B.v(v3(origin.x + x + sa * off, origin.y + y, origin.z + F.z(x, y, false) + ca * off), w1(head), { c: [lerp(o.skin[0] * 0.62, hc[0], edge), lerp(o.skin[1] * 0.58, hc[1], edge), lerp(o.skin[2] * 0.56, hc[2], edge)], m: MAT.hair, ao: 0.95 - 0.25 * v }));
+      row.push(B.v(v3(origin.x + x + sa * off, origin.y + y, origin.z + F.z(x, y, false) + ca * off), w1(head), { c: hc, m: MAT.hair, ao: 0.95 - 0.25 * v, fx: (1 - edge) * 0.93 }));
     }
     rows.push(row);
   }

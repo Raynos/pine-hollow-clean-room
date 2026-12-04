@@ -55,7 +55,7 @@ export function charMaterial(o: { double?: boolean; canopy?: boolean; fx?: CharF
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
   const fx = o.fx;
   patchMaterial(mat, {
-    key: 'char7' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
+    key: 'char8' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
@@ -68,7 +68,7 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
       float chN1 = phN( rp * 11.0 ), chN2 = phN( rp * 43.0 );
       float chPx = length( fwidth( rp ) );
       float chFine = 1.0 - smoothstep( 0.0012, 0.004, chPx );   // grain only where it is several pixels wide
-      float chH = 0.0, chLip = 0.0; vec3 chMask = vec3( 0.0 );
+      float chH = 0.0, chLip = 0.0, chHair = 0.5; vec3 chMask = vec3( 0.0 );
       if ( cm < 0.5 ) {
         float weave = phN( rp * vec3( 700.0, 260.0, 700.0 ) );
         // wool: felted in blotches, pilled, never one flat colour; a worn cloth is greyer than its dye
@@ -156,8 +156,10 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
         roughnessFactor = 0.06;
         diffuseColor.rgb *= 1.0 - 0.7 * smoothstep( - 0.0005, 0.0048, vMsk.w );   // the lid shades the top of the ball
       } else if ( cm < 5.5 ) {
-        float st = phN( vec3( rp.x * 420.0, rp.y * 46.0, rp.z * 420.0 ) );
-        diffuseColor.rgb *= 0.55 + 0.9 * st; chH = ( st - 0.5 ) * 0.0008; roughnessFactor = 0.5;
+        float st = phN( vec3( rp.x * 420.0, rp.y * 46.0, rp.z * 420.0 ) ), lock = phN( vec3( rp.x * 95.0, rp.y * 9.0, rp.z * 95.0 ) );
+        // a thin edge (the fringe, where a beard begins on the cheek) is strands with skin between them, not a cut line
+        if ( vMsk.z > 0.01 && st * 0.7 + phN( rp * 1500.0 ) * 0.3 < vMsk.z ) discard;
+        diffuseColor.rgb *= ( 0.55 + 0.9 * st ) * ( 0.66 + 0.68 * lock ); chH = ( st - 0.5 ) * 0.0008 + ( lock - 0.5 ) * 0.002; roughnessFactor = 0.5; chHair = st;
       } else {
         float gr = phN( vec3( rp.x * 40.0, rp.y * 40.0, rp.z * 40.0 ) + phN( rp * 9.0 ) * 3.0 );
         float fig = phN( vec3( rp.x * 300.0, rp.y * 300.0, rp.z * 18.0 ) ) * 0.5 + phN( vec3( rp.x * 18.0, rp.y * 300.0, rp.z * 300.0 ) ) * 0.5;
@@ -203,6 +205,15 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
           vec3 lw = normalize( mat3( viewMatrix ) * normalize( phSunDir + vec3( 0.0, 0.7, 0.0 ) ) );
           float gl = pow( max( dot( normal, normalize( lw + vdir ) ), 0.0 ), 260.0 );
           outgoingLight += vec3( 0.95, 0.93, 0.9 ) * gl * 0.65 * ( 0.35 + 0.65 * hs ) * sky + base * 0.3 * sky * RECIPROCAL_PI;
+        }
+        if ( cm > 4.5 && cm < 5.5 ) {
+          // hair shines in a band across its strands, which run down the head
+          vec3 upV = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );
+          vec3 tg = normalize( upV - normal * dot( upV, normal ) + normal * ( chHair - 0.5 ) * 0.4 );
+          vec3 lh = normalize( mat3( viewMatrix ) * normalize( phSunDir + vec3( 0.0, 0.9, 0.0 ) ) );
+          float th = dot( tg, normalize( lh + vdir ) );
+          float band = pow( max( 1.0 - th * th, 0.0 ), 30.0 );
+          outgoingLight += ( base * 2.4 + 0.012 ) * band * ( uCharSun * 0.04 * open * hs + uCharSky * 0.4 + uCharLift * 0.3 ) * vMsk.x * RECIPROCAL_PI;
         }
         if ( uDbg > 3.5 ) outgoingLight = vDbg * 0.6;
         else if ( uDbg > 2.5 ) outgoingLight = mix( vec3( 0.12 ), vec3( 0.9, 0.1, 0.8 ), chMask.x ) + vec3( 0.0, 0.8, 0.0 ) * chMask.y + vec3( 0.0, 0.2, 1.0 ) * chMask.z + vec3( 0.7, 0.2, 0.0 ) * vMsk.y;
