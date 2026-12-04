@@ -12,7 +12,7 @@ import { Animator, type Ride } from '../chars/motion';
 import { HUNTER, buildPerson, type Person } from '../chars/person';
 import { ITEMS } from './data/items';
 
-export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; ride?: 'hang' | 'paddle' | 'sit'; /** 0 to 1 through a climb over a log or low wall (controller.climbing); absent or negative otherwise */ climb?: number }
+export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; /** on a mount: legs either side of the saddle */ astride?: boolean; ride?: 'hang' | 'paddle' | 'sit'; /** 0 to 1 through a climb over a log or low wall (controller.climbing); absent or negative otherwise */ climb?: number }
 export type GroundProbe = (x: number, z: number, yHint: number, n?: V3) => number;
 
 function contactTexture(): THREE.Texture {
@@ -87,7 +87,7 @@ export class Avatar {
     // face the way she travels; face the camera's heading with a weapon up; keep her own heading at rest
     const target = p.face !== undefined ? p.face : aiming ? camYaw : moving ? p.moveYaw : mine;
     this.vel.set(-Math.sin(p.moveYaw) * p.speed, p.vy, -Math.cos(p.moveYaw) * p.speed);
-    const ride: Ride = p.ride === 'sit' ? (p.crouch ? 'sit' : 'stand') : p.ride ?? null;
+    const ride: Ride = p.astride ? 'astride' : p.ride === 'sit' ? (p.crouch ? 'sit' : 'stand') : p.ride ?? null;
     if (p.grounded && !this.wasGround && !ride && !p.swimming) A.landed(Math.max(0, -this.lastVy));
     this.wasGround = p.grounded; this.lastVy = p.vy;
     A.update({

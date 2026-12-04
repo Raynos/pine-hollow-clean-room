@@ -8,7 +8,7 @@ import { ARM, POST, armPlan, heroAlpha, keepPitch, postHold } from './boom';
 /** The lens's ball, and the gap kept between it and what it meets, metres. */
 const LENS = 0.24, SKIN = 0.05;
 
-export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; exclude: number }
+export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; mounted?: boolean; exclude: number }
 
 export class CameraRig {
   yaw = 0; pitch = 0.06;
@@ -82,6 +82,7 @@ export class CameraRig {
   update(dt: number, i: RigInput): void {
     this.t += dt;
     const cam = this.camera;
+    if (i.mounted) { this.wantFP = false; this.wantADS = false; this.fp = this.ads = 0; }
     this.fp = damp(this.fp, this.wantFP ? 1 : 0, 9, dt);
     if (Math.abs(this.fp - (this.wantFP ? 1 : 0)) < 0.002) this.fp = this.wantFP ? 1 : 0;
     this.ads = clamp(this.ads + (this.wantADS && this.wantFP ? dt : -dt) / Math.max(0.08, this.adsTime), 0, 1);
@@ -117,9 +118,9 @@ export class CameraRig {
 
     // third-person boom
     const shoulder = i.portrait ? 0.34 : 0.62;
-    const want = (i.portrait ? 4.3 : 3.5) * this.distScale * (1 + clamp(i.speed - 5.5, 0, 3) * 0.05);
+    const want = (i.portrait ? 4.3 : 3.5) * this.distScale * (i.mounted ? 1.45 : 1) * (1 + clamp(i.speed - 5.5, 0, 3) * 0.05);
     const lift = i.portrait ? 0.2 : 0.11, side = shoulder / want;
-    this.pivot.set(i.feet.x, this.smoothY + (i.crouch ? 1.25 : 1.62) + this.landDip * 0.5, i.feet.z);
+    this.pivot.set(i.feet.x, this.smoothY + (i.mounted ? 2.15 : i.crouch ? 1.25 : 1.62) + this.landDip * 0.5, i.feet.z);
     // The arm is swept with the lens's own ball against everything solid (rules in boom.ts). Shut in, it
     // cranes up over the hood; with no room up either, the view turns along the wall to a side with room.
     const third = this.fp < 0.5;
@@ -164,7 +165,7 @@ export class CameraRig {
     // the hunter fades out when the lens is in the hood
     this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
     // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
-    let viewPitch = pitch;
+    let viewPitch = pitch - (i.mounted ? 0.14 : 0);
     if (this.crane > 0 && fp < 1) {
       const elev = Math.atan2(this.pivot.y - 0.55 - this.tp.y, Math.max(0.2, Math.hypot(this.tp.x - this.pivot.x, this.tp.z - this.pivot.z)));
       viewPitch += (keepPitch(pitch, elev, cam.fov * Math.PI / 360) - pitch) * Math.min(1, this.crane / ARM.cranes[0]) * (1 - fp);

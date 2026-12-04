@@ -420,10 +420,11 @@ export class Panels {
       ['Click', tog ? 'Fire; a draw or automatic fire starts and stops by click' : 'Fire (hold to draw)'],
       [tog ? 'Right click|two-finger click|Ctrl + click' : 'Hold right click', tog ? 'Raise or lower the sights' : 'Aim down the sights'],
       ['R', 'Reload'], ['1 – 4|wheel', 'Weapons'], ['Q', 'Put the weapon away'], ['Z', 'Drink a tonic'], ['E', 'Talk, use, travel'],
+      ['H', 'Call, ride or dismount'], ['G', 'Ride forward at a walk, trot, gallop, then stop'],
       ['M', 'Map'], ['J', 'Journal'], ['I|B', 'Bag'], ['Esc', 'Close, cancel a draw, settings'],
     ] : [
       ['Drag left', 'Walk; push to the rim to run'], ['Drag right', 'Look'], ['Fire', 'Hold to draw or keep firing; drag it to aim'],
-      ['Aim', 'Raise or lower the sights'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
+      ['Horseshoe', 'Call, ride or dismount'], ['Aim', 'Raise or lower the sights'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
     ];
     return `<dl class="pp-keys">${rows.map(([k, v]) => `<dt>${k.split('|').map((x) => `<kbd>${esc(x)}</kbd>`).join(' ')}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }

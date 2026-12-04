@@ -16,6 +16,10 @@ export interface MoveIntent {
   jump: boolean;
   crouch: boolean;
   aiming: boolean;
+  /** Smoothed speed from the mount's steering model. */
+  mountSpeed?: number;
+  /** The forest river has no water below its bed in the mines. */
+  dry?: boolean;
 }
 
 export type FootSurface = 'ground' | 'water' | 'wood' | 'stone';
@@ -153,7 +157,7 @@ export class PlayerController {
     }
 
     // ---- water
-    const surface = this.waterLevel(pos.x, pos.z);
+    const surface = intent.dry ? -Infinity : this.waterLevel(pos.x, pos.z);
     const depth = surface > -Infinity ? Math.max(0, surface - pos.y) : 0;
     this.waterDepth = depth;
     const wasSwimming = this.swimming;
@@ -212,6 +216,7 @@ export class PlayerController {
     }
     this.slopeK += (slopeTarget - this.slopeK) * (1 - Math.exp(-12 * dt));
     speed *= this.slopeK;
+    speed = intent.mountSpeed ?? speed;
     this.wishSpeed = speed;
 
     // ---- horizontal velocity
@@ -231,6 +236,8 @@ export class PlayerController {
     const dx = tx - v.x, dz = tz - v.z, dl = Math.hypot(dx, dz);
     const step = rate * dt;
     if (dl <= step) { v.x = tx; v.z = tz; } else { v.x += (dx / dl) * step; v.z += (dz / dl) * step; }
+
+    if (intent.mountSpeed !== undefined) { v.x = tx; v.z = tz; }
 
     // Sliding down steep ground.
     if (body.sliding && !this.swimming) {
@@ -315,7 +322,7 @@ export class PlayerController {
       // climb over it if it is no higher than the chest (a fallen log, a low wall). Terrain is never climbed.
       if (side === 0 && !this.crouching && blocked(speed * dt, a.x * wx + a.z * wz)) {
         const reach = MOVE.radius + CLAMBER.reach, up = body.ledge(wx, wz, reach, CLAMBER.high);
-        if (clamberable(up)) {
+        if (intent.mountSpeed === undefined && clamberable(up)) {
           const c = this.climb; c.x = pos.x; c.y = pos.y; c.z = pos.z; c.dx = wx; c.dz = wz; c.up = up; c.fwd = body.ledgeReach; c.speed = speed;
           this.climbing = 0;
         } else if (body.blockedBy >= 0 && body.faceNormal(wx, wz, MOVE.radius, this.face)) {

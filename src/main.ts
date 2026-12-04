@@ -37,6 +37,8 @@ import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
+import { MountCombat } from './game/mountcombat';
+import { Stable } from './game/stable';
 import { TriggerLatch } from './game/trigger';
 import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } from './ui/atlas';
 import { allLocs } from './world/locs';
@@ -95,6 +97,10 @@ async function boot(): Promise<void> {
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
   arsenal.warm();
+  const stable = new Stable(world, player, gfx.scene, game, q.has('all'));
+  let mount = stable.current;
+  const mountedCombat = new MountCombat(() => mount);
+  bus.on('playerHurt', ({ amount }) => mountedCombat.hurt(amount, game.player.maxHp));
   const sim = new EnemySim(world);
   const creatures = new Creatures(sim, fx);
   gfx.scene.add(creatures.group);
@@ -219,8 +225,17 @@ async function boot(): Promise<void> {
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
   hud.onMenu = (m) => panels.toggle(m);
+  const mountAction = () => {
+    if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
+    const message = stable.action(rig.yaw);
+    if (mount.state === 'mounting') { input.clearAim(); audio.play('rope_creak', { volume: 0.32 }); }
+    if (message) hud.line(message, '');
+  };
+  hud.setMountOwned(game.mounts.size > 0);
   hud.onUse = () => {
     if (hud.talking || panels.open || going) return;
+    if (mount.nearby) { mountAction(); return; }
+    if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
     if (!director.focus && nearDoor) {
       const to = door(nearDoor.to);
       if (!doorOpen(nearDoor) || !to) { audio.play('ui_error'); hud.line(nearDoor.lockedLabel ?? 'The way is shut', ''); return; }
@@ -253,7 +268,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { avatar, gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -291,6 +306,11 @@ async function boot(): Promise<void> {
     if (input.pressed('skill1')) hud.useTonic();
     if (!hud.talking) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
+    const ownedBefore = game.mounts.size;
+    mount = stable.update(!attract && !ending && !game.player.dead);
+    if (game.mounts.size !== ownedBefore) hud.setMountOwned(true);
+    if (input.pressed('mount')) mountAction();
+    if (input.pressed('gait') && mount.state === 'ridden') mount.cruise = (mount.cruise+1)%4;
     if (input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
@@ -298,14 +318,19 @@ async function boot(): Promise<void> {
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
     player.frozen = game.player.dead || !!director.ride || !!going || attract || ending;
-    player.update(dt, intent);
+    if (player.frozen && mount.aboard) mount.stable();
+    mount.move(dt, intent);
+    mount.draw(dt);
+    hud.mounted = mount.aboard;
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     const speed = Math.hypot(v.x, v.z);
     stride += speed * dt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
     const ev = player.events;
-    if (ev.footstep) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
+    const hoofstep = mount.hoofstep;
+    if (hoofstep) audio.play(hoofstep, { pos: mount.position, pitch: 0.78, volume: 0.6 });
+    if (ev.footstep && !mount.aboard) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
@@ -314,17 +339,23 @@ async function boot(): Promise<void> {
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
     if (arsenal.current !== latchW || input.uiMode || !wdef || game.player.dead) { if (latch.on) { latch.cancel(); arsenal.cancelDraw(); } latchW = arsenal.current; }
     if (wdef?.mode === 'auto' && (arsenal.reloading || (arsenal.ammo[wdef.id] ?? 1) <= 0)) latch.cancel();
-    if (!arsenal.current || game.player.dead) input.clearAim();
-    const fire = latch.step(input.down('fire'), input.pressed('fire'), input.toggles, wdef?.mode ?? 'semi') || dbg.fire;
+    if ((!arsenal.current && !mount.aboard) || game.player.dead) input.clearAim();
+    const trigger = mountedCombat.trigger(arsenal, latch, rig.fp, input.down('fire') || dbg.fire,
+      input.pressed('fire') || (dbg.fire && !wasFire), input.down('aim') || dbg.aim,
+      input.toggles && !dbg.fire, wdef?.mode ?? 'semi', input.uiMode || game.player.dead || !!going || !!director.ride || attract || ending);
+    const fire = trigger.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
-    fi.aim = input.down('aim') || dbg.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
+    fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
-    rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
+    if (!mount.aboard && mountedCombat.pending) rig.fp = 1;
+    rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
-    if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP);
+    if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard
+      ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }
+      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
@@ -385,7 +416,7 @@ async function boot(): Promise<void> {
     if (hz) hz.camera(gfx.camera);
     // ---- prompt, markers, place label
     const focus = director.focus;
-    hud.prompt = ride || game.player.dead || going ? null : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
+    hud.prompt = ride || game.player.dead || going ? null : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];

@@ -7,6 +7,7 @@ import { levelScale, type Rng } from './combat';
 import { PlayerState } from './player';
 import { QuestLog, type LocLookup } from './quests';
 import { Happenings, type HappeningHost } from './happenings';
+import { MOUNTS } from './data/mounts';
 import { Save, type SaveData, type Settings } from './save';
 
 export interface GameOptions {
@@ -31,6 +32,7 @@ export class Game {
   readonly player: PlayerState;
   readonly quests: QuestLog;
   readonly happenings: Happenings;
+  readonly mounts = new Set<string>();
   readonly collected = new Set<string>();
   /** elite/boss id -> epoch ms when it is back */
   readonly defeated = new Map<string, number>();
@@ -86,6 +88,7 @@ export class Game {
 
   /** Fresh character: starter bow + tonics, first main quest running. Overwrites the save unless `write` is false (the title screen of a fresh profile writes nothing until the player begins). */
   newGame(write = true): void {
+    this.mounts.clear();
     this.player.reset();
     this.quests.reset();
     this.happenings.reset();
@@ -158,12 +161,14 @@ export class Game {
     return {
       v: 1, savedAt: now, playTime: Math.round(this.playTime),
       player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
-      collected: [...this.collected], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
+      mounts: [...this.mounts], collected: [...this.collected], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
     };
   }
 
   restore(d: SaveData): void {
+    this.mounts.clear();
+    for (const def of MOUNTS) if (d.mounts?.includes(def.id)) this.mounts.add(def.id);
     this.player.fromJSON(d.player);
     this.quests.fromJSON(d.quests);
     this.happenings.fromJSON(d.happenings);

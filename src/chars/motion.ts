@@ -9,7 +9,7 @@ import { clamp, lerp, sm, v3, type V3 } from './build';
 import type { Person } from './person';
 
 export type Hold = null | 'bow' | 'pistol' | 'rifle';
-export type Ride = null | 'hang' | 'paddle' | 'sit' | 'stand';
+export type Ride = null | 'hang' | 'paddle' | 'sit' | 'stand' | /** in a saddle: the pose's origin is 0.55 m under the seat (src/game/mount.ts riderFeet) */ 'astride';
 export interface MotionIn {
   dt: number; pos: V3; /** facing wanted: forward is (sin yaw, 0, cos yaw) */ yaw: number; vel: V3;
   grounded: boolean; crouch: boolean; swimming: boolean; ride: Ride; hold: Hold;
@@ -173,6 +173,7 @@ export class Animator {
       if (r === 'hang') { hpitch = lerp(hpitch, 0.14 + sway, rideK); hips.position.y = lerp(hips.position.y, b0.y + 0.01, rideK); }
       else if (r === 'paddle') { hpitch = lerp(hpitch, 0.16, rideK); hips.position.set(0, lerp(hips.position.y, 0.5, rideK), lerp(hz0, -0.05, rideK)); }
       else if (r === 'sit') { hpitch = lerp(hpitch, 0.3, rideK); hips.position.set(0, lerp(hips.position.y, 0.46, rideK), lerp(hz0, -0.12, rideK)); }
+      else if (r === 'astride') { hpitch = lerp(hpitch, 0.1, rideK); hips.position.set(0, lerp(hips.position.y, 0.66, rideK), lerp(hz0, 0, rideK)); }
     }
     if (climbing) { hpitch += 0.5 * Math.sin(Math.PI * Math.min(1, cl * 1.25)); hips.position.y -= 0.14 * Math.sin(Math.PI * cl); }   // over the top on the hands, folded at the waist
     hips.rotation.set(hpitch, hipYaw, hipRoll + roll * 0.3, 'YXZ');
@@ -189,6 +190,7 @@ export class Animator {
         else if (rideK > 0.5 && r === 'hang') { tp.set(s * 0.09, fi ? 0.24 : 0.15, (fi ? -0.2 : 0.06) + sway * 0.6); m = 1; }
         else if (rideK > 0.5 && r === 'paddle') { tp.set(s * 0.12, 0.1, -0.24); pitch = -1.25; m = 1; }
         else if (rideK > 0.5 && r === 'sit') { tp.set(s * 0.14, D.ankle, 0.2); pitch = 0; m = 1; }
+        else if (rideK > 0.5 && r === 'astride') { tp.set(s * 0.34, 0.06 + D.ankle, 0.1); pitch = 0.12; m = 1; }   // heels down in the irons, either side of the barrel
         else if (climbing) { const up = Math.sin(Math.PI * cl); if (fi === 0) { tp.set(s * 0.12, D.ankle + 0.42 * up, 0.12 + 0.2 * up); pitch = -0.2 * up; } else { tp.set(s * 0.1, D.ankle + 0.3 * sm(0.35, 0.8, cl) * (1 - sm(0.8, 1, cl)), -0.3 * up); pitch = -0.7 * up; } m = 1; }
         else if (free) { tp.set(s * 0.105, D.ankle, 0); pitch = 0; m = 1; }
         else { const fall = sm(2.5, -3, this.vy), lead = fi ? -1 : 1; tp.set(s * 0.1, hips.position.y - lerp(fi ? 0.74 : 0.6, 0.83, fall), lerp(lead * 0.2 + 0.04, lead * 0.07 + 0.03, fall)); pitch = lerp(-0.7, -0.25, fall); }
@@ -200,7 +202,7 @@ export class Animator {
         A.copy(f.a);
       }
       // the knee points where the foot does, a little outward; more when crouched
-      const kyaw = fyaw + s * (0.1 + 0.3 * cr + (rideK > 0.5 && this.ride === 'sit' ? 0.25 : 0));
+      const kyaw = fyaw + s * (0.1 + 0.3 * cr + (rideK > 0.5 && this.ride === 'sit' ? 0.25 : 0) + (rideK > 0.5 && this.ride === 'astride' ? 0.55 : 0));
       pole.set(Math.sin(kyaw), bodyFrame && rideK > 0.5 && this.ride === 'paddle' ? -0.9 : 0.15, Math.cos(kyaw));
       const dv = _e.copy(A).sub(Hw), dist0 = dv.length(), l1 = D.thigh, l2 = D.shin, d = clamp(dist0, Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.9985);
       dv.multiplyScalar(1 / Math.max(dist0, 1e-5));
@@ -290,6 +292,9 @@ export class Animator {
     }
     if (rideK > 0.02 && r === 'hang') { model(s * 0.19, 1.985, 0.0); o.pole.set(s * 0.4, 0, 0.6).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), Math.PI)); o.k = rideK; o.curl = 1.3; return o; }
     if (rideK > 0.02 && r === 'sit') { o.p.copy(this.knee[ai]).addScaledVector(UP, 0.075); o.pole.set(s * 0.8, 0, -0.5).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(_q2.setFromEuler(new THREE.Euler(-0.9, 0, 0))); o.k = rideK; o.curl = 0.5; return o; }
+    if (rideK > 0.02 && r === 'astride') {   // both hands low in front of the saddle, on the reins
+      model(s * 0.07, 0.86 + Math.sin(t * 1.7 + ai) * 0.008, 0.3); o.pole.set(s * 0.9, -0.5, -0.3).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(_q2.setFromEuler(new THREE.Euler(-0.5, 0, s * 0.5))); o.k = rideK; o.curl = 1.1; return o;
+    }
     if (rideK > 0.02 && r === 'paddle') {
       // both hands on the shaft: the prop bone carries the paddle, the low hand is on the stroke side
       const prop = P.bone.prop, side = Math.floor(t * 0.42) % 2 ? -1 : 1, low = s === side; prop.updateWorldMatrix(true, false);

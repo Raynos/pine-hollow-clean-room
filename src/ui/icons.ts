@@ -4,6 +4,7 @@ const svg = (d: string, extra = ''): string => `<svg viewBox="0 0 32 32" aria-hi
 export const ICON: Record<string, string> = {
   fire: svg('M16 3v7|M16 22v7|M3 16h7|M22 16h7', '<circle cx="16" cy="16" r="2.2" fill="currentColor" stroke="none"/>'),
   aim: svg('M16 5v5|M16 22v5|M5 16h5|M22 16h5', '<circle cx="16" cy="16" r="9.5"/>'),
+  mount: svg('M8 5h5l-2 10c-1 8 11 8 10 0L19 5h5l2 10c2 16-22 16-20 0z|M9 15v2|M23 15v2|M13 24l2 1|M19 25l2-1'),
   jump: svg('M7 18l9-9 9 9|M7 26l9-9 9 9'),
   crouch: svg('M7 8l9 9 9-9|M6 25h20'),
   reload: svg('M25 16a9 9 0 1 1-3-6.7|M23 4v6h-6'),
