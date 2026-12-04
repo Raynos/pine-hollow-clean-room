@@ -118,6 +118,10 @@ export const SIM = {
    * (Garrick Vane on the lookout's top deck, tests/bosses.test.mjs).
    */
   cornerT: 0.6,
+  /** lane U: the circle a boss walks between attacks, metres from the hunter (shrunk to fit its ground: EnemySim.fitOrbit) */
+  bossOrbit: 7,
+  /** lane U: metres of ground a boss's circle keeps past its body before the edge of its deck */
+  orbitRoom: 0.5,
   cornerGain: 0.4,
   maxBossAdds: 6,
   bossRespawn: 300,

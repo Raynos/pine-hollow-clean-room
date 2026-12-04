@@ -1103,7 +1103,37 @@ export class EnemySim {
     if (m.intent >= 0) { this.pursue(m, dt, 3.5); return; }
     this.facePlayer(m);
     if (m.gap > 10) { this.approach(m, m.def.speed * sm); this.moveState(m, 'chase'); }
-    else { this.orbit(m, Math.max(7, m.pd), m.def.speed * 0.7 * sm, dt); this.moveState(m, 'strafe'); }
+    else { this.orbit(m, this.fitOrbit(m, Math.max(SIM.bossOrbit, m.pd)), m.def.speed * 0.7 * sm, dt); this.moveState(m, 'strafe'); }
+  }
+
+  /**
+   * Lane U: the widest circle round the hunter, up to R, whose next point has ground for the whole body and
+   * an open way to it: a boss circles inside the space it has (Garrick Vane's 7 m circle on the lookout's
+   * 10 m top deck kept him pacing the rail), the way a cornered gunner stops backing off once that wins no
+   * ground. The circle keeps SIM.orbitRoom clear of the edge past the body, so he walks it, not the rail.
+   * Never nearer than arm's length.
+   */
+  private fitOrbit(m: Mob, R: number): number {
+    // the way round he is going, and the other way: he turns about when the other has much more room
+    const r0 = this.ringFits(m, R, m.orbitSign);
+    if (r0 < R) { const r1 = this.ringFits(m, R, -m.orbitSign); if (r1 > r0 + 1) { m.orbitSign = -m.orbitSign; m.orbitT = 3; return r1; } }
+    return r0;
+  }
+
+  private ringFits(m: Mob, R: number, sign: number): number {
+    const a = Math.atan2(m.pos.x - this.px, m.pos.z - this.pz) + sign * 0.55, min = m.hold + 0.5;
+    const sa = Math.sin(a), ca = Math.cos(a), w = this.world;
+    for (let r = R; r > min; r -= 0.5) {
+      const x = this.px + sa * r, z = this.pz + ca * r, out = r + m.r + SIM.orbitRoom;
+      const fy = w.floorY(x, m.pos.y + 1, z), fo = w.floorY(this.px + sa * out, m.pos.y + 1, this.pz + ca * out);
+      if (fy === null || fo === null || Math.abs(fy - m.pos.y) > 1.2 || Math.abs(fo - m.pos.y) > 1.2) continue;
+      if (w.sweep) {
+        const dx = x - m.pos.x, dz = z - m.pos.z, d = hypot(dx, dz);
+        if (d > 0.1 && w.sweep(m.pos.x, m.pos.y, m.pos.z, m.r, 0.3, m.h, dx / d, dz / d, d) < d * 0.8) continue;
+      }
+      return r;
+    }
+    return min;
   }
 
   private speedMult(m: Mob): number {
