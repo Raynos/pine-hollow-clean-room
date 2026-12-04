@@ -457,6 +457,20 @@ function populate(): TreeInst[] {
       }
     }
   }
+  // A giant's drawn base flares to about 2.3 times its radius, lobes included (treegen buildGiant), and
+  // collides as drawn. One whose flare reaches a road steps straight back from it, after the forest is
+  // laid (so the seeded forest is as it was), and the small trees it now stands on are taken out.
+  for (let i = 0; i < keepGiants.length; i++) {
+    const g = keepGiants[i], t = out[i], need = g.r * 2.3 + 1.2;
+    let moved = false;
+    for (let k = 0; k < 16 && pathDistance(g.x, g.z) < need; k++) {
+      const e = 0.5, dx = pathDistance(g.x + e, g.z) - pathDistance(g.x - e, g.z), dz = pathDistance(g.x, g.z + e) - pathDistance(g.x, g.z - e), l = Math.hypot(dx, dz) || 1;
+      g.x += (dx / l) * 0.6; g.z += (dz / l) * 0.6; moved = true;
+    }
+    if (!moved) continue;
+    t.x = g.x; t.z = g.z; t.y = groundHeight(g.x, g.z) - 1.2;
+    for (let j = out.length - 1; j >= keepGiants.length; j--) if (Math.hypot(out[j].x - g.x, out[j].z - g.z) < g.r + 2.5) out.splice(j, 1);
+  }
   // (the same two ends and sag as the cable in sites3)
   const za = [CRAG.x - 4.6, sample(hf.h, CRAG.x, CRAG.z, hf) + 20.8, CRAG.z + 2.0], zb = [-169, sample(hf.h, -169, 10, hf) + 0.6, 10], zdx = zb[0] - za[0], zdz = zb[2] - za[2], zl2 = zdx * zdx + zdz * zdz;
   const lb = POIS.find((p) => p.id === 'liftbase')!, ldx = out[3].x - lb.x, ldz = out[3].z - lb.z, ll2 = ldx * ldx + ldz * ldz;
