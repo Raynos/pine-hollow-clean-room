@@ -603,16 +603,23 @@ the build keeps going.
   crowns stop the camera arm, a giant carries the hunter round it,
   ride shots, talk framing, a quiet screen, a mount move); lane G
   round 3 (`973c5f0`: every hoof strikes once a stride).
-- Running: lane S (enemies out of the first-person camera on
-  `armsLength`, lane K's four notes, Rook Halloran, Vane on the
-  top deck, the zipline post); lane T (the seven calls in
-  `docs/PERF.md`, picture unchanged, proof by pixel diff); Astra
-  batch 3 under hc (`ph-mount`, worktree `astra-3`, brief in the
-  scratchpad: the story on merged main, Garrick's boss bar, every
-  side quest by bot, walking inside the realms, a bot with human
-  aim for boss lengths, a review of the merges, cleanup). Jake on
-  2026-12-04: Astra has plenty of usage, give it more; all looks
-  stay with the lead.
+- Merged later on 2026-12-04, main at 210 tests: lane S
+  (`a27cefd`: enemies hold off by their drawn body, the still
+  cape is the cloth's resting hang, muzzle-true shots, Rook
+  Halloran gated, a cornered Vane shoots, the zipline's south
+  anchor); Astra batch 3 (`aa61974`: the story on foot with no
+  teleports in 57 minutes, eleven side quests, six bosses at 60%
+  hits in 3.3 to 4.9 minutes, rider kept on pause, one ramp per
+  lookout flight, cleanup; report in the scratchpad).
+- Running: lane T (the seven calls in `docs/PERF.md`, picture
+  unchanged, proof by pixel diff); lane U (camera pops, leaves
+  over the hunter at a gallop, the mounted lens in giants, the
+  view after the zipline, weak points on drawn heads, Vane's
+  circling); Astra batch 4 under hc (`ph-mount`, worktree
+  `astra-4`: the first fifteen minutes at a new player's aim,
+  saves, a trackpad audit, console and long frames, the flaky
+  Highbough test, review, cleanup). Jake on 2026-12-04: Astra has
+  plenty of usage, give it more; all looks stay with the lead.
 - Lane R's shortfalls, owed to a later engine lane: leaves over
   the hunter at a gallop (11 to 10), camera pops level (499 to
   494), the lens inside giants when mounted, the view behind the
@@ -650,6 +657,24 @@ the build keeps going.
   reads as a moulded cap, faces are flat, the market floor is
   bare near the entrance, the forge and plaza cameras show little
   of the new people.
+- The lead's target loops after that, all pushed. Faces against
+  `target-hunter-face.png` and `target-townsman-face.png`
+  (`8bbaa08`, `cc9efdc`, `3c7d558`): skin zones, freckles,
+  painted shadow, a narrower nose, hair edges in strands; owed:
+  lids, a fuller mouth, cheek locks in strands. Six quest props
+  (`fa35d80`; `?props=a,b` rings them round the turntable).
+  Mines (`3da2114`, `c22611f`, `ec2ca2d`, `f1e89b6`): a wash
+  quad behind every wall lantern (Kit `wash`), a character fill
+  where the hemisphere is dim, key lights for the Undertarn and
+  the Crawl Nest, the forge lit from its furnace mouth; owed:
+  smoke, a wet floor, crystals that seem to float in Glimmerdeep.
+  Treetops (`17b5e32`, `7e266bf`): dapple on the sun
+  (`uCanopyScale.z`, realm `dapple`), bluer haze. The Lodge
+  Rifle slung on the hero's back (`3973f8b`). Heartwood
+  (`3d30d73`): dark cut floor, lit sap rings, bark walls.
+- Forest palette work (cooler greens, ferns, wet path, against
+  `target-first-frame.png`) waits for lane T's merge: it edits
+  the same files.
 - Owed from lane K's notes: the aim tell is unproven at 30 m; a
   pop at 16 to 19 m where the simulated cloak becomes the still
   cape; the fall is always forward; the tracer starts at the sim's
