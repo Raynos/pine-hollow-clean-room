@@ -187,7 +187,7 @@
 #ui[data-layout="landscape"] .ph-btn.use { right: calc(34px + var(--sr)); bottom: calc(46px + var(--sb)); width: 76px; height: 76px; }
 #ui[data-layout="landscape"] .ph-feed { bottom: calc(150px + var(--sb)); left: calc(190px + var(--sl)); }
 #ui[data-layout="landscape"] .ph-prompt { bottom: calc(96px + var(--sb)); }
-#ui[data-layout="landscape"] .ph-banner { top: 16%; } #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
+#ui[data-layout="landscape"] .ph-banner { top: 16%; left: calc(350px + var(--sl)); right: calc(24px + var(--sr)); }   /* right of the tracker, which it covered when centred */ #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
 #ui[data-layout="portrait"] .ph-boss { top: calc(214px + var(--st)); width: 78vw; }
 #ui[data-layout="landscape"] .ph-boss { top: calc(12px + var(--st)); width: min(44vw, 520px); }
 
@@ -250,6 +250,7 @@
 #ui[data-layout="portrait"] .ph-zone { top: calc(148px + var(--st)); width: 156px; }
 #ui[data-layout="portrait"] .ph-menu { top: calc(182px + var(--st)); right: calc(22px + var(--sr)); }
 #ui[data-layout="portrait"] .ph-boss { top: calc(240px + var(--st)); }
+#ui[data-layout="portrait"] .ph-banner { top: calc(226px + var(--st)); }   /* under the menu buttons, which a band at 23% ran through */
 
 /* hide combat chrome while cinematic / in menus */
 #ui.cine > :not(.ph-talk):not(.ph-catch):not(.ph-banner):not(.ph-fade):not(.ph-panel) { opacity: 0; pointer-events: none; }

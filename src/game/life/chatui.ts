@@ -31,6 +31,7 @@ const CSS = `
 .lf-chat.quiet{opacity:0;pointer-events:none}
 .lf-chat.quiet .lf-body{display:none}
 [data-layout=portrait] .lf-chat.quiet,[data-layout=landscape] .lf-chat.quiet{opacity:.55;pointer-events:auto}
+.lf-chat.empty{display:none}
 [data-layout=portrait] .lf-chat .lf-rep button kbd,[data-layout=landscape] .lf-chat .lf-rep button kbd{display:none}
 `;
 
@@ -48,7 +49,7 @@ export class ChatUI {
     el.innerHTML = '<div class="lf-head">Hunters\' horn <span class="lf-n"></span></div><div class="lf-body"><div class="lf-log"></div><div class="lf-rep"></div></div>';
     root.appendChild(el);
     this.log = el.querySelector('.lf-log')!; this.rep = el.querySelector('.lf-rep')!; this.badge = el.querySelector('.lf-n')!;
-    this.open = !phone; el.classList.toggle('open', this.open); el.classList.add('quiet');
+    this.open = !phone; el.classList.toggle('open', this.open); el.classList.add('quiet', 'empty');
     const head = el.querySelector<HTMLElement>('.lf-head')!;
     head.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); });
     // keep taps on the panel from reaching the game
@@ -78,6 +79,8 @@ export class ChatUI {
     if (q !== this.quiet) { this.quiet = q; this.el.classList.toggle('quiet', q); }
     if (c.version !== this.shown) {
       this.shown = c.version;
+      // nothing called yet: no tab at all (a phone showed an empty "Hunters' horn" box from the start)
+      this.el.classList.toggle('empty', !c.msgs.length);
       const last = c.msgs.slice(-5);
       this.log.innerHTML = last.map((m, i) => `<p class="${m.from ? '' : 'me'} ${i < last.length - 2 ? 'old' : ''}"><b>${esc(m.name)}:</b> ${esc(m.text)}</p>`).join('');
       const newest = c.msgs.at(-1)?.n ?? 0;

@@ -73,6 +73,9 @@ export class Hud {
   private readonly cache: Record<string, number | string> = {};
   private readonly markerPos = { x: 0, y: 0, z: 0 }; private hasMarker = false;
   private readonly seen = new Map<number, number>(); private frame = 0; private plateCut = 60; private plateN = 0;
+  /** the HUD's own panels (minimap, place name, menu, tracker, horn panel, hotbar) as screen boxes
+   *  [left, top, right, bottom], re-read every few frames: a name plate never draws over them */
+  private readonly keepOut: number[][] = []; private menuEl!: HTMLElement;
   /** first-use hints (shown once each) */
   readonly hints: Hints;
   mounted = false;
@@ -99,7 +102,7 @@ export class Hud {
     const mini = el('div', 'ph-mini', '<canvas></canvas><div class="n">N</div>', r); this.mini = mini.querySelector('canvas')!; this.miniN = mini.querySelector('.n')!;
     mini.addEventListener('pointerup', () => this.onMenu?.('map'));
     this.zone = el('div', 'ph-zone', '', r);
-    const menu = el('div', 'ph-menu', '', r);
+    const menu = this.menuEl = el('div', 'ph-menu', '', r);
     for (const m of ['bag', 'quests', 'gear'] as const) { const b = el('div', 'ph-ib', icon(m), menu); b.addEventListener('pointerup', (e) => { e.stopPropagation(); this.onMenu?.(m); }); this.btn['m_' + m] = b; }
     this.quest = el('div', 'ph-quest', '', r);
     this.quest.addEventListener('pointerup', () => this.onMenu?.('quests'));
@@ -365,6 +368,8 @@ export class Hud {
     this.plateCut = this.plateN > 7 ? Math.max(8, this.plateCut * 0.94) : Math.min(60, this.plateCut * 1.03); this.plateN = 0;
     if (this.frame % 600 === 0) this.seen.clear();
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+    if (this.frame % 15 === 1) this.readKeepOut();
+    const em = this.layout === 'desktop' ? 4.1 : 3.4;   // px per letter of a plate's name, about
     for (const e of sim.enemies) {
       if (e.state === 'dying' || e.state === 'dead') continue;
       if (e === boss && e.boss) continue;
@@ -380,17 +385,19 @@ export class Hud {
       if (sv < 0) continue;
       if (!this.project(_v.x, _v.y, _v.z)) continue;
       if (_v.x < -60 || _v.x > this.w + 60 || _v.y < -20 || _v.y > this.h + 20) continue;
+      const name = e.elite ? e.elite.name : e.rare && e.def.rareName ? e.def.rareName : e.def.name;
+      const sc = Math.max(0.72, Math.min(1.1, 14 / dist));
+      if (this.covered(_v.x, _v.y, Math.min(60, 8 + (name.length + 3) * em) * sc, (e.elite ? 48 : 36) * sc)) continue;
       const pl = this.plate(pi++); this.plateN++;
       const key = 'e' + e.id;
       if (pl.key !== key) {
         pl.key = key; pl.hp = -1;
-        pl.nm.innerHTML = `<small>${e.level}</small>`; pl.nm.append(e.elite ? e.elite.name : e.rare && e.def.rareName ? e.def.rareName : e.def.name);
+        pl.nm.innerHTML = `<small>${e.level}</small>`; pl.nm.append(name);
         pl.ttl.textContent = e.elite ? 'Legend of the forest' : ''; pl.mark.textContent = '';
         const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : '') + ' con-' + conOf(e.level, this.d.game.player.level); if (pl.cls !== cls) pl.el.className = pl.cls = cls;
       }
       const hk = Math.round((e.hp / e.maxHp) * 64);
       if (hk !== pl.hp) { pl.hp = hk; pl.fill.style.transform = `scaleX(${(hk / 64).toFixed(3)})`; pl.hb.style.display = e.aggro || hurt ? '' : 'none'; }
-      const sc = Math.max(0.72, Math.min(1.1, 14 / dist));
       pl.el.style.transform = `translate3d(${_v.x.toFixed(1)}px,${_v.y.toFixed(1)}px,0) scale(${sc.toFixed(2)})`;
       pl.el.style.opacity = dist > 45 ? ((60 - dist) / 15).toFixed(2) : '1';
     }
@@ -400,14 +407,16 @@ export class Hud {
       if (dist > (m.range ?? (m.mark ? 70 : 26))) continue;
       if (!this.project(m.pos.x, m.pos.y + (m.kind === 'npc' ? 2.08 : 0.9), m.pos.z)) continue;
       if (_v.x < -60 || _v.x > this.w + 60 || _v.y < -20 || _v.y > this.h + 20) continue;
-      const pl = this.plate(pi++);
       // names only for those in plain sight, and never two on top of each other
       let named = dist < 26 && (dist < 6 || this.d.los(cx, cy, cz, m.pos.x, m.pos.y + 1.6, m.pos.z));
+      const sc = Math.max(0.75, Math.min(1.1, 12 / dist));
+      const hw = named ? Math.min(75, 8 + Math.max(m.name.length * em, (m.title?.length ?? 0) * 3.3)) : 12;
+      if (this.covered(_v.x, _v.y, hw * sc, ((m.mark ? 22 : 0) + (named ? 30 : 0)) * sc)) continue;
+      const pl = this.plate(pi++);
       if (named) { for (let k = 0; k < mk; k += 2) if (Math.abs(this.mkXY[k] - _v.x) < 96 && Math.abs(this.mkXY[k + 1] - _v.y) < 30) { named = false; break; } }
       if (named && mk < 32) { this.mkXY[mk++] = _v.x; this.mkXY[mk++] = _v.y; }
       const key = 'm' + m.id + (m.mark ?? '') + (named ? 'n' : 'f');
       if (pl.key !== key) { pl.key = key; pl.hp = -1; pl.nm.textContent = named ? m.name : ''; pl.ttl.textContent = named ? m.title ?? '' : ''; pl.mark.textContent = m.mark ?? ''; pl.hb.style.display = 'none'; const cls = 'ph-plate ' + m.kind; if (pl.cls !== cls) pl.el.className = pl.cls = cls; }
-      const sc = Math.max(0.75, Math.min(1.1, 12 / dist));
       pl.el.style.transform = `translate3d(${_v.x.toFixed(1)}px,${_v.y.toFixed(1)}px,0) scale(${sc.toFixed(2)})`; pl.el.style.opacity = '1';
     }
     for (let i = pi; i < this.plateEls.length; i++) { const pl = this.plateEls[i]; if (pl.key) { pl.key = ''; pl.el.style.transform = 'translate3d(-999px,-999px,0)'; } }
@@ -533,6 +542,22 @@ export class Hud {
   }
   /** set the place name under the minimap */
   setPlace(name: string, sub: string): void { this.cache.zoneName = `${name}<small>${sub}</small>`; }
+
+  private readKeepOut(): void {
+    this.keepOut.length = 0;
+    const o = this.d.root.getBoundingClientRect();
+    const chat = this.d.root.querySelector<HTMLElement>('.lf-chat') ?? document.querySelector<HTMLElement>('.lf-chat');
+    for (const e of [this.mini.parentElement, this.zone, this.menuEl, this.quest, chat, this.weap]) {
+      if (!e) continue;
+      const r = e.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+      this.keepOut.push([r.left - o.left - 4, r.top - o.top - 4, r.right - o.left + 4, r.bottom - o.top + 4]);
+    }
+  }
+  /** does a plate standing on (x, y), `hw` either side and `h` tall, touch the HUD's own panels? */
+  private covered(x: number, y: number, hw: number, h: number): boolean {
+    for (const b of this.keepOut) if (x + hw > b[0] && x - hw < b[2] && y > b[1] && y - h < b[3]) return true;
+    return false;
+  }
 
   private plate(i: number): Plate {
     let p = this.plateEls[i];
