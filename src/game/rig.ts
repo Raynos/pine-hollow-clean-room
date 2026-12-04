@@ -180,6 +180,9 @@ export class CameraRig {
     const free = this.reach(this.dir, want, i.exclude);
     // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
     let target = third ? this.thinHold(free, i.exclude, i.portrait ? POST.clearTall : POST.clear) : free;
+    // trunks, posts and crowns block like walls: the arm never stays past them (lane R: easing in on them
+    // let a turning view sweep the lens through a trunk); only the look-ahead below is eased
+    let hard = target;
     // lane R: where the arm will be a moment from now (the view turning, the hunter moving): a wall coming
     // is met by easing in ahead of it, so the hard stop below seldom has to cut the arm short
     if (third) {
@@ -193,9 +196,9 @@ export class CameraRig {
     }
     this.lastYaw = yaw; this.lastFeetX = i.feet.x; this.lastFeetZ = i.feet.z;
     // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN)
-    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = Math.max(CROWN_MIN, c - SKIN); }
+    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = hard = Math.max(CROWN_MIN, c - SKIN); }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
-    this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, free, dt);
+    this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
     this.tp.copy(this.pivot).addScaledVector(this.dir, this.dist);
     // a wall at the lens's elbow fills that side of the picture: the lens steps away as far as the other side has room
     let asideWant = 0;

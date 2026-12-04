@@ -26,6 +26,8 @@
     const L = await import('/src/world/layout.ts');
     const { CrownField } = await import('/src/world/crowns.ts');
     S.L = L; S.crowns = new CrownField(L.trees());
+    // the leaves' sight line, as src/game/stage.ts sets it in the game (absent in older trees: no fade)
+    S.sight = (await import('/src/core/gfx.ts')).shared.uSight ?? null;
     const o = (S.opts = Object.assign({ roads: true, mounted: true, realms: ['mines', 'canopy', 'heartwood'], turnEvery: 14, dt: 1 / 30, coverMax: 0.3, bound: 244, maxRoads: 99, every: 3 }, opts));
     S.routes = []; S.done = 0; S.events = []; S.stats = [];
     const B = o.bound, inB = (x, z) => Math.abs(x) <= B && Math.abs(z) <= B;
@@ -149,6 +151,7 @@
       rig.update(dt, { feet: pos, mounted: !!mount, crouch: false, speed, grounded: pl.grounded, swimming: pl.swimming, portrait: p.gfx.portrait, exclude: body.collider });
       cam.updateMatrixWorld();
       const feet = mount ? mount.riderFeet : pos;
+      if (S.sight) S.sight.value.set(feet.x, feet.y + (mount ? 2.0 : 1.2), feet.z, rig.fp < 0.5 && rig.heroAlpha > 0.5 ? 1 : 0);
       p.avatar.update(dt, feet, rig.yaw, mount ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true } : { speed, moveYaw: Math.atan2(-v.x, -v.z), grounded: pl.grounded, crouch: false, swimming: pl.swimming, vy: v.y, stride: t * speed * 1.7 }, false);
       p.avatar.setHidden(rig.fp > 0.55 || rig.heroAlpha < 0.5);
       // ---- the lens

@@ -10,6 +10,8 @@ set -euo pipefail
 OUT="$1"; OPTS="${2:-{\}}"
 : "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
 export AGENT_BROWSER_SESSION="${PH_SESSION:-pine-hollow-$PH_PORT}"
+# a long route runs in one call: give it time
+export AGENT_BROWSER_DEFAULT_TIMEOUT="${AGENT_BROWSER_DEFAULT_TIMEOUT:-180000}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$(dirname "$OUT")"
 for i in 1 2 3; do agent-browser open "about:blank" >/dev/null 2>&1 && break; sleep 2; done
@@ -24,7 +26,7 @@ agent-browser eval "$(cat "$DIR/cambot.js")" >/dev/null
 echo "routes: $(agent-browser eval "window.__cam.init($OPTS)")"
 T0=$(date +%s)
 while :; do
-  r=$(agent-browser eval "window.__cam.next(20000)")
+  r=$(agent-browser eval "window.__cam.next(8000)")
   echo "  $r"
   case "$r" in *done*) ;; *) echo "bot lost: $r"; break ;; esac
   d=$(echo "$r" | sed -E 's/.*\\?"done\\?":([0-9]+).*/\1/'); o=$(echo "$r" | sed -E 's/.*\\?"of\\?":([0-9]+).*/\1/')
