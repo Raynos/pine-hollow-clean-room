@@ -209,6 +209,17 @@ export class Scatter {
 
     // --- build instanced kinds --------------------------------------------------------------
     const cliffMat = rockMaterial({ moss: 1, scale: 0.15, key: 'cliff' });
+    // --- verge ferns: in clumps along the tracks and round the yards, where the walker sees them. Their own
+    // seed, after everything else, so the rest of the scatter (and what collides) stays where it was.
+    {
+      const r2 = mulberry32(4117);
+      for (let z = -E; z < E; z += 2.1) for (let x = -E; x < E; x += 2.1) {
+        const px = x + r2() * 2.1, pz = z + r2() * 2.1, pd = at(hf.pathDist, px, pz), sc = 0.85 + r2() * 1.1, yaw = r2() * 6.283, pick = r2(), dice = r2();
+        const verge = smoothstep(0.9, 1.7, pd) * smoothstep(8, 3, pd) * (0.45 + 0.9 * Math.max(0, noise2(px * 0.09 + 3, pz * 0.09 - 8) + 0.25));
+        if (verge < 0.22 + dice * 0.6 || at(hf.riverDist, px, pz) < 0.9) continue;
+        push(ferns[(pick * ferns.length) | 0], px, pz, yaw, sc, 0.02, 0.6);
+      }
+    }
     for (const [key, list] of lists) {
       if (key === 'grass') continue;
       const part = key as Part;
@@ -222,7 +233,7 @@ export class Scatter {
       }
       if (isCliff) mat = cliffMat;
       const radius = isFern ? (phone ? 42 : 60) : isCliff ? 260 : isRock ? 130 : 95;
-      const cap = Math.min(n, isFern ? (phone ? 300 : 700) : isCliff ? n : isRock ? 360 : 260);
+      const cap = Math.min(n, isFern ? (phone ? 340 : 1000) : isCliff ? n : isRock ? 360 : 260);
       const k = this.addKind(part.geometry, mat, radius, cap, !isFern && (isCliff || isRock || part.size.y > 0.3));
       this.fill(k, list);
       const kind = isRock ? 'rock' : part === stumpA[0] || part === stumpB[0] ? 'stump' : part === logA[0] || part === logB[0] ? 'log' : null;
