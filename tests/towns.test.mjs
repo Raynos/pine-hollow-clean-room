@@ -81,6 +81,30 @@ test('each hub has eight people or more with two idles and a task loop of stops 
   for (const h of Object.values(own)) assert.deepEqual(h.fell, []);
 });
 
+test('the Market Hall\'s middle stands as the placement list says, solid, and the hall\'s people work round it', async () => {
+  const W = await hubWorld();
+  const { HALL_BUILT } = await load('/src/world/mines.ts');
+  const { HALL_MIDDLE } = await load('/src/game/life/hubs.ts');
+  const { planned } = await load('/src/game/life/life.ts');
+  // every piece built (none left out for a way through, a stall, a pole or uneven floor)
+  assert.deepEqual(HALL_BUILT.filter((q) => q.left).map((q) => `${q.kind} ${q.x},${q.z}: ${q.left}`), []);
+  assert.equal(HALL_BUILT.length, HALL_MIDDLE.length);
+  // solid: nobody's path crosses a piece's middle
+  const hub = W.HUBS.market, g = W.gridOf('market'); g.bakeNow(62, -18, 32);
+  const inside = (x, z) => HALL_MIDDLE.some((q) => Math.hypot(q.x - x, q.z - z) < Math.min(q.size[0], q.size[1]) / 2 - 0.1);
+  let through = 0, cross = 0;
+  for (const plan of hub.plans) {
+    const d = planned(hub, plan, { ref: plan.id, pos: W.home(plan.id) }, g); assert.ok(d, plan.id);
+    if (d.posts.some((q) => HALL_MIDDLE.some((m) => Math.hypot(m.x - q.x, m.z - q.z) < 3.2))) through++;
+    for (let i = 0; i < d.posts.length; i++) {
+      const a = d.posts[i], b = d.posts[(i + 1) % d.posts.length], way = g.path(a.x, a.z, b.x, b.z, 0.3, 1);
+      for (const [x, z] of along(way)) if (inside(x, z)) cross++;
+    }
+  }
+  assert.equal(cross, 0, 'no way runs through a piece');
+  assert.ok(through >= 6, `${through} of the hall's people have a stop at a piece of its middle`);
+});
+
 const T = () => load('/src/game/life/town.ts');
 const far = { x: 1e4, z: 1e4 };
 const ctx = (o = {}) => ({ player: far, threats: [], business: new Set(), people: [], ...o });

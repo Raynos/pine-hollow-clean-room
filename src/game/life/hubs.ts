@@ -107,15 +107,16 @@ const LODGE: HubDef = {
 
 // ---------------------------------------------------------------------------------------------
 // The Market Hall's middle: the placement list (what kind of thing, where, how big, solid or not). The
-// stand-ins are built from the kit's pieces in src/world/mines.ts market(); every item keeps 2.5 m or
-// more off the ways through the hall (the gate, descent, thane and terrace routes).
+// stand-ins are built from the kit's pieces in src/world/mines.ts market(); a piece is built only where it
+// keeps off the ways through the hall (the gate, descent, thane and terrace routes), the stalls and the
+// pennant poles, on level floor (mines.ts HALL_BUILT says which were left out and why).
 export interface HallPiece { kind: 'well' | 'table' | 'cart' | 'store' | 'workbench'; x: number; z: number; yaw: number; size: [number, number]; solid: boolean; note: string }
 export const HALL_MIDDLE: HallPiece[] = [
-  { kind: 'well', x: 66, z: -13, yaw: 0, size: [2.2, 2.2], solid: true, note: 'a stone cistern with a windlass and a little roof: the hall\'s drinking water' },
-  { kind: 'table', x: 77, z: -19.5, yaw: 0, size: [2.4, 2.6], solid: true, note: 'a trestle table with a bench each side: the brewer\'s customers eat here' },
+  { kind: 'well', x: 52.5, z: -18.8, yaw: 0, size: [2.2, 2.2], solid: true, note: 'a stone cistern with a windlass and a little roof: the hall\'s drinking water' },
+  { kind: 'table', x: 80.5, z: -23.5, yaw: 0, size: [2.4, 2.6], solid: true, note: 'a trestle table with a bench each side: the brewer\'s customers eat here' },
   { kind: 'table', x: 62, z: -26.2, yaw: 0.15, size: [2.2, 2.6], solid: true, note: 'a second trestle by the hearth, for the old delvers' },
   { kind: 'cart', x: 69.2, z: -10.2, yaw: 0.9, size: [1.2, 1.8], solid: true, note: 'a laden hand-cart the porters load from the stores' },
-  { kind: 'store', x: 75.2, z: -24.8, yaw: 0.4, size: [2.4, 1.8], solid: true, note: 'crates, casks and sacks: the east store' },
+  { kind: 'store', x: 72.5, z: -24.5, yaw: 0.4, size: [2.4, 1.8], solid: true, note: 'crates, casks and sacks: the east store' },
   { kind: 'store', x: 56.6, z: -16.6, yaw: -0.3, size: [2.4, 1.8], solid: true, note: 'crates and barrels: the west store' },
   { kind: 'workbench', x: 71.5, z: -20.8, yaw: Math.PI / 2, size: [1.9, 0.8], solid: true, note: 'the tinker\'s bench with a vice and a lamp' },
 ];
@@ -124,11 +125,11 @@ const Y = MARKET_Y;
 const MARKET: HubDef = {
   id: 'market', loc: 'market', realm: 'mines', centre: [59, -20], arrival: [84, -12], floor: Y, want: 6,
   spots: {
-    well_w: ws(64.5, -13.6, 66, -13, 'bench'), well_e: ws(67.5, -12.2, 66, -13, 'bench'),
-    table_n: ws(77.4, -17.6, 77, -19.5, 'sit', [77.4, -18.65]), table_s: ws(76.6, -21.4, 77, -19.5, 'sit', [76.6, -20.35]),
+    well_w: ws(50.8, -18.9, 52.5, -18.8, 'bench'), well_e: ws(54.2, -18.4, 52.5, -18.8, 'bench'),
+    table_n: ws(80.5, -21.7, 80.5, -23.5, 'sit', [80.5, -22.65]), table_s: ws(80.3, -25.3, 80.3, -23.5, 'sit', [80.3, -24.35]),
     hearth_t: ws(61.8, -24.4, 62, -26.2, 'sit', [61.8, -25.35]),
     cart: ws(70.9, -11.4, 69.2, -10.2, 'bench'),
-    store_e: ws(73.4, -23.4, 75.2, -24.8, 'bench'), store_w: ws(58.4, -17.6, 56.6, -16.6, 'bench'),
+    store_e: ws(73.4, -22.6, 72.5, -24.5, 'bench'), store_w: ws(58.4, -17.6, 56.6, -16.6, 'bench'),
     tinker: ws(72.7, -20.8, 71.5, -20.8, 'bench'),
     hearth_n: ws(58, -27.4, 58, -33, 'fire'), hearth_w: ws(52.4, -32, 58, -33, 'fire'), hearth_e: ws(63.6, -32.4, 58, -33, 'fire'),
     stall_tools: ws(73.8, -7.8, 75, -6, 'bench'), stall_cloth: ws(81, -18.2, 83, -18, 'bench'), stall_food: ws(37.9, -14.8, 36, -14, 'bench'),
