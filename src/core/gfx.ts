@@ -71,6 +71,7 @@ export const shared = {
   uCanopyScale: { value: new THREE.Vector4(1 / 660, 0.5, 0, 0) }, // uv = xz * x + y
   uWind: { value: new THREE.Vector4(1, 0, 0.35, 0) }, // dir.xz, strength, gust
   uWet: { value: 0 },
+  uIndoors: { value: 0 }, // 0 under the sky, 1 inside a building (eased): lit windows glow only from outside
 };
 
 export interface PatchOpts {

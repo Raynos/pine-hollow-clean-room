@@ -2,6 +2,7 @@
 // the mines, amber gloom inside the Heartpine. Values ease across in about a second on a change.
 import * as THREE from 'three';
 import type { Gfx } from '../core/gfx';
+import { shared } from '../core/gfx';
 import { audio } from '../audio/audio';
 
 export type EnvId = 'forest' | 'canopy' | 'mines' | 'heartwood' | 'crown';
@@ -59,6 +60,7 @@ export class RealmEnv {
     const fk = wr * 0.75;
     g.fog.color.setRGB(c.fog[0] + (0.4 - c.fog[0]) * fk, c.fog[1] + (0.45 - c.fog[1]) * fk, c.fog[2] + (0.49 - c.fog[2]) * fk);
     g.fog.near = c.scatter * (1 - 0.55 * wr + 0.3 * wm); g.fog.far = c.density * (1 + 1.2 * wr + 0.5 * wm) * (1 - 0.75 * this.ind);
+    shared.uIndoors.value = this.ind;
     g.exposure = c.exposure; g.fx.rays = c.rays * (1 - 0.75 * wr + 0.6 * wm) * out; g.fx.bloom = c.bloom;
     const soundIn = this.indoors && t.surface;
     if (soundIn !== this.soundIn) { this.soundIn = soundIn; if (!changed) audio.setEnvironment(soundIn ? 'interior' : id === 'forest' ? 'forest' : 'canopy'); }

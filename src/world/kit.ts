@@ -1,7 +1,7 @@
 // Construction kit: sites (lodge, mills, camps, towers, bridges) are written as a few dozen calls
 // against a Kit, which merges everything into one mesh per material and registers colliders.
 import * as THREE from 'three';
-import { pbr, patchMaterial } from '../core/gfx';
+import { pbr, patchMaterial, shared } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { addHinge } from './hinges';
 import { groundHeight } from './layout';
@@ -25,7 +25,7 @@ function silverWood(): THREE.Material {
   return m;
 }
 const SPECS: Record<MatId, MatSpec> = {
-  logs: { make: () => pbr('bark_pine', { color: 0xc9b8a4 }), uv: 1.4, tag: 'wood' },
+  logs: { make: () => pbr('wood_rough', { color: 0xb49478 }), uv: 1.4, tag: 'wood' },
   bark: { make: () => pbr('bark_old'), uv: 1.6, tag: 'wood' },
   planks: { make: () => pbr('wood_planks', { color: 0xd8c8b0 }), uv: 2.2, tag: 'wood' },
   old: { make: () => pbr('wood_old', { color: 0xbfb4a4 }), uv: 2.2, tag: 'wood' },
@@ -46,15 +46,27 @@ const SPECS: Record<MatId, MatSpec> = {
   rope: { make: () => basic(0x8a7658, 1, 0, 'rp'), uv: 1, tag: 'wood' },
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
-  glow: { make: () => emissive(5.0, 2.6, 0.8), uv: 1, tag: 'wood', shadow: false },
+  glow: { make: () => emissive(4.2, 1.9, 0.5), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
   moon: { make: () => emissive(0.85, 2.1, 2.5), uv: 1, tag: 'wood', shadow: false },
   // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
   silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
   silk: { make: () => { const m = basic(0x8e987c, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
   moonpool: { make: () => { const m = basic(0x0c1c22, 0.06, 0, 'mp') as THREE.MeshStandardMaterial; m.emissive.setHex(0x2a92a4); m.emissiveIntensity = 1.0; return m; }, uv: 1, tag: 'stone' },
-  // window glass: seen through, a faint warm sheen; drawn after the solid world, writes no depth
-  glass: { make: () => { const m = new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }); m.emissive.setHex(0x3a2810); m.emissiveIntensity = 0.35; return m; }, uv: 1, tag: 'wood', shadow: false },
+  // window glass. From outside it is a lit room behind a pane: a warm glow that hides most of the room (the
+  // lodge's windows are its welcome from across the yard). From inside it clears to plain glass.
+  glass: { make: () => {
+    const m = new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+    m.emissive.setRGB(2.5, 1.12, 0.3); m.emissiveIntensity = 1;
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uIndoors = shared.uIndoors;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uIndoors;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix( 0.62, 0.16, uIndoors );')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - uIndoors;');
+    };
+    m.customProgramCacheKey = () => 'ph:glass';
+    return m;
+  }, uv: 1, tag: 'wood', shadow: false },
 };
 const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
