@@ -216,7 +216,7 @@ export class Director {
     // one rule for every boss: it is in its arena only once the story sends the hunter to it (a story
     // boss from the step of its quest that names it, on for re-runs after; a world boss once the main
     // quest is done), and wherever it is it fights (tests/bosses.test.mjs)
-    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (this.worldBosses.has(id) ? q.isDone(this.lastMain) : !BOSS_GATE[id] || this.reached(BOSS_GATE[id]));
+    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (!ELITES[id]?.after || q.isDone(ELITES[id].after!)) && (this.worldBosses.has(id) ? q.isDone(this.lastMain) : !BOSS_GATE[id] || this.reached(BOSS_GATE[id]));
     const dirty = (): void => { this.dirty = true; };
     const b = g.bus;
     this.offs.push(

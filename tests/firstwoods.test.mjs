@@ -12,7 +12,7 @@
 // no rare where the quest is level 1.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { unload } from './load.mjs';
+import { load, unload } from './load.mjs';
 import { zone } from './camps.mjs';
 
 after(unload);
@@ -103,4 +103,62 @@ test('the first quests\' places hold nothing above the quest and no legend', asy
     }
   }
   assert.deepEqual(bad, []);
+});
+
+// No legend within aggro reach (its aggro radius and QUEST_ROAM for a hunter about the place) of a
+// place a main quest below its level sends a hunter to, unless it only walks once that quest is
+// done (EliteDef.after). Rook Halloran (level 6) stood 37 m from the poachers' camp (main quest 3,
+// level 4) and on the foot of the crag (main quest 4, level 5); he now comes down after the lookout.
+const QUEST_ROAM = 25;
+test('no legend within aggro reach of a main-quest objective below its level', async () => {
+  const { data, locs, forest } = await ground();
+  const order = data.MAIN_QUEST_ORDER, bad = [];
+  let looked = 0;
+  for (const q of Object.values(data.QUESTS)) {
+    if (q.kind !== 'main') continue;
+    for (const s of q.steps) {
+      const ids = new Set([s.marker && (locs.loc(s.marker) ? s.marker : data.NPCS[s.marker]?.loc)]);
+      for (const o of s.objectives) {
+        if (o.kind === 'reach' || o.kind === 'defend') ids.add(o.loc);
+        if (o.kind === 'talk') ids.add(data.NPCS[o.npc]?.loc);
+        if (o.kind === 'interact') for (const [l] of data.TARGETS[o.target].at) ids.add(l);
+      }
+      for (const id of ids) {
+        const at = id && forest(id); if (!at) continue;
+        looked++;
+        for (const e of Object.values(data.ELITES)) {
+          const p = forest(e.loc); if (!p || e.level <= q.level) continue;
+          if (e.after && order.indexOf(e.after) >= order.indexOf(q.id)) continue;
+          const d = Math.hypot(p.x - at.x, p.z - at.z), reach = data.ENEMIES[e.base].aggro + QUEST_ROAM;
+          if (d < reach) bad.push(`${e.name} (level ${e.level}) ${d.toFixed(0)} m from ${id} (${q.id}:${s.id}, level ${q.level}; reach ${reach} m)`);
+        }
+      }
+    }
+  }
+  assert.ok(looked > 40, `main-quest places looked at: ${looked}`);
+  assert.deepEqual(bad, []);
+  // the gate is a quest that exists and is a main one
+  for (const e of Object.values(data.ELITES)) if (e.after) assert.ok(order.includes(e.after), `${e.id} waits on ${e.after}`);
+});
+
+test('a gated legend walks only once its quest is done', async () => {
+  const D = await load('/src/game/data/index.ts');
+  const { Game } = await load('/src/game/game.ts');
+  const { EventBus } = await load('/src/game/events.ts');
+  const { Director } = await load('/src/game/director.ts');
+  const { EnemySim } = await load('/src/game/ai/sim.ts');
+  const { flatWorld } = await load('/src/game/director.selftest.ts');
+  const bus = new EventBus(), game = new Game({ bus, persist: false });
+  game.newGame(false);
+  const sim = new EnemySim(flatWorld(), { bus }), dir = new Director({ game, sim, world: flatWorld() }), qs = game.quests;
+  const finish = (id) => { if (qs.status(id) !== 'active') qs.start(id, true); for (let n = 0; n < 200 && qs.status(id) === 'active'; n++) for (let i = 0; i < 8; i++) qs.completeObjective(id, i); };
+  const gated = Object.values(D.ELITES).filter((e) => e.after);
+  assert.ok(gated.some((e) => e.id === 'el_longshot'), 'Rook Halloran waits');
+  for (const e of Object.values(D.ELITES)) if (!e.after) assert.equal(sim.uniqueEnabled(e.id), true, `${e.id} walks from the start`);
+  for (const q of D.MAIN_QUEST_ORDER) {
+    for (const e of gated) assert.equal(sim.uniqueEnabled(e.id), qs.isDone(e.after), `${e.id} with ${e.after} ${qs.isDone(e.after) ? 'done' : 'not done'}`);
+    finish(q);
+  }
+  for (const e of gated) assert.equal(sim.uniqueEnabled(e.id), true);
+  dir.dispose(); game.dispose();
 });

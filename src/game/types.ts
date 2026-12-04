@@ -73,7 +73,11 @@ export interface EnemyDef {
   sfx: { alert?: string; attack?: string; hurt?: string; death?: string };
   lore: string;
 }
-export interface EliteDef { id: string; base: string; name: string; title: string; level: number; hpMult: number; dmgMult: number; scale: number; loc: LocId; loot: string; respawn: number; lore: string }
+export interface EliteDef {
+  id: string; base: string; name: string; title: string; level: number; hpMult: number; dmgMult: number; scale: number; loc: LocId; loot: string; respawn: number; lore: string;
+  /** a quest that must be done before this legend walks (none: always); for one whose ground an earlier main quest sends a lower hunter to */
+  after?: string;
+}
 export interface BossPhase { at: number /* hp fraction */; attacks: string[]; speedMult?: number; summon?: { enemy: string; count: number }; say?: string }
 export interface BossDef { id: string; base: string; name: string; title: string; level: number; hp: number; arena: LocId; arenaRadius: number; phases: BossPhase[]; loot: string; music: 'boss'; lore: string }
 export interface CampDef {
