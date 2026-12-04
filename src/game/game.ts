@@ -8,7 +8,7 @@ import { PlayerState } from './player';
 import { QuestLog, type LocLookup } from './quests';
 import { Happenings, type HappeningHost } from './happenings';
 import { MOUNTS } from './data/mounts';
-import { Save, type SavedPlace, type SaveData, type Settings } from './save';
+import { Save, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
 
 export interface GameOptions {
   bus?: EventBus;
@@ -39,6 +39,9 @@ export class Game {
   readonly finds = new Set<string>();
   readonly sights = new Set<string>();
   /** elite/boss id -> epoch ms when it is back */
+  readonly beaten = new Set<string>();
+  journey?: Journey;
+  liveJourney?: () => Journey;
   readonly defeated = new Map<string, number>();
   playTime = 0;
   settings: Settings = {};
@@ -68,6 +71,7 @@ export class Game {
         touch();
       }),
       bus.on('enemyKilled', (e) => {
+        if (!e.by && (e.elite || e.boss)) this.beaten.add((e.boss ?? e.elite)!);
         if (e.elite && ELITES[e.elite]) this.defeated.set(e.elite, Date.now() + ELITES[e.elite].respawn * 1000);
         if (e.boss) this.defeated.set(e.boss, Date.now() + BOSS_RESPAWN * 1000);
         if (e.elite || e.boss) touch();
@@ -94,7 +98,9 @@ export class Game {
 
   /** Fresh character: starter rifle + tonics, first main quest running. Overwrites the save unless `write` is false (the title screen of a fresh profile writes nothing until the player begins). */
   newGame(write = true): void {
-    this.mounts.clear();
+    // The old world can still receive a pagehide while the new one loads.
+    this.where = null; this.liveJourney = undefined;
+    this.mounts.clear(); this.beaten.clear(); this.journey = undefined;
     this.player.reset();
     this.quests.reset();
     this.happenings.reset();
@@ -128,7 +134,7 @@ export class Game {
   /** The place from the loaded save (then the last one written): Continue stands the hunter there when it is safe ground (Director.resumePoint). */
   resumeAt: SavedPlace | null = null;
   /** Write on page hide even if nothing was marked: the hunter is in play and has a place to keep. */
-  wantsSave(): boolean { return this.persist && !this.quiet && !!this.where?.(); }
+  wantsSave(): boolean { return this.persist && !this.quiet && (!!this.where?.() || !!this.liveJourney); }
 
   /** Per frame. Allocation-free. */
   update(dt: number, pos: Vec3, look: LocLookup): void {
@@ -175,17 +181,21 @@ export class Game {
     const now = Date.now();
     for (const [k, t] of this.defeated) if (t > now) defeated[k] = t;
     return {
+      journey: this.liveJourney?.() ?? this.journey, beaten: [...this.beaten],
       v: 1, savedAt: now, playTime: Math.round(this.playTime),
       player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
       mounts: [...this.mounts], collected: [...this.collected], finds: [...this.finds], sights: [...this.sights], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
-      at: this.resumeAt,
+      at: this.player.dead ? null : this.resumeAt,
     };
   }
 
   restore(d: SaveData): void {
     this.mounts.clear();
     for (const def of MOUNTS) if (d.mounts?.includes(def.id)) this.mounts.add(def.id);
+    this.journey = d.journey;
+    this.beaten.clear();
+    for (const id of d.beaten ?? Object.keys(d.defeated)) this.beaten.add(id);
     this.player.fromJSON(d.player);
     this.quests.fromJSON(d.quests);
     this.happenings.fromJSON(d.happenings);

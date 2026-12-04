@@ -320,10 +320,11 @@ export class QuestLog {
     this.advance(r);
   }
 
-  private beginStep(r: Run): void {
+  private beginStep(r: Run, notify = false): void {
     const st = r.def.steps[r.step];
     r.have.length = st.objectives.length;
     r.have.fill(0);
+    if (notify) this.bus.emit('questStep', { quest: r.def.id, step: r.step });
     if (st.onStart) this.lines.push(...st.onStart);
     if (st.objectives.length === 0) this.advance(r);
   }
@@ -333,8 +334,7 @@ export class QuestLog {
     if (st.onDone) this.lines.push(...st.onDone);
     if (r.step + 1 >= r.def.steps.length) { this.complete(r); return; }
     r.step++;
-    this.bus.emit('questStep', { quest: r.def.id, step: r.step });
-    this.beginStep(r);
+    this.beginStep(r, true);
   }
 
   private complete(r: Run): void {

@@ -3,6 +3,7 @@ import { Mount } from './mount';
 import { MOUNTS, type MountDef } from './data/mounts';
 import { realmAt } from './director';
 import type { Game } from './game';
+import type { Journey } from './save';
 import type { PlayerController } from './controller';
 import type { World } from '../world/world';
 import { groundHeight, poi } from '../world/layout';
@@ -52,6 +53,21 @@ export class Stable {
     if (this.current.inRealm && this.current.def.realm !== realm) this.current.park();
     this.current.inRealm = this.current.def.realm === realm;
     return this.current;
+  }
+
+  resume(saved: NonNullable<Journey['mount']>): void {
+    const def = MOUNTS.find(d => d.id === saved.id && this.game.mounts.has(d.id));
+    if (!def) return;
+    const animal = this.get(def), feet = this.player.body.position;
+    const riding = saved.aboard && realmAt(feet.x, feet.y+1, feet.z) === def.realm;
+    const p = riding ? feet : saved;
+    const y = animal.ground(p.x, p.y, p.z, 1.5);
+    if (y === null) return;
+    animal.position.set(p.x,y,p.z);
+    animal.yaw = saved.yaw;
+    animal.state = riding ? 'ridden' : 'waiting';
+    animal.inRealm = realmAt(feet.x,feet.y+1,feet.z) === def.realm;
+    if (animal.inRealm) this.current = animal;
   }
 
   action(yaw: number) {

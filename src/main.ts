@@ -106,9 +106,9 @@ async function boot(): Promise<void> {
   rig.yaw = at[2] ?? 0;
   const fx = new Fx();
   gfx.scene.add(fx.group);
-  const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
-  arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
   const game = new Game({});
+  const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, t => world.surfaceOf(t), game.player.ammo);
+  arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
   game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
   if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
@@ -118,6 +118,7 @@ async function boot(): Promise<void> {
   if (q.has('lvl')) while (game.player.level < Number(q.get('lvl'))) game.player.addXp(game.player.xpNext, 'debug');
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
+  arsenal.equip((game.journey ? game.journey.weapon : game.player.activeWeapon) as WeaponId | null);
   arsenal.warm();
   const stable = new Stable(world, player, gfx.scene, game, q.has('all'));
   let mount = stable.current;
@@ -174,6 +175,26 @@ async function boot(): Promise<void> {
   // Continue: back on the safe ground the hunter saved on, or at the settlement they last checked in at (Director.resumePoint), never the new-game spawn; debug URLs keep their own spawn
   game.where = () => attract || game.player.dead || director.ride || going ? null : { x: player.body.position.x, y: player.body.position.y, z: player.body.position.z, yaw: rig.yaw };
   if ([...q.keys()].every((k) => k === 'go' || k === 'ui' || k === 'tier' || k === 'continue')) { const r = director.resumePoint(game.resumeAt); player.teleport(r.x, r.y + 0.1, r.z); at[0] = r.x; at[1] = r.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE); }
+  const resumeTravel = () => {
+    const saved = game.journey;
+    if (saved?.ride && director.resumeRide(saved.ride.id, saved.ride.seconds)) {
+      const p = director.ride!.pos;
+      player.teleport(p.x,p.y,p.z);
+    } else if (saved?.mount) {
+      stable.resume(saved.mount);
+      mount = stable.current;
+    }
+  };
+  if (!attract) resumeTravel();
+  game.liveJourney = () => {
+    const r = director.ride;
+    return { weapon: arsenal.current,
+      ride: r ? { id: r.id, seconds: r.t } : undefined,
+      mount: !game.player.dead && mount.state !== 'stabled' && game.mounts.has(mount.def.id)
+        ? { id: mount.def.id, aboard: mount.aboard, x: mount.position.x,
+          y: mount.position.y, z: mount.position.z, yaw: mount.yaw } : undefined };
+  };
+  if (attract) game.quiet = true;
   const env = new RealmEnv(gfx);
   env.surface = [world.terrain.group, world.forest.group, world.heart.group, world.scatter.group, world.atmos.group, world.sky.mesh, ...gfx.scene.children.filter((c) => /^(sites|water|canopy)/.test(c.name))];
   const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);
@@ -292,6 +313,8 @@ async function boot(): Promise<void> {
       const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
       audio.unlock(); audio.play('ui_open');
       if (go === 'new' && has) { game.newGame(); location.search = '?go'; return; }
+      game.quiet = false;
+      if (has) resumeTravel();
       if (!has) game.saveNow();   // the first save: from here a reload continues this journey
       attract = false; free = null; gfx.fx.fade = 1; titleEl.classList.add('gone'); setTimeout(() => titleEl.remove(), 1200);
       document.getElementById('ui')!.style.display = ''; rig.snap(player.body.position);
@@ -437,9 +460,9 @@ async function boot(): Promise<void> {
     // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
     if (!hold) {
       if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
-      game.update(sdt, feet, locPos);
+      if (!attract) game.update(sdt, feet, locPos);
       director.view = rig;
-      director.update(sdt, feet);
+      if (!attract) director.update(sdt, feet);
     }
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);

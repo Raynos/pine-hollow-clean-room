@@ -521,6 +521,16 @@ export class Director {
     return true;
   }
 
+  /** Restore travel only on a ride available at the restored quest step. */
+  resumeRide(id: string, seconds: number): boolean {
+    if (!this.warm) this.warmUp();
+    this.refresh();
+    const s = this.rides.get(id);
+    if (!s || !s.entry.it.active || !Number.isFinite(seconds) || seconds < 0 || !this.startRide(s)) return false;
+    this.sampleRide(s, Math.min(seconds, s.path!.dur));
+    return true;
+  }
+
   private tickRide(dt: number): void {
     const s = this.riding!;
     const t = this.rs.t + dt;
