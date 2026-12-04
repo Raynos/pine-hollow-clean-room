@@ -325,7 +325,9 @@ export function mineRoutes(): { id: string; pts: [number, number, number][] }[] 
   return plan().routes.map((r) => ({ id: r.id, pts: r.pts.map((p) => [...p] as [number, number, number]) }));
 }
 
-let MAP: HTMLCanvasElement | null = null;
+let MAP: HTMLCanvasElement | null = null, PLAIN: HTMLCanvasElement | null = null;
+/** The same map without its place names, for the minimap. */
+export const minesPlainMap = (): HTMLCanvasElement => (minesMap(), PLAIN!);
 /** 1024 x 1024 painted top-down map of the whole realm (world -250..250, north = -z up). */
 export function minesMap(): HTMLCanvasElement {
   if (MAP) return MAP;
@@ -390,7 +392,8 @@ export function minesMap(): HTMLCanvasElement {
   // crystals and lake glints
   ctx.fillStyle = 'rgba(140,230,240,0.55)';
   for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 24; ctx.fillRect(X(GLIM.x + Math.cos(a) * r * 1.05), Z(GLIM.z + Math.sin(a) * r), 2, 2); }
-  // names
+  // names (the minimap takes the map as it is here, without them: they piled up at its size)
+  PLAIN = document.createElement('canvas'); PLAIN.width = PLAIN.height = S; PLAIN.getContext('2d')!.drawImage(c, 0, 0);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const placed: number[][] = [];
   for (const l of P.labels) {

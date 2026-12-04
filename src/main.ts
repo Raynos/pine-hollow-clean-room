@@ -45,7 +45,7 @@ import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
 import { HERE, roomAt } from './world/plan';
-import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
+import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap, minesPlainMap } from './world/mines';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
 import { registerMapLayer } from './ui/panels';
@@ -169,7 +169,7 @@ async function boot(): Promise<void> {
   for (const z of CANOPY_ZIPS) RIDE_PATHS[z.id] = z.pts;
   for (const id in RIDE_PATHS) { try { director.setRidePath(id, RIDE_PATHS[id].map(([x, y, z]) => ({ x, y, z }))); } catch { /* a cable with no ride of its own */ } }
   const full = { minX: -250, minZ: -250, maxX: 250, maxZ: 250 };
-  registerMapLayer('mines', minesMap, full); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
+  registerMapLayer('mines', minesMap, full, undefined, minesPlainMap); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
