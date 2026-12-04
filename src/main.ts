@@ -323,7 +323,7 @@ async function boot(): Promise<void> {
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
-    if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
