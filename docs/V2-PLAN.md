@@ -588,10 +588,43 @@ the build keeps going.
   grass in drifts through the woods on a redrawn atlas
   (`26b6a06`, `scripts/gen-grass.py`); a hit on a person
   brightens and rims the figure (`efc321c`).
-- Running: lane H (the story by bot; it is on its last runs, the
-  King), and an interim blind review on the R1 rubric (one Opus
-  reviewer, told not to read the plan or the logs). Its ranking
-  sets the order of what follows.
+- **Interim blind review** (`docs/REVIEW-R2-INTERIM.md`, merged
+  `d61641f`, made at `43ed911`, so before the poachers, the new
+  trees, the ferns and everything below): 5.56 overall against
+  5.40. G 5.8, W 5.4, M 5.4, A 4.6, U 6.7, P 5.0. One criterion of
+  54 is at 8 (the zone map). Its "fix first" and "broken" lists
+  set the order of work.
+- Running: lane H (the story by bot; on its last runs, the King);
+  lane Q (the review's rule faults: no legend or pack near the
+  start, Continue at the saved place, the world held while a panel
+  is open, a death screen, no passive boss, rides that pass
+  through nothing, the NaN rigs); lane R (the camera out of trees
+  and roots, trunk pinning, ride cameras, talk framing, one hint
+  at a time, mount and dismount moves).
+- The lead since the review, all pushed:
+  the horse (`ce8b509`: black hair, no facets, a leaner head);
+  sights (`64ad2f6`: the lever rifle's hammer under the sight
+  line and its stock kept, the lever swings down, an action worked
+  while aimed takes the gun off the eye, slimmer sleeves);
+  camps (`66c24dc`: tents of sagging cloth, a palisade of 190
+  logs, a staked pen, trodden ground);
+  the sawmill (`9c2ba02`, `68fd0fd`: a toothed blade on a
+  belt-driven arbor, a log on the carriage, no plants through the
+  boards);
+  the Heartwood's drops and orb round (`35b0243`);
+  the Moonwell's water and a scrying bowl (`c0a5a04`);
+  signposts with names (`67bfc3f`);
+  a beast against the lens thins out (`167365f`).
+- Owed from the review, graphics (the lead): people and stalls in
+  the Market Hall, the Great Forge and on Silverbough's decks; a
+  key light per mine hall; a blue sky above the canopy; a cooler
+  fill in the Heartwood; the title's haze; attack tells as soft
+  ground marks; townsfolk in their own clothes, not the hero's
+  green hood; rounder gloves; the quest props in
+  `src/world/actors.ts` (boxes with ember tags); the white slab in
+  the Heartchamber; crystals that hang in the air in Glimmerdeep.
+- Owed, engine (a lane after Q and R): enemies stop short of the
+  camera in first person (a scale 1.6 wolf stood inside it).
 - Owed from lane K's notes: the aim tell is unproven at 30 m; a
   pop at 16 to 19 m where the simulated cloak becomes the still
   cape; the fall is always forward; the tracer starts at the sim's
