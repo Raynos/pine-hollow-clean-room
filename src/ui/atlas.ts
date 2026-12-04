@@ -11,15 +11,16 @@ import { realmAt } from '../game/director';
 // Layers
 export interface MapBounds { minX: number; minZ: number; maxX: number; maxZ: number }
 /** `project` turns a world point into the layer's own x/z (for a map that is not a plan view, e.g. a cut-away elevation). */
-export interface MapLayer { canvas: () => HTMLCanvasElement; bounds: MapBounds; project?: (x: number, y: number, z: number) => [number, number] }
+/** `plain`: the sheet without its place names, which the minimap draws instead (its names pile up there). */
+export interface MapLayer { canvas: () => HTMLCanvasElement; bounds: MapBounds; project?: (x: number, y: number, z: number) => [number, number]; plain?: () => HTMLCanvasElement }
 export const LAYERS = new Map<Realm, MapLayer>();
 let version = 0;
 export const layerVersion = (): number => version;
 /** Add (or replace) the painted map for a realm. `bounds` are world x/z covered by the canvas (north = -z up). */
-export function registerMapLayer(realm: Realm, canvas: () => HTMLCanvasElement, bounds: MapBounds, project?: MapLayer['project']): void {
+export function registerMapLayer(realm: Realm, canvas: () => HTMLCanvasElement, bounds: MapBounds, project?: MapLayer['project'], plain?: MapLayer['plain']): void {
   // The painted chart stays the same until this realm is registered again.
-  let painted: HTMLCanvasElement | undefined;
-  LAYERS.set(realm, { canvas: () => painted ??= canvas(), bounds, project }); version++;
+  let painted: HTMLCanvasElement | undefined, bare: HTMLCanvasElement | undefined;
+  LAYERS.set(realm, { canvas: () => painted ??= canvas(), bounds, project, plain: plain && (() => bare ??= plain()) }); version++;
 }
 /** A world point in a layer's own coordinates. */
 export function layerXY(realm: Realm, x: number, y: number, z: number): [number, number] {

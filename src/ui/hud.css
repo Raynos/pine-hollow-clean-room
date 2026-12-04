@@ -47,6 +47,7 @@
 .ph-quest p { margin: 1px 0; font-size: 11.5px; color: var(--text); opacity: 0.95; }
 .ph-quest p.done { color: var(--good); opacity: 0.7; text-decoration: line-through; }
 .ph-quest p b { color: var(--gold); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ph-quest p.next { margin-top: 4px; color: var(--mute); font-style: italic; }   /* the "next" line (src/ui/next.ts) */
 .ph-quest .dist { font-size: 10px; color: var(--mute); }
 .ph-happen { margin-top: 7px; padding: 4px 0 0; border-top: 1px solid var(--line); }
 .ph-happen h4 { color: #ffb36a; }
@@ -74,6 +75,10 @@
 .ph-plate > div { position: absolute; left: -60px; bottom: 0; width: 120px; text-align: center; }
 .ph-plate .nm { font-family: var(--serif); font-size: 11.5px; white-space: nowrap; }
 .ph-plate .nm small { color: var(--gold); font-family: var(--sans); font-size: 9.5px; margin-right: 3px; }
+/* the name takes the level gap's colour too (src/game/con.ts), in the HUD's own colours; a rare or a legend keeps its own */
+.ph-plate:not(.rare):not(.elite).con-grey .nm { color: var(--mute); } .ph-plate:not(.rare):not(.elite).con-green .nm { color: var(--good); }
+.ph-plate:not(.rare):not(.elite).con-white .nm { color: var(--text); } .ph-plate:not(.rare):not(.elite).con-yellow .nm { color: var(--gold); }
+.ph-plate:not(.rare):not(.elite).con-orange .nm { color: var(--legend); } .ph-plate:not(.rare):not(.elite).con-red .nm { color: var(--hp2); }
 .ph-plate.rare .nm { color: var(--rare); } .ph-plate.elite .nm { color: var(--legend); } .ph-plate.npc .nm { color: #cfe6b4; }
 .ph-plate .ttl { font-size: 9px; color: var(--mute); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
 .ph-plate .hb { height: 4px; width: 64px; margin: 2px auto 0; background: rgba(0, 0, 0, 0.65); border: 1px solid rgba(0, 0, 0, 0.8); overflow: hidden; }
@@ -100,6 +105,13 @@
 .ph-banner p { margin: 4px 0 0; color: var(--gold); letter-spacing: 0.24em; text-transform: uppercase; font-size: 11px; }
 .ph-banner::before, .ph-banner::after { content: ""; display: block; margin: 6px auto; width: 190px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
 .ph-banner.go { animation: ph-banner 3.6s ease-out forwards; }
+/* the reward card under "Quest complete" (src/ui/reward.ts), on the hint's dark band */
+.ph-banner .rw { display: none; }
+.ph-banner.reward .rw { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin-top: 8px; padding: 6px 26px; max-width: min(86vw, 520px); background: linear-gradient(90deg, transparent, var(--ink) 12%, var(--ink) 88%, transparent); font-size: 13px; color: var(--text); letter-spacing: 0.03em; text-shadow: 0 1px 2px #000; }
+.ph-banner .rw b { font-weight: 600; color: var(--gold); } .ph-banner .rw .xp b { color: var(--xp); }
+.ph-banner .rw .fine { color: var(--fine); } .ph-banner .rw .rare { color: var(--rare); } .ph-banner .rw .epic { color: var(--epic); } .ph-banner .rw .legendary { color: var(--legend); }
+#ui[data-layout="desktop"] .ph-banner.reward .rw { font-size: 15px; }
+#ui[data-layout="portrait"] .ph-banner.reward .rw { font-size: 12px; padding: 5px 18px; gap: 2px 12px; }
 @keyframes ph-banner { 0% { opacity: 0; transform: translateY(8px) scale(0.97); letter-spacing: 0.3em; } 12% { opacity: 1; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-6px); } }
 .ph-feed { position: absolute; left: calc(12px + var(--sl)); bottom: calc(318px + var(--sb)); display: flex; flex-direction: column-reverse; gap: 3px; max-width: 62vw; }
 .ph-feed div { padding: 3px 9px 3px 7px; background: linear-gradient(90deg, var(--ink), transparent); border-left: 2px solid var(--gold-dim); font-size: 11.5px; animation: ph-feed 0.3s ease-out both; white-space: nowrap; }
@@ -187,7 +199,7 @@
 #ui[data-layout="landscape"] .ph-btn.use { right: calc(34px + var(--sr)); bottom: calc(46px + var(--sb)); width: 76px; height: 76px; }
 #ui[data-layout="landscape"] .ph-feed { bottom: calc(150px + var(--sb)); left: calc(190px + var(--sl)); }
 #ui[data-layout="landscape"] .ph-prompt { bottom: calc(96px + var(--sb)); }
-#ui[data-layout="landscape"] .ph-banner { top: 16%; } #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
+#ui[data-layout="landscape"] .ph-banner { top: 16%; left: calc(350px + var(--sl)); right: calc(110px + var(--sr)); }   /* between the tracker, which it covered when centred, and the fire buttons */ #ui[data-layout="landscape"] .ph-banner h2 { font-size: 26px; }
 #ui[data-layout="portrait"] .ph-boss { top: calc(214px + var(--st)); width: 78vw; }
 #ui[data-layout="landscape"] .ph-boss { top: calc(12px + var(--st)); width: min(44vw, 520px); }
 
@@ -250,6 +262,7 @@
 #ui[data-layout="portrait"] .ph-zone { top: calc(148px + var(--st)); width: 156px; }
 #ui[data-layout="portrait"] .ph-menu { top: calc(182px + var(--st)); right: calc(22px + var(--sr)); }
 #ui[data-layout="portrait"] .ph-boss { top: calc(240px + var(--st)); }
+#ui[data-layout="portrait"] .ph-banner { top: calc(226px + var(--st)); }   /* under the menu buttons, which a band at 23% ran through */
 
 /* hide combat chrome while cinematic / in menus */
 #ui.cine > :not(.ph-talk):not(.ph-catch):not(.ph-banner):not(.ph-fade):not(.ph-panel) { opacity: 0; pointer-events: none; }

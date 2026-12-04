@@ -35,9 +35,10 @@ export class Fight {
       if (info.killed) bus.emit('hitKill', ev);
       // feel: the tick is the mix's (src/audio/combat.ts plays hit_confirm, hit_crit or hit_kill on enemyHit); here the world holds its breath
       let got = 0;
+      const dodging = this.dodge.active;
       if (info.killed && e && (e.boss || e.elite)) { got = this.stop.trigger('slow'); fightStats.slows++; }
-      else if (info.killed) got = this.stop.trigger('kill');
-      else if (info.part === 'weak') got = this.stop.trigger('weak');
+      else if (info.killed) got = this.stop.trigger('kill', dodging);
+      else if (info.part === 'weak') got = this.stop.trigger('weak', dodging);
       if (got > 0) fightStats.stops++;
     });
     bus.on('legendEntrance', () => audio.play('boss_roar', { volume: 0.8 }));

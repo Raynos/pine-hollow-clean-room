@@ -21,6 +21,7 @@ import { cluster, placeLabels, type Box, type Mark } from './mapmarks';
 import { BENCHES, RECIPE_BY_ID, type BenchId } from '../game/hobby/data';   // lane V: the hobbies' pages
 import { buybackHtml, craftHtml, notebookHtml, notebookRow, stockHtml } from './hobbyui';
 import { HOBBY_MARKS, drawHobbyMark } from './hobbymarks';
+import { compareItem } from './compare';
 
 export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt' | 'craft';
 type Layout = 'portrait' | 'landscape' | 'desktop';
@@ -88,6 +89,11 @@ const BONUS_TEXT: [keyof Bonuses, (v: number) => string][] = [
 const bonusLines = (b: Partial<Bonuses> | undefined): string[] => (b ? BONUS_TEXT.filter(([k]) => (b[k] ?? 0) > 0).map(([k, f]) => f(b[k]!)) : []);
 const enemyName = (id: string): string => ELITES[id]?.name ?? BOSSES[id]?.name ?? ENEMIES[id]?.name ?? id;
 const rc = (r: Rarity): string => `r-${r}`;
+/** An item set against what the hunter has on (src/ui/compare.ts): '' when there is nothing to set it against. */
+const cmpHtml = (d: ItemDef, p: Game['player']): string => {
+  const c = compareItem(d, p); if (!c || !c.rows.length) return '';
+  return `<div class="pp-cmp"><small>${esc(d.name)} against ${esc(c.against)}</small><dl>${c.rows.map((r) => `<dt>${r.label}</dt><dd>${r.now}<i>→</i><b class="${r.up === null ? 'eq' : r.up ? 'up' : 'dn'}">${r.then}${r.up === null ? '' : r.up ? ' ▲' : ' ▼'}</b></dd>`).join('')}</dl></div>`;
+};
 const sfx = (id: SfxId): void => { try { audio.play(id); } catch { /* audio not unlocked yet */ } };
 
 // ================================================================================================
@@ -107,7 +113,7 @@ export class Panels {
   private bagView: 'items' | 'loadout' = 'items'; private selItem = -1; private selItemId = '';
   private selWeapon: WeaponId | null = null; private assigning = false; private pickCharm = -1;
   private selQuest: string | null = null; private selSet: string | null = null; private qDetail = false; private abandonArm = '';
-  private vendorNpc = ''; private vendTab: 'buy' | 'sell' | 'back' = 'buy'; private sellArm = ''; private flash = '';
+  private vendorNpc = ''; private vendTab: 'buy' | 'sell' | 'back' = 'buy'; private sellArm = ''; private flash = ''; private vendSel = '';
   private confirmNew = false; private note = '';
   private bench: BenchId = 'lodge'; private book = false;   // lane V: the bench open, the notebook page shown
 
@@ -130,6 +136,12 @@ export class Panels {
     });
     // keep pointer events from reaching the game canvas listeners on window
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // with a mouse, pointing at a shop row opens its compare (a tap does the same on touch)
+    this.sec.vendor.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse' || this.vendTab !== 'buy') return;
+      const id = (e.target as HTMLElement).closest<HTMLElement>('.pp-vrow')?.dataset.row;
+      if (id && id !== this.vendSel) { this.vendSel = id; this.render(); }
+    });
     this.sec.gear.addEventListener('pointerdown', (e) => this.slideStart(e));
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && this._open) { e.preventDefault(); this.close(); } });
     addEventListener('resize', () => { if (this._open) { this.el.dataset.l = this.d.layout(); this.map.resize(); } });
@@ -262,7 +274,7 @@ export class Panels {
       acts = `<div class="pp-acts"><button type="button" class="pp-btn gold" data-act="use">Drink</button></div>`;
     }
     return `<div class="pp-it"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div><h3 class="${rc(d.rarity)}">${esc(d.name)}</h3><small>${RARITY_NAME[d.rarity]} ${KIND_NAME[d.kind].toLowerCase()}${s.count > 1 ? ` · ${s.count} carried` : ''}</small></div></div>`
-      + `<p class="pp-desc">${esc(d.desc)}</p>${extra}`
+      + `<p class="pp-desc">${esc(d.desc)}</p>${extra}${cmpHtml(d, p)}`
       + `<div class="pp-meta">${sell > 0 ? `<span>Sells for ${coin(sell)}</span>` : `<span class="mute">Cannot be sold</span>`}${d.kind === 'material' ? '<span class="mute">Trade goods</span>' : ''}</div>`
       + acts + (this.note ? `<div class="pp-msg">${esc(this.note)}</div>` : '');
   }
@@ -477,7 +489,7 @@ export class Panels {
     const p = this.d.game.player; const npc = NPCS[this.vendorNpc]; if (!npc?.vendor) return '';
     let rows = '';
     // lane V: the stock by level band and day (src/game/hobby/shop.ts), and the buy-back list
-    if (this.vendTab === 'buy') rows = stockHtml(this.d.game, this.vendorNpc, (d) => this.vendLine(d));
+    if (this.vendTab === 'buy') rows = stockHtml(this.d.game, this.vendorNpc, (d) => this.vendLine(d), (d, owned) => (this.vendSel === d.id && !owned ? cmpHtml(d, p) : ''));
     else if (this.vendTab === 'back') rows = buybackHtml(this.d.game);
     else {
       const seen = new Map<string, number>(); for (const s of p.inventory) seen.set(s.item, (seen.get(s.item) ?? 0) + s.count);
@@ -609,6 +621,7 @@ export class Panels {
       }
       case 'sellall': { let n = 0; while (g.hobby.sell(arg, p)) n++; ok = n > 0; if (ok) { g.touch(); } break; }
       case 'accept': ok = g.quests.start(arg); if (ok) { g.touch(); } break;
+      case 'vsel': this.vendSel = this.vendSel === arg ? '' : arg; break;
       default: return;
     }
     if (a !== 'abandon') this.abandonArm = '';

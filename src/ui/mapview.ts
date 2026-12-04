@@ -363,7 +363,7 @@ export function drawMinimap(cv: HTMLCanvasElement, o: MiniOpts): number {
   if (L) {
     ctx.save(); ctx.translate(R, R); ctx.rotate(rot); ctx.translate(-R, -R);
     const sx = (x: number): number => R + (x - px) * k, sy = (z: number): number => R + (z - pz) * k;
-    drawSheet(ctx, L, sx, sy);
+    drawSheet(ctx, L.plain ? { ...L, canvas: L.plain } : L, sx, sy);   // without names where they pile up (the mines)
     drawFog(ctx, realm, sx, sy, 0.55);   // lighter here: the ground about you stays readable
     if (NAV.route && NAV.realm === realm) drawRoute(ctx, NAV.route.pts, sx, sy, 2.2 * dp, o.t);
     ctx.restore();

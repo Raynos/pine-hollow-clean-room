@@ -46,7 +46,7 @@ import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
 import { HERE, doorOf, roomAt } from './world/plan';
-import { DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mineplan';
+import { DEEP_LIFT_PATH, MINE_DOORS, minesMap, minesPlainMap } from './world/mineplan';
 import { CART_PATH } from './world/minerail';
 import {prefetchCaveAssets} from './world/caveasset';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
@@ -186,7 +186,7 @@ async function boot(): Promise<void> {
   for (const z of CANOPY_ZIPS) RIDE_PATHS[z.id] = z.pts;
   for (const id in RIDE_PATHS) { try { director.setRidePath(id, RIDE_PATHS[id].map(([x, y, z]) => ({ x, y, z }))); } catch { /* a cable with no ride of its own */ } }
   const full = { minX: -250, minZ: -250, maxX: 250, maxZ: 250 };
-  registerMapLayer('mines', minesMap, full); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
+  registerMapLayer('mines', minesMap, full, undefined, minesPlainMap); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean; warming?: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
@@ -247,6 +247,9 @@ async function boot(): Promise<void> {
   }
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
+  // happenings wait for a hunter who is below, indoors, riding or at a boss (filled each frame below)
+  const whereabouts = { realm: 'forest', indoors: false, riding: false, boss: false };
+  game.happenings.where = whereabouts; game.happenings.realmOf = (id) => loc(id)?.realm;
   actors.walk = (ref) => life.walkOf(ref);
   // the hobbies in the world (src/game/hobby/view.ts, lane V); a shot spends the load in the gun
   const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
@@ -546,6 +549,8 @@ async function boot(): Promise<void> {
     // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
     if (!hold) {
       if (probe.alive) sim.hold(feet.x, feet.y, feet.z, player.push);   // lane U: a body with no ground to give holds her off
+      // where the hunter is, for the world's events: they wait below, indoors, on a ride and at a boss (happenings.ts Whereabouts)
+      whereabouts.realm = director.area.realm; whereabouts.indoors = !!HERE.room; whereabouts.riding = !!director.ride; whereabouts.boss = !!sim.encounter()?.boss;
       if (!attract) game.update(sdt, feet, locPos);
       sight.yaw = rig.yaw; gfx.camera.getWorldDirection(sight.direction);
       director.view = sight;

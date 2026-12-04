@@ -61,7 +61,7 @@ function walker(w) {
   };
 }
 
-test('a new game meets its first happening on the way from the lodge to the first hunt, inside ten minutes', async () => {
+test('a new game meets its first happening once its first hunt is done, inside ten minutes', async () => {
   const w = await newGame(), p = walker(w), q = w.game.quests;
   p.at('start');
   p.walk('lodge');                       // the south track up to Hollow Lodge
@@ -69,9 +69,15 @@ test('a new game meets its first happening on the way from the lodge to the firs
   q.completeObjective('mq1_tracks', 0);  // (arrived)
   if (q.stepIndex('mq1_tracks') === 1) q.completeObjective('mq1_tracks', 0);   // the warden's talk
   p.wait(30);                            // reading her lines
-  assert.equal(q.stepIndex('mq1_tracks'), 2, 'sent down to the dock');
-  p.walk('dock');                        // the pond step
-  p.walk('dock_reeds', 2.2, () => w.events.some((e) => e[0] === 'start'));   // on toward the wolves
+  assert.equal(q.stepIndex('mq1_tracks'), 2, 'sent down past the dock to the reeds');
+  p.walk('dock');
+  p.walk('reed_pack');                   // the pond step ends here, at the first pack
+  q.completeObjective('mq1_tracks', 0);
+  p.wait(40);                            // the first fight
+  assert.ok(!w.events.some((e) => e[0] === 'herald'), 'the first fight is the hunter\'s own: no horn calls her away from it');
+  q.completeObjective('mq1_tracks', 0);  // (the wolves down)
+  p.walk('lodge');                       // back up to the root on the north shore
+  p.walk('reed_turn', 2.2, () => w.events.some((e) => e[0] === 'start'));
   p.wait(40);
   const her = w.events.find((e) => e[0] === 'herald'), start = w.events.find((e) => e[0] === 'start');
   assert.ok(her, 'heralded');
@@ -98,6 +104,7 @@ test('a player who dawdles at the lodge still meets it before ten minutes are up
 test('every happening is heralded before it starts, and a lost one scars its place', async () => {
   const w = await newGame(), p = walker(w), hp = w.game.happenings;
   w.herald.firstAt = 0;                                   // the first one is not wanted here
+  for (let i = 0; i < 4; i++) w.game.quests.completeObjective('mq1_tracks', 0);   // past the first fight: none comes by chance before it
   w.game.player.level = 2;
   p.at('dock');
   p.wait(60);

@@ -40,11 +40,13 @@ const MAIN: QuestDef[] = [
         ['Maren', 'Wolves down at Stillwater with bark on their backs and light in their eyes.'],
         ['Maren', 'They don\'t run from fire anymore. They don\'t run from anything.'],
         ['You', 'Hollowed, then. I\'d heard the word on the road and hoped it was a story.'],
-        ['Maren', 'Go down to the dock. Look, then shoot. In that order, if you can.'],
+        ['Maren', 'Go down past the dock to the west reeds. Look, then shoot. In that order, if you can.'],
       ])], { marker: 'lodge' }),
-      step('pond', 'Stillwater', [reach('dock', 'Go down to the Stillwater dock', 14)], { marker: 'dock' }),
-      step('wolves', 'Hollowed', [kill('sw_wolf', 5, 'Put down the hollowed wolves around the pond', { zone: 'stillwater' })], {
-        marker: 'dock_reeds', onDone: [['You', 'They came apart into light. Not blood. Light.']],
+      // the first fight at about 15 m: the step ends that far from the first pack (c_sw_reeds), out of
+      // the lodge's safe ground, where the old dock stop let a hunter snipe specks at 40 m
+      step('pond', 'Stillwater', [reach('reed_pack', 'Go down past the dock to the west reeds', 15)], { marker: 'reed_pack' }),
+      step('wolves', 'Hollowed', [kill('sw_wolf', 4, 'Put down the hollowed wolves in the reeds', { zone: 'stillwater' })], {
+        marker: 'reed_pack', onDone: [['You', 'They came apart into light. Not blood. Light.']],
       }),
       step('root', 'The Root', [use('amber_root', 'Cut a sample of the glowing root on the north shore')], {
         marker: 'pond_n', onDone: [['You', 'Root as thick as my arm, running north. Toward the Heartpine.']],
@@ -70,7 +72,9 @@ const MAIN: QuestDef[] = [
       step('camp', 'Tanner\'s Camp', [reach('camp1', 'Find Tanner\'s Camp', 18)], {
         marker: 'camp1', onDone: [['You', 'Racks knocked flat. Tusk marks in the mud. And no Willem.']],
       }),
-      step('boars', 'Bristle and Bark', [kill('sw_boar', 4, 'Drive off the bristle boars wrecking the camp', { zone: 'stillwater' })], { marker: 'tanner_brake' }),
+      // three: the camp holds three, so the hunter is not left waiting for a respawn or sent across the woods
+      // for a fourth (the walking bot spent 2:15 on this step; docs/REVIEW-R3-INTERIM.md, W9)
+      step('boars', 'Bristle and Bark', [kill('sw_boar', 3, 'Drive off the bristle boars wrecking the camp', { zone: 'stillwater' })], { marker: 'tanner_brake' }),
       step('trail', 'A Limping Trail', [use('tanner_trail', 'Follow Willem\'s trail: blood-free, but limping', 3)], {
         marker: 'blind', onDone: [['You', 'The trail ends at the hunters\' blind. Something big has been circling it.']],
       }),

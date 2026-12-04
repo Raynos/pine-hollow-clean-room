@@ -16,22 +16,33 @@ function run(HitStop, secs, triggers = {}) {
   return { lost, longest };
 }
 
-test('tiers: 18 ms on a weak point, 40 ms on a kill, a slow motion on legends and bosses', async () => {
+test('tiers: three frames on a weak point, five on a kill, a slow motion on legends and bosses', async () => {
   const { HitStop, HITSTOP } = await load('/src/game/hitstop.ts');
-  assert.equal(HITSTOP.weak, 0.018); assert.equal(HITSTOP.kill, 0.04);
+  // a stop shorter than three frames never showed in a frame strip (docs/REVIEW-R3-INTERIM.md, M7)
+  assert.ok(HITSTOP.weak >= 3 / 60 - 1e-9 && HITSTOP.weak <= 4 / 60, `weak ${HITSTOP.weak}`);
+  assert.ok(HITSTOP.kill >= 5 / 60 - 1e-3 && HITSTOP.kill <= 6 / 60, `kill ${HITSTOP.kill}`);
   const h = new HitStop();
-  assert.equal(h.trigger('weak'), 0.018);
-  const w = run(HitStop, 1, { 0: ['weak'] }); assert.ok(Math.abs(w.lost - 0.018) < 1e-9);
-  const k = run(HitStop, 1, { 0: ['kill'] }); assert.ok(Math.abs(k.lost - 0.04) < 1e-9);
+  assert.equal(h.trigger('weak'), HITSTOP.weak);
+  const w = run(HitStop, 1, { 0: ['weak'] }); assert.ok(Math.abs(w.lost - HITSTOP.weak) < 1e-9);
+  const k = run(HitStop, 1, { 0: ['kill'] }); assert.ok(Math.abs(k.lost - HITSTOP.kill) < 1e-9);
   const s = run(HitStop, 2, { 0: ['slow'] });
   assert.ok(Math.abs(s.lost - HITSTOP.slowDur * (1 - HITSTOP.slowScale)) < 0.02, 'slowed for its length');
   assert.ok(s.longest === 0, 'slow motion never holds the world still');
 });
 
-test('stops never stack: a kill on top of a weak-point stop runs 40 ms, not 58', async () => {
-  const { HitStop } = await load('/src/game/hitstop.ts');
+test('no stop while the hunter dodges; a boss falling still slows', async () => {
+  const { HitStop, HITSTOP } = await load('/src/game/hitstop.ts');
+  const h = new HitStop();
+  assert.equal(h.trigger('kill', true), 0);
+  assert.equal(h.trigger('weak', true), 0);
+  assert.equal(h.step(1 / 60), 1 / 60, 'the world runs on');
+  assert.equal(h.trigger('slow', true), HITSTOP.slowDur);
+});
+
+test('stops never stack: a kill on top of a weak-point stop runs as long as a kill, not both', async () => {
+  const { HitStop, HITSTOP } = await load('/src/game/hitstop.ts');
   const r = run(HitStop, 1, { 0: ['weak', 'kill', 'kill'] });
-  assert.ok(Math.abs(r.lost - 0.04) < 1e-9, String(r.lost));
+  assert.ok(Math.abs(r.lost - HITSTOP.kill) < 1e-9, String(r.lost));
 });
 
 test('an automatic weapon raking a pack never freezes the world: rest between stops, a budget per second', async () => {

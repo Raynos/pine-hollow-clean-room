@@ -25,12 +25,14 @@ const CSS = `
 .lf-chat .lf-rep button{background:rgba(60,50,30,.85);color:#f3e6c4;border:1px solid rgba(230,200,140,.4);border-radius:5px;padding:4px 8px;font:12px system-ui,sans-serif;cursor:pointer}
 .lf-chat .lf-rep button kbd{font:600 10px system-ui;color:#e8cf98;margin-right:5px}
 .lf-chat .lf-rep button.down{background:rgba(120,90,40,.95)}
-[data-layout=portrait] .lf-chat{top:31%;left:10px;width:62%}
+/* portrait: under the zone band and the reward card, which ran over it at 31% */
+[data-layout=portrait] .lf-chat{top:47%;left:10px;width:62%}
 [data-layout=landscape] .lf-chat{top:46%;left:10px;width:34%}
 .lf-chat{transition:opacity .8s}
 .lf-chat.quiet{opacity:0;pointer-events:none}
 .lf-chat.quiet .lf-body{display:none}
 [data-layout=portrait] .lf-chat.quiet,[data-layout=landscape] .lf-chat.quiet{opacity:.55;pointer-events:auto}
+.lf-chat.empty{display:none}
 [data-layout=portrait] .lf-chat .lf-rep button kbd,[data-layout=landscape] .lf-chat .lf-rep button kbd{display:none}
 `;
 
@@ -48,7 +50,7 @@ export class ChatUI {
     el.innerHTML = '<div class="lf-head">Hunters\' horn <span class="lf-n"></span></div><div class="lf-body"><div class="lf-log"></div><div class="lf-rep"></div></div>';
     root.appendChild(el);
     this.log = el.querySelector('.lf-log')!; this.rep = el.querySelector('.lf-rep')!; this.badge = el.querySelector('.lf-n')!;
-    this.open = false; el.classList.add('quiet');
+    this.open = false; el.classList.add('quiet', 'empty');
     const head = el.querySelector<HTMLElement>('.lf-head')!;
     head.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); });
     // keep taps on the panel from reaching the game
@@ -81,6 +83,8 @@ export class ChatUI {
       if (q) { this.open = false; this.el.classList.remove('open'); } }
     if (c.version !== this.shown) {
       this.shown = c.version;
+      // nothing called yet: no tab at all (a phone showed an empty "Hunters' horn" box from the start)
+      this.el.classList.toggle('empty', !c.msgs.length);
       const last = c.msgs.slice(-5);
       this.log.innerHTML = last.map((m, i) => `<p class="${m.from ? '' : 'me'} ${i < last.length - 2 ? 'old' : ''}"><b>${esc(m.name)}:</b> ${esc(m.text)}</p>`).join('');
       const newest = c.msgs.at(-1)?.n ?? 0;

@@ -42,8 +42,29 @@ export const HERALD = 30;
 
 const NONE: number[] = [];
 
+/**
+ * Where the hunter is, for the world's events (src/main.ts fills it each frame). A happening, its
+ * herald and its toasts wait while the hunter is in another realm than its place (a surface horn
+ * 222 m under it in the Taproot Engine's arena, docs/REVIEW-R3-INTERIM.md, W11 and "Anything
+ * broken" 5), indoors, on a ride or in a boss fight: nothing starts, counts down or fails then.
+ */
+export interface Whereabouts { realm: string; indoors: boolean; riding: boolean; boss: boolean }
+
+/** True when the world's events near `realm` must wait for a hunter at `w` (null: free). */
+export function eventsWait(w: Whereabouts | null, realm: string | undefined): boolean {
+  if (!w) return false;
+  if (w.boss || w.riding || w.indoors) return true;
+  return realm !== undefined && realm !== w.realm;
+}
+
 export class Happenings {
   host: HappeningHost | null = null;
+  /** where the hunter is (null: out and free, as in most tests) */
+  where: Whereabouts | null = null;
+  /** the realm of a place (src/main.ts: the world's locations); unset, every place counts as the hunter's realm */
+  realmOf: ((loc: LocId) => string | undefined) | null = null;
+  /** while true, no happening is picked by chance (src/game/life/herald.ts: until the first pack is down) */
+  quiet: (() => boolean) | null = null;
   private away = 0; private gone = 0;
   readonly defense: DefenseStatus = { running: false, quest: '', wave: 0, waves: 0, alive: 0 };
 
@@ -119,10 +140,19 @@ export class Happenings {
     return h;
   }
 
-  /** lane F: herald a happening now; it begins `inS` seconds later. False if one is running or heralded. */
+  /** Must happening `i` wait for the hunter (see Whereabouts)? */
+  waits(i: number): boolean {
+    const d = HAPPENINGS[i];
+    return !!d && (this.inBoss || eventsWait(this.where, this.realmOf?.(d.loc)));
+  }
+
+  /** The heralded or running happening is waiting for the hunter (its lines and its clock hold). */
+  get held(): boolean { return this.hI >= 0 ? this.waits(this.hI) : this.cur >= 0 ? this.waits(this.cur) : false; }
+
+  /** lane F: herald a happening now; it begins `inS` seconds later. False if one is running or heralded, or it must wait. */
   warn(i: number, pos: Vec3, inS = HERALD): boolean {
     const d = HAPPENINGS[i];
-    if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest]) return false;
+    if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest] || this.waits(i)) return false;
     this.hI = i; this.hT = inS; this.hPos.x = pos.x; this.hPos.y = pos.y; this.hPos.z = pos.z;
     this.bus.emit('happeningHerald', { id: d.id, pos: { x: pos.x, y: pos.y, z: pos.z }, inS });
     return true;
@@ -137,11 +167,14 @@ export class Happenings {
   update(dt: number, pos: Vec3, look: LocLookup): void {
     for (let i = 0; i < this.cooldowns.length; i++) if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
     if (this.hI >= 0) {
-      // lane F: the herald runs out and the happening begins; one left far behind passes by
+      // lane F: the herald runs out and the happening begins; one left far behind passes by. While
+      // the hunter is below, indoors, riding or at a boss, the herald holds where it is.
       const dx = this.hPos.x - pos.x, dz = this.hPos.z - pos.z;
-      if (dx * dx + dz * dz > 220 * 220 || this.player.dead) { this.hI = -1; this.gap = GAP[0]; }
+      if (this.waits(this.hI)) { /* waits for the hunter */ }
+      else if (dx * dx + dz * dz > 220 * 220 || this.player.dead) { this.hI = -1; this.gap = GAP[0]; }
       else if ((this.hT -= dt) <= 0) { const i = this.hI; this.hI = -1; this.begin(i); }
     }
+    else if (this.cur >= 0 && this.waits(this.cur)) { this.gone = 0; }   // its clock holds; it cannot be lost from down there
     else if (this.cur >= 0) {
       // left far behind (another level, the far side of the zone): the happening passes without the hunter
       const lp = look(HAPPENINGS[this.cur].loc);
@@ -174,10 +207,11 @@ export class Happenings {
   }
 
   private trySchedule(pos: Vec3, look: LocLookup): void {
+    if (this.quiet?.()) return;
     let best = -1, bestD = Infinity;
     for (let i = 0; i < HAPPENINGS.length; i++) {
       const d = HAPPENINGS[i];
-      if (!this.roadAllowed(d.id) || this.cooldowns[i] > 0 || this.player.level < d.minLevel || d.scripted) continue;
+      if (!this.roadAllowed(d.id) || this.cooldowns[i] > 0 || this.player.level < d.minLevel || d.scripted || this.waits(i)) continue;
       const z = ZONES[d.zone];
       if (z && (this.player.level < z.levels[0] || this.player.level > z.levels[1] + OUTGROWN)) continue;
       if (this.quests.status(d.quest) === 'active') continue;
@@ -235,6 +269,8 @@ export class Happenings {
       this.stopDefense();
       return;
     }
+    // a happening's waves wait, unspent and not given up, while the hunter is away (Whereabouts)
+    if (this.cur >= 0 && HAPPENINGS[this.cur].quest === s.quest && this.waits(this.cur)) { this.away = 0; return; }
     // Walking away gives the fight up: a happening fails, a story defence re-arms for the return.
     const lp = look(this.dLoc);
     if (lp) {

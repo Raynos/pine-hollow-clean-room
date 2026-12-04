@@ -59,7 +59,7 @@ export function craftHtml(g: Game, bench: BenchId): string {
 
 // ------------------------------------------------------------------------------------------------
 /** A vendor's buy list: the stock for the hunter's level, the day's rares, recipe pages. */
-export function stockHtml(g: Game, npc: string, vendLine: (d: ItemDef) => string): string {
+export function stockHtml(g: Game, npc: string, vendLine: (d: ItemDef) => string, compare?: (d: ItemDef, owned: boolean) => string): string {
   const p = g.player, h = g.hobby;
   let rows = '';
   for (const s of h.stock(npc, p.level, g.playTime)) {
@@ -73,7 +73,8 @@ export function stockHtml(g: Game, npc: string, vendLine: (d: ItemDef) => string
     const owned = d.kind === 'weapon' && !!d.weapon && p.owned.has(d.weapon);
     const poor = p.coins < s.price, full = !owned && p.room(s.id) < 1;
     const btn = owned ? `<span class="pp-tag">Owned</span>` : full ? `<span class="pp-tag warn">Bags full</span>` : `<button type="button" class="pp-btn sm gold" data-act="hbuy" data-arg="${s.id}|${s.price}"${poor ? ' disabled' : ''}>Buy</button>`;
-    rows += `<div class="pp-vrow ${rc(d.rarity)}${owned ? ' dim' : ''}" data-row="${s.id}"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${s.rare ? '<em>Today only</em> · ' : ''}${vendLine(d)}</small></div><div class="pr${poor && !owned ? ' poor' : ''}">${coin(s.price)}</div>${btn}</div>`;
+    const cmp = compare ? compare(d, owned) : '';
+    rows += `<div class="pp-vrow ${rc(d.rarity)}${owned ? ' dim' : ''}${cmp ? ' open' : ''}" data-row="${s.id}" data-act="vsel" data-arg="${s.id}"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${s.rare ? '<em>Today only</em> · ' : ''}${vendLine(d)}</small></div><div class="pr${poor && !owned ? ' poor' : ''}">${coin(s.price)}</div>${btn}</div>${cmp}`;
   }
   if (!rows) rows = `<div class="pp-empty"><div class="pp-orn"></div><p>Nothing for sale today.</p></div>`;
   return rows;
