@@ -10,6 +10,8 @@ import { CameraRig } from './game/rig';
 import { Avatar } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { audio } from './audio/audio';
+import { riding, setHoofWater } from './audio/riding';
+import { body as bodyAudio, footSurfaceOf, footstepOf, landing } from './audio/body';
 import { Fx } from './fx/fx';
 import { Arsenal } from './game/arsenal';
 import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
@@ -72,6 +74,7 @@ async function boot(): Promise<void> {
   const input = new Input(canvas);
   input.onAnyInput = () => audio.unlock();
   const player = new PlayerController(physics, waterLevel);
+  player.surfaceTagHook = (t) => footSurfaceOf(world.surfaceOf(t)); // footsteps by what is underfoot
   const rig = new CameraRig(gfx.camera, physics);
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
@@ -105,6 +108,7 @@ async function boot(): Promise<void> {
   arsenal.warm();
   const stable = new Stable(world, player, gfx.scene, game, q.has('all'));
   let mount = stable.current;
+  setHoofWater((x, y, z) => mount.def.realm === 'forest' && world.waterY(x, z) > y + 0.05);
   const mountedCombat = new MountCombat(() => mount);
   bus.on('playerHurt', ({ amount }) => mountedCombat.hurt(amount, game.player.maxHp));
   const sim = new EnemySim(world);
@@ -239,7 +243,7 @@ async function boot(): Promise<void> {
   const mountAction = () => {
     if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
     const message = stable.action(rig.yaw);
-    if (mount.state === 'mounting') { input.clearAim(); audio.play('rope_creak', { volume: 0.32 }); }
+    if (mount.state === 'mounting') input.clearAim(); // the tack creaks in src/audio/riding.ts
     if (message) hud.line(message, '');
   };
   hud.setMountOwned(game.mounts.size > 0);
@@ -342,11 +346,11 @@ async function boot(): Promise<void> {
     stride += speed * dt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
     const ev = player.events;
-    const hoofstep = mount.hoofstep;
-    if (hoofstep) audio.play(hoofstep, { pos: mount.position, pitch: 0.78, volume: 0.6 });
-    if (ev.footstep && !mount.aboard) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
+    riding.update(dt, mount); // hoof falls (struck in mounthooves.ts), whistle, tack, breath
+    if (ev.footstep && !mount.aboard) audio.play(footstepOf(ev.footSurface), { volume: player.sprinting ? 0.7 : 0.5 });
+    if (!mount.aboard) bodyAudio.update(dt, player.sprinting, speed); // gear on a sprint start and stop
     if (ev.jumped) audio.play('jump');
-    if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
+    if (ev.landed > 0) { const l = landing(ev.landed); audio.play(l.id, { volume: l.volume }); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
     // hinged doors: walked into or walked at, they give way; left alone they shut (src/world/hinges.ts)
     { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(dt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }

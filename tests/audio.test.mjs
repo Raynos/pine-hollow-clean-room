@@ -117,6 +117,82 @@ test('measured "after": no sound is silent, NaN, or over -1 dBFS at the master',
   for (const r of rows.values()) assert.ok(r.peak <= -1, `${r.name} peaks at ${r.peak.toFixed(2)} dBFS`);
 });
 
+test('riding: gaits by speed, a hoof id for every gait and ground, paired strikes heard as one', async () => {
+  const { SFX_IDS } = await types();
+  const { gaitOf, hoofGround, hoofFall, RidingAudio } = await load('/src/audio/riding.ts');
+  const { audio } = await load('/src/audio/audio.ts');
+  const { HORSE_SPEED } = await load('/src/game/mountlogic.ts');
+  assert.equal(gaitOf(HORSE_SPEED.walk, HORSE_SPEED), 'walk');
+  assert.equal(gaitOf(HORSE_SPEED.trot, HORSE_SPEED), 'trot');
+  assert.equal(gaitOf(HORSE_SPEED.gallop, HORSE_SPEED), 'gallop');
+  for (const g of ['walk', 'trot', 'gallop']) for (const s of ['ground', 'wood', 'stone', 'water']) assert.ok(SFX_IDS.includes(`hoof_${g}_${s}`));
+  assert.equal(hoofGround('wood'), 'wood'); assert.equal(hoofGround('metal'), 'stone'); assert.equal(hoofGround(undefined), 'ground');
+  // four hooves of a trot: two diagonal pairs, each landing in the same frame -> two strikes heard
+  const heard = [];
+  const real = audio.play;
+  audio.play = (id, o) => heard.push({ id, o });
+  try {
+    const r = new RidingAudio();
+    const view = { state: 'ridden', inRealm: true, speed: HORSE_SPEED.trot, lean: 0, position: { x: 0, y: 0, z: 0 }, speeds: HORSE_SPEED };
+    for (let frame = 0; frame < 40; frame++) {
+      if (frame === 0 || frame === 15) { hoofFall('stone', HORSE_SPEED.trot, { x: 0.3, y: 0, z: 0.6 }, false); hoofFall('stone', HORSE_SPEED.trot, { x: -0.3, y: 0, z: -0.6 }, true); }
+      r.update(1 / 60, view);
+    }
+  } finally { audio.play = real; }
+  const hooves = heard.filter((h) => h.id.startsWith('hoof_'));
+  assert.equal(hooves.length, 2, `heard ${hooves.map((h) => h.id)}`);
+  for (const h of hooves) { assert.equal(h.id, 'hoof_trot_stone'); assert.ok(h.o.pos && h.o.volume > 0 && h.o.volume <= 1); }
+});
+
+test('doors: the creak lasts the swing, heavy doors sound lower, a flung door bangs, the latch clicks', async () => {
+  const { swingTime, doorSwing, doorShut, FLING } = await load('/src/audio/doors.ts');
+  const { SWING } = await load('/src/world/swing.ts');
+  const { audio } = await load('/src/audio/audio.ts');
+  const open = swingTime(0, SWING.open), shut = swingTime(SWING.open, 0);
+  assert.ok(open > 0.2 && open < 2 && shut > open && shut < 4, `swing ${open} / ${shut} s`);
+  const heard = [];
+  const real = audio.play, speed = audio.listenerSpeed;
+  audio.play = (id, o) => heard.push({ id, o });
+  try {
+    const at = { x: 0, y: 1, z: 0 };
+    doorSwing('cabin:door', at, true); doorSwing('cabin:door', at, false); doorShut('cabin:door', at);
+    doorSwing('mill:door', at, true);
+    audio.listenerSpeed = FLING + 1; doorSwing('cabin:door', at, true);
+  } finally { audio.play = real; audio.listenerSpeed = speed; }
+  assert.deepEqual(heard.map((h) => h.id), ['door_creak', 'door_creak', 'door_latch', 'door_creak', 'door_creak', 'door_slam_soft']);
+  assert.ok(Math.abs(heard[0].o.len - open) < 1e-9 && Math.abs(heard[1].o.len - shut) < 1e-9);
+  assert.ok(heard[3].o.pitch < heard[0].o.pitch, 'the mill door is heavier');
+  assert.ok(heard[5].o.delay > 0, 'the bang comes as the leaf reaches its stop');
+});
+
+test("the hunter's body: footsteps by surface, landings by fall, gear on a sprint start and stop", async () => {
+  const { footSurfaceOf, footstepOf, landing, BodyAudio } = await load('/src/audio/body.ts');
+  const { audio } = await load('/src/audio/audio.ts');
+  assert.equal(footSurfaceOf('wood'), 'wood'); assert.equal(footSurfaceOf('metal'), 'stone'); assert.equal(footSurfaceOf('leaf'), 'ground');
+  assert.equal(footstepOf('wood'), 'footstep_wood'); assert.equal(footstepOf('water'), 'footstep_water');
+  // a fall from h metres lands at sqrt(2 g h)
+  const at = (h) => landing(Math.sqrt(2 * 9.81 * h));
+  assert.equal(at(0.3).id, 'land_soft'); assert.equal(at(5).id, 'land_hard');
+  let prev = 0;
+  // land_hard is mixed 8 dB over land_soft (scripts/audio-mix.mjs): compare what is heard
+  for (const h of [0.2, 0.5, 1, 2, 3, 4, 6]) {
+    const { id, volume } = at(h), heardAs = volume * (id === 'land_hard' ? 2.5 : 1);
+    assert.ok(heardAs >= prev && volume <= 1, `fall ${h} m: ${id} at ${volume}`); prev = heardAs;
+  }
+  const heard = [];
+  const real = audio.play;
+  audio.play = (id) => heard.push(id);
+  try {
+    const b = new BodyAudio();
+    for (let i = 0; i < 60; i++) b.update(1 / 60, false, 3);   // walking
+    for (let i = 0; i < 90; i++) b.update(1 / 60, true, 6);    // a run of 1.5 s
+    for (let i = 0; i < 30; i++) b.update(1 / 60, false, 2);
+    for (let i = 0; i < 10; i++) b.update(1 / 60, true, 6);    // a short burst: no settle after it
+    for (let i = 0; i < 10; i++) b.update(1 / 60, false, 2);
+  } finally { audio.play = real; }
+  assert.deepEqual(heard, ['sprint_start', 'sprint_stop', 'sprint_start']);
+});
+
 // the mix, as measured (scripts/audio-measure.mjs after; levels set by scripts/audio-mix.mjs)
 function measured(t) {
   const file = new URL('../docs/media/v2/audio/after/measure.json', import.meta.url);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
+import { hoofFall } from '../audio/riding';
 
 const down = new THREE.Vector3(0,-1,0);
 const right = new THREE.Vector3(1,0,0);
@@ -87,7 +88,7 @@ export class MountHooves {
         f.top.parent!.worldToLocal(this.target).sub(f.top.position);
       }
       f.planted = contact;
-      if (contact && !wasPlanted && speed > 0.45) this.touchdown = f.surface ?? 'ground';
+      if (contact && !wasPlanted && speed > 0.45) { this.touchdown = f.surface ?? 'ground'; hoofFall(f.surface, speed, f.anchor, f.rear); }
       f.top.rotation.order = 'ZXY';
       f.top.rotation.z = Math.atan2(this.target.x-this.lower.x, -this.target.y);
       this.target.y = -Math.hypot(this.target.x-this.lower.x, this.target.y);

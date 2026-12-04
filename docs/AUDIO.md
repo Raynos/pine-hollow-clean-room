@@ -85,7 +85,9 @@ Not positioned (they are the player's own confirmation):
 | `heartbeat`   | one lub-dub; `watch` repeats it under 35% health    |
 | `dodge`       | a dodge: whoosh, cloth, a foot scuff                |
 
-There is no dodge in the game yet; `dodge` is ready for it.
+`dodge` waits for a bus event: none is in `GameEvents`
+(`src/game/types.ts`) yet. When the fight lane adds one (`dodge`),
+subscribe to it in `src/audio/combat.ts` and play `dodge`.
 
 Positioned (pass `pos`):
 
@@ -140,6 +142,72 @@ in `src/game/viewmodels.ts` (bolt cycle and 1.9 s reload).
 
 `shotgun_fire` and `shotgun_pump` exist for a shotgun the game does
 not have yet.
+
+## Riding
+
+`src/audio/riding.ts` and `sfx-riding.ts`. Each hoof strike found by
+`src/game/mounthooves.ts` calls `hoofFall(tag, speed, pos, rear)`: one
+sound per strike, at the hoof, `hoof_<gait>_<ground>`:
+
+| part   | values                                                    |
+|--------|-----------------------------------------------------------|
+| gait   | walk, trot, gallop (from speed and the mount's speeds)    |
+| ground | ground, wood, stone (and metal), water (by water height)  |
+
+Strikes that land within 40 ms of each other (a trot's diagonal pair,
+the middle beat of a gallop) are played as one heavier fall, so a trot
+is two beats and a gallop three. Every fall is varied in pitch (about
+8%) and level (about 2 dB); hind hooves land a little heavier at speed,
+and a gallop strike carries a low drop of the body.
+
+`riding.update(dt, mount)` (in `main.ts`, once a frame) reads the mount:
+
+| when                          | sound                                  |
+|-------------------------------|----------------------------------------|
+| the hunter calls              | `mount_whistle`, then `horse_whinny`   |
+|                               | from the horse 0.6 to 0.9 s later      |
+| the horse arrives             | `horse_snort`                          |
+| mounting, dismounting         | `tack_creak` (twice when mounting)     |
+| a hard turn while ridden      | `tack_creak`, at most every 1.2 s      |
+| standing                      | `horse_breath` or `horse_snort` every  |
+|                               | 3.5 to 6 s; after a gallop, harder and |
+|                               | every 1.3 to 1.9 s until it recovers   |
+| the rider is thrown           | `horse_whinny`, higher (spooked)       |
+
+## Doors
+
+`src/world/hinges.ts` calls `doorSwing(id, pos, open)` when a door
+starts to open or shut, and `doorShut(id, pos)` when the leaf comes home
+(`src/audio/doors.ts`):
+
+| id               | when                                            |
+|------------------|-------------------------------------------------|
+| `door_creak`     | every swing; its length is the swing time, read |
+|                  | from `swing.ts` (about 0.6 s open, 1.3 s shut)  |
+| `door_latch`     | the leaf reaches shut: frame knock, bolt drops  |
+| `door_slam_soft` | the hunter runs through (over 4.5 m/s): the     |
+|                  | leaf bangs its stop halfway through the swing   |
+
+Doors whose id names the mill, a mine, a forge, a vault or a gate are
+heavy: the same sounds about a fourth lower and louder. `door_wood`
+stays for other wooden things.
+
+## The hunter's body
+
+`src/audio/body.ts`, called from `main.ts`:
+
+- Footsteps by what is underfoot: the controller asks
+  `surfaceTagHook` (set in `main.ts` from `world.surfaceOf`) for the
+  ground collider's tag: wood floors and decks give `footstep_wood`,
+  stone and metal `footstep_stone`, water by depth, the rest ground.
+  Before this the hook was never set, so every step sounded like dirt.
+- Indoors the space is `interior` (set by `src/world/realmenv.ts` when
+  the hunter is in a room), the mines are `cave`.
+- `sprint_start` (coat, sling, a breath in) when a run begins,
+  `sprint_stop` (gear settles, a breath out) when a run of more than
+  0.6 s ends.
+- Landings by impact speed: `land_soft` up to 8 m/s (a drop of about
+  3 m), louder the further the fall, `land_hard` beyond.
 
 ## Music
 
@@ -204,6 +272,23 @@ than loudness, so the rifle's first milliseconds do reach the limiter.
 dBFS, the rifle loudest, music 8 dB and beds 10 dB under it, clicks
 within 3 dB of each other, and every wind-up cue rising 6 dB or more
 over a fight in some octave band.
+
+## Checking it in the game
+
+```
+PH_NOHMR=1 npx vite --bypass-lock --port <free port>
+PH_PORT=<port> scripts/audio-live.sh out.json
+```
+
+plays a scripted minute in the real game (`scripts/audio-live.js`):
+five rifle shots with the bolt, a reload, a wolf that bites, steps
+outside and inside the lodge and the sawmill, a door opened, shut and
+run through, the horse called, ridden at a walk, trot and gallop on
+the south track, a hard turn, a rest, a dismount, a sprint, a fall. It
+wraps `audio.play` and reports per id how often it was asked for and
+how often a voice really started (and why not), page errors, the most
+voices alive at once (the limit is 24), and the footstep and space of
+each place.
 
 ## Measuring without ears
 

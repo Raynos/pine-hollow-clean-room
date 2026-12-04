@@ -54,6 +54,7 @@ const TARGETS = [
   [/^heal$/, -22],
   [/^swim_stroke$/, -30],
   [/^splash$/, -24],
+  [/^sprint_(start|stop)$/, -31],
   [/^death$/, -15],
   [/^respawn$/, -16],
   // the wind-up cues: the most important sounds a creature makes
@@ -73,6 +74,19 @@ const TARGETS = [
   [/^enemy_alert$/, -26],
   [/^enemy_death_dissolve$/, -24],
   [/^(wolf_growl|wolf_howl|wolf_bite|boar_grunt|boar_charge|bear_roar|spider_skitter|spider_hiss|bat_screech|construct_clank|construct_charge|wisp_hum|wisp_burst|owl_screech|treant_groan|human_shout)$/, -17],
+  // riding: a hoof under you is close; the gallop carries the weight
+  [/^hoof_walk_\w+$/, -31],
+  [/^hoof_trot_\w+$/, -28],
+  [/^hoof_gallop_\w+$/, -24],
+  [/^horse_whinny$/, -18],
+  [/^horse_snort$/, -24],
+  [/^horse_breath$/, -30],
+  [/^mount_whistle$/, -22],
+  [/^tack_creak$/, -29],
+  // doors: a creak you notice, a latch you barely do, a bang when flung
+  [/^door_creak$/, -27],
+  [/^door_latch$/, -27],
+  [/^door_slam_soft$/, -20],
   // the world
   [/^(rope_creak|zipline_attach|canoe_paddle)$/, -28],
   [/^(door_wood|chest_open|lever_pull)$/, -22],

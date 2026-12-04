@@ -23,12 +23,14 @@ import { COMBAT_SFX } from './sfx-combat';
 import { CREATURE_SFX } from './sfx-creatures';
 import { FEEDBACK_SFX } from './sfx-feedback';
 import { GUN_SFX } from './sfx-guns';
+import { RIDING_SFX } from './sfx-riding';
+import { BODY_SFX, DOOR_SFX } from './sfx-doors';
 import { WORLD_SFX } from './sfx-world';
 import type { AmbienceParams, Audio3D, Env, LoopId, MusicState, PlayOpts, SfxId, Vec3, Volumes } from './types';
 
 export * from './types';
 
-export const SFX = { ...COMBAT_SFX, ...GUN_SFX, ...FEEDBACK_SFX, ...WORLD_SFX, ...CREATURE_SFX } as Record<SfxId, SfxDef>;
+export const SFX = { ...COMBAT_SFX, ...GUN_SFX, ...FEEDBACK_SFX, ...WORLD_SFX, ...CREATURE_SFX, ...RIDING_SFX, ...DOOR_SFX, ...BODY_SFX } as Record<SfxId, SfxDef>;
 
 const MAX_VOICES = 24;
 const REF_DIST = 4;
@@ -308,7 +310,16 @@ export class AudioEngine implements Audio3D {
 
   // ───────────────────────── listener / env ─────────────────────────
 
+  /** How fast the listener (the hunter) is moving over the ground, m/s, smoothed over ~0.2 s. */
+  listenerSpeed = 0;
+  private lastHear = { x: 0, z: 0, t: -1 };
   setListener(pos: Vec3, forward: Vec3, up: Vec3): void {
+    const now = typeof performance !== 'undefined' ? performance.now() / 1000 : 0, lh = this.lastHear;
+    if (lh.t >= 0 && now > lh.t) {
+      const v = Math.hypot(pos.x - lh.x, pos.z - lh.z) / (now - lh.t);
+      if (v < 60) this.listenerSpeed += (v - this.listenerSpeed) * Math.min(1, (now - lh.t) / 0.2);
+    }
+    lh.x = pos.x; lh.z = pos.z; lh.t = now;
     this.listener.x = pos.x; this.listener.y = pos.y; this.listener.z = pos.z;
     const ac = this.ac;
     if (!ac) return;
