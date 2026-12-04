@@ -296,7 +296,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -329,6 +329,7 @@ async function boot(): Promise<void> {
         const p = z.pose; p.time += dt; p.gait += dt * (p.pace > 0.5 ? 11 : 5) * (p.pace > 0 ? 1 : 0); p.dt = dt;
         if (zooHold) { p.t += dt; if (p.state === 'dying') p.dying = Math.min(1, p.t / Math.max(0.1, p.dur)); } else p.t = (p.t + dt * 0.6) % 1;
         if (z.body) { const s = p.state === 'chase' ? 4.5 : p.state === 'wander' ? 1.6 : 0; z.body.vel.set(Math.sin(z.body.yaw) * s, 0, Math.cos(z.body.yaw) * s); if (s) z.body.pos.addScaledVector(z.body.vel, dt).setY(groundHeight(z.body.pos.x, z.body.pos.z)); }
+        if (z.body) p.camD = z.body.pos.distanceTo(gfx.camera.position);
         z.rig.pose(p);
         if (z.rig.world) { const settle = z.rig.settle ?? 0.45; z.rig.u.uDissolve.value = p.dying > settle ? Math.min(1, (p.dying - settle) / (1 - settle) * 1.05) : 0; }
       }
