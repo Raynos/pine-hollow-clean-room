@@ -1,0 +1,73 @@
+// Reading the fight: which attacks are "big", how long they wind up, what shape they show on the
+// ground, and where pack members and gunners stand. Pure rules; sim.ts applies them.
+//
+// A big attack (a slam, a nova, a charge, a lob, a dive, a beam, a legend's or a boss's heavy
+// swing) always winds up for a fixed time, so a hunter learns it once: 0.8 s on a common beast,
+// 1.4 to 2.2 s on a legend or a boss (the harder it hits, the longer it shows). Its shape is laid
+// on the ground when the wind-up starts and stays where it was laid: step out of it and it misses.
+import type { AttackDef } from '../types';
+
+/** Every number that tunes the tells. */
+export const TELLS = {
+  /** seconds: the fixed wind-up of a common creature's big attack */
+  common: 0.8,
+  /** seconds: a legend's or boss's big attack winds up between these, longer for a bigger hit */
+  bigMin: 1.4,
+  bigMax: 2.2,
+  /** damage (at base level) at and above which a legend's or boss's attack gets the longest wind-up */
+  bigDamage: 60,
+  /** a legend's or boss's melee swing this wide (range[1] metres) or more is big and shows a cone */
+  coneReach: 2.4,
+  /** degrees: half the width of a cone tell */
+  coneHalf: 40,
+  /** seconds before an off-screen strike lands that its edge arrow shows */
+  edgeLead: 0.6,
+  /** metres: strikes from further than this get no edge arrow */
+  edgeRange: 35,
+  /** degrees between pack members' flank lines as they close in (0 for the middle one) */
+  flank: 55,
+  /** seconds a gunner or caster spends moving to a new spot after each shot */
+  relocate: 1.3,
+};
+
+export type Tier = 'common' | 'legend' | 'boss';
+export type TellShape = 'circle' | 'cone' | 'line';
+
+/** True for attacks that get a fixed wind-up and a locked ground shape. */
+export function isBig(a: AttackDef, tier: Tier): boolean {
+  switch (a.kind) {
+    case 'slam': case 'nova': case 'charge': case 'lob': case 'dive': case 'beam': return true;
+    case 'melee': return tier !== 'common' && a.range[1] >= TELLS.coneReach;
+    default: return false;
+  }
+}
+
+/** The wind-up a big attack always uses (null: not big, keep the data's own). */
+export function tellWindup(a: AttackDef, tier: Tier): number | null {
+  if (!isBig(a, tier)) return null;
+  if (tier === 'common') return TELLS.common;
+  const k = Math.min(1, Math.max(0, a.damage / TELLS.bigDamage));
+  return TELLS.bigMin + (TELLS.bigMax - TELLS.bigMin) * k;
+}
+
+/** The ground shape of a big attack. */
+export function tellShape(a: AttackDef): TellShape {
+  switch (a.kind) {
+    case 'slam': case 'nova': case 'lob': return 'circle';
+    case 'melee': return 'cone';
+    default: return 'line';
+  }
+}
+
+/** Is a point (dx, dz from the attacker, facing fx, fz) inside a cone of `reach` metres? */
+export function inCone(dx: number, dz: number, fx: number, fz: number, reach: number, halfDeg = TELLS.coneHalf): boolean {
+  const l = Math.hypot(dx, dz);
+  if (l > reach) return false;
+  if (l < 1e-3) return true;
+  return (dx * fx + dz * fz) / l >= Math.cos(halfDeg * Math.PI / 180);
+}
+
+/** The flank angle (radians) of a pack member: -flank, 0 or +flank by its id, so three wolves come from three sides. */
+export function flankAngle(id: number): number {
+  return ((id % 3) - 1) * TELLS.flank * Math.PI / 180;
+}
