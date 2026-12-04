@@ -8,6 +8,7 @@
 // player: one blocked waits, then steps aside; one stood into steps back.
 // Rules only: positions, a facing and a pose. Pure (no three.js); src/game/life/life.ts moves the
 // NPCs' world positions with it and the lead moves the bodies to the new person builder.
+import type { Activity } from './stations';
 import { groundHeight, riverDistance, waterLevel } from '../../world/layout';
 import { keepOut } from '../../world/plan';
 import type { WalkGrid } from './walkgrid';
@@ -27,6 +28,7 @@ export interface TownDef { id: string; home: { x: number; z: number }; posts: Po
 export type TownNav = Pick<WalkGrid, 'path' | 'nearest' | 'fits' | 'cover' | 'line' | 'known'>;
 
 export interface TownState {
+  serving?:boolean; activity: Activity; phase: number;
   id: string; x: number; z: number; yaw: number; speed: number; pose: TownPose;
   /** the task at the current post (for the lead's animation) */
   task: string;
@@ -131,7 +133,7 @@ export class Town {
 
   constructor(readonly defs: TownDef[], seed = 1, readonly nav: TownNav | null = null) {
     this.s = seed * 7919 + 13;
-    this.folk = defs.map((d, i) => ({ id: d.id, x: d.posts[0].x, z: d.posts[0].z, yaw: 0, speed: 0, pose: 'stand' as TownPose, task: d.posts[0].task, say: '', sayT: 0, with: '', post: 0, t: 4 + i * 3, target: 0, coverX: 0, coverZ: 0, calm: 99, talkCd: 10 + i * 7, path: null, pi: 0, gx: NaN, gz: NaN, wait: 0, aside: null, done: false }));
+    this.folk = defs.map((d, i) => ({ id: d.id, activity: 'bench' as Activity, phase: 0, x: d.posts[0].x, z: d.posts[0].z, yaw: 0, speed: 0, pose: 'stand' as TownPose, task: d.posts[0].task, say: '', sayT: 0, with: '', post: 0, t: 4 + i * 3, target: 0, coverX: 0, coverZ: 0, calm: 99, talkCd: 10 + i * 7, path: null, pi: 0, gx: NaN, gz: NaN, wait: 0, aside: null, done: false }));
   }
 
   private rnd(): number { this.s = (this.s * 16807) % 2147483647; return this.s / 2147483647; }
@@ -205,7 +207,7 @@ export class Town {
     // at a post: work at the task; look at a player who comes close
     f.speed = 0;
     if (pd < LOOK_R) { f.pose = 'look'; f.yaw = Math.atan2(ctx.player.x - f.x, ctx.player.z - f.z); f.t += dt * 0.5; }
-    else f.pose = f.post === 0 ? 'stand' : 'work';
+    else f.pose = f.t<1.4 ? 'stand' : 'work';
     if ((f.t -= dt) <= 0 && d.posts.length > 1) f.target = this.next(d, f.post, short);
   }
 

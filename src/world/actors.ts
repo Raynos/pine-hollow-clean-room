@@ -144,7 +144,7 @@ export class Actors {
   private readonly rides: { it: Interactable; obj: THREE.Group }[] = [];
   private t = 0; private moteT = 0;
   /** lane F hook: an NPC on its rounds (src/game/life/town.ts) gives its facing and pace here */
-  walk: ((ref: string) => { yaw: number; speed: number } | null) | null = null;
+  walk: ((ref: string) => import('../game/life/stations').WorkPose | null) | null = null;
   /** lane R: the NPC the player is talking with (ref): faces the player and talks with a hand */
   talking: string | null = null;
   private talkK = 0;
@@ -248,6 +248,20 @@ export class Actors {
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
       if (!moving) P.face = n.yaw + Math.PI;
       if (talk) P.post = this.gesture;
+      else if (w && (w.serving || w.pose==='work' || w.pose==='talk' || w.activity==='carry' && moving)) {
+        P.post = b => {
+          const beat=Math.sin(w.phase*2.5);
+          switch(w.activity) {
+            case 'carry': b.upperL.rotateX(-.55);b.upperR.rotateX(-.55);b.foreL.rotateX(-1);b.foreR.rotateX(-1);break;
+            case 'bench': b.chest.rotateX(.17);b.upperR.rotateX(-.65);b.foreR.rotateX(-.75+.32*beat);break;
+            case 'fire': b.chest.rotateX(.22);b.upperL.rotateX(-.64);b.upperR.rotateX(-.68+.14*beat);break;
+            case 'sweep': b.chest.rotateY(.24*beat);b.upperR.rotateX(-.63);b.foreL.rotateX(-.8);break;
+            case 'sit': b.hips.position.y-=.23;b.thighL.rotateX(-.85);b.thighR.rotateX(-.85);b.shinL.rotateX(1.12);b.shinR.rotateX(1.12);break;
+            case 'lean': b.chest.rotateZ(.14);b.foreL.rotateX(-.8);break;
+            case 'talk': b.foreR.rotateX(-.61+.2*beat);b.head.rotateX(.07*beat);break;
+          }
+        };
+      }
       a.update(n.seen ? dt * step : 0.016, n.feet, look + Math.PI, P, false);
       n.seen = true;
     }

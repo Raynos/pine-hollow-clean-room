@@ -16,6 +16,7 @@ import { FindsView } from './findsview';
 import { locPos } from '../../world/locs';
 import { audio } from '../../audio/audio';
 import { Crowd, type CrowdWorld } from './crowd';
+import { Stations, duty, type WorkPose } from './stations';
 import { Town, TASKS, roundsFor, type TownCtx, type TownDef, type Person } from './town';
 import { WalkGrid } from './walkgrid';
 import { walkProbe } from './walkprobe';
@@ -48,6 +49,8 @@ export class Life {
   readonly finds: FindsView | null;
   /** the townsfolk's rounds, made once their homes are placed */
   town: Town | null = null;
+  private readonly stations = new Stations();
+  private workTime = 0;
   private readonly townDefs: TownDef[] = [];
   private townIts: Interactable[] = [];
   private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set(), people: [] };
@@ -126,7 +129,14 @@ export class Life {
   }
 
   /** For src/world/actors.ts: a townsperson's facing (sim yaw) and pace, or null if not on rounds. */
-  walkOf(ref: string): { yaw: number; speed: number } | null { return this.town?.state(ref) ?? null; }
+  walkOf(ref: string): WorkPose | null {
+    const f=this.town?.state(ref);
+    if (!f) return this.stations.state(ref);
+    f.activity = f.pose==='talk'?'talk':duty(f.id,f.post);
+    f.serving=f.pose==='look' && f.post===0 && (ref==='miller'||ref==='sawyer'||ref==='quartermaster');
+    f.phase=this.workTime + f.id.length;
+    return f;
+  }
 
   /** The townsfolk's rounds: positions move the director's NPCs (so their markers and talk follow). */
   private rounds(dt: number, feet: THREE.Vector3): void {
@@ -220,7 +230,9 @@ export class Life {
     }
     this.chat?.update(dt, feet);
     this.chatUI?.update(!floor);
+    this.workTime += dt;
     this.rounds(dt, feet);
+    if (this.d.npcs) this.stations.update(dt,feet,this.d.npcs,this.d.world,id=>!!TASKS[id],this.talkWith);
     this.finds?.update(feet, floor);
     // plates for the bodies that show
     this.markers.length = 0;
