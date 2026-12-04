@@ -19,17 +19,32 @@ function fold(u: number, v: number): number {
   return (Math.sin(u * Math.PI * 2 * 4.5 + 0.8 * Math.sin(v * 3.1) + 0.4) * 0.058 + Math.sin(u * Math.PI * 2 * 8 + 1.3 + v * 2) * 0.012) * w * (0.35 + 0.65 * Math.sin(u * Math.PI));
 }
 
+/** How much of the hang rides the hips rather than the chest, down the sheet (v): the still cape's skin weights, and the hang the cloth settles to. */
+export function cloakHips(v: number): number { return sm(0.12, 0.55, v); }
+/** The sheet's colour at (u, v): the folds and the hem darken it (the cloth and the still cape alike). */
+export function cloakColor(color: RGB, u: number, v: number): RGB {
+  const sh = (1 - 0.25 * sm(0.8, 1, v)) * (0.92 + 0.1 * Math.sin(u * 17) * Math.sin(v * 5 + u * 3)) * (0.56 + 7.4 * (fold(u, v) + 0.05 * Math.pow(v, 0.75)));
+  return [color[0] * sh, color[1] * sh, color[2] * sh * (1 - 0.15 * sm(0.8, 1, v))];
+}
+
 export class Cloak {
   readonly mesh: THREE.Mesh;
   /** how closely the upper cloak keeps to the back: 1 with gear strapped over it */
   tight = 0;
+  /**
+   * 0: the cloth swings free. 1: it lies in its still hang (the rest, on the chest and the hips), as
+   * the far body's still cape does, so the one can hand over to the other without a pop (the enemy
+   * people ease it in over the detail band, src/world/personrig.ts).
+   */
+  settle = 0;
   private readonly n = COLS * ROWS;
   private readonly p = new Float32Array(this.n * 3); private readonly q = new Float32Array(this.n * 3); private readonly nr = new Float32Array(this.n * 3);
   private readonly rest: V3[] = []; private readonly con: number[] = [];
   private readonly pos: THREE.BufferAttribute; private readonly sub: Float32Array; private readonly SC = COLS * 2 - 1; private readonly SR = ROWS * 2 - 1;
   private acc = 0; private fresh = true; private t = 0; private readonly fd: Float32Array; private readonly chord: number[];
 
-  constructor(mat: THREE.Material, color: RGB, private readonly chestRest: V3) {
+  /** `chestRest`, `hipsRest`: where those bones stand in the person's own space at rest (the hang rides them) */
+  constructor(mat: THREE.Material, color: RGB, private readonly chestRest: V3, private readonly hipsRest: V3 | null = null) {
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) this.rest.push(cloakRest(i / (COLS - 1), j / (ROWS - 1)));
     const id = (i: number, j: number) => j * COLS + i, link = (a: number, b: number, k: number) => { this.con.push(a, b, this.rest[a].distanceTo(this.rest[b]), k); };
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
@@ -39,8 +54,8 @@ export class Cloak {
     }
     const SC = this.SC, SR = this.SR, g = new THREE.BufferGeometry(), nv = SC * SR, col = new Float32Array(nv * 3), rst = new Float32Array(nv * 3), mt = new Float32Array(nv), msk = new Float32Array(nv * 4), idx: number[] = [], tmp = v3();
     for (let j = 0; j < SR; j++) for (let i = 0; i < SC; i++) {
-      const k = j * SC + i, u = i / (SC - 1), v = j / (SR - 1), sh = (1 - 0.25 * sm(0.8, 1, v)) * (0.92 + 0.1 * Math.sin(u * 17) * Math.sin(v * 5 + u * 3)) * (0.56 + 7.4 * (fold(u, v) + 0.05 * Math.pow(v, 0.75)));
-      col[k * 3] = color[0] * sh; col[k * 3 + 1] = color[1] * sh; col[k * 3 + 2] = color[2] * sh * (1 - 0.15 * sm(0.8, 1, v));
+      const k = j * SC + i, u = i / (SC - 1), v = j / (SR - 1), c = cloakColor(color, u, v);
+      col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
       cloakRest(u, v, tmp); rst[k * 3] = tmp.x; rst[k * 3 + 1] = tmp.y; rst[k * 3 + 2] = tmp.z; mt[k] = MAT.cloth;
       msk[k * 4] = lerp(0.55, 1, sm(0, 0.12, v)); msk[k * 4 + 2] = v; msk[k * 4 + 3] = -2;   // z, w: how far down the sheet, and that this is the cloak (the hem tears in the material)
       if (i < SC - 1 && j < SR - 1) idx.push(k, k + SC, k + 1, k + 1, k + SC, k + SC + 1);
@@ -56,11 +71,18 @@ export class Cloak {
   get tris(): number { return (this.SC - 1) * (this.SR - 1) * 2; }
   reset(): void { this.fresh = true; }
 
-  /** `chest`: the chest bone's world matrix. `wind`: m/s. `ground(x, z)`: height to stay above. */
-  update(dt: number, chest: THREE.Matrix4, caps: Cap[], wx: number, wz: number, ground: (x: number, z: number) => number): void {
+  /** `chest`, `hips`: those bones' world matrices. `wind`: m/s. `ground(x, z)`: height to stay above. */
+  update(dt: number, chest: THREE.Matrix4, caps: Cap[], wx: number, wz: number, ground: (x: number, z: number) => number, hips: THREE.Matrix4 | null = null): void {
     const p = this.p, q = this.q, n = this.n, cr = this.chestRest, tmp = _t, e = chest.elements;
     const toWorld = (r: V3, o: V3) => o.set(r.x - cr.x, r.y - cr.y, r.z - cr.z).applyMatrix4(chest);
-    if (this.fresh) { for (let k = 0; k < n; k++) { toWorld(this.rest[k], tmp); p[k * 3] = q[k * 3] = tmp.x; p[k * 3 + 1] = q[k * 3 + 1] = tmp.y; p[k * 3 + 2] = q[k * 3 + 2] = tmp.z; } this.fresh = false; this.acc = 0; }
+    // the still hang: the rest carried by the chest, the lower sheet more and more by the hips (as the still cape is skinned)
+    const hr = this.hipsRest, hang = (k: number, o: V3): V3 => {
+      toWorld(this.rest[k], o);
+      const w = hips && hr ? cloakHips(((k / COLS) | 0) / (ROWS - 1)) : 0;
+      if (w > 0) { const r = this.rest[k]; _h.set(r.x - hr!.x, r.y - hr!.y, r.z - hr!.z).applyMatrix4(hips!); o.lerp(_h, w); }
+      return o;
+    };
+    if (this.fresh) { for (let k = 0; k < n; k++) { hang(k, tmp); p[k * 3] = q[k * 3] = tmp.x; p[k * 3 + 1] = q[k * 3 + 1] = tmp.y; p[k * 3 + 2] = q[k * 3 + 2] = tmp.z; } this.fresh = false; this.acc = 0; }
     this.acc = Math.min(this.acc + dt, H * 3.01);
     const bx = -e[8], by = -e[9], bz = -e[10];   // the way the back faces
     while (this.acc >= H) {
@@ -107,7 +129,27 @@ export class Cloak {
         }
       }
     }
+    // settling: drawn toward the still hang, the swing bled off with it (at 1, exactly the hang)
+    const s = clamp(this.settle, 0, 1);
+    if (s > 0) for (let k = COLS; k < n; k++) {
+      hang(k, tmp);
+      p[k * 3] += (tmp.x - p[k * 3]) * s; p[k * 3 + 1] += (tmp.y - p[k * 3 + 1]) * s; p[k * 3 + 2] += (tmp.z - p[k * 3 + 2]) * s;
+      q[k * 3] += (tmp.x - q[k * 3]) * s; q[k * 3 + 1] += (tmp.y - q[k * 3 + 1]) * s; q[k * 3 + 2] += (tmp.z - q[k * 3 + 2]) * s;
+    }
     this.draw(e[12], e[13], e[14]);
+  }
+
+  /**
+   * The drawn sheet in its still hang, in the person's own space: the grid the cloth is drawn as
+   * (smoothed and folded the same way), `cols` x `rows`, for the far body's still cape.
+   */
+  static hangSheet(chestRest: V3, hipsRest: V3): { pos: Float32Array; cols: number; rows: number } {
+    const c = new Cloak(new THREE.MeshBasicMaterial(), [1, 1, 1], chestRest, hipsRest);
+    const mc = new THREE.Matrix4().makeTranslation(chestRest.x, chestRest.y, chestRest.z), mh = new THREE.Matrix4().makeTranslation(hipsRest.x, hipsRest.y, hipsRest.z);
+    c.settle = 1; c.update(0, mc, [], 0, 0, () => -1e9, mh);
+    const out = { pos: new Float32Array(c.sub), cols: c.SC, rows: c.SR };
+    c.mesh.geometry.dispose(); (c.mesh.material as THREE.Material).dispose();
+    return out;
   }
 
   private normals(bx: number, bz: number): void {
@@ -143,4 +185,4 @@ export class Cloak {
     this.pos.needsUpdate = true; g.computeVertexNormals(); g.boundingSphere!.center.set(cx, cy - 0.3, cz); g.boundingSphere!.radius = 1.7;
   }
 }
-const _t = v3();
+const _t = v3(), _h = v3();

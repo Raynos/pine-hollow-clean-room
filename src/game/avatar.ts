@@ -48,7 +48,7 @@ export class Avatar {
     this.ground = o.ground ?? ((_x, _z, y, n) => { n?.set(0, 1, 0); return y; });
     this.group.add(P.root);
     const cm = charMaterial({ double: true, fx: o.fx });
-    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest')); if (this.worn) this.group.add(this.cloak.mesh);
+    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest'), P.skel.at('hips')); if (this.worn) this.group.add(this.cloak.mesh);
     if (o.scale) P.root.scale.set(o.scale[0], o.scale[1], o.scale[0]);
     this.gear = new THREE.SkinnedMesh(buildGear(P, this.carry), P.mat); this.gear.bind(P.mesh.skeleton, P.mesh.bindMatrix);
     this.gear.castShadow = true; this.gear.receiveShadow = true; P.root.add(this.gear);
@@ -115,7 +115,7 @@ export class Avatar {
     }
     const w = shared.uWind.value, ws = w.z * 4 + w.w * 3;
     const floor = this.ground(feet.x, feet.z, feet.y);
-    if (this.worn) this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor);
+    if (this.worn) this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor, b.hips.matrixWorld);
     // contact shadows: under each foot, fading as it lifts
     const cp = this.cpos.array as Float32Array, cc = this.ccol.array as Float32Array, n = _n, fx = _f, sx = _s;
     for (let i = 0; i < 2; i++) {

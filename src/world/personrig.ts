@@ -12,7 +12,7 @@
 // Looks are at the top, in one place, to tune.
 import * as THREE from 'three';
 import { MAT, MeshB, clamp, lerp, mul, rgb, sm, v3, w1, wmix, type RGB, type V3 } from '../chars/build';
-import { cloakRest } from '../chars/cloth';
+import { Cloak, cloakColor, cloakHips } from '../chars/cloth';
 import { FACE0 } from '../chars/head';
 import type { CharFx } from '../chars/material';
 import type { HandAim } from '../chars/motion';
@@ -106,18 +106,25 @@ function propGeometry(P: Person, kind: Prop): THREE.BufferGeometry {
   return B.geometry();
 }
 
-/** A still cloak for the far body: the hang of the cloth cloak (chars/cloth.ts cloakRest) with folds, bound to the chest and hips, both faces. */
+/**
+ * A still cloak for the far body: the cloth cloak's own sheet in its still hang (chars/cloth.ts
+ * Cloak.hangSheet: the same rest, smoothing, folds and colour), skinned to the chest and hips as the
+ * cloth settles to them (cloakHips), both faces. The near body's cloth eases into that same hang
+ * across the detail band, so the hand-over at DETAIL.near + band does not pop (lane K's note).
+ * Every column of the drawn grid (the folds run across it), every other row.
+ */
 function capeGeometry(P: Person, color: RGB): THREE.BufferGeometry {
-  const B = new MeshB(), chest = P.skel.i('chest'), hips = P.skel.i('hips'), C = 13, R = 9, out: number[][] = [], inn: number[][] = [], q = v3();
-  for (let j = 0; j < R; j++) {
-    const v = j / (R - 1), ro: number[] = [], ri: number[] = [];
-    const w = wmix([chest, 1 - sm(0.12, 0.55, v)], [hips, sm(0.12, 0.55, v)]);
+  const B = new MeshB(), chest = P.skel.i('chest'), hips = P.skel.i('hips'), out: number[][] = [], inn: number[][] = [], q = v3();
+  const S = Cloak.hangSheet(P.skel.at('chest'), P.skel.at('hips')), C = S.cols, rows: number[] = [];
+  for (let j = 0; j < S.rows; j += 2) rows.push(j);
+  if (rows[rows.length - 1] !== S.rows - 1) rows.push(S.rows - 1);
+  const R = rows.length;
+  for (const j of rows) {
+    const v = j / (S.rows - 1), ro: number[] = [], ri: number[] = [];
+    const w = wmix([chest, 1 - cloakHips(v)], [hips, cloakHips(v)]);
     for (let i = 0; i < C; i++) {
-      const u = i / (C - 1); cloakRest(u, v, q);
-      const fold = Math.sin(u * Math.PI * 9 + 0.4) * 0.05 * v ** 0.75 * (0.35 + 0.65 * Math.sin(u * Math.PI));
-      const nx = q.x, nz = q.z + 0.004, nl = Math.hypot(nx, nz) || 1;
-      q.x += (nx / nl) * fold; q.z += (nz / nl) * fold;
-      const sh = (0.62 + 6 * Math.max(-0.04, fold)) * (1 - 0.2 * sm(0.8, 1, v)), col = mul(color, sh);
+      const u = i / (C - 1), o = (j * C + i) * 3; q.set(S.pos[o], S.pos[o + 1], S.pos[o + 2]);
+      const nx = q.x, nz = q.z + 0.004, nl = Math.hypot(nx, nz) || 1, col = cloakColor(color, u, v);
       // fx, fy: how far down the sheet, and that it is a cloak (its hem tears and its weave takes the amber, chars/material.ts)
       ro.push(B.v(q, w, { c: col, m: MAT.cloth, ao: lerp(0.7, 1, sm(0, 0.2, v)), fx: v, fy: -2 }));
       ri.push(B.v(v3(q.x - (nx / nl) * 0.008, q.y, q.z - (nz / nl) * 0.008), w, { c: mul(col, 0.55), m: MAT.cloth, ao: 0.5, fx: v, fy: -2 }));
@@ -232,10 +239,14 @@ class PersonRig implements RigInst {
     if (!b) b = this.body(!wantNear);
     if (b !== this.cur) {
       if (this.cur) this.cur.av.group.visible = false;
-      if (b) { b.av.group.visible = true; b.av.anim.reset(); this.fresh = true; }
+      // the cloth comes back in its still hang, where the far body's cape left it
+      if (b) { b.av.group.visible = true; b.av.anim.reset(); this.fresh = true; if (b.near) b.av.cloak.reset(); }
       this.cur = b;
     }
     if (!b) return;
+    // across the detail band the cloth eases into its still hang, which is the far body's still cape:
+    // the hand-over at DETAIL.near + band shows no pop (a falling body keeps its cloth free)
+    if (b.near) b.av.cloak.settle = p.dying > 0 ? 0 : sm(DETAIL.near, DETAIL.near + DETAIL.band, camD);
     // ---- far bodies move on fewer frames
     this.acc += dt; this.time += dt;
     const every = p.dying > 0 || camD < DETAIL.mid ? 1 : camD < DETAIL.far ? 2 : 4;
