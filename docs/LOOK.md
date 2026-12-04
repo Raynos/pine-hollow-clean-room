@@ -189,3 +189,37 @@ renderer decision does not touch it.
   2.5 m off the ground: the phone has no GTAO.
 - **Budget.** At most 25k triangles and four draws near (body, cloak,
   gear, contact disc); a phone level under half of that.
+
+### Main session, the target loop
+
+Written 2026-12-03, late: the forest, lodge, hunter, horse, ground,
+roof and room passes below were built before this block was written.
+The sections were read before those passes; the receipt was not.
+
+Method (Jake): each pass starts from a generated target of the same
+frame (`docs/media/v2/targets/target-<view>.jpg`), lists the
+differences, fixes the biggest, reshoots (`scripts/targets.sh`).
+
+- **§6.3 to §6.5 trees from cards.** Read for the spruce. Built: a
+  bough is a sagging limb with sprays in pairs, a tip spray and
+  curtains under it, not one card. Start: 5, 4, 3 or 2 pairs by
+  bough length near, 2 far; dark at the trunk (0.36) to light at
+  the tips (1.24).
+- **§6.9 foliage alpha.** Read for far crowns. Built: a card
+  minified past its detail keeps its averaged cover (mip level 3.4
+  to 5.2) in place of the sharp cut-off, so far boughs stay
+  see-through under multisampling.
+- **§6.10 ground cover.** Read for ferns and grass. Built: ferns in
+  clumps along tracks and in yards (cap 1200 near, 340 on a phone);
+  moss in cushions in the ground shader; litter at 1.7 times the
+  tiling; grass tufts 0.55 to 1.35, dark at the root.
+- **No entry.** The bible has nothing on these, built from the
+  targets alone: wear on first-person steel, walnut, leather and
+  cloth (`src/game/wear.ts`); the wool nap and torn hem of the
+  cloak; shake roofs drawn from the world position; lamplight under
+  a roof (sky fill times 0.26, warmed; exposure times 1.3; the
+  room's lamps take the light pool).
+- **Bible fault met.** None in the text. One in the room's own
+  patch code: normal-stage code was dropped on materials with a
+  packed normal map; fixed in `src/core/gfx.ts`.
+
