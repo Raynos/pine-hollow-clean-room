@@ -57,7 +57,7 @@
   })() : null;
   const nearestNode = (x, y, z) => { let bi = -1, bd = 1e9; for (let i = 0; i < NAV.N.length; i++) { const n = NAV.N[i], d = Math.hypot(n.x - x, (n.y - y) * 2, n.z - z); if (d < bd) { bd = d; bi = i; } } return bi; };
   const plan = (f, g) => {
-    if (Math.hypot(g.x - f.x, g.z - f.z) < 35 && Math.abs(g.y - f.y) < 3) return [g];
+    if (Math.hypot(g.x - f.x, g.z - f.z) < 35 && Math.abs(g.y - f.y) < 3) { if (p.world.los(f.x, f.y + 1.3, f.z, g.x, g.y + 1.3, g.z)) return [g]; const way = local(f, g); return way ? [...way, g] : [g]; }
     const s0 = nearestNode(f.x, f.y, f.z), s1 = nearestNode(g.x, g.y, g.z);
     const n = NAV.N.length, dist = new Float64Array(n).fill(Infinity), from = new Int32Array(n).fill(-1), done = new Uint8Array(n);
     dist[s0] = 0;
@@ -85,10 +85,41 @@
       log.push('TP ' + (there !== here ? 'realm ' + here + '>' + there : 'in ' + here) + ' ' + at() + ' > ' + [x, y, z].map(Math.round) + ' ' + last);
       W.tps++; W.route = null; tp(x, y, z); return true;
     }
-    W.key = key; W.route = plan(f, { x, y, z }); W.i = 0; W.arrive = arrive; W.stuckT = 0; W.tries = 0; W.last = { x: f.x, z: f.z };
+    W.key = key; W.route = plan(f, { x, y, z }); W.i = 0; W.arrive = arrive; W.stuckT = 0; W.tries = 0; W.bestI = 0; W.bestD = 1e9; W.side = 1; W.age = 0;
     return false;
   };
   const goNear = (pos, d) => go(pos.x, pos.y, pos.z, d);
+  bot.nav = { plan: (f, g) => plan(f, g), local: (f, g) => local(f, g) };
+  /** round an obstacle: A* on a 1.5 m grid between f and g (lines probed at knee and chest height, floors in step reach); null if none */
+  const local = (f, g) => {
+    const C = 1.5, pad = 14, x0 = Math.min(f.x, g.x) - pad, z0 = Math.min(f.z, g.z) - pad;
+    const nx = Math.min(48, Math.ceil((Math.max(f.x, g.x) + pad - x0) / C)), nz = Math.min(48, Math.ceil((Math.max(f.z, g.z) + pad - z0) / C));
+    let S0 = -1, S1 = -1; const fy = new Float64Array(nx * nz).fill(NaN), cx = (i) => i === S0 ? f.x : i === S1 ? g.x : x0 + (i % nx + 0.5) * C, cz = (i) => i === S0 ? f.z : i === S1 ? g.z : z0 + (Math.floor(i / nx) + 0.5) * C;
+    const yAt = (i) => { if (Number.isNaN(fy[i])) { const y = p.world.floorY(cx(i), f.y + 0.3, cz(i)) ?? p.world.floorY(cx(i), f.y + 2.2, cz(i)); fy[i] = y === null || Math.abs(y - f.y) > 6 ? Infinity : y; } return fy[i]; };
+    const cell = (x, z) => { const i = Math.floor((x - x0) / C), k = Math.floor((z - z0) / C); return i < 0 || k < 0 || i >= nx || k >= nz ? -1 : k * nx + i; };
+    const s0 = cell(f.x, f.z), s1 = cell(g.x, g.z); if (s0 < 0 || s1 < 0 || s0 === s1) return null; S0 = s0; S1 = s1;   // the ends are the real points, not cell centres (a centre may sit in a wall)
+    const pass = (i, j) => { const a = yAt(i), b = yAt(j); if (!isFinite(a) || !isFinite(b) || Math.abs(a - b) > 0.9) return false; return p.world.los(cx(i), a + 0.5, cz(i), cx(j), b + 0.5, cz(j)) && p.world.los(cx(i), a + 1.3, cz(i), cx(j), b + 1.3, cz(j)); };
+    const n = nx * nz, gs = new Float64Array(n).fill(Infinity), from = new Int32Array(n).fill(-1), closed = new Uint8Array(n), open = [s0];
+    gs[s0] = 0; fy[s0] = f.y;
+    const h = (i) => Math.hypot(cx(i) - cx(s1), cz(i) - cz(s1));
+    let found = false, it = 0;
+    while (open.length && it++ < 3000) {
+      let bi = 0; for (let k = 1; k < open.length; k++) if (gs[open[k]] + h(open[k]) < gs[open[bi]] + h(open[bi])) bi = k;
+      const u = open.splice(bi, 1)[0]; if (u === s1) { found = true; break; } if (closed[u]) continue; closed[u] = 1;
+      const ui = u % nx, uk = Math.floor(u / nx);
+      for (let di = -1; di <= 1; di++) for (let dk = -1; dk <= 1; dk++) {
+        if (!di && !dk) continue; const vi = ui + di, vk = uk + dk; if (vi < 0 || vk < 0 || vi >= nx || vk >= nz) continue;
+        const v = vk * nx + vi; if (closed[v]) continue;
+        const w = gs[u] + (di && dk ? 1.414 : 1) * C; if (w >= gs[v]) continue;
+        if (!pass(u, v)) continue;
+        gs[v] = w; from[v] = u; open.push(v);
+      }
+    }
+    bot.nav.last = { found, it, nx, nz, closed: closed.reduce((a, b) => a + b, 0), s0, s1 };
+    if (!found) return null;
+    const pts = []; for (let u = from[s1]; u >= 0 && u !== s0; u = from[u]) pts.push({ x: cx(u), y: fy[u], z: cz(u), detour: true }); pts.reverse();
+    return pts;
+  };
 
   let target = null, last = '', stuck = 0, wait = 0, wasDead = false;
   // the strongest owned weapon the hunter is high enough to use (sustained damage per second)
@@ -124,7 +155,7 @@
     if (!id) { const g = D.interactables.find((i) => i.kind === 'npc' && i.mark === '!'); if (g) { if (!W && g.realm !== D.area.realm) tp(g.pos.x, g.pos.y, g.pos.z); use(g, 2); } else if (last !== 'idle') { if (last && q.isDone(last.split(':')[0])) log.push(done(last.split(':')[0])); last = 'idle'; log.push('idle L' + P.level + ' t' + Math.round(bot.clock())); } return; }
     const run = q.toJSON().active.find((r) => r.id === id); const def = QUESTS[id]; const step = def.steps[run.step];
     const key = id + ':' + step.id; if (key !== last) { if (last && !last.startsWith(id + ':') && q.isDone(last.split(':')[0])) log.push(done(last.split(':')[0])); last = key; stuck = 0; log.push(key + ' L' + P.level + ' t' + Math.round(bot.clock())); }
-    if (++stuck === 600) log.push('STUCK ' + key + ' at ' + at());
+    if (++stuck === 600) log.push('slow ' + key + ' at ' + at()); else if (stuck === 3000) log.push('STUCK ' + key + ' at ' + at());   // 2 min on a step is slow, 10 is stuck
     const oi = step.objectives.findIndex((o, i) => q.objectiveOpen(id, i)); if (oi < 0) return; const o = step.objectives[oi];
     const home = step.marker ? D.resolve(step.marker) : null;
     if (o.kind !== 'kill' && o.kind !== 'boss' && o.kind !== 'defend' && o.kind !== 'collect') target = null;
@@ -159,21 +190,44 @@
     if (W.i === r.length - 1 && Math.hypot(dx, dz) < W.arrive && Math.abs(pt.y - f.y) < 3) { W.route = null; p.dbg.my = 0; p.dbg.mx = 0; return; }
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = -0.05;
     p.dbg.my = 1; p.dbg.sprint = !target;
-    if (W.mxT > 0) { W.mxT -= 0.1; p.dbg.mx = W.mx; } else p.dbg.mx = 0;
-    W.stuckT += 0.1;
-    if (W.stuckT >= 3) {
-      const moved = Math.hypot(f.x - W.last.x, f.z - W.last.z);
-      W.last = { x: f.x, z: f.z }; W.stuckT = 0;
-      if (moved > 0.6) { W.tries = 0; return; }
+    W.stuckT += 0.1; W.age += 0.1;
+    if (W.age > 240) {   // four minutes on one leg without getting there: teleported to its end, written down
+      const g = r[r.length - 1]; log.push('TP lost ' + at() + ' > ' + [g.x, g.y, g.z].map(Math.round) + ' ' + last);
+      W.tps++; W.route = null; tp(g.x, g.y, g.z); return;
+    }
+    if (W.stuckT >= 2) {
+      // progress is a later route point, or 1 m nearer the current one; else round it: jump once, then
+      // step off sideways to the first open line (probed at knee and chest height), then after 24 s teleport
+      W.stuckT = 0;
+      const dpt = Math.hypot(pt.x - f.x, pt.z - f.z);
+      if (W.i > W.bestI || dpt < W.bestD - 1) { W.bestI = W.i; W.bestD = dpt; W.tries = 0; return; }
       W.tries++;
-      if (W.tries % 3 === 1) p.dbg.jump = true; else { W.mx = W.tries % 3 === 2 ? 1 : -1; W.mxT = 1.2; }
-      if (W.tries >= 8) {
-        // past it by teleport, written down: 6 m on along the route
-        let k = W.i; while (k < r.length - 1 && Math.hypot(r[k].x - f.x, r[k].z - f.z) < 6) k++;
-        const to = r[k];
-        log.push('TP stuck ' + at() + ' > ' + [to.x, to.y, to.z].map(Math.round) + ' ' + last);
-        W.tps++; W.tries = 0; W.i = k; tp(to.x, to.y, to.z);
+      if (W.tries === 1) { p.dbg.jump = true; return; }
+      if (W.tries === 2 || W.tries === 6) {
+        // a path round it on a grid to the route point ahead (or a little past it)
+        let k = W.i; while (k < r.length - 1 && Math.hypot(r[k].x - f.x, r[k].z - f.z) < 8) k++;
+        const way = local(f, r[k]);
+        if (way && way.length) { r.splice(W.i, k - W.i, ...way); W.bestD = 1e9; return; }
       }
+      if (W.tries < 12) {
+        const base = Math.atan2(dx, dz), open = (a, d) => { const ex = f.x + Math.sin(a) * d, ez = f.z + Math.cos(a) * d; return p.world.los(f.x, f.y + 0.5, f.z, ex, f.y + 0.5, ez) && p.world.los(f.x, f.y + 1.3, f.z, ex, f.y + 1.3, ez); };
+        for (const deg of [50, 80, 110, 140, 170]) {
+          let done = false;
+          for (const side of [W.side, -W.side]) {
+            const a = base + side * deg * Math.PI / 180;
+            if (!open(a, 5)) continue;
+            r.splice(W.i, 0, { x: f.x + Math.sin(a) * 4.5, y: f.y, z: f.z + Math.cos(a) * 4.5, detour: true });
+            W.side = side; W.bestD = 1e9; done = true; break;
+          }
+          if (done) break;
+        }
+        return;
+      }
+      // past it by teleport, written down: 6 m on along the route
+      let k = W.i; while (k < r.length - 1 && (r[k].detour || Math.hypot(r[k].x - f.x, r[k].z - f.z) < 6)) k++;
+      const to = r[k];
+      log.push('TP stuck ' + at() + ' > ' + [to.x, to.y, to.z].map(Math.round) + ' ' + last);
+      W.tps++; W.tries = 0; W.i = k; W.bestI = k; W.bestD = 1e9; tp(to.x, to.y, to.z);
     }
   }, 100) : null;
   return 'bot on' + (W ? ' (walking, ' + NAV.N.length + ' nodes)' : '');
