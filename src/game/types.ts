@@ -91,10 +91,12 @@ export interface CampDef {
 // ------------------------------------------------------------------------------------------------
 // Items & loot
 export type ItemKind = 'weapon' | 'charm' | 'consumable' | 'material' | 'key' | 'collectible' | 'currency';
+export interface RidingBonuses { gallop: number; turn: number; accel: number }
 export interface ItemDef {
   id: string; name: string; kind: ItemKind; rarity: Rarity; desc: string; icon: string; stack?: number;
   weapon?: WeaponId;
   /** charms: passive bonuses */
+  tack?: { stat: keyof RidingBonuses; amount: number };
   bonus?: Partial<{ damage: number; crit: number; reload: number; hp: number; speed: number; xp: number; armor: number }>;
   heal?: number; value?: number;
 }

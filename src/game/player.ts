@@ -1,6 +1,6 @@
 // The player's persistent state: level/xp, health, coins, bags, weapons, charms.
 // Listens to enemyKilled on the bus to award xp and roll loot. No three.js, no DOM.
-import type { GameEvents, ItemDef, LocId, Vec3, WeaponId } from './types';
+import type { GameEvents, ItemDef, RidingBonuses, LocId, Vec3, WeaponId } from './types';
 import { bus as defaultBus, type EventBus } from './events';
 import { BOSSES, ELITES, ENEMIES, ITEMS, WEAPONS } from './data';
 import {
@@ -50,6 +50,7 @@ export class PlayerState {
   /** rounds currently in each weapon's magazine (reserve ammo is infinite) */
   readonly ammo: Partial<Record<WeaponId, number>> = {};
   readonly charms: (string | null)[] = new Array<string | null>(CHARM_SLOTS).fill(null);
+  readonly tack: RidingBonuses = { gallop: 0, turn: 0, accel: 0 };
   readonly bonuses: Bonuses = zeroBonuses();
   readonly discovered = new Set<LocId>();
   safeLoc: LocId = DEFAULT_SAFE_LOC;
@@ -326,8 +327,11 @@ export class PlayerState {
   private recalcBonuses(): void {
     const b = this.bonuses;
     b.damage = b.crit = b.reload = b.hp = b.speed = b.xp = b.armor = 0;
+    this.tack.gallop = this.tack.turn = this.tack.accel = 0;
     for (const id of this.charms) {
-      const bonus = id ? ITEMS[id]?.bonus : undefined;
+      const item = id ? ITEMS[id] : undefined;
+      if (item?.tack) this.tack[item.tack.stat] += item.tack.amount;
+      const bonus = item?.bonus;
       if (!bonus) continue;
       b.damage += bonus.damage ?? 0; b.crit += bonus.crit ?? 0; b.reload += bonus.reload ?? 0;
       b.hp += bonus.hp ?? 0; b.speed += bonus.speed ?? 0; b.xp += bonus.xp ?? 0; b.armor += bonus.armor ?? 0;

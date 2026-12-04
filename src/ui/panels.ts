@@ -89,6 +89,9 @@ const BONUS_TEXT: [keyof Bonuses, (v: number) => string][] = [
   ['armor', (v) => `${pct(v)} less damage taken`],
 ];
 const bonusLines = (b: Partial<Bonuses> | undefined): string[] => (b ? BONUS_TEXT.filter(([k]) => (b[k] ?? 0) > 0).map(([k, f]) => f(b[k]!)) : []);
+const tackText = { gallop: 'gallop speed', turn: 'mounted turn rate', accel: 'mounted acceleration' };
+const gearLines = (d: ItemDef): string[] => d.tack
+  ? [`+${pct(d.tack.amount)} ${tackText[d.tack.stat]}`] : bonusLines(d.bonus);
 const enemyName = (id: string): string => ELITES[id]?.name ?? BOSSES[id]?.name ?? ENEMIES[id]?.name ?? id;
 const rc = (r: Rarity): string => `r-${r}`;
 /** An item set against what the hunter has on (src/ui/compare.ts): '' when there is nothing to set it against. */
@@ -267,7 +270,7 @@ export class Panels {
     let extra = '', acts = '';
     const sell = p.sellPrice(d.id);
     if (d.kind === 'charm') {
-      extra = `<ul class="pp-bonus">${bonusLines(d.bonus).map((l) => `<li>${l}</li>`).join('')}</ul>`;
+      extra = `<ul class="pp-bonus">${gearLines(d).map((l) => `<li>${l}</li>`).join('')}</ul>`;
       const at = p.charms.indexOf(d.id);
       acts = `<div class="pp-cbtns"><small>Charm slots</small>${p.charms.map((c, i) => i === at
         ? `<button type="button" class="pp-cb on" data-act="uncharm" data-arg="${i}"><b>${ROMAN[i]}</b><span>Remove</span></button>`
@@ -300,7 +303,7 @@ export class Panels {
       const owned = [...new Set(p.inventory.filter((s) => ITEMS[s.item]?.kind === 'charm').map((s) => s.item))];
       const cur = p.charms[this.pickCharm];
       picker = `<div class="pp-picker"><div class="pp-pickhead">Charm slot ${ROMAN[this.pickCharm]}${cur ? `<button type="button" class="pp-link" data-act="cremove">Remove</button>` : ''}</div>`
-        + (owned.length ? owned.map((id) => { const d = ITEMS[id]; const at = p.charms.indexOf(id); return `<button type="button" class="pp-prow ${rc(d.rarity)}${at === this.pickCharm ? ' on' : ''}" data-act="cpick" data-arg="${id}"><div class="pp-ic sm ${rc(d.rarity)}">${itemIcon(d)}</div><div><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${bonusLines(d.bonus).join(' · ')}${at >= 0 && at !== this.pickCharm ? ` · in slot ${ROMAN[at]}` : ''}</small></div></button>`; }).join('')
+        + (owned.length ? owned.map((id) => { const d = ITEMS[id]; const at = p.charms.indexOf(id); return `<button type="button" class="pp-prow ${rc(d.rarity)}${at === this.pickCharm ? ' on' : ''}" data-act="cpick" data-arg="${id}"><div class="pp-ic sm ${rc(d.rarity)}">${itemIcon(d)}</div><div><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${gearLines(d).join(' · ')}${at >= 0 && at !== this.pickCharm ? ` · in slot ${ROMAN[at]}` : ''}</small></div></button>`; }).join('')
           : `<p class="pp-hint">You carry no charms. Elites and merchants are the surest source.</p>`) + `</div>`;
     }
     const b = bonusLines(p.bonuses);
@@ -514,7 +517,7 @@ export class Panels {
 
   private vendLine(d: ItemDef): string {
     if (d.weapon) { const w = WEAPONS[d.weapon]; return `${RARITY_NAME[d.rarity]} ${CLS_NAME[w.cls].toLowerCase()} · ${MODE_NAME[w.mode].toLowerCase()}`; }
-    if (d.kind === 'charm') return bonusLines(d.bonus).join(' · ');
+    if (d.kind === 'charm') return gearLines(d).join(' · ');
     if (d.kind === 'consumable') return `Restores ${Math.round(d.heal ?? 0)} health`;
     return `${RARITY_NAME[d.rarity]} ${KIND_NAME[d.kind].toLowerCase()}`;
   }

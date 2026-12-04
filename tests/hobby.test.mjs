@@ -316,3 +316,24 @@ test('each world puzzle names its last piece and emits one solve and one open at
   assert.deepEqual(opened.at(-1),{id:cache.id,kind:'cache',pos:{x:-4,y:2,z:7}});
   assert.equal(solved.length,4);assert.equal(opened.length,5);
 });
+test('three level-ten mount pieces spend silver and change only their advertised riding stat',async()=>{
+  const {p,h,game}=await setup();
+  const {rideStep,HORSE_SPEED}=await load('/src/game/mountlogic.ts');
+  const ids=['tack_saddle','tack_reins','tack_shoes'];
+  const stock=level=>h.stock('quartermaster',level,0).filter(row=>ids.includes(row.id));
+  assert.equal(stock(9).length,0);assert.deepEqual(stock(10).map(r=>r.price),[2000,3200,4800]);
+  p.level=10;p.coins=10000;
+  for(const [i,row] of stock(10).entries()){
+    assert.ok(h.buy(row.id,row.price,p));
+    assert.ok(p.equipCharm(i,row.id));
+  }
+  assert.equal(p.coins,0);
+  const ride=(speed,yaw,tack)=>rideStep(speed,0,yaw,1,true,0,0,true,.1,HORSE_SPEED,tack);
+  assert.ok(ride(0,0,p.tack).speed>ride(0,0).speed);
+  assert.ok(ride(6,2,p.tack).turn>ride(6,2).turn);
+  assert.ok(ride(10,0,p.tack).target>ride(10,0).target);
+  const snap=game.snapshot();game.restore(snap);
+  assert.deepEqual(p.charms,ids);
+  assert.equal(p.tack.gallop,.15);
+  p.equipCharm(0,null);assert.equal(p.tack.gallop,0);
+});

@@ -18,13 +18,14 @@ export const BUYBACK_SLOTS = 8;
 export interface StockEntry { id: string; from: number; to?: number }
 export interface ShopDef { npc: string; stock: StockEntry[]; rares: StockEntry[] }
 
+const trailGear: StockEntry[] = ['tack_saddle','tack_reins','tack_shoes'].map(id => ({ id, from: 10 }));
 const e = (id: string, from = 1, to?: number): StockEntry => (to === undefined ? { id, from } : { id, from, to });
 
 export const SHOPS: Record<string, ShopDef> = {
   // Hollow Lodge: the first counter, everything a new hunter needs and a little luck on a string
   quartermaster: { npc: 'quartermaster', stock: [
     e('tonic'), e('tonic_resin', 3), e('tonic_stonebrew', 8), e('m_sage', 1, 7), e('m_resin', 1, 7), e('recipe:r_sage_sachet'),
-    e('ch_bristle_knot', 1, 9), e('ch_wolf_fang', 2, 9), e('ch_sage_sachet', 1, 7), e('w_revolver'), e('w_pistol', 4),
+    e('ch_bristle_knot', 1, 9), e('ch_wolf_fang', 2, 9), e('ch_sage_sachet', 1, 7), e('w_revolver'), e('w_pistol', 4), ...trailGear,
   ], rares: [e('ch_antler_tine', 2), e('ch_ash_fletch', 3), e('ch_ember_coin', 5), e('m_raw_amber', 3), e('ch_ore_band', 6)] },
   // Barrow Sawmill: Ashridge goods
   sawyer: { npc: 'sawyer', stock: [
@@ -34,7 +35,7 @@ export const SHOPS: Record<string, ShopDef> = {
   // The Great Forge
   smith: { npc: 'smith', stock: [
     e('tonic_stonebrew'), e('m_ore', 7), e('m_glimmer_raw', 7), e('ch_ore_band', 7), e('ch_ember_coin', 7, 11), e('ch_thane_cog', 8),
-    e('ch_glimmerstone', 8), e('w_thunderbore'),
+    e('ch_glimmerstone', 8), e('w_thunderbore'), ...trailGear,
   ], rares: [e('ch_greybark_rune', 9), e('m_deep_cog', 8), e('m_glimmer_shard', 7), e('ch_tarn_pearl', 13)] },
   // The Market Hall: the Deep Kettle and the Ore Factor
   brewer: { npc: 'brewer', stock: [
@@ -45,7 +46,7 @@ export const SHOPS: Record<string, ShopDef> = {
   ], rares: [e('ch_thane_cog', 8), e('ch_ore_band', 7), e('m_deep_cog', 9), e('ch_glimmerstone', 8)] },
   // Silverbough: the archive and the plaza
   archivist: { npc: 'archivist', stock: [
-    e('tonic_moonwell'), e('ch_moonleaf', 10), e('ch_bough_knot', 10), e('ch_heart_ring', 13), e('w_starstring'),
+    e('tonic_moonwell'), e('ch_moonleaf', 10), e('ch_bough_knot', 10), e('ch_heart_ring', 13), e('w_starstring'), ...trailGear,
   ], rares: [e('ch_greybark_rune', 11), e('ch_amber_eye', 12), e('ch_storm_plume', 14), e('m_heart_amber', 14)] },
   herbalist: { npc: 'herbalist', stock: [
     e('tonic_moonwell'), e('tonic_stonebrew', 1, 13), e('m_silverleaf'), e('m_bough_sap'), e('m_sage'), e('recipe:r_moonsilver', 10),

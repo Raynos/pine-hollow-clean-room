@@ -22,6 +22,11 @@ export const ITEMS: Record<string, ItemDef> = {
   w_thunderbore: { id: 'w_thunderbore', name: 'Thunderbore', kind: 'weapon', weapon: 'thunderbore', rarity: 'epic', icon: 'gun', value: 900, desc: 'Dwarven pressure-gun. Hold to charge; the slug bursts where it lands.' },
   w_starstring: { id: 'w_starstring', name: 'Starstring', kind: 'weapon', weapon: 'starstring', rarity: 'epic', icon: 'bow', value: 1400, desc: 'An elven bow strung with moonwell light. Its arrows pass clean through.' },
 
+  // Tack uses the existing three equipment slots and works on any ridden mount.
+  tack_saddle: { id: 'tack_saddle', name: 'Courier Saddle', kind: 'charm', rarity: 'rare', icon: 'charm', value: 500, tack: { stat: 'gallop', amount: .15 }, desc: 'A light seat for long relays. Equip in a charm slot.' },
+  tack_reins: { id: 'tack_reins', name: 'Braided Signal Reins', kind: 'charm', rarity: 'rare', icon: 'charm', value: 800, tack: { stat: 'turn', amount: .25 }, desc: 'A short, supple rein for tight bends. Equip in a charm slot.' },
+  tack_shoes: { id: 'tack_shoes', name: 'Surefoot Trail Shoes', kind: 'charm', rarity: 'rare', icon: 'gear', value: 1200, tack: { stat: 'accel', amount: .30 }, desc: 'A fitted set for a quick start on the trail. Equip in a charm slot.' },
+
   // ---------------------------------------------------------------- Charms
   ch_wolf_fang: { id: 'ch_wolf_fang', name: 'Wolf-Fang Charm', kind: 'charm', rarity: 'fine', icon: 'charm', value: 30, bonus: { crit: 0.04 }, desc: 'A fang on a leather thong. Hunters say it teaches the eye where to look.' },
   ch_bristle_knot: { id: 'ch_bristle_knot', name: 'Bristle Knot', kind: 'charm', rarity: 'fine', icon: 'charm', value: 30, bonus: { hp: 15 }, desc: 'Boar bristles braided tight. Stubborn things, boars.' },

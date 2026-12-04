@@ -23,6 +23,7 @@ export class Stable {
     let animal = this.animals.get(def.id);
     if (!animal) {
       animal = new Mount(this.world, this.player, def);
+      animal.tack = this.game.player.tack;
       this.scene.add(animal.animal.mesh);
       this.animals.set(def.id, animal);
     }
