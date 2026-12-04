@@ -198,7 +198,7 @@ export class Hud {
     bus.on('discover', ({ name }) => this.line(`Discovered: ${name}`, 'good'));
     bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
     bus.on('bossPhase', ({ boss, say }) => { if (say) this.say([{ who: BOSSES[boss]?.name ?? '', text: say }], false); });
-    bus.on('weaponUnlocked', ({ weapon }) => this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity));
+    bus.on('weaponUnlocked', ({ weapon }) => { this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity); if (weapon === 'bow' && g.playTime > 1) this.hints.want('bow'); });
     bus.on('happeningStart', ({ id }) => { const q = g.happenings.active; this.announce(q?.name ?? id, 'Something is happening nearby'); });
     bus.on('dialogue', ({ lines, npc }) => this.say(lines, !!npc && !this.d.sim.enemies.some((e) => e.aggro)));
     bus.on('playerDied', () => { this.aimToggle = false; this.d.input.setButton('aim', false); });

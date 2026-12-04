@@ -18,7 +18,8 @@ export interface GameOptions {
   xpMult?: number;
 }
 
-export const STARTER_WEAPON: WeaponId = 'bow';
+/** A new hunter's gun: the Lodge Rifle (flat, quick, two body shots a starter wolf). The bow is won at level 3 (mq2_tanner). */
+export const STARTER_WEAPON: WeaponId = 'rifle';
 export const STARTER_ITEMS: [string, number][] = [['tonic', 3]];
 /** Bosses come back after this many seconds (dungeon re-runs). */
 export const BOSS_RESPAWN = 15 * 60;
@@ -84,7 +85,7 @@ export class Game {
 
   setHost(host: HappeningHost | null): void { this.happenings.setHost(host); }
 
-  /** Fresh character: starter bow + tonics, first main quest running. Overwrites the save unless `write` is false (the title screen of a fresh profile writes nothing until the player begins). */
+  /** Fresh character: starter rifle + tonics, first main quest running. Overwrites the save unless `write` is false (the title screen of a fresh profile writes nothing until the player begins). */
   newGame(write = true): void {
     this.player.reset();
     this.quests.reset();

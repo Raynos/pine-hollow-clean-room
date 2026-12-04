@@ -65,6 +65,16 @@ export function weaponDamage(def: WeaponDef, playerLevel: number, distance: numb
   return Math.max(1, Math.round(dmg));
 }
 
+/**
+ * One projectile landing on an enemy: the weapon's damage at the hunter's level and range, and on a
+ * weak point the enemy's own weak-point multiplier in place of the weapon's crit (so a wolf's head
+ * is worth the same to every gun). The one formula the game and the tests share.
+ */
+export function hitDamage(def: WeaponDef, playerLevel: number, distance: number, part: 'body' | 'weak', enemy: EnemyDef, b?: Bonuses): number {
+  const crit = part === 'weak';
+  return weaponDamage(def, playerLevel, distance, crit, b) * (crit ? enemy.weakPoint.mult / def.critMult : 1);
+}
+
 /** Seconds for a full reload (or one round for per-round reloaders) with charm bonuses. */
 export const reloadTime = (def: WeaponDef, b?: Bonuses): number => def.reload * clamp(1 - (b ? b.reload : 0), 0.4, 1.5);
 

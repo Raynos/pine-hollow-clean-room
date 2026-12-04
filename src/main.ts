@@ -18,7 +18,7 @@ import { Game } from './game/game';
 import { EnemySim } from './game/ai/sim';
 import type { Enemy } from './game/ai/types';
 import { Creatures } from './world/creatures';
-import { weaponDamage } from './game/combat';
+import { hitDamage, weaponDamage } from './game/combat';
 import { bus } from './game/events';
 import { locPos } from './world/locs';
 import { buildRig, type RigInst, type Pose } from './world/rigs';
@@ -102,7 +102,7 @@ async function boot(): Promise<void> {
     raycast: (ox, oy, oz, dx, dy, dz, max, r) => sim.raycast(ox, oy, oz, dx, dy, dz, max, r),
     damage: (enemy, def, dist, part, point, dir, mult) => {
       const e = enemy as Enemy; const crit = part === 'weak';
-      const amount = weaponDamage(def, game.player.level, dist, crit, game.player.bonuses) * mult * (crit ? e.def.weakPoint.mult / def.critMult : 1);
+      const amount = hitDamage(def, game.player.level, dist, part, e.def, game.player.bonuses) * mult;
       sim.damage(e, amount, { weapon: def.id, crit, part, point, dir, stagger: def.stagger });
       return e.hp <= 0;
     },
@@ -325,7 +325,8 @@ async function boot(): Promise<void> {
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
     if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP);
     // ---- simulation
-    probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
+    probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
+    probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const er = e.def.radius * e.scale / (e.def.scale ?? 1), min = 1.25 + er + Math.max(0, er - 1) * 2.5; /* the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
