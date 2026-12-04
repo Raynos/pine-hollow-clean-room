@@ -46,7 +46,7 @@ export class Creatures {
             a = ring * 0.8 + fill + front;
           }
           a *= 0.75 + 0.25 * sin( uTime * 14.0 );
-          gl_FragColor = vec4( vec3( 1.0, 0.28, 0.1 ) * a * ( 1.0 + uT ), 0.0 );
+          gl_FragColor = vec4( vec3( 1.0, 0.17, 0.04 ) * a * ( 0.5 + 0.4 * uT ), 1.0 );   // additive blending scales by alpha: 0 here drew nothing
         }`,
     });
     bus.on('enemyHit', ({ enemyId, info }) => {
@@ -120,8 +120,9 @@ export class Creatures {
       p.dying = e.state === 'dying' ? (e.stateDur > 0 ? e.stateTime / e.stateDur : 1) : 0;
       v.rig.pose(p);
       v.rig.u.uFlash.value = e.hitFlash;
-      v.rig.u.uDissolve.value = p.dying > 0 ? Math.min(1, p.dying * 1.05) : 0;
-      if (p.dying > 0.1) m.castShadow = false;
+      // the body falls and settles in full view (the first 45% of its dying time), then goes
+      v.rig.u.uDissolve.value = p.dying > 0.45 ? Math.min(1, (p.dying - 0.45) / 0.55 * 1.05) : 0;
+      if (p.dying > 0.55) m.castShadow = false;
       // windup glow: creatures brighten as they commit to an attack
       const base = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
       v.rig.u.uGlowAmt.value = base * (e.state === 'windup' ? 1 + 1.6 * Math.min(1, e.stateTime / Math.max(0.1, e.stateDur)) : e.aggro ? 1.15 : 0.8);

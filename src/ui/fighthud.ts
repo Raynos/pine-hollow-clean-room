@@ -15,7 +15,7 @@ const CSS = `
 #ui[data-layout="portrait"] .ph-btn.dodge { right: calc(150px + var(--sr)); bottom: calc(196px + var(--sb)); }
 #ui[data-layout="landscape"] .ph-btn.dodge { right: calc(186px + var(--sr)); bottom: calc(130px + var(--sb)); }
 .ph-f-edge { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: 0; }
-.ph-f-edge::before { content: ""; position: absolute; left: -16px; top: -14px; border-left: 16px solid transparent; border-right: 16px solid transparent; border-bottom: 26px solid rgba(255,90,60,0.95); filter: drop-shadow(0 0 6px rgba(255,60,30,0.8)); }
+.ph-f-edge::before { content: ""; position: absolute; left: -11px; top: -5px; width: 22px; height: 22px; box-sizing: border-box; border-left: 4px solid #ff5d48; border-top: 4px solid #ff5d48; border-radius: 2px; transform: rotate(45deg); filter: drop-shadow(0 0 5px rgba(255,60,30,0.85)) drop-shadow(0 1px 1px rgba(0,0,0,0.6)); }   /* a chevron, pointing up before the element turns */
 .ph-f-edge.on { opacity: 1; animation: ph-f-pulse 0.3s ease-in-out infinite alternate; }
 .ph-f-card { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); text-align: center; opacity: 0; transition: opacity 0.4s; pointer-events: none; text-shadow: 0 2px 6px #000; }
 .ph-f-card.on { opacity: 1; }

@@ -1,50 +1,63 @@
 // Draws the cone tells of legends' and bosses' big swings (sim.cones; tells.ts). Circles and lines
-// are drawn by src/world/creatures.ts from sim.telegraphs; cones are new, so they are drawn here.
-// A plain working version for the lead to restyle: a flat sector on the ground that fills from the
-// attacker outwards as the wind-up runs, red-orange, additive, no depth write.
+// are drawn by src/world/creatures.ts from sim.telegraphs; a cone is drawn here in the same hand:
+// a thin bright outline (the arc and both sides), a faint fill that grows from the attacker as the
+// wind-up runs, a brighter front on the fill's edge, one pulse. Additive, never written to depth.
 import * as THREE from 'three';
+import { shared } from '../core/gfx';
 import type { ConeTell } from './ai/sim';
 
 const POOL = 6;
 
 export class TellFx {
   private readonly meshes: THREE.Mesh[] = [];
-  private readonly fills: THREE.Mesh[] = [];
 
   constructor(scene: THREE.Scene, private readonly cones: readonly ConeTell[]) {
-    const edge = new THREE.MeshBasicMaterial({ color: 0xff6a3a, transparent: true, opacity: 0.28, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    const fill = new THREE.MeshBasicMaterial({ color: 0xff3a1a, transparent: true, opacity: 0.45, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uTime: shared.uTime, uT: { value: 0 }, uFade: { value: 1 }, uArc: { value: 1 } },
+      // aPolar: x the distance from the attacker 0..1, y across the cone -1..1
+      vertexShader: 'attribute vec2 aPolar; varying vec2 vQ; void main() { vQ = aPolar; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+      fragmentShader: /* glsl */ `uniform float uT; uniform float uFade; uniform float uArc; uniform float uTime; varying vec2 vQ;
+        void main() {
+          float r = vQ.x, s = abs( vQ.y );
+          float arc = smoothstep( 0.9, 0.955, r ) * ( 1.0 - smoothstep( 0.965, 1.0, r ) );
+          // the sides: a line of even width, whatever the cone's angle (uArc: half the arc's length at the rim)
+          float side = ( 1.0 - smoothstep( 0.04, 0.16, ( 1.0 - s ) * uArc * max( r, 0.05 ) ) ) * smoothstep( 0.04, 0.2, r );
+          float fill = ( 1.0 - smoothstep( uT - 0.03, uT, r ) ) * 0.3;
+          float front = smoothstep( uT - 0.08, uT, r ) * ( 1.0 - smoothstep( uT, uT + 0.01, r ) ) * 0.5;
+          float a = ( max( arc, side ) * 0.8 + fill + front ) * ( 0.75 + 0.25 * sin( uTime * 14.0 ) ) * uFade;
+          gl_FragColor = vec4( vec3( 1.0, 0.17, 0.04 ) * a * ( 0.5 + 0.4 * uT ), 1.0 );
+        }`,
+    });
     for (let i = 0; i < POOL; i++) {
-      const a = new THREE.Mesh(new THREE.BufferGeometry(), edge.clone()); a.visible = false; a.renderOrder = 5; a.frustumCulled = false; scene.add(a); this.meshes.push(a);
-      const b = new THREE.Mesh(new THREE.BufferGeometry(), fill.clone()); b.visible = false; b.renderOrder = 6; b.frustumCulled = false; scene.add(b); this.fills.push(b);
+      const m = new THREE.Mesh(new THREE.BufferGeometry(), mat.clone()); m.visible = false; m.renderOrder = 5; m.frustumCulled = false; scene.add(m); this.meshes.push(m);
     }
   }
 
+  /** a fan in the XZ plane facing +Z, half-angle `half` radians, radius r */
   private static sector(g: THREE.BufferGeometry, half: number, r: number): void {
-    // a fan in the XZ plane facing +Z, half-angle `half` radians, radius r
-    const n = 18, pos: number[] = [];
+    const n = 24, pos: number[] = [], pol: number[] = [];
     for (let i = 0; i < n; i++) {
-      const a0 = -half + (2 * half * i) / n, a1 = -half + (2 * half * (i + 1)) / n;
+      const u0 = (i / n) * 2 - 1, u1 = ((i + 1) / n) * 2 - 1, a0 = u0 * half, a1 = u1 * half;
       pos.push(0, 0, 0, Math.sin(a0) * r, 0, Math.cos(a0) * r, Math.sin(a1) * r, 0, Math.cos(a1) * r);
+      pol.push(0, (u0 + u1) / 2, 1, u0, 1, u1);
     }
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('aPolar', new THREE.Float32BufferAttribute(pol, 2));
     g.computeBoundingSphere();
   }
 
   update(): void {
     for (let i = 0; i < POOL; i++) {
-      const c = this.cones[i], a = this.meshes[i], b = this.fills[i];
-      if (!c) { a.visible = b.visible = false; continue; }
-      const key = `${c.half}|${c.reach.toFixed(2)}`;
-      if (a.userData.key !== key) { a.userData.key = key; TellFx.sector(a.geometry, c.half * Math.PI / 180, c.reach); TellFx.sector(b.geometry, c.half * Math.PI / 180, 1); }
-      const yaw = Math.atan2(c.dx, c.dz), k = Math.min(1, c.t / Math.max(1e-3, c.dur));
-      a.position.set(c.pos.x, c.pos.y + 0.06, c.pos.z); a.rotation.set(0, yaw, 0);
-      b.position.set(c.pos.x, c.pos.y + 0.07, c.pos.z); b.rotation.set(0, yaw, 0);
-      b.scale.setScalar(Math.max(0.01, k * c.reach));
-      const fade = c.t > c.dur ? Math.max(0, 1 - (c.t - c.dur) / 0.25) : 1;
-      (a.material as THREE.MeshBasicMaterial).opacity = 0.28 * fade;
-      (b.material as THREE.MeshBasicMaterial).opacity = (0.3 + 0.35 * k) * fade;
-      a.visible = b.visible = true;
+      const c = this.cones[i], m = this.meshes[i];
+      if (!c) { m.visible = false; continue; }
+      const half = c.half * Math.PI / 180, key = `${c.half}|${c.reach.toFixed(2)}`;
+      if (m.userData.key !== key) { m.userData.key = key; TellFx.sector(m.geometry, half, c.reach); }
+      const u = (m.material as THREE.ShaderMaterial).uniforms;
+      u.uTime = shared.uTime; u.uT.value = Math.min(1, c.t / Math.max(1e-3, c.dur));
+      u.uFade.value = c.t > c.dur ? Math.max(0, 1 - (c.t - c.dur) / 0.25) : 1; u.uArc.value = half * c.reach;
+      m.position.set(c.pos.x, c.pos.y + 0.14, c.pos.z); m.rotation.set(0, Math.atan2(c.dx, c.dz), 0);
+      m.visible = true;
     }
   }
 }

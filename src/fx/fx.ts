@@ -152,7 +152,7 @@ export class Fx {
             vUv = vec2( position.x, position.y + 0.5 ); vC = iC; vA = smoothstep( 0.0, 3.0, head );
           }`,
         fragmentShader: /* glsl */ `varying vec2 vUv; varying vec3 vC; varying float vA;
-          void main() { float e = 1.0 - abs( vUv.y - 0.5 ) * 2.0; float a = e * e * smoothstep( 0.0, 0.7, vUv.x ) * vA; gl_FragColor = vec4( vC * a, 0.0 ); }`,
+          void main() { float e = 1.0 - abs( vUv.y - 0.5 ) * 2.0; float a = e * e * smoothstep( 0.0, 0.7, vUv.x ) * vA; gl_FragColor = vec4( vC * a, 1.0 ); }`,
       });
       this.tracer = new THREE.Mesh(g, mat); this.tracer.frustumCulled = false; this.tracer.renderOrder = 12;
       this.group.add(this.tracer);
