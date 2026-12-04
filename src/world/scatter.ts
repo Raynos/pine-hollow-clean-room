@@ -69,6 +69,41 @@ const PLANT_WIND = /* glsl */ `
     transformed.z += g * w * w * 0.09 * uWind.z * uWind.y;
   }`;
 
+/** A fern as it grows: a rosette of fronds, each a strip that climbs from the crown and arches over, on the
+ *  drawn frond (tex/fern.webp, scripts/gen-fern.py). Two young fronds stand in the middle. About 0.7 m across. */
+function fernPart(seed: number, material: THREE.MeshStandardMaterial): Part {
+  const rnd = mulberry32(seed);
+  const pos: number[] = [], uv: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
+  const outer = 7, segs = 4;
+  for (let f = 0; f < outer + 2; f++) {
+    const young = f >= outer;
+    const az = (f / outer) * 6.283 + rnd() * 0.6, L = young ? 0.36 + rnd() * 0.1 : 0.6 + rnd() * 0.32, half = L * 0.32;
+    let ang = young ? 1.3 : 0.9 + rnd() * 0.32;             // from the ground
+    const droop = young ? 0.6 : 1.3 + rnd() * 0.55;         // how far it bends over, in all
+    const cx = Math.sin(az), cz = Math.cos(az), sx = cz, sz = -cx;
+    let r = 0.015, y = 0;
+    const b = pos.length / 3;
+    for (let j = 0; j <= segs; j++) {
+      const t = j / segs, nx = -Math.sin(ang) * cx, ny = Math.cos(ang), nz = -Math.sin(ang) * cz;
+      for (let k = -1; k <= 1; k++) {
+        pos.push(cx * r + sx * half * k, y - (k === 0 ? 0 : half * 0.2), cz * r + sz * half * k);
+        uv.push(0.5 + k * 0.5, t);
+        const ax = nx * 0.55 + sx * k * 0.3, ay = ny * 0.55 + 0.55, az2 = nz * 0.55 + sz * k * 0.3, al = Math.hypot(ax, ay, az2);
+        nor.push(ax / al, ay / al, az2 / al);
+        const shade = (0.42 + 0.66 * Math.sqrt(t)) * (young ? 1.12 : 0.92 + rnd() * 0.16);   // dark in the crown
+        col.push(shade, shade, shade * 0.94);
+      }
+      r += Math.cos(ang) * L / segs; y += Math.sin(ang) * L / segs; ang -= droop / segs;
+    }
+    for (let j = 0; j < segs; j++) for (let k = 0; k < 2; k++) { const a = b + j * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g.computeBoundingBox(); g.computeBoundingSphere();
+  return { name: 'fern' + seed, geometry: g, material, size: g.boundingBox!.getSize(new THREE.Vector3()) };
+}
+
 export class Scatter {
   readonly group = new THREE.Group();
   readonly solids: Solid[] = [];
@@ -108,11 +143,20 @@ export class Scatter {
 
   async build(phone: boolean): Promise<void> {
     const hf = heightfield();
-    const [ferns, rocksA, rocksB, stumpA, stumpB, logA, logB, branches, roots, cliffA, cliffB, face] = await Promise.all([
-      loadModel('fern_02'), loadModel('rock_moss_set_01'), loadModel('rock_moss_set_02'), loadModel('tree_stump_01'), loadModel('tree_stump_02'),
+    const [rocksA, rocksB, stumpA, stumpB, logA, logB, branches, roots, cliffA, cliffB, face] = await Promise.all([
+      loadModel('rock_moss_set_01'), loadModel('rock_moss_set_02'), loadModel('tree_stump_01'), loadModel('tree_stump_02'),
       loadModel('dead_tree_trunk'), loadModel('dead_tree_trunk_02'), loadModel('dry_branches_medium_01'), loadModel('pine_roots'),
       loadModel('mountainside'), loadModel('namaqualand_cliff_01'), loadModel('rock_face_02'),
     ]);
+    const fernTex = tex('tex/fern.webp', true, false);
+    fernTex.wrapS = fernTex.wrapT = THREE.ClampToEdgeWrapping;
+    const fernMat = new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7, metalness: 0, vertexColors: true, color: new THREE.Color(0.56, 0.62, 0.42) });
+    fernMat.alphaToCoverage = true;
+    // lit as the ground under it is (a frond's underside would go black), its depth from the vertex shade; greyed like the grass
+    patchMaterial(fernMat, { softAlpha: true, canopy: true, key: 'fern3', vertexMain: PLANT_WIND,
+      fragmentColor: '{ float fl = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( vec3( fl ) * vec3( 0.98, 1.0, 0.8 ), diffuseColor.rgb, 0.62 ); }',
+      fragmentNormal: 'normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );' });
+    const ferns = [fernPart(3, fernMat), fernPart(11, fernMat), fernPart(29, fernMat)];
     const rnd = mulberry32(909);
     const lists = new Map<Part | string, number[]>();
     const push = (key: Part | string, x: number, z: number, yaw: number, scale: number, sink = 0, align = 0) => {
@@ -241,11 +285,6 @@ export class Scatter {
       const n = list.length / 7;
       const isFern = ferns.includes(part), isCliff = cliffParts.includes(part), isRock = rockParts.includes(part);
       let mat: THREE.Material = part.material;
-      if (isFern) {
-        const fm = part.material;
-        fm.side = THREE.DoubleSide; fm.roughness = 0.7; fm.color.setRGB(0.86, 1.0, 0.58);
-        patchMaterial(fm, { canopy: true, key: 'fern', vertexMain: PLANT_WIND });
-      }
       if (isCliff) mat = cliffMat;
       const radius = isFern ? (phone ? 42 : 60) : isCliff ? 260 : isRock ? 130 : 95;
       const cap = Math.min(n, isFern ? (phone ? 340 : 1600) : isCliff ? n : isRock ? 360 : 260);
