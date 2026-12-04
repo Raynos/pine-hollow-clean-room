@@ -574,8 +574,28 @@ the build keeps going.
   (`d93fd68`); the Heartwood's baked sap light (`636c786`); grey
   dressed stone and eased sun shafts (`c8cab76`); Mossfall and all
   water (`8ba564a`); the sky (`4f865dd`).
-- Running: lane H (the story by bot), lane P (frame budget, in the
-  tree code), lane K (the poachers and Garrick Vane on the person
-  rig; the lead tunes their look after the merge).
-- Next for the free slot when H and P merge: an interim blind
-  review on the R1 rubric, to rank what is furthest from 8.
+- Merged: lane P (`693411e`: the frame budget. Triangles fell 47
+  to 67 % at the forest cameras with no visible change: the first
+  frame 4.53 M to 2.43 M, the lodge 4.27 M to 1.91 M. Numbers, the
+  budget and seven calls left to the lead are in `docs/PERF.md`;
+  `scripts/perf.sh` is the guard) and lane K (`cb268e0`: the
+  poacher, the trapper and Garrick Vane are people on the person
+  rig with real guns, 26 poses, a fall; 150 tests).
+- The lead since: the canopy elk and the mine ram are their own
+  animals (`ffda0dd`); the Heartpine's roots no longer glow gold
+  (`af792ed`); pine and birch crowns rebuilt as many small masses
+  on a redrawn 2048 atlas (`2cb165b`, `scripts/gen-boughs.py`);
+  grass in drifts through the woods on a redrawn atlas
+  (`26b6a06`, `scripts/gen-grass.py`); a hit on a person
+  brightens and rims the figure (`efc321c`).
+- Running: lane H (the story by bot; it is on its last runs, the
+  King), and an interim blind review on the R1 rubric (one Opus
+  reviewer, told not to read the plan or the logs). Its ranking
+  sets the order of what follows.
+- Owed from lane K's notes: the aim tell is unproven at 30 m; a
+  pop at 16 to 19 m where the simulated cloak becomes the still
+  cape; the fall is always forward; the tracer starts at the sim's
+  origin, 0.6 m behind the drawn muzzle.
+- Owed from lane P's list (`docs/PERF.md`): a far LOD for the
+  giant firs; the canopy town culled in pieces; site meshes merged
+  per material (what gets desktop under 450 calls); phone ranges.
