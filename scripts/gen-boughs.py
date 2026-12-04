@@ -1,6 +1,6 @@
 # Redraws two cells of the foliage atlas (public/assets/tex/boughs.webp) and writes it at 2048:
 #   the pine cell (top right): needle tufts on a branching twig, sky between the tufts
-#   the birch cell (bottom left): a hanging spray of small leaves on thin twigs, sky between them
+#   the birch cell (bottom left): weeping twigs with leaves strung along them in pairs, sky between the twigs
 # The spruce cell and the two drapes are kept as they are (resampled). Cell layout: CELL in src/world/treegen.ts.
 #   python3 -I scripts/gen-boughs.py [in.webp] [out.webp]
 import math, random, sys
@@ -108,39 +108,54 @@ def leaf(d, rnd, x, y, ang, L, c):
 
 def birch_cell(seed):
     rnd = random.Random(seed)
-    im = Image.new('RGBA', (W, W), (104, 132, 52, 0))
+    im = Image.new('RGBA', (W, W), (84, 108, 56, 0))
     d = ImageDraw.Draw(im)
-    wood = (66, 50, 40, 255)
-    # bunches of leaves on hanging twigs, sky between the bunches (in the cell the spray hangs upward)
-    def inside(x, y):
-        u, v = (x - 0.5) / 0.36, (y - 0.55) / 0.36
-        return u * u + v * v < 1 and y > 0.2 + 0.25 * abs(u)
-    bunches = poisson(rnd, inside, 0.138)
-    hub = (0.5, 0.04)
-    nodes, parent, kids = branch(rnd, hub, bunches)
+    wood = (58, 46, 40, 255)
+    # a birch weeps: long thin twigs fall from the limb, leaves strung along each in pairs, sky between the
+    # twigs (in the cell the spray hangs upward). The old cell was a round disc of leaves: a lollipop crown.
+    hub = (0.5, 0.03)
     d.line([px(0.5, -0.01), px(*hub)], fill=wood, width=int(5 * SS))
     leaves = []
-    for i in range(1, len(nodes)):
-        p, q = nodes[parent[i]], nodes[i]
-        m = ((p[0] + q[0]) / 2 + (q[1] - p[1]) * rnd.uniform(-0.12, 0.12), (p[1] + q[1]) / 2 + 0.01)
-        d.line([px(*p), px(*m), px(*q)], fill=wood, width=max(2, int((1.2 + 0.7 * math.sqrt(kids[i])) * SS)), joint='curve')
-        for k in range(3):   # a stray leaf or two on the way
-            t = rnd.uniform(0.3, 0.9)
-            leaves.append((rnd.random() * 0.6, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, rnd.uniform(-1.2, 1.2), rnd.uniform(0.024, 0.034)))
-        cx, cy = q
-        R = rnd.uniform(0.08, 0.108)
-        shade = 0.7 + 0.3 * rnd.random()
-        for k in range(int(78 * (R / 0.08) ** 2)):
-            r, an = R * math.sqrt(rnd.random()) , rnd.uniform(0, 6.283)
-            lx, ly = cx + math.sin(an) * r, cy + math.cos(an) * r * 1.25
-            lit = (0.25 + 0.75 * rnd.random()) * shade * (0.75 + 0.35 * (R - (ly - cy)) / (2 * R))
-            leaves.append((lit, lx, ly, rnd.uniform(-0.75, 0.75), rnd.uniform(0.024, 0.036)))
+
+    def pair(x, y, ang, t, shade):
+        for side in (-1, 1):
+            if rnd.random() < 0.88:
+                leaves.append(((0.3 + 0.7 * rnd.random()) * shade, x, y, ang + side * rnd.uniform(0.45, 1.1), rnd.uniform(0.024, 0.036) * (1 - 0.25 * t)))
+
+    n = 13
+    for s in range(n):
+        a0 = (s + 0.5) / n * 2 - 1 + rnd.uniform(-0.08, 0.08)     # across the fan
+        ang = a0 * 1.5
+        length = rnd.uniform(0.55, 0.9) * (1 - 0.12 * abs(a0))
+        shade = 0.62 + 0.38 * rnd.random()
+        x, y = hub
+        pts = [(x, y)]
+        steps = 26
+        for k in range(steps):
+            t = k / steps
+            ang = ang * 0.93 + rnd.uniform(-0.1, 0.1)           # it leaves the limb sideways, then hangs
+            x += math.sin(ang) * length / steps
+            y += math.cos(ang) * length / steps
+            pts.append((x, y))
+            if t > 0.12:
+                pair(x, y, ang, t, shade)
+            if 0.18 < t < 0.8 and rnd.random() < 0.2:           # a side twig
+                sa, qx, qy, sl = ang + rnd.choice((-1, 1)) * rnd.uniform(0.35, 0.65), x, y, rnd.uniform(0.12, 0.24)
+                spts = [(qx, qy)]
+                for j in range(8):
+                    sa = sa * 0.86 + rnd.uniform(-0.1, 0.1)
+                    qx += math.sin(sa) * sl / 8
+                    qy += math.cos(sa) * sl / 8
+                    spts.append((qx, qy))
+                    pair(qx, qy, sa, 0.4, shade)
+                d.line([px(*p) for p in spts], fill=wood, width=max(1, int(1.0 * SS)))
+        d.line([px(*p) for p in pts], fill=wood, width=max(2, int(1.6 * SS)), joint='curve')
     leaves.sort(key=lambda l: l[0])
     for lit, x, y, la, L in leaves:
-        col = mix((50, 82, 28), (156, 182, 70), min(1.0, lit) ** 1.1)
-        if rnd.random() < 0.07:
-            col = mix(col, (200, 188, 72), 0.6)   # a few gone yellow
-        leaf(d, rnd, x, y - L * 0.4, la, L, col)
+        col = mix((40, 64, 32), (124, 148, 72), min(1.0, lit) ** 1.1)   # a cool grey-green: the old cell was lime
+        if rnd.random() < 0.04:
+            col = mix(col, (176, 168, 80), 0.5)   # a few gone yellow
+        leaf(d, rnd, x, y, la, L, col)
     return im.resize((CELL, CELL), Image.LANCZOS)
 
 

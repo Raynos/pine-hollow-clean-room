@@ -318,7 +318,7 @@ export function buildBirch(seed: number, lod: number): TreeModel {
   const rad = (y: number) => R * (1 - 0.86 * Math.min(1, y / H)) + 0.012 + (y < 0.6 ? 0.07 * (1 - Math.max(y, 0) / 0.6) : 0);
   const ys = lod === 0 ? [-0.6, 0, 0.6, 2, 4, 6.5, 9, 11.5, 13.5, 15] : [-0.6, 0.6, 5, 10, 15];
   tube(bark, ys.map((y) => center(y, new THREE.Vector3())), ys.map(rad), { segs: lod === 0 ? 7 : 4, uRep: 1, vScale: 1 / 1.6, cap: true, windTip: 1 });
-  const tint = [0.7, 0.72, 0.5 + rnd() * 0.1];
+  const tint = [0.74, 0.8, 0.62 + rnd() * 0.08];   // (cooler: with blue at 0.5 the crown was lime beside the firs)
   const base = new THREE.Vector3(), radial = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3(), tip = new THREE.Vector3();
   const down = new THREE.Vector3(), at = new THREE.Vector3();
   // A birch's leaves hang: thin twigs fall from the limb, each a small spray. `lean` is the way out of the crown.
