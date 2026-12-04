@@ -1,6 +1,6 @@
 # How to make a three.js world look top tier
 
-> **State:** this room's copy, made at `108d42bb` of its source. Never
+> **State:** this room's copy, made at `fe7c0daa` of its source. Never
 > edit it here; when it is wrong, say what failed in `NEXT.md`.
 > This room's starting point is `docs/REMASTER.md`; the notes it
 > cites are beside it in `docs/reference/`.
@@ -199,7 +199,9 @@ Both paths are here.
   trees in 8 height bands; rigs by the rest sphere grown by half plus
   1.5 m (§7.10); fur thinned past 35 m (§7.12).
 - **Cost / status**: first frame desktop 767 / 4.53M → 339 / 1.90M,
-  phone 576 / 3.50M → 300 / 1.25M. Built; pixels unchanged.
+  phone tier (in a desktop browser) 576 / 3.50M → 300 / 1.25M. Per
+  cut: batches −1.60M triangles, rig spheres −310k, per-cascade sweep
+  −130k, height bands −211k on the phone tier. Built; pixels unchanged.
 - **Trap**: cascade slices come from private
   `SunLightShadow._cascadeData`; pin the three version. Give each cut a
   `?nocull=<cut>` switch to measure it.
@@ -324,7 +326,10 @@ Both paths are here.
   `EXT_disjoint_timer_query_webgl2`. Under 0.3 ms is noise. Label ms
   *desktop, capped* or *uncapped*. For post, count reads per pixel.
 - Wrap `renderBufferDirect` and shadow `render` to attribute draws.
-  Prove no picture change: fixed 60 Hz clock, seeded `Math.random`,
+  Give each cut a `?nocull=<cut>` switch, so its saving is measured
+  alone. Keep two scripts from the first night: one that shoots fixed
+  views with counters, one that pixel-diffs two runs. Prove no picture
+  change: fixed 60 Hz clock, seeded `Math.random`,
   frozen frame, pixel diff ×8, noise floor from two base runs.
 - Never time frames while another lane shoots or builds.
 
@@ -2474,7 +2479,9 @@ reads; one board to Jake with the lead's pick ("pick and go": build it).
 
 - **A fresh agent every round, never the builder or painter**, nor the
   rubric or code reviewer; Codex is cheap. Knowing history, it scores
-  up.
+  up. A returning tester may keep the saved route and fault ids to
+  recheck faults; the scorer is someone else, with an isolated brief
+  and unlabelled frames. Name both on the staffing sheet.
 - **Gets** the frames, first-play sheets, an orbit walk, a slow-motion
   strip, one close-up at most, the declared look, laws 1 to 10, 11.9
   targets beside. **Never** the plan, rest of `LOOK.md`, this file,
@@ -2516,7 +2523,8 @@ reads; one board to Jake with the lead's pick ("pick and go": build it).
 
 - Plan: `docs/REMASTER-PLAN.md` and atop `docs/LOOK.md`, updated in the
   work's commit; three hours behind `git log` is a fault. Media in
-  `docs/media/`, critic evidence in `docs/look/critic/r<N>/` (no
+  `docs/media/`, critic evidence copied into `docs/look/critic/r<N>/`
+  with the report's links rewritten to it before committing (no
   `/private/tmp` links), boards as claude.ai artifacts, URL in the plan.
   Commit small by pathspec, push each; briefs name a trailer. Log
   departures in the plan, the bible's errors in `NEXT.md` (11.1).
@@ -2539,14 +2547,17 @@ version is and to loop in that direction."* Under law 3:
    > move the viewpoint to make it more cinematic. Spend the detail
    > budget inside the existing silhouettes.
 
-   Add the look, three to five screen-percent anchors ("the hunter at
-   x 39%, head at y 56%"), game state, HUD off. Redo one that drifted.
+   Add the look, three to five screen-percent anchors ("the hunter at x
+   39%, head at y 56%"), game state, HUD off. Flip each target against
+   its capture before accepting it; redo one that drifted.
 2. **A target steers form, material, density, dressing and
    composition. It never sets a light number**: no frame-mean RGB,
    luma or saturation matching, no fog, exposure or grade moved for a
-   colour gap; light moves only for a severity-3 fault. No variants.
-3. **The gap list is the work list**: five things to build, sized in
-   screen pixels, never an RGB value or camera move.
+   colour gap. Light moves only for a fault the real references
+   (11.2 step 3) and play confirm, never for a gap to a target. No
+   variants.
+3. **The gap list is the work list**: up to five things to build, sized
+   in screen pixels, never an RGB value or camera move.
 4. **Proof cameras never move** to match a target (11.6).
 5. **Three rounds per frame, then a board to Jake**; "stop looping"
    ends a frame; gap lists use a fresh capture.
