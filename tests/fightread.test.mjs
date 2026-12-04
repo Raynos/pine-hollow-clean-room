@@ -104,3 +104,17 @@ for (const [id, name, weapon] of [
     for (const w of r.owned) assert.ok(r.secs(w) >= BOSSFIGHT.minSec * 0.9, `${w}: ${(r.secs(w) / 60).toFixed(1)} min`);
   });
 }
+
+test('an edge arrow for a shot in flight: one that reaches the hunter within edgeLead, not one going wide, away or still far off', async () => {
+  const { shotIncoming, TELLS } = await load('/src/game/ai/tells.ts');
+  // a 30 m/s bullet 12 m behind the hunter, coming straight on: 0.4 s out
+  assert.ok(Math.abs(shotIncoming(0, 12, 0, -30, 0, 0, 0.8) - 0.4) < 1e-9);
+  // the same bullet 25 m out is past the lead (0.83 s)
+  assert.equal(shotIncoming(0, 25, 0, -30, 0, 0, 0.8), null);
+  assert.ok(25 / 30 > TELLS.edgeLead);
+  // passing 3 m wide, or flying away, is no threat
+  assert.equal(shotIncoming(3, 12, 0, -30, 0, 0, 0.8), null);
+  assert.equal(shotIncoming(0, 12, 0, 30, 0, 0, 0.8), null);
+  // a lobbed orb with a 2.5 m splash coming down 2 m to the side still is
+  assert.ok(shotIncoming(2, 6, 0, -14, 0, 0, 0.3 + 2.5 + 0.6) !== null);
+});

@@ -12,7 +12,7 @@ import { HitStop } from './hitstop';
 import { Dodge, dodgeDir, ledgeClamp } from './dodge';
 import { audio } from '../audio/audio';
 import * as THREE from 'three';
-import { TELLS } from './ai/tells';
+import { TELLS, shotIncoming } from './ai/tells';
 
 /** Counters for bots and logs (window.__fight). */
 export const fightStats = { nearMiss: 0, whiz: 0, stops: 0, slows: 0, dodges: 0 };
@@ -76,26 +76,39 @@ export class Fight {
   private readonly ndc = new THREE.Vector3();
   private readonly warns: { sx: number; sy: number; ang: number }[] = [];
   /**
-   * Strikes about to land (wind-ups with TELLS.edgeLead or less to go, within TELLS.edgeRange) whose
-   * attacker the camera cannot see, as points on the screen's rim pointing at them (fighthud.ts draws).
+   * Strikes about to land whose source the camera cannot see, as points on the screen's rim pointing
+   * at them (fighthud.ts draws): wind-ups with TELLS.edgeLead or less to go within TELLS.edgeRange,
+   * and shots already in flight that will reach the hunter (at `hunter`, the camera when left out)
+   * within TELLS.edgeLead (tells.ts shotIncoming).
    */
-  edgeWarnings(cam: THREE.Camera, w: number, h: number): readonly { sx: number; sy: number; ang: number }[] {
+  edgeWarnings(cam: THREE.Camera, w: number, h: number, hunter?: Vec3): readonly { sx: number; sy: number; ang: number }[] {
     const out = this.warns; out.length = 0;
-    const cp = cam.position;
+    const cp = cam.position, hp = hunter ?? cp;
     for (const e of this.sim.enemies) {
       if (e.state !== 'windup' || e.stateDur - e.stateTime > TELLS.edgeLead) continue;
       const dx = e.pos.x - cp.x, dz = e.pos.z - cp.z;
       if (dx * dx + dz * dz > TELLS.edgeRange * TELLS.edgeRange) continue;
-      const v = this.ndc.set(e.pos.x, e.pos.y + e.def.height * 0.5 * e.scale / (e.def.scale ?? 1), e.pos.z).project(cam);
-      const behind = v.z > 1;
-      if (!behind && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.9) continue;   // on screen: the creature itself is the tell
-      let x = v.x, y = v.y;
-      if (behind) { x = -x; y = -y; if (Math.abs(x) + Math.abs(y) < 1e-3) y = -1; }
-      const ang = Math.atan2(x, y);   // 0 = up the screen
-      out.push({ sx: w / 2 + Math.sin(ang) * (w / 2 - 34), sy: h / 2 - Math.cos(ang) * (h / 2 - 34), ang });
+      if (this.rim(cam, e.pos.x, e.pos.y + e.def.height * 0.5 * e.scale / (e.def.scale ?? 1), e.pos.z, w, h) && out.length >= 4) break;
+    }
+    for (const s of this.sim.shots) {
       if (out.length >= 4) break;
+      if (!s.alive) continue;
+      if (shotIncoming(s.pos.x, s.pos.z, s.vel.x, s.vel.z, hp.x, hp.z, s.radius + s.splash + 0.6) === null) continue;
+      this.rim(cam, s.pos.x, s.pos.y, s.pos.z, w, h);
     }
     return out;
+  }
+
+  /** An arrow on the rim toward (x, y, z) when it is off screen or behind; false when it is in view (it is its own tell). */
+  private rim(cam: THREE.Camera, x: number, y: number, z: number, w: number, h: number): boolean {
+    const v = this.ndc.set(x, y, z).project(cam);
+    const behind = v.z > 1;
+    if (!behind && Math.abs(v.x) < 0.92 && Math.abs(v.y) < 0.9) return false;
+    let sx = v.x, sy = v.y;
+    if (behind) { sx = -sx; sy = -sy; if (Math.abs(sx) + Math.abs(sy) < 1e-3) sy = -1; }
+    const ang = Math.atan2(sx, sy);   // 0 = up the screen
+    this.warns.push({ sx: w / 2 + Math.sin(ang) * (w / 2 - 34), sy: h / 2 - Math.cos(ang) * (h / 2 - 34), ang });
+    return true;
   }
 
   private readonly aims: AimTarget[] = [];

@@ -461,7 +461,7 @@ async function boot(): Promise<void> {
     world.update(gfx.camera, dt);
     world.lamps.update(dt, gfx.camera.position, fx);
     hud.update(dt, feet, rig.yaw);
-    fhud.update(fight.edgeWarnings(gfx.camera, innerWidth, innerHeight));
+    fhud.update(fight.edgeWarnings(gfx.camera, innerWidth, innerHeight, feet));
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);
     gfx.render(dt);
