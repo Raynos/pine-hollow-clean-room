@@ -230,9 +230,29 @@ function hideCasters(): void {
     const bs = sk.isSkinnedMesh ? sk.boundingSphere : m.geometry.boundingSphere;
     if (!bs) continue;
     _s.copy(bs).applyMatrix4(m.matrixWorld);
-    if (!shadowSeen(_s.center.x, _s.center.y, _s.center.z, _s.radius + MARGIN)) { m.castShadow = false; hidden.push(m); out++; }
+    const x = _s.center.x, y = _s.center.y, z = _s.center.z, r = _s.radius + MARGIN;
+    if (!shadowSeen(x, y, z, r)) { m.castShadow = false; hidden.push(m); out++; continue; }
+    // and per cascade: a caster whose shadow cannot reach one cascade's slice is not drawn into that cascade
+    const mask = (shadowSeen(x, y, z, r, seenC[0]) ? 1 : 0) | (shadowSeen(x, y, z, r, seenC[1]) ? 2 : 0);
+    if (mask !== 3 && !m.userData.lanePCasc) cascadeHook(m);
+    m.userData.lanePMask = mask;
   }
   cullStats.castersOut = out; cullStats.casters = casters.length;
+}
+/** Wraps a caster's shadow hooks once: in the sun pass of the main render, an empty draw range for a cascade its mask leaves out. */
+function cascadeHook(m: THREE.Mesh): void {
+  m.userData.lanePCasc = true;
+  const before = m.onBeforeShadow, after = m.onAfterShadow;
+  let saved = -1;
+  m.onBeforeShadow = function (r, o, cam, sc, g, dm, gr) {
+    before.call(this, r, o, cam, sc, g, dm, gr);
+    const ci = cam !== mainCam || !sunShadow ? -1 : sc === sunShadow.getCamera(0) ? 0 : sc === sunShadow.getCamera(1) ? 1 : -1;
+    if (ci >= 0 && !((m.userData.lanePMask ?? 3) & (1 << ci))) { saved = m.geometry.drawRange.count; m.geometry.drawRange.count = 0; }
+  };
+  m.onAfterShadow = function (r, o, cam, sc, g, dm, gr) {
+    if (saved !== -1) { m.geometry.drawRange.count = saved; saved = -1; }
+    after.call(this, r, o, cam, sc, g, dm, gr);
+  };
 }
 function restoreCasters(): void { for (const m of hidden) m.castShadow = true; hidden.length = 0; }
 
