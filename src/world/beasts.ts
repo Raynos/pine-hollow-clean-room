@@ -198,7 +198,7 @@ export const RAM: BeastSpec = {
   horns: 0.2, tame: true, tailUp: 0.4, headLow: 0.02,
 };
 
-const MOUNT_SPECS = { horse: [HORSE, 0x2e1c0d], elk: [ELK, 0x3e2e20], ram: [RAM, 0x54493e] } as const;
+const MOUNT_SPECS = { horse: [HORSE, 0x281912], elk: [ELK, 0x3e2e20], ram: [RAM, 0x54493e] } as const;
 /** Riding animals, built on the beasts' anatomy. `mesh.userData.seat` is where a rider sits, in the rig's own space; it rides the `spine` bone. */
 export function buildMount(kind: keyof typeof MOUNT_SPECS, tint?: number): SkinRig {
   const [spec, own] = MOUNT_SPECS[kind], t = tint ?? own;
@@ -438,13 +438,13 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     for (let i = 0; i < n; i++) for (const layer of [0, 1]) {
       const zz = z0 + ((i + rnd() * 0.8) / n) * (z1 - z0), st = at(s.neck, Math.min(zz, s.neck[s.neck.length - 1][0]));
       _n.set(0.75, 0.6, 0).normalize(); _f.set(0.42 + layer * 0.16, -1, -0.12 + rnd() * 0.1).normalize();
-      tuft(V(layer * 0.012, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.6 + 0.6 * rnd()) * (0.75 + 0.25 * layer), 0.07, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);   // (locks wide enough to lap: at 3 cm the coat showed through and the mane read brown)
+      tuft(V(layer * 0.012, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.78 + 0.34 * rnd()) * (0.75 + 0.25 * layer), 0.036, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);   // (locks wide enough to lap: at 3 cm the coat showed through and the mane read brown)
     }
     // (and some of it falls short on the off side, so the crest is not bald from there)
     for (let i = 0; i < 70; i++) {
       const zz = z0 + ((i + rnd() * 0.8) / 70) * (z1 - z0), st = at(s.neck, Math.min(zz, s.neck[s.neck.length - 1][0]));
       _n.set(-0.75, 0.6, 0).normalize(); _f.set(-0.5 - rnd() * 0.2, -1, -0.12 + rnd() * 0.1).normalize();
-      tuft(V(-0.008, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.22 + 0.3 * rnd()), 0.07, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);
+      tuft(V(-0.008, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.22 + 0.3 * rnd()), 0.04, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);
     }
     const k = s.skull[1];
     for (let i = 0; i < 6; i++) { _n.set(0, 0.7, 0.7).normalize(); _f.set((i - 2.5) * 0.14, -0.75, 0.66).normalize(); tuft(V((i - 2.5) * 0.012, k[1] + k[3] + 0.004, k[0] + 0.01), _n, _f, s.mane * 0.55 * (0.8 + 0.4 * rnd()), 0.035, 'head', hairC, 0.02); }

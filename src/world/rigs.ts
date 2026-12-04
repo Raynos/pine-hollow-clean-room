@@ -24,6 +24,8 @@ export class RigBuilder {
   private readonly si: number[] = []; private readonly sw: number[] = []; private readonly idx: number[] = [];
   /** vertices lit with a normal borrowed from the skin under them (a lock of fur), not their own face: index, x, y, z */
   private readonly lent: number[] = [];
+  /** pairs of vertices at a ring's seam: one point, two texture coordinates */
+  private readonly seams: number[] = [];
   color: RGB = [1, 1, 1];
 
   bone(name: string, parent: string | null, x: number, y: number, z: number): THREE.Bone {
@@ -59,6 +61,7 @@ export class RigBuilder {
       }
     }
     const row = seg + 1;
+    for (let i = 0; i < rs.length; i++) this.seams.push(start + i * row, start + i * row + seg);
     for (let i = 0; i < rs.length - 1; i++) for (let k = 0; k < seg; k++) {
       const a = start + i * row + k, b = a + 1, c = a + row, d = c + 1;
       this.idx.push(a, b, c, b, d, c);
@@ -119,6 +122,9 @@ export class RigBuilder {
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.glow, 1));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.si, 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(this.sw, 4));
     g.setIndex(this.idx); g.computeVertexNormals();
+    // a ring's first and last vertex are one point with two texture coordinates: left with a normal each, every
+    // limb and barrel carried a hard line down the side its ring starts on
+    { const n = g.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < this.seams.length; i += 2) { const a = this.seams[i], b = this.seams[i + 1]; const x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1; n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); } }
     { const n = g.getAttribute('normal') as THREE.BufferAttribute; for (let i = 0; i < this.lent.length; i += 4) n.setXYZ(this.lent[i], this.lent[i + 1], this.lent[i + 2], this.lent[i + 3]); }
     const mesh = new THREE.SkinnedMesh(g, mat);
     mesh.add(this.bones[0]); mesh.bind(new THREE.Skeleton(this.bones));
@@ -145,7 +151,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin7-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin8-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
     fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
@@ -159,7 +165,7 @@ ${skin === 'fur' ? `
       {
         float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.3 + phN( vRest * 90.0 ) * 0.16 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.26 + phN( vec3( vRest.x * 900.0, vRest.y * 900.0, vRest.z * 80.0 ) ) * 0.28;   // locks, then strands
         float mott = phN( vRest * 4.0 + 5.0 );
-        vec3 fur = diffuseColor.rgb * mix( ( 0.22 + 1.75 * st * st ) * ( 0.7 + 0.6 * mott ), 0.46 * ( 0.9 + 0.2 * phN( vRest * vec3( 300.0, 300.0, 60.0 ) ) ) * ( 0.9 + 0.2 * mott ), uSleek );
+        vec3 fur = diffuseColor.rgb * mix( ( 0.22 + 1.75 * st * st ) * ( 0.7 + 0.6 * mott ), 0.46 * ( 0.9 + 0.2 * phN( vRest * vec3( 300.0, 300.0, 60.0 ) ) ) * ( 0.9 + 0.2 * mott ) * ( 0.74 + 0.5 * phN( vRest * 7.0 + 3.0 ) ) * ( 0.9 + 0.2 * phN( vec3( vRest.x * 40.0, vRest.y * 14.0, vRest.z * 40.0 ) ) ), uSleek );   // (a groomed coat is not one flat paint: it runs darker and lighter in hand-wide patches)
         phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 ) * ( 1.0 - smoothstep( uFace - 0.12, uFace + 0.04, vRest.z ) );
         // the bark lies in plates like shingles, each lapping the next toward the tail; some seams between them are lit
         float pz = vRest.z * 10.0, prow = floor( pz ), pf = fract( pz );
