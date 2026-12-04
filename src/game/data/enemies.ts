@@ -323,7 +323,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       atk('stones', 'lob', 44, [8, 40], 1.0, 0.1, 1.0, 7, { telegraph: 'ground', radius: 3, count: 3, projectileSpeed: 22, sfx: 'boss_slam' }),
       atk('roar', 'nova', 40, [0, 10], 1.1, 0.5, 1.0, 14, { telegraph: 'glow', radius: 10, sfx: 'boss_roar' }),
     ],
-    xp: 3000, tint: 0x2e241d, loot: 'lt_b_ashmantle',
+    xp: 3000, scale: 2.2, tint: 0x2e241d, loot: 'lt_b_ashmantle',   // (a bear the size of a cabin was drawn as any bear inside a 3.4 m body)
     sfx: { alert: 'bear_roar', attack: 'bear_roar', hurt: 'bear_roar', death: 'boss_phase' },
     lore: 'The oldest bear in the forest, grown huge on amber. The rangers say the Listening Stones went quiet for him.',
   },
@@ -352,7 +352,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
       atk('gale', 'nova', 40, [0, 12], 1.1, 0.6, 1.0, 12, { telegraph: 'glow', radius: 12, sfx: 'boss_roar' }),
       atk('moonbeam', 'beam', 48, [8, 55], 1.2, 2.0, 1.2, 11, { telegraph: 'line', sfx: 'elven_charge' }),
     ],
-    xp: 3000, flies: true, hover: 9, tint: 0x8d8a86, loot: 'lt_b_stormcrest',
+    xp: 3000, flies: true, hover: 9, scale: 2.6, tint: 0x8d8a86, loot: 'lt_b_stormcrest',
     sfx: { alert: 'owl_screech', attack: 'owl_screech', hurt: 'owl_screech', death: 'boss_phase' },
     lore: 'The great owl of the highbough, older than the city. The elves name their children for her feathers.',
   },
