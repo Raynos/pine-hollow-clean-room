@@ -115,6 +115,8 @@ export class Fx {
   readonly viewGroup = new THREE.Group();
   private readonly add: Pool; private readonly alpha: Pool; private readonly vAdd: Pool; private readonly vAlpha: Pool;
   private readonly fogDensity = { value: 0.0044 };
+  /** the air's density this frame (for anything else that fades into it) */
+  get haze(): number { return this.fogDensity.value; }
   private readonly tracer: THREE.Mesh; private readonly tA: THREE.InstancedBufferAttribute; private readonly tB: THREE.InstancedBufferAttribute; private readonly tT: THREE.InstancedBufferAttribute; private readonly tC: THREE.InstancedBufferAttribute;
   private tHead = 0;
   private readonly decals: THREE.InstancedMesh; private dHead = 0; private readonly dBirth = new Float32Array(DECALS);

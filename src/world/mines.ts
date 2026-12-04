@@ -452,7 +452,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     // per-material albedo tints: natural rock, masonry, worked ore rock, crystal-lit rock
     uCvTint0: { value: new THREE.Color(0.78, 0.72, 0.64) }, uCvTint1: { value: new THREE.Color(0.95, 0.86, 0.72) },
     uCvTint2: { value: new THREE.Color(0.62, 0.52, 0.44) }, uCvTint3: { value: new THREE.Color(0.52, 0.56, 0.68) },
-    uCvBake: { value: 0.55 },
+    uCvBake: { value: 0.62 },
     uCvVein: { value: new THREE.Color(0.5, 0.3, 0.14) },
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
@@ -520,7 +520,9 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         vec3 tint = mR * uCvTint0 + mM * uCvTint1 + mO * uCvTint2 + mC * uCvTint3;
         alb *= tint * mix( 1.0, ( 0.78 + 0.44 * big ) * strata, rockW );
         alb *= mix( 1.0, 0.9 + 0.2 * cvNoise( p * 0.4 ), mM );      // stone-to-stone variation
-        cvRough = clamp( ra.x * mix( 1.0, 0.82, mM * up ), 0.3, 1.0 );
+        alb = mix( alb, vec3( dot( alb, vec3( 0.3333 ) ) ) * vec3( 0.95, 0.97, 1.02 ), 0.62 * mM );   // grey dwarven stone: the textures are orange
+        alb *= mix( 1.0, 0.78, mM * up );
+        cvRough = clamp( ra.x * mix( 1.0, 0.6, mM * up ), 0.26, 1.0 );
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
         // worked ore rock: thin copper-gold veins
@@ -538,7 +540,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         diffuseColor.rgb = alb * ao;
         // baked lamp light: firelight pooled on stone reads gold, not red, and never clips
         float cvLl = dot( vCvLit, vec3( 0.3333 ) );
-        vec3 cvLit = mix( cvLl * vec3( 1.12, 0.9, 0.66 ), vCvLit, 0.3 ) / ( 1.0 + cvLl * 0.5 );
+        vec3 cvLit = mix( cvLl * vec3( 1.12, 0.9, 0.66 ), vCvLit, 0.3 ) / ( 1.0 + cvLl * 0.3 );
         cvEmit += diffuseColor.rgb * cvLit * uCvBake;
         cvNrm = normalize( n + dn * 0.85 );
       }`,
@@ -1157,12 +1159,17 @@ function corridorAndForge(k: Kit, glow: Kit): void {
     const len = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az), mx = (ax + bx) / 2, mz = (az + bz) / 2;
     for (const e of [-1, 1]) { const [ox, oz] = at(mx, mz, yaw, e * 0.55, 0); k.box('blocks', ox, Y + 0.16, oz, 0.3, 0.32, len + 0.6, { yaw, solid: false }); }
     k.box('black', mx, Y + 0.08, mz, 0.85, 0.1, len + 0.4, { yaw, solid: false });
-    glow.box('ember', mx, Y + 0.15, mz, 0.8, 0.04, len + 0.35, { yaw, solid: false });
+    glow.box('molten', mx, Y + 0.24, mz, 0.8, 0.04, len + 0.35, { yaw, solid: false });
+    // its glow on the floor and the kerbs beside it
+    for (let t = 1.5; t < len; t += 3.5) { const [lx, lz] = at(ax, az, yaw, 0, t); glow.lamp(lx, Y + 0.7, lz, 0xff6a1c, 7, 8, 0.15, true); }
   }
-  for (const x of [FX - 10, FX + 10]) { k.log('blocks', x, Y, 43, x, Y + 0.7, 43, 1.6, { seg: 14 }); k.log('black', x, Y + 0.7, 43, x, Y + 0.72, 43, 1.25, { seg: 14 }); glow.log('ember', x, Y + 0.72, 43, x, Y + 0.75, 43, 1.2, { seg: 14 }); }
-  glow.box('ember', FX, Y + 2.6, FZ + 0.4, 4.1, 5.2, 0.08, { solid: false });
-  glow.box('ember', FX, Y + 0.25, FZ - 1.2, 4.2, 0.08, 3.4, { solid: false });
-  glow.lamp(FX, Y + 3, FZ - 4.5, 0xff6a20, 60, 40, 0.25);
+  for (const x of [FX - 10, FX + 10]) { k.log('blocks', x, Y, 43, x, Y + 0.7, 43, 1.6, { seg: 14 }); k.log('black', x, Y + 0.7, 43, x, Y + 0.72, 43, 1.25, { seg: 14 }); glow.log('molten', x, Y + 0.72, 43, x, Y + 0.75, 43, 1.2, { seg: 14 }); }
+  glow.box('molten', FX, Y + 0.25, FZ - 1.2, 4.2, 0.08, 3.4, { solid: false });
+  for (let i = 0; i < 26; i++) { const x = FX - 1.8 + R() * 3.6, z = FZ - 0.9 + R() * 1.3, hgt = 0.5 + (z - FZ + 0.9) * 0.7, w = 0.5 + R() * 0.45; glow.stone(i % 3 ? 'coals' : 'char', x, Y + 0.3 + R() * hgt, z, w, w * 0.7, w * 0.9, R() * 3); }
+  for (const dx of [-1.1, 0.1, 1.2]) glow.fires.push({ x: FX + dx, y: Y + 1.5, z: FZ - 0.4, size: 2.4 });
+  glow.smokes.push({ x: FX, y: Y + 5.8, z: FZ - 3.2, size: 1.6 });
+  glow.lamp(FX, Y + 3, FZ - 4.5, 0xff6a20, 54, 24, 0.25);
+  for (const x of [FX - 10, FX + 10]) glow.lamp(x, Y + 1.6, 43, 0xff6a1c, 9, 9, 0.2);   // the two basins
   // bellows (the quest pulls its chain at forge + (-5, 3))
   const BX = -33.5, BZ = 58.5;
   k.box('dark', BX, Y + 1.2, BZ, 2.2, 0.16, 4.2, { pitch: 0.18, solid: false }); k.box('dark', BX, Y + 0.45, BZ, 2.2, 0.16, 4.2, { solid: false });

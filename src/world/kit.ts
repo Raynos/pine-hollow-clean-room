@@ -48,10 +48,31 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
+/** Molten metal: a bright melt drifting under a broken, darker crust (in world space, so runs join). */
+function molten(): THREE.Material {
+  const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.24, 0.02), fog: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shared.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMoW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMoW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vMoW; uniform float uTime;
+      float moH( vec2 p ) { return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 ); }
+      float moN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( moH( i ), moH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( moH( i + vec2( 0.0, 1.0 ) ), moH( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec2 q = vMoW.xz * 1.9 + vMoW.y * 1.3;
+        float a = moN( q + vec2( uTime * 0.05, uTime * 0.03 ) ), b = moN( q * 2.9 - vec2( uTime * 0.04, uTime * 0.09 ) );
+        float crust = smoothstep( 0.52, 0.72, a * 0.62 + b * 0.38 );
+        diffuseColor.rgb = diffuseColor.rgb * mix( 1.0, 0.16, crust ) + vec3( 0.9, 0.42, 0.045 ) * smoothstep( 0.5, 0.22, a * 0.62 + b * 0.38 );
+      }`);
+  };
+  m.customProgramCacheKey = () => 'kit-molten';
+  return m;
+}
 /** Silverbough's wood: the pale plank texture bleached to weathered silver-grey once it has loaded. */
 function silverWood(): THREE.Material {
   const m = pbr('wood_pale', { color: 0xe8e3d8, roughness: 0.66 });
@@ -77,8 +98,8 @@ const SPECS: Record<MatId, MatSpec> = {
   stone: { make: () => pbr('stone_wall', { color: 0xb2b8ba }), uv: 2.6, tag: 'stone' },   // (cooled: the texture alone is brick orange in warm light)
   rock: { make: () => pbr('rock_mossy'), uv: 3.4, tag: 'stone' },
   char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
-  blocks: { make: () => pbr('stone_blocks', { color: 0xb9b4ac }), uv: 3.2, tag: 'stone' },
-  floor: { make: () => pbr('stone_floor', { color: 0xb0aca4 }), uv: 3.0, tag: 'stone' },
+  blocks: { make: () => pbr('stone_blocks', { color: 0x8c9198 }), uv: 3.2, tag: 'stone' },   // (the texture is tan: cooled to grey stone)
+  floor: { make: () => pbr('stone_floor', { color: 0x8a949c }), uv: 3.0, tag: 'stone' },
   roof: { make: shakes, uv: 2.4, tag: 'stone' },
   rust: { make: () => pbr('metal_rust', { metalness: 0.6 }), uv: 2.0, tag: 'metal' },
   plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },
@@ -90,7 +111,8 @@ const SPECS: Record<MatId, MatSpec> = {
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
   glow: { make: () => emissive(2.3, 0.9, 0.2), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
-  coals: { make: () => emissive(2.6, 0.5, 0.06), uv: 1, tag: 'stone', shadow: false },
+  coals: { make: () => emissive(1.3, 0.22, 0.02), uv: 1, tag: 'stone', shadow: false },
+  molten: { make: molten, uv: 1, tag: 'stone', shadow: false },
   moon: { make: () => emissive(0.85, 2.1, 2.5), uv: 1, tag: 'wood', shadow: false },
   // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
   silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
@@ -115,7 +137,7 @@ const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
 
 interface Acc { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
-export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; /** stands inside a room (src/world/rooms.ts): lit first when the hunter is indoors, last when outside */ room?: boolean }
+export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; /** stands inside a room (src/world/rooms.ts): lit first when the hunter is indoors, last when outside */ room?: boolean; /** a glow with no lantern or flame at its centre: it wears no halo */ bare?: boolean }
 export interface Fire { x: number; y: number; z: number; size: number }
 export interface BoxOpts { yaw?: number; pitch?: number; roll?: number; solid?: boolean; walk?: boolean }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
@@ -292,7 +314,7 @@ export class Kit {
     this.box(o.mat ?? 'glow', x, y, z, sz * 0.72, sz * 1.2, sz * 0.72, { solid: false }); for (const [ax, az] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.box('black', x + ax * sz * 0.5, y, z + az * sz * 0.5, sz * 0.09, sz * 1.5, sz * 0.09, { solid: false }); this.box('black', x, y + sz * 0.8, z, sz * 1.3, 0.04, sz * 1.3, { solid: false }); this.box('black', x, y - sz * 0.75, z, sz * 1.2, 0.04, sz * 1.2, { solid: false });
     return this.lamp(x, y, z, o.color ?? 0xffa040, o.intensity ?? 9, o.dist ?? 13, 0.12);
   }
-  lamp(x: number, y: number, z: number, color: number, intensity: number, dist: number, flicker = 0): this { const w = this.world(x, y, z); this.lamps.push({ x: w.x, y: w.y, z: w.z, color, intensity, dist, flicker }); return this; }
+  lamp(x: number, y: number, z: number, color: number, intensity: number, dist: number, flicker = 0, bare = false): this { const w = this.world(x, y, z); this.lamps.push({ x: w.x, y: w.y, z: w.z, color, intensity, dist, flicker, ...(bare ? { bare } : {}) }); return this; }
   /** A field stone: a rounded lump, half sunk where it lies. Sizes are its full width, height and depth. */
   stone(mat: MatId, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw = 0): this {
     const g = new THREE.SphereGeometry(0.5, 9, 6), pos = g.getAttribute('position') as THREE.BufferAttribute, uv = g.getAttribute('uv') as THREE.BufferAttribute;
