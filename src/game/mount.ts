@@ -232,6 +232,11 @@ export class Mount {
   }
 
   move(dt: number, intent: MoveIntent) {
+    if (dt <= 0) {
+      this.player.update(0, intent); // clear the previous frame's one-shot events
+      return;
+    }
+    if (this.player.frozen && this.aboard) this.stable();
     if (this.state === 'called' && (this.timer += dt) >= 0.24) this.state = transition(this.state, 'approach');
     if (this.state === 'coming') this.approach(dt);
     if (this.state === 'mounting' || this.state === 'dismounting') {

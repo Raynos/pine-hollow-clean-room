@@ -365,12 +365,12 @@ export class Kit {
     return this;
   }
   /** Straight flight of steps from (x0, y0, z0) up to (x1, y1, z1), with a ramp collider so characters glide up. */
-  stairs(mat: MatId, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, width: number, o: { rail?: boolean } = {}): this {
+  stairs(mat: MatId, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, width: number, o: { rail?: boolean; walk?: boolean } = {}): this {
     const run = Math.hypot(x1 - x0, z1 - z0), rise = y1 - y0; const n = Math.max(2, Math.round(Math.abs(rise) / 0.2)); const yaw = Math.atan2(x1 - x0, z1 - z0);
     for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; this.box(mat, x0 + (x1 - x0) * t, y0 + rise * ((i + 1) / n) - 0.05, z0 + (z1 - z0) * t, width, 0.1, run / n + 0.04, { yaw, solid: false }); }
     const len = Math.hypot(run, rise); const pitch = -Math.atan2(rise, run);
     const local = new THREE.Matrix4().compose(_p.set((x0 + x1) / 2, (y0 + y1) / 2 - 0.12, (z0 + z1) / 2), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1));
-    this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: width / 2, hy: 0.1, hz: len / 2, tag: SPECS[mat].tag });
+    this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: width / 2, hy: 0.1, hz: len / 2, tag: SPECS[mat].tag, deck: o.walk });
     // stringers
     const sx = Math.cos(yaw) * width / 2, sz = -Math.sin(yaw) * width / 2;
     if (Math.abs(rise) > 1.2) for (const s of [-1, 1]) this.beam(mat, x0 + s * sx, y0 - 0.12, z0 + s * sz, x1 + s * sx, y1 - 0.12, z1 + s * sz, 0.08, 0.26);

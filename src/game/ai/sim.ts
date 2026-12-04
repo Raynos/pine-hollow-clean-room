@@ -1816,7 +1816,10 @@ export class EnemySim {
     if (m.seat) { m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
     this.bus.emit('enemyKilled', ev);
     if (m.boss) {
-      if (m.bossActive) { m.bossActive = false; this.bus.emit('bossEnd', { boss: m.boss.id, win: true }); }
+      // A wounded boss can die to the first shot after the hunter returns.
+      // Quest credit follows the same kill attribution as ordinary prey.
+      if (m.bossActive || !by) this.bus.emit('bossEnd', { boss: m.boss.id, win: !by });
+      m.bossActive = false;
       this.dismissAdds(m);
     }
   }
