@@ -319,7 +319,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 });
   const p = P();
   MAT = patchMaterial(m, {
-    key: 'heartwood',
+    key: 'heartwood4',
     uniforms: {
       uWoodA: { value: wood.map }, uWoodN: { value: wood.nra }, uBarkA: { value: bark.map }, uBarkN: { value: bark.nra },
       uAxis: { value: new THREE.Vector2(MANA.x, MANA.z) }, uArenaY: { value: p.Fa }, uArena: { value: new THREE.Vector2(p.arena.c[0], p.arena.c[1]) },
@@ -342,7 +342,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         vec3 nx = vec3( a + n.zy, abs( n.x ) ), ny = vec3( b + n.xz, abs( n.y ) ), nz = vec3( c + n.xy, abs( n.z ) );
         return normalize( vec3( nx.z * sign( n.x ), nx.y, nx.x ) * w.x + vec3( ny.x, ny.z * sign( n.y ), ny.y ) * w.y + vec3( nz.x, nz.y, nz.z * sign( n.z ) ) * w.z );
       }
-      vec3 hwGlow; float hwRough; vec3 hwNw;`,
+      vec3 hwGlow; float hwRough; vec3 hwNw; float hwUp;`,
     fragmentColor: /* glsl */ `
       {
         vec3 n = normalize( vHwN ), p = vPhWorld;
@@ -357,14 +357,18 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float up = smoothstep( 0.62, 0.9, n.y );
         float rr = length( p.xz - uAxis );
         float ringF = rr * 2.4 + hwN( p * 0.35 ) * 2.2 + hwN( p * 1.7 ) * 0.3;
-        float late = 0.7 * smoothstep( 0.78, 0.97, fract( ringF ) ) + 0.5 * smoothstep( 0.93, 1.0, fract( ringF * 0.2 ) );
+        float late = 0.85 * smoothstep( 0.7, 0.97, fract( ringF ) ) + 0.5 * smoothstep( 0.93, 1.0, fract( ringF * 0.2 ) );
+        // one ring in five runs with sap: a thin lit line in its groove
+        float sapRing = smoothstep( 0.955, 0.975, fract( ringF * 0.2 ) ) * smoothstep( 1.0, 0.985, fract( ringF * 0.2 ) );
         float check = smoothstep( 0.035, 0.0, abs( hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * 9.0, rr * 0.08, 0.0 ) ) - 0.5 ) ) * smoothstep( 0.55, 0.75, hwN( p * 0.21 ) );
-        vec3 floorC = mix( vec3( 0.29, 0.2, 0.13 ), vec3( 0.08, 0.05, 0.035 ), clamp( late, 0.0, 1.0 ) ) * ( 0.45 + 1.1 * lum );
+        vec3 floorC = mix( vec3( 0.2, 0.135, 0.09 ), vec3( 0.045, 0.028, 0.02 ), clamp( late, 0.0, 1.0 ) ) * ( 0.45 + 1.1 * lum );
         floorC *= 1.0 - 0.6 * check;
-        heart = mix( heart, floorC, up * ( 0.55 + 0.45 * vFloorM ) );
+        heart = mix( heart, floorC, up * ( 0.55 + 0.45 * vFloorM ) ); hwUp = up;
         // walls: long furrows up the grain, as bark has, so the hollow is not a smooth drum
         float fur = hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * max( rr, 3.0 ) * 0.85, p.y * 0.05, rr * 0.2 ) ) * 0.7 + hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * max( rr, 3.0 ) * 2.6, p.y * 0.11, 4.0 ) ) * 0.3;
-        heart *= mix( 1.0, mix( 0.34, 1.12, smoothstep( 0.34, 0.6, fur ) ), 1.0 - up );
+        // and close grain over them: at arm's length a wall is rough wood, not a painted drape
+        float grain = dot( hwTri( uWoodA, p * 1.4, w ), vec3( 0.333 ) ), plate = dot( hwTri( uBarkA, p * vec3( 0.22, 0.09, 0.22 ), w ), vec3( 0.333 ) );
+        heart *= mix( 1.0, mix( 0.2, 1.05, smoothstep( 0.3, 0.62, fur ) ) * ( 0.75 + 1.0 * grain ) * clamp( 1.0 + 3.0 * ( plate - 0.22 ), 0.45, 1.7 ), 1.0 - up );
         vec3 col = heart * wWood;
         if ( wBark > 0.01 ) col += hwTri( uBarkA, p * 0.25, w ) * vec3( 0.72, 0.6, 0.5 ) * wBark;
         // sap-stained: darker, redder, wet
@@ -396,7 +400,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float vGate = smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) ) * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained );
         hwGlow = vec3( 1.0, 0.36, 0.05 ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * 1.2;
         hwGlow += col * vec3( 1.0, 0.5, 0.16 ) * smoothstep( 0.09, 0.0, vn ) * vGate * 0.9;
-        hwGlow += vec3( 1.0, 0.36, 0.05 ) * late * up * 0.15 * amount * ( 1.0 - 0.85 * arenaK );   // (in daylight on the crown the rings are wood, not light)
+        hwGlow += vec3( 1.0, 0.4, 0.06 ) * ( late * 0.04 + sapRing * 1.5 ) * up * amount * ( 1.0 - 0.85 * arenaK );   // (in daylight on the crown the rings are wood, not light)
         // the crown floor: wavy channels of sap all running to the centre, where the king drinks
         if ( arenaK > 0.0 ) {
           vec2 d = p.xz - uArena; float rA = length( d );
@@ -412,7 +416,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
       normal = normalize( ( viewMatrix * vec4( hwNw, 0.0 ) ).xyz );
       roughnessFactor = hwRough;`,
     // sap light baked per vertex (every lantern, pool and the cradle), then the veins' own light
-    fragmentEnd: '{ float hl = dot( vHwLit, vec3( 0.3333 ) ), hd = clamp( 1.0 - 3.2 * ( 1.0 - dot( hwNw, normalize( vHwN ) ) ), 0.25, 1.0 ); outgoingLight += diffuseColor.rgb * mix( vec3( hl ) * vec3( 1.08, 0.94, 0.76 ), vHwLit, 0.45 ) * ( hl / ( hl + 0.6 ) ) / ( 1.0 + hl * 0.7 ) * 0.36 * hd; } outgoingLight += hwGlow;',
+    fragmentEnd: '{ float hl = dot( vHwLit, vec3( 0.3333 ) ), hd = clamp( 1.0 - 3.2 * ( 1.0 - dot( hwNw, normalize( vHwN ) ) ), 0.25, 1.0 ); outgoingLight += diffuseColor.rgb * mix( vec3( hl ) * vec3( 1.08, 0.94, 0.76 ), vHwLit, 0.45 ) * ( hl / ( hl + 0.6 ) ) / ( 1.0 + hl * 0.7 ) * 0.36 * hd * mix( 1.0, 0.6, hwUp ); } outgoingLight += hwGlow;',
   });
   return MAT;
 }
@@ -430,7 +434,7 @@ function glowMaterial(): THREE.MeshBasicMaterial {
   if (GLOW) return GLOW;
   // vertex colour = brightness of the piece (pools dim and rippling, the cradle's heart brightest)
   GLOW = patchMaterial(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.25, 0.022), vertexColors: true }), {
-    key: 'heartglow2',
+    key: 'heartglow4',
     vertexPars: 'varying vec3 vHgN;', vertexMain: 'vHgN = mat3( modelMatrix ) * normal;', fragmentPars: 'varying vec3 vHgN;',
     fragmentEnd: /* glsl */ `
       { vec3 q = vPhWorld; float pool = step( vColor.g, 0.2 );
@@ -441,7 +445,9 @@ function glowMaterial(): THREE.MeshBasicMaterial {
         // a lit body, not a disc: it deepens to red-orange where it turns away from the eye
         // (from the drawn normal: taken from the face, every triangle of a sap drop showed as a facet)
         float fc = abs( dot( normalize( vHgN ), normalize( cameraPosition - q ) ) );
-        outgoingLight *= mix( vec3( 1.0 ), mix( vec3( 0.42, 0.2, 0.1 ), vec3( 1.15, 1.2, 1.5 ), fc * fc ), 1.0 - pool ); }`,
+        outgoingLight *= mix( vec3( 1.0 ), mix( vec3( 0.42, 0.2, 0.1 ), vec3( 1.15, 1.2, 1.5 ), fc * fc ), 1.0 - pool );
+        // and a core: the light is inside it, so the middle of the disc is hottest
+        outgoingLight += vec3( 0.9, 0.42, 0.08 ) * pow( fc, 4.0 ) * ( 1.0 - pool ) * vColor.g; }`,
   });
   return GLOW;
 }
