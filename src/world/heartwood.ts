@@ -417,12 +417,21 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
   return MAT;
 }
 
+/** A hanging drop of sap: round below, drawn up to a neck where it hangs. */
+function sapDrop(r: number): THREE.BufferGeometry {
+  const g = new THREE.SphereGeometry(r, 18, 14), p = g.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i) / r; if (y > 0) { const k = 1 - 0.72 * Math.pow(y, 1.4); p.setXYZ(i, p.getX(i) * k, r * y * 1.9, p.getZ(i) * k); } }
+  g.computeVertexNormals();
+  return g;
+}
+
 let GLOW: THREE.MeshBasicMaterial | null = null;
 function glowMaterial(): THREE.MeshBasicMaterial {
   if (GLOW) return GLOW;
   // vertex colour = brightness of the piece (pools dim and rippling, the cradle's heart brightest)
   GLOW = patchMaterial(new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.25, 0.022), vertexColors: true }), {
-    key: 'heartglow',
+    key: 'heartglow2',
+    vertexPars: 'varying vec3 vHgN;', vertexMain: 'vHgN = mat3( modelMatrix ) * normal;', fragmentPars: 'varying vec3 vHgN;',
     fragmentEnd: /* glsl */ `
       { vec3 q = vPhWorld; float pool = step( vColor.g, 0.2 );
         float rip = 0.78 + 0.22 * sin( q.x * 2.3 + uTime * 0.9 + sin( q.z * 1.7 ) ) * sin( q.z * 2.1 - uTime * 0.6 + sin( q.x * 1.3 ) );
@@ -430,7 +439,8 @@ function glowMaterial(): THREE.MeshBasicMaterial {
         outgoingLight *= mix( ( 0.75 + 0.25 * sin( uTime * 1.6 + q.y * 0.5 + q.x * 0.3 ) ) * ( 0.45 + 0.65 * sw ), rip, pool );
         outgoingLight += vec3( 0.22, 0.08, 0.01 ) * sw * sw * sw * ( 1.0 - pool ) * vColor.g;
         // a lit body, not a disc: it deepens to red-orange where it turns away from the eye
-        float fc = abs( dot( normalize( cross( dFdx( q ), dFdy( q ) ) ), normalize( cameraPosition - q ) ) );
+        // (from the drawn normal: taken from the face, every triangle of a sap drop showed as a facet)
+        float fc = abs( dot( normalize( vHgN ), normalize( cameraPosition - q ) ) );
         outgoingLight *= mix( vec3( 1.0 ), mix( vec3( 0.42, 0.2, 0.1 ), vec3( 1.15, 1.2, 1.5 ), fc * fc ), 1.0 - pool ); }`,
   });
   return GLOW;
@@ -499,7 +509,7 @@ class Props {
       const a = (i / 3) * TAU + 0.4;
       this.root([[x, by + 0.45, z], [x + Math.cos(a) * 0.32, by, z + Math.sin(a) * 0.32], [x + Math.cos(a) * 0.12, by - 0.42, z + Math.sin(a) * 0.12]], [0.04, 0.035, 0.02], 0);
     }
-    this.glowMesh(new THREE.IcosahedronGeometry(0.24, 1), x, by, z, 1, 1.35, 1);
+    this.glowMesh(sapDrop(0.24), x, by, z);
     if (lamp) this.lamp(x, by, z, 9, 15, 0.12);
   }
   /** an amber pool surface (disc slightly under the floor) */
@@ -681,7 +691,7 @@ function buildProps(pr: Props, p: Plan, pc: Props): void {
       pr.claw(x, z, top, 2.15, a, 2.4, 0.32);
     }
     pr.bright = 1;
-    pr.glowMesh(new THREE.IcosahedronGeometry(0.34, 1), x, top + 1.25, z);
+    pr.glowMesh(new THREE.SphereGeometry(0.34, 22, 16), x, top + 1.25, z);
     pr.lamp(x, top + 1.3, z, 14, 16, 0.08);
   }
   pr.lift(p.sapAlow);
