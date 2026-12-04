@@ -149,6 +149,15 @@ export class EnemySim {
   time = 0;
   /** lane F hook: who this enemy fights instead of the player, if anyone (src/game/life/fight.ts) */
   foe: ((e: Enemy) => FoeTarget | null) | null = null;
+  /**
+   * Lane R4-B, a fair first minute (docs/REVIEW-R4-INTERIM.md W1: wolves killed an idle new hunter in
+   * 15 s, before the warden's talk was over): true while the hunter must not be attacked (a new hunter
+   * before the warden's talk is over and a gun is in hand, or anyone in a talk). Then nothing notices
+   * the hunter, the roused hold off at their waiting ring and start no attack, a wind-up under way
+   * is called off, and no blow or shot lands. Read once a tick; src/main.ts sets it.
+   */
+  calm: () => boolean = () => false;
+  private calmNow = false;
   private foeNow: FoeTarget | null = null;
   private readonly foeSave = { alive: false, px: 0, py: 0, pz: 0, pr: 0, ph: 0, crouch: false, sinceShot: 0, safeIn: null as SafeZone | null, graceT: 0 };
 
@@ -238,6 +247,7 @@ export class EnemySim {
     this.px = player.pos.x; this.py = player.pos.y; this.pz = player.pos.z;
     this.pr = player.radius; this.ph = player.height;
     this.crouch = player.crouching; this.sinceShot = player.sinceShot;
+    this.calmNow = this.calm();
 
     this.stream();
     this.updateSafe();
@@ -521,7 +531,7 @@ export class EnemySim {
   private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
 
   /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
-  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)) || !!m.group?.hush; }
+  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)) || !!m.group?.hush || this.calmNow; }
 
   // =============================================================================================
   // attack slots (slots.ts)
@@ -569,7 +579,7 @@ export class EnemySim {
   }
 
   /** May start (or keep) an attack: a slot holder, a boss or a legend. */
-  private mayAttack(m: Mob): boolean { return m.slot || !!m.boss || !!m.elite || this.foeNow !== null; } // lane F hook: foeNow
+  private mayAttack(m: Mob): boolean { return this.foeNow !== null || (!this.calmNow && (m.slot || !!m.boss || !!m.elite)); } // lane F hook: foeNow; lane R4-B: calm
 
   /** lane F hook: put a foe in the player's place for one enemy's think or move, and back. */
   private foeIn(f: FoeTarget): void {
@@ -766,7 +776,7 @@ export class EnemySim {
    * on guard (immune while it walks) and does not notice the hunter again while they stay up there.
    */
   private reachCheck(m: Mob, dt: number): void {
-    if (m.boss || m.beh === 'turret' || !m.slot || !this.alive) { m.noReachT = 0; m.bestGap = m.gap; return; }
+    if (m.boss || m.beh === 'turret' || !m.slot || !this.alive || this.calmNow) { m.noReachT = 0; m.bestGap = m.gap; return; }
     const s = m.state;
     if (s === 'windup' || s === 'attack' || s === 'recover' || s === 'stagger' || s === 'alert') { m.noReachT = 0; m.bestGap = m.gap; return; }
     if (this.canHit(m)) { m.noReachT = 0; m.bestGap = m.gap; return; }
@@ -1485,6 +1495,7 @@ export class EnemySim {
     const a = m.attack;
     if (!a) { this.toCombat(m); return; }
     if (m.state === 'windup') {
+      if (this.calmNow && !this.foeNow) { this.cancelAttack(m); this.toCombat(m); return; }   // calm: the wind-up is called off
       if (!m.locked) this.aimTrack(m, a);   // a big attack's shape stays where it was laid
       if (m.stateTime >= m.stateDur) this.beginActive(m, a);
       return;
@@ -1876,6 +1887,7 @@ export class EnemySim {
     const l = hypot(dx, dz);
     if (l > 1e-4) { dx /= l; dz /= l; } else { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); }
     if (this.foeNow) { this.foeNow.hurt(amount, this.from, m.def.id); return; } // lane F hook: the blow lands on the foe
+    if (this.calmNow) return;   // lane R4-B: nothing lands on a hunter who must not be attacked (EnemySim.calm)
     const k = KNOCK[a.kind];
     this.knock.x = dx * k[0]; this.knock.y = k[1]; this.knock.z = dz * k[0];
     this.onPlayerHit(amount, this.from, m.def.id, this.knock);

@@ -59,7 +59,9 @@
         p.sim.enemies.some(e => e.id === enemyId && e.boss?.id === def.id)) {hits++;lastHit=elapsed();}
   });
   p.bus.on('dodge', () => dodges++);
-  p.bus.on('playerDied', () => deaths++);
+  const killers = [], blows = {};
+  p.bus.on('playerDied', ({ source }) => { deaths++; killers.push(source); });
+  p.bus.on('playerHurt', ({ amount, source }) => { blows[source] = (blows[source] ?? 0) + Math.round(amount); });
   const elapsed = () => (clock.now() - start) / 1000;
   const bot = window.__bot = { log, deaths: () => deaths, clock: elapsed, stop() {
     clock.clear(timer); p.dbg.fire = p.dbg.aim = false;
@@ -68,7 +70,7 @@
   function finish(won) {
     const seconds = elapsed() - (first ?? 0);
     log.push([won ? 'DONE' : 'STUCK', def.id, weapon, 'L' + P.level, seconds.toFixed(1) + 's',
-      deaths + ' deaths', hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads',
+      deaths + ' deaths' + (killers.length ? ' (' + killers.join(',') + ')' : ''), 'hurt ' + JSON.stringify(blows), hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads',
       'adds ' + joined.size + ' total, ' + peakAlive + ' peak', 'alive/5s ' + aliveAt.join(',')].join(' '));
     window.__trialMetrics={phases:[...phases],adds:adds.size,joined:joined.size,peakAlive,aliveAt,attacks:[...attacks],positions};
     if (won) log.push('THE_END');
