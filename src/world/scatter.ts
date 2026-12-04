@@ -140,7 +140,7 @@ export class Scatter {
       const pd = at(hf.pathDist, px, pz), rd = at(hf.riverDist, px, pz);
       const open = inClear(px, pz) * 0.75 + smoothstep(5, 0.6, pd) * 0.5 + smoothstep(7, 0.5, rd) * 0.6 + Math.max(0, noise2(px * 0.05, pz * 0.05)) * 0.5;
       if (open < 0.3 + rnd() * 0.5 || pd < 0.2 || rd < 0.2) continue;
-      push('grass', px, pz, rnd() * 6.283, 0.7 + rnd() * 0.9, 0.03, 1);
+      push('grass', px, pz, rnd() * 6.283, 0.55 + rnd() * 0.8, 0.03, 1);
     }
     // --- rocks ------------------------------------------------------------------------------
     const rockParts = [...rocksA, ...rocksB];
@@ -259,7 +259,11 @@ export class Scatter {
       const gt = tex('tex/grass.webp', true, false);
       const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.78, 0.86, 0.6) });
       gm.alphaToCoverage = true;
-      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass', vertexMain: PLANT_WIND, fragmentNormal: `normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );` });
+      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass2', vertexMain: PLANT_WIND,
+        // dark where the blades crowd at the root, pale at the tips; one tuft in a few is dry
+        fragmentColor: `{ float gv = fract( vMapUv.y * 2.0 ); float gh = fract( sin( dot( floor( vPhWorld.xz * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+          diffuseColor.rgb *= mix( vec3( 0.46, 0.52, 0.38 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.08, 0.85, gv ) ); }`,
+        fragmentNormal: `normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );` });
       const list = lists.get('grass') ?? [];
       const k = this.addKind(g, gm, phone ? 30 : 46, Math.min(list.length / 7, phone ? 2400 : 4000), false);
       this.fill(k, list);
