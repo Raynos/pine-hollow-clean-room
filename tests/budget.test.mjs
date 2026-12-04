@@ -183,7 +183,30 @@ test('the canopy town and the sites draw one batch per material, every triangle 
     const check = (roots, name, opts, maxParts) => {
       const before = roots.reduce((n, r) => n + sum(r, meshTris), 0);
       const mats = new Set(); roots.forEach((r) => r.traverse((o) => { if (o.isMesh) mats.add(o.material); }));
+      // Shoot at real surface triangles from their outward normal. The same
+      // first hit must survive batching, including the meshes left animated.
+      const rays = [];
+      for (const root of roots) {
+        root.updateMatrixWorld(true);
+        root.traverse(o => {
+          if (!o.isMesh || !o.geometry.index || rays.length >= 16) return;
+          const p = o.geometry.attributes.position, idx = o.geometry.index;
+          const at = i => new THREE.Vector3().fromBufferAttribute(p, idx.getX(i)).applyMatrix4(o.matrixWorld);
+          const a = at(0), b = at(1), c = at(2), n = THREE.Triangle.getNormal(a,b,c,new THREE.Vector3());
+          if (n.lengthSq() < 0.9) return;
+          const origin = a.add(b).add(c).multiplyScalar(1/3).addScaledVector(n,1.5);
+          const ray = new THREE.Raycaster(origin,n.negate(),0,4);
+          const hit = ray.intersectObjects(roots,true)[0];
+          if (hit) rays.push({ray,before:hit.distance});
+        });
+      }
       const g = batchStatic(roots, name, opts);
+      g.updateMatrixWorld(true);
+      assert.ok(rays.length >= 4, name + ': representative world rays');
+      for (const {ray,before} of rays) {
+        const hit = ray.intersectObjects([...roots,g],true)[0];
+        assert.ok(hit && Math.abs(hit.distance-before)<0.0001, name + ': nearest surface after batching');
+      }
       const left = roots.reduce((n, r) => n + sum(r, meshTris), 0);
       let parts = 0, batches = 0, got = 0;
       g.traverse((o) => {
