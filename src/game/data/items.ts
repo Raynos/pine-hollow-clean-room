@@ -37,6 +37,11 @@ export const ITEMS: Record<string, ItemDef> = {
   ch_ashmantle_tooth: { id: 'ch_ashmantle_tooth', name: 'Ashmantle\'s Tooth', kind: 'charm', rarity: 'legendary', icon: 'claw', value: 1200, bonus: { hp: 60, armor: 0.08 }, desc: 'As long as your hand and still warm.' },
   ch_tarn_pearl: { id: 'ch_tarn_pearl', name: 'Tarn Pearl', kind: 'charm', rarity: 'legendary', icon: 'crystal', value: 1200, bonus: { reload: 0.12, damage: 0.05 }, desc: 'A black pearl from the Undertarn. Your hands move faster near it.' },
   ch_storm_plume: { id: 'ch_storm_plume', name: 'Stormcrest Plume', kind: 'charm', rarity: 'legendary', icon: 'feather', value: 1200, bonus: { speed: 0.08, crit: 0.05 }, desc: 'A great grey feather that never touches the ground if you drop it.' },
+  // made at a bench (src/game/hobby/data.ts RECIPES) or found in a hidden cache
+  ch_sage_sachet: { id: 'ch_sage_sachet', name: 'Sage Sachet', kind: 'charm', rarity: 'fine', icon: 'charm', value: 25, bonus: { hp: 10, speed: 0.02 }, desc: 'Hollow sage sewn into a scrap of hide. The lodge hunters swear it keeps the legs fresh.' },
+  ch_ore_band: { id: 'ch_ore_band', name: 'Brakken Band', kind: 'charm', rarity: 'fine', icon: 'gear', value: 70, bonus: { armor: 0.04, damage: 0.02 }, desc: 'A wristband beaten from hold ore. Dwarven children are given one at their first descent.' },
+  ch_amber_eye: { id: 'ch_amber_eye', name: 'Amber Eye', kind: 'charm', rarity: 'rare', icon: 'crystal', value: 220, bonus: { crit: 0.05, xp: 0.04 }, desc: 'A bead of heartwood amber set in silver. Something in it looks back.' },
+  ch_bough_knot: { id: 'ch_bough_knot', name: 'Bough Knot', kind: 'charm', rarity: 'rare', icon: 'seed', value: 160, bonus: { reload: 0.07, speed: 0.03 }, desc: 'Silverleaf plaited round a sap bead. Elven couriers wear them on the long bridges.' },
 
   // ---------------------------------------------------------------- Consumables
   tonic: { id: 'tonic', name: 'Pine Tonic', kind: 'consumable', rarity: 'common', icon: 'tonic', heal: 50, value: 5, stack: 20, desc: 'Lodge-brewed from pine tips and honey. Restores 50 health.' },
@@ -70,6 +75,15 @@ export const ITEMS: Record<string, ItemDef> = {
   m_heartbark: mat('m_heartbark', 'Heartbark', 'seed', 60, 'Bark from a treant, thick as a door and warm on the inside.'),
   m_sap_pearl: mat('m_sap_pearl', 'Sap Pearl', 'crystal', 70, 'A drop of the Heartpine\'s own sap, gone round and glowing.'),
   m_heart_amber: mat('m_heart_amber', 'Heart-Amber', 'crystal', 800, 'Amber from the oldest hollowing. Worth more than the lodge.', 'epic'),
+
+  // ---------------------------------------------------------------- Gathered (src/game/hobby): picked by hand, worked at a bench
+  m_sage: mat('m_sage', 'Hollow Sage', 'seed', 2, 'Grey-green leaves from the damp hollows. Crushed, they smell of rain on a hot stone.'),
+  m_resin: mat('m_resin', 'Pine Resin', 'crystal', 2, 'Clear gum scraped from a wounded pine. It sets hard by morning.'),
+  m_ore: mat('m_ore', 'Brakken Ore', 'relic', 4, 'Red-black ore from the hold\'s walls. Heavy for its size.'),
+  m_glimmer_raw: mat('m_glimmer_raw', 'Raw Glimmer', 'crystal', 5, 'A crust of crystal knocked from the cave wall. It glows for an hour in the hand.'),
+  m_silverleaf: mat('m_silverleaf', 'Silverleaf', 'feather', 6, 'A leaf from the high boughs, silver on its underside. The elves press it into tea.'),
+  m_bough_sap: mat('m_bough_sap', 'Bough Sap', 'crystal', 6, 'Sap that weeps from the giants\' bark where the decks are pinned to it.'),
+  m_heart_resin: mat('m_heart_resin', 'Heartwood Amber', 'crystal', 9, 'Amber beaded in the grain inside the Heartpine. Warm, and faintly humming.', 'fine'),
 
   // ---------------------------------------------------------------- Trophies (elites and bosses)
   t_whitemuzzle: mat('t_whitemuzzle', 'Whitemuzzle\'s Pelt', 'pelt', 60, 'A grey pelt with a frost-white muzzle. Every hunter at the lodge will want to see it.', 'rare'),

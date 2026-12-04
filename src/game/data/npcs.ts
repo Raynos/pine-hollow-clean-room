@@ -149,6 +149,7 @@ export const NPCS: Record<string, NpcDef> = {
   // ---------------------------------------------------------------- The Market Hall's own
   brewer: {
     id: 'brewer', name: 'Hilde Stoutcask', title: 'Brewer of the Deep Kettle', people: 'dwarf', loc: 'market', look: 'dwarf_keeper',
+    vendor: ['tonic', 'tonic_resin', 'tonic_stonebrew', 'm_sage', 'tonic_moonwell'],   // lane V: full stock by level in src/game/hobby/shop.ts
     barks: [
       'Black loaf, hard cheese, small beer. A delver wants nothing else, and I sell nothing else.',
       'The amber got into a cask last spring. We poured it down the Long Drop and did not look.',
@@ -157,6 +158,7 @@ export const NPCS: Record<string, NpcDef> = {
   },
   orefactor: {
     id: 'orefactor', name: 'Garn Ironvein', title: 'Ore Factor', people: 'dwarf', loc: 'market', look: 'dwarf_trader',
+    vendor: ['m_ore', 'm_glimmer_raw', 'm_brass_gear', 'm_glimmer_shard'],   // lane V: full stock by level in src/game/hobby/shop.ts
     barks: [
       'Copper from the Gallery, tin from under the Tarn. Silver when the crawlers let us at it.',
       'Weigh it yourself if you doubt me. The scales were my grandmother\'s.',
@@ -231,6 +233,7 @@ export const NPCS: Record<string, NpcDef> = {
   },
   herbalist: {
     id: 'herbalist', name: 'Maevis Underbough', title: 'Herbalist', people: 'elf', loc: 'plaza', look: 'elf_keeper',
+    vendor: ['tonic_moonwell', 'm_silverleaf', 'm_bough_sap', 'm_sage', 'm_heart_resin'],   // lane V: full stock by level in src/game/hobby/shop.ts
     barks: [
       'Moss from the north side of the bough, never the south. The south side dreams.',
       'Your tonics are resin and hope. I could show you better, if you had a century.',

@@ -33,6 +33,8 @@ export interface SaveData {
   charts?: Record<string, string>;
   /** where the hunter stood (feet) and faced when this was written; Continue uses it on safe ground */
   at?: SavedPlace | null;
+  /** lane V: gathering, recipes, loads, upgrades, caches, puzzles, buy-back (Hobby.toJSON; validated by Hobby.fromJSON) */
+  hobby?: unknown;
 }
 
 export interface Journey {
@@ -89,6 +91,7 @@ export function parseSave(raw: unknown): SaveData | null {
     charts: isObj(raw.charts) ? Object.fromEntries(Object.entries(raw.charts).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},
     at: parsePlace(raw.at), beaten: strs(raw.beaten ?? Object.keys(defeated)),
     journey: parseJourney(raw.journey),
+    hobby: raw.hobby,
   };
 }
 
