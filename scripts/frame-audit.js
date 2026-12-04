@@ -46,7 +46,8 @@
     installed=true;
     const p=window.__ph;
     for (const [object,key,label] of [
-      [p.gfx,'render','render'],[p.world.physics,'step','physics'],[p.actors,'update','actors'],
+      [p.gfx,'render','render'],[p.gfx,'resize','drawing buffer resize'],
+      [p.gfx,'afterWorld','canopy visibility'],[p.world.physics,'step','physics'],[p.actors,'update','actors'],
       [p.sim,'update','enemy AI'],[p.creatures,'update','creatures'],[p.life,'update','town and lodge'],
       [p.game,'update','game rules'],[p.director,'update','director'],[p.hud,'update','HUD'],
       [p.avatar,'update','avatar'],[p.mount,'move','movement'],[p.mount,'draw','mount pose'],

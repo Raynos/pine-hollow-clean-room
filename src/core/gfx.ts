@@ -421,8 +421,9 @@ export class Gfx {
     const pr = Math.min(window.devicePixelRatio || 1, this.quality.pixelRatioCap) * this.resScale;
     if (w === this.width && h === this.height && Math.abs(pr - this.pixelRatio) < 0.01) return;
     this.width = w; this.height = h; this.pixelRatio = pr;
-    this.renderer.setPixelRatio(pr);
-    this.renderer.setSize(w, h, false);
+    // setPixelRatio already resizes the canvas. Set both values together so
+    // adapting resolution reallocates the browser drawing buffer only once.
+    this.renderer.setDrawingBufferSize(w, h, pr);
     const pw = Math.max(2, Math.floor(w * pr)), ph = Math.max(2, Math.floor(h * pr));
     this.rtScene?.dispose();
     this.rtScene = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.quality.msaa, depthBuffer: true, stencilBuffer: false });
