@@ -66,8 +66,12 @@ export class Terrain {
           // a trodden track: damp earth, darker and smoother down its middle, stones standing pale in it
           float rut = smoothstep( 0.5, 0.95, vSplat.g ) * ( 0.55 + 0.45 * phNoise( wp.xz * 0.7 + 3.0 ) );
           float stone = smoothstep( 0.42, 0.6, dot( aT.rgb, vec3( 0.33 ) ) );
-          alb = mix( alb, aT.rgb * mix( vec3( 0.86, 0.78, 0.7 ) * ( 1.0 - 0.34 * rut ), vec3( 1.1, 1.06, 1.0 ), stone ), wT );
+          // (wet and grey-brown: at its old warm tint the track was dry red gravel under a damp forest)
+          vec3 trl = mix( vec3( dot( aT.rgb, vec3( 0.333 ) ) ), aT.rgb, 0.5 );
+          alb = mix( alb, trl * mix( vec3( 0.68, 0.63, 0.58 ) * ( 1.0 - 0.36 * rut ), vec3( 0.86, 0.87, 0.88 ), stone ), wT );
           nra = mix( nra, nT, wT );
+          // standing water in the deepest ruts: dark, flat and bright where it catches the sky
+          float pud = wT * smoothstep( 0.7, 0.95, vSplat.g ) * smoothstep( 0.6, 0.7, phNoise( wp.xz * 0.42 + 21.0 ) * 0.7 + phNoise( wp.xz * 1.3 + 4.0 ) * 0.3 ) * ( 1.0 - stone );
           // steep ground turns to granite (triplanar)
           float slope = 1.0 - gn.y;
           float wR = smoothstep( 0.2, 0.42, slope + vSplat.b * 0.5 + ( macro - 0.5 ) * 0.12 );
@@ -78,7 +82,7 @@ export class Terrain {
           vec3 tx = vec3( nRx.xy * 2.0 - 1.0, 0.0 ), ty = vec3( nRy.xy * 2.0 - 1.0, 0.0 ), tz = vec3( nRz.xy * 2.0 - 1.0, 0.0 );
           vec3 rockN = normalize( vec3( 0.0, tx.y, tx.x ) * bw.x * 1.4 + vec3( ty.x, 0.0, ty.y ) * bw.y * 1.4 + vec3( tz.x, tz.y, 0.0 ) * bw.z * 1.4 + gn );
           vec2 gxy = nra.xy * 2.0 - 1.0;
-          vec3 groundN = normalize( vec3( gn.x + gxy.x * 0.9, gn.y, gn.z + gxy.y * 0.9 ) );
+          vec3 groundN = normalize( vec3( gn.x + gxy.x * 0.9 * ( 1.0 - pud ), gn.y, gn.z + gxy.y * 0.9 * ( 1.0 - pud ) ) );
           alb *= 0.78 + macro * 0.42;
           alb = mix( alb, aR.rgb * vec3( 0.9, 0.9, 0.86 ) * ( 0.8 + macro * 0.3 ), wR );
           phN = normalize( mix( groundN, rockN, wR ) );
@@ -88,7 +92,8 @@ export class Terrain {
           float wet = vSplat.a;
           alb *= mix( 1.0, 0.55, wet );
           phRough = mix( phRough, 0.28, wet * 0.8 );
-          phRough = mix( phRough, 0.46, wT * rut * ( 1.0 - stone ) * 0.7 );
+          phRough = mix( phRough, 0.36, wT * ( 0.5 + 0.5 * rut ) * ( 1.0 - stone ) * 0.8 );
+          alb *= 1.0 - 0.4 * pud; phRough = mix( phRough, 0.06, pud ); phAO = mix( phAO, 1.0, pud );
           diffuseColor.rgb = alb;
         }
       `,
