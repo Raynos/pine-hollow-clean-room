@@ -176,7 +176,7 @@ export function buildSpruce(seed: number, lod: number): TreeModel {
         down.copy(tan).multiplyScalar(Math.cos(a)).addScaledVector(tang, sgn * Math.sin(a)); down.y -= 0.16 + rnd() * 0.22; down.normalize();
         sd.crossVectors(down, UP); if (sd.lengthSq() < 0.01) sd.copy(radial); sd.normalize(); rot(sd, down, (rnd() - 0.5) * 0.9 - sgn * 0.22);
         nrm.copy(UP).multiplyScalar(0.8).addScaledVector(radial, 0.5).addScaledVector(tang, sgn * 0.3).normalize();
-        card(leaf, org, down, sd, { cell: CELL.spruce, len, width: len * 0.8, bend: 0.22, segs: 1, nrm, tint: tn, ao0: shade * lerp(0.3, 0.72, u), ao1: shade * lerp(0.7, 1.06, u), wind0: u * 0.8, wind: u + 0.3, curl: 0.14 });
+        card(leaf, org, down, sd, { cell: CELL.spruce, len, width: len * 0.8, bend: 0.22, segs: 1, nrm, tint: tn, ao0: shade * lerp(0.36, 0.84, u), ao1: shade * lerp(0.84, 1.24, u), wind0: u * 0.8, wind: u + 0.3, curl: 0.14 });
       }
     }
     // the tip
@@ -190,7 +190,7 @@ export function buildSpruce(seed: number, lod: number): TreeModel {
       P(u0, org); P(u1, q1); tan.copy(q1).sub(org); const len = tan.length(); tan.multiplyScalar(1 / len);
       down.set(tang.x * (rnd() - 0.5) * 0.5, -1, tang.z * (rnd() - 0.5) * 0.5).normalize();
       nrm.copy(radial).multiplyScalar(0.55).addScaledVector(UP, 0.45).addScaledVector(tang, (k + h) % 2 ? 0.5 : -0.5).normalize();
-      drape(leaf, org, tan, down, { cell: (k + h) % 2 ? CELL.drapeA : CELL.drapeB, len, drop: L * lerp(0.3, 0.2, u0) + 0.2, bend: 0, segs: lod === 0 ? 2 : 1, nrm, tint: tn, ao0: shade * lerp(0.32, 0.6, u0), ao1: shade * lerp(0.6, 0.95, u1), wind0: u0 * 0.8, wind: u1 });
+      drape(leaf, org, tan, down, { cell: (k + h) % 2 ? CELL.drapeA : CELL.drapeB, len, drop: L * lerp(0.3, 0.2, u0) + 0.2, bend: 0, segs: lod === 0 ? 2 : 1, nrm, tint: tn, ao0: shade * lerp(0.22, 0.4, u0), ao1: shade * lerp(0.4, 0.62, u1), wind0: u0 * 0.8, wind: u1 });
     }
     // the limb itself
     if (lod === 0 && L > 1.5) {

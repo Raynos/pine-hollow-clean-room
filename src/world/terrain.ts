@@ -47,7 +47,10 @@ export class Terrain {
           float wT = smoothstep( 0.0, 0.3, vSplat.g + ( fine - 0.5 ) * 0.35 - 0.3 );
           vec3 alb = mix( aN.rgb * vec3( 1.25, 1.12, 0.96 ), aM.rgb * vec3( 0.9, 1.1, 0.7 ), wM );
           vec4 nra = mix( nN, nM, wM );
-          alb = mix( alb, aT.rgb * vec3( 1.2, 1.08, 0.92 ), wT );
+          // a trodden track: damp earth, darker and smoother down its middle, stones standing pale in it
+          float rut = smoothstep( 0.5, 0.95, vSplat.g ) * ( 0.55 + 0.45 * phNoise( wp.xz * 0.7 + 3.0 ) );
+          float stone = smoothstep( 0.42, 0.6, dot( aT.rgb, vec3( 0.33 ) ) );
+          alb = mix( alb, aT.rgb * mix( vec3( 0.86, 0.78, 0.7 ) * ( 1.0 - 0.34 * rut ), vec3( 1.1, 1.06, 1.0 ), stone ), wT );
           nra = mix( nra, nT, wT );
           // steep ground turns to granite (triplanar)
           float slope = 1.0 - gn.y;
@@ -69,6 +72,7 @@ export class Terrain {
           float wet = vSplat.a;
           alb *= mix( 1.0, 0.55, wet );
           phRough = mix( phRough, 0.28, wet * 0.8 );
+          phRough = mix( phRough, 0.46, wT * rut * ( 1.0 - stone ) * 0.7 );
           diffuseColor.rgb = alb;
         }
       `,
