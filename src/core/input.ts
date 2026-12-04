@@ -688,9 +688,12 @@ export class Input {
       this.lookX -= dx * k;
       this.lookY -= dy * k * (this.sensitivity.invertY ? -1 : 1);
     }, opt);
+    // macOS trackpad pinch is ctrl+wheel, including over panels and the title.
+    document.addEventListener('wheel', e => { if (e.ctrlKey) e.preventDefault(); }, { ...optNP, capture: true });
     c.addEventListener('wheel', (e) => {
       if (this._uiMode) return;
       e.preventDefault();
+      if (e.ctrlKey) return;
       const now = performance.now();
       if (now - this.wheelT > 250) this.wheelAcc = 0;
       this.wheelT = now;
