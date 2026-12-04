@@ -3,12 +3,16 @@
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
 import { clamp, damp, noise2, smoothstep } from '../core/noise';
-import { ARM, POST, armPlan, easeArm, heroAlpha, keepPitch, type ArmState } from './boom';
+import { AHEAD, ARM, HOLD, POST, armPlan, easeArm, heroAlpha, keepPitch, type ArmState } from './boom';
 
 /** The lens's ball, and the gap kept between it and what it meets, metres. */
 const LENS = 0.24, SKIN = 0.05;
 /** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
 const CROWN_MIN = 1.3;
+/** lane U: the fastest the keep-the-hunter-in-view tilt turns the view, radians a second */
+const TILT_RATE = 2.5;
+/** lane U: how far the pivot may duck out of something solid (metres tried, the floor over the feet) and how fast */
+const DUCK = { steps: [0, 0.3, 0.6, 0.9, 1.2], floor: 1.0, down: 5, up: 1.2 } as const;
 const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; mounted?: boolean; exclude: number }
@@ -53,17 +57,18 @@ export class CameraRig {
   autoTurn = true;
   /** 0..1: how much of the hunter to draw; 0 when the lens is in the hood or in first person. */
   heroAlpha = 1;
-  private crane = 0; private aside = 0;
+  private crane = 0; private aside = 0; private tilt = 0; private duck = 0;
   /** lane R: the arm's length and how long it waits before it eases back out (boom.ts easeArm) */
   private readonly arm: ArmState = { dist: 3.6, hold: 0 };
   /** lane R: 0 on foot, 1 in the saddle, eased: the boom rises and lengthens as the rider does */
   private mountK = 0;
   /** lane R: a short jump of the feet (into the saddle, off it) is eased out of the pivot, not cut */
-  private readonly lag = new THREE.Vector3(); private readonly lastFeet = new THREE.Vector3(); private hasFeet = false;
-  private readonly from = new THREE.Vector3(); private lastYaw = 0; private lastFeetX = 0; private lastFeetZ = 0;
+  private readonly lag = new THREE.Vector3(); private readonly lastFeet = new THREE.Vector3(); private hasFeet = false; private lastStep = 0;
+  private readonly from = new THREE.Vector3(); private lastYaw = 0; private lastFeetX = 0; private lastFeetY = 0; private lastFeetZ = 0;
   /** lane R: scripted shots (a ride, a conversation) scale the arm by this, eased (src/game/stage.ts) */
-  stageScale = 1; private stageK = 1;
-  private readonly probe = new THREE.Vector3();
+  stageScale = 1; private stageK = 1; private scaleK = 1; private speedK = 0;
+  private readonly probe = new THREE.Vector3(); private readonly at3 = new THREE.Vector3();
+  /** What bound the arm this frame (for the camera bot's pop census, scripts/cambot.js): lengths, metres. */
   readonly why = { want: 0, free: 0, thin: 0, ahead: 0, crown: 0, target: 0, dist: 0, crane: 0, aside: 0, px: 0, py: 0, pz: 0 };
   private readonly cranes = ARM.cranes.map((a) => ({ a, free: 0 }));
   private readonly sides = ARM.sides.flatMap((a) => [{ turn: -1 as const, a, free: 0 }, { turn: 1 as const, a, free: 0 }]);
@@ -96,16 +101,19 @@ export class CameraRig {
   shake(amount: number): void { this.trauma = Math.min(1, this.trauma + amount); }
   punch(fov: number): void { this.fovPunch = Math.max(this.fovPunch, fov); }
   land(impact: number): void { this.landV -= Math.min(impact, 16) * 0.22; }
-  snap(feet: THREE.Vector3): void { this.hasY = false; this.smoothY = feet.y; this.lag.set(0, 0, 0); this.hasFeet = false; }
+  snap(feet: THREE.Vector3): void { this.hasY = false; this.smoothY = feet.y; this.lag.set(0, 0, 0); this.hasFeet = false; this.lastStep = 0; this.scaleK = this.distScale; }
 
+  /** where the last thinHold first met a thin thing on its arm (Infinity: none) */
+  private thinFirst = Infinity;
   /** Lane R: the length a trunk or a post leaves the arm: passed while it stays well in front of the lens,
    *  else the lens stops short of it; every thin thing on the arm is asked, not only the first (a second
-   *  trunk behind the first used to hold the lens inside it). */
-  private thinHold(free: number, exclude: number, clear: number): number {
-    let from = 0;
+   *  trunk behind the first used to hold the lens inside it). Lane U: from any origin along any direction. */
+  private thinHold(o: THREE.Vector3, dir: THREE.Vector3, free: number, exclude: number, clear: number): number {
+    let from = 0; this.thinFirst = Infinity;
     for (let k = 0; k < 5 && from < free; k++) {
-      this.from.copy(this.pivot).addScaledVector(this.dir, from);
-      const at = from + this.physics.sphereCastWhere(this.from, this.dir, LENS + POST.pad, free - from, Layer.World, exclude, this.thin);
+      this.at3.copy(o).addScaledVector(dir, from);
+      const at = from + this.physics.sphereCastWhere(this.at3, dir, LENS + POST.pad, free - from, Layer.World, exclude, this.thin);
+      if (k === 0) this.thinFirst = at;
       if (at >= free) return free;
       if (free - at < clear) return at;
       from = at + 2 * (POST.radius + LENS + POST.pad);
@@ -154,15 +162,39 @@ export class CameraRig {
     const shoulder = i.portrait ? 0.34 : 0.62;
     this.mountK = damp(this.mountK, i.mounted ? 1 : 0, 3.2, dt); const mk = smoothstep(0, 1, this.mountK);
     this.stageK = damp(this.stageK, this.stageScale, 2.2, dt);
-    const want = (i.portrait ? 4.3 : 3.5) * this.distScale * this.stageK * (1 + 0.45 * mk) * (1 + clamp(i.speed - 5.5, 0, 3) * 0.05);
+    // lane U: the room's and the speed's share of the arm are eased too: set at once, a door or the end of a
+    // gallop shortened the arm in one frame (the sweep only looks as far as the arm wants)
+    this.scaleK = damp(this.scaleK, this.distScale, 3, dt); this.speedK = damp(this.speedK, clamp(i.speed - 5.5, 0, 3) * 0.05, 2, dt);
+    const want = (i.portrait ? 4.3 : 3.5) * this.scaleK * this.stageK * (1 + 0.45 * mk) * (1 + this.speedK);
     const lift = i.portrait ? 0.2 : 0.11, side = shoulder / want;
     if (this.hasFeet) {
       const jx = i.feet.x - this.lastFeet.x, jz = i.feet.z - this.lastFeet.z, j = Math.hypot(jx, jz);
-      if (j > i.speed * dt + 0.35 && j < 6) { this.lag.x -= jx; this.lag.z -= jz; }
+      // lane U: a step no longer than the last one is the walk or a ride going on, not a jump (a ride
+      // moves the feet by teleport, with no speed: at 30 fps its every step was read as a jump)
+      if (j > Math.max(i.speed * dt, this.lastStep * 1.5) + 0.35 && j < 6) { this.lag.x -= jx; this.lag.z -= jz; }
+      this.lastStep = j;
     }
     this.lastFeet.copy(i.feet); this.hasFeet = true;
-    this.lag.multiplyScalar(Math.exp(-5 * dt)); if (this.lag.lengthSq() < 1e-6) this.lag.set(0, 0, 0);
+    // lane U: eased out of the pivot no faster than ARM's own pace in (a 3 m step onto a ride was 15 m/s)
+    { const l = this.lag.length(), k = Math.max(Math.exp(-5 * dt), l > 0 ? 1 - HOLD.vIn * dt / l : 0); this.lag.multiplyScalar(Math.max(0, k)); }
+    if (this.lag.lengthSq() < 1e-6) this.lag.set(0, 0, 0);
     this.pivot.set(i.feet.x + this.lag.x, this.smoothY + (i.crouch && !i.mounted ? 1.25 : 1.62) + (2.15 - 1.62) * mk + this.landDip * 0.5, i.feet.z + this.lag.z);
+    // lane U: the pivot itself is never left in something solid: in the saddle it rides half a metre higher
+    // than on foot, where a giant's root flare can hang over the road (the crag road at -104, -141), and with
+    // the pivot in the wood the arm had no room at all and the lens sat in the trunk. It ducks, eased, to
+    // the highest clear point no lower than a metre over the feet, and comes back up slowly.
+    if (this.fp < 0.5) {
+      let drop = 0;
+      for (const d of DUCK.steps) {
+        if (this.pivot.y - d < i.feet.y + DUCK.floor) break;
+        let hit = false;
+        this.probe.set(this.pivot.x, this.pivot.y - d, this.pivot.z);
+        this.physics.overlapSphere(this.probe, LENS, Layer.World, (_t, h) => { if (h !== i.exclude && !hit && this.physics.labels.get(h) !== 'terrain') hit = true; });
+        drop = d; if (!hit) break;
+      }
+      this.duck += clamp(drop - this.duck, -DUCK.up * dt, DUCK.down * dt);
+    } else this.duck = 0;
+    this.pivot.y -= this.duck;
     // The arm is swept with the lens's own ball against everything solid (rules in boom.ts). Shut in, it
     // cranes up over the hood; with no room up either, the view turns along the wall to a side with room.
     const third = this.fp < 0.5;
@@ -180,25 +212,40 @@ export class CameraRig {
     this.armDir(this.dir, yaw, pitch, this.crane, side, lift);
     const free = this.reach(this.dir, want, i.exclude);
     // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
-    let target = third ? this.thinHold(free, i.exclude, i.portrait ? POST.clearTall : POST.clear) : free;
+    const clear = i.portrait ? POST.clearTall : POST.clear;
+    let target = third ? this.thinHold(this.pivot, this.dir, free, i.exclude, clear) : free;
     const w = this.why; w.want = want; w.free = free; w.thin = target; w.ahead = w.crown = want;
-    // trunks, posts and crowns block like walls: the arm never stays past them (lane R: easing in on them
-    // let a turning view sweep the lens through a trunk); only the look-ahead below is eased
-    let hard = target;
+    // trunks and posts block like walls: the arm never stays past them (lane R: easing in on them let a
+    // turning view sweep the lens through a trunk); only the look-ahead below is eased
+    const hard = target, trunkOn = this.thinFirst < this.dist;
     // lane R: where the arm will be a moment from now (the view turning, the hunter moving): a wall coming
-    // is met by easing in ahead of it, so the hard stop below seldom has to cut the arm short
+    // is met by easing in ahead of it, so the hard stop below seldom has to cut the arm short.
+    // Lane U: the walk is looked ahead of at any speed (a gallop used to switch it off), and the look ahead
+    // asks trunks and crowns as well as walls, so the arm is already in when one swings onto it.
     if (third) {
-      const turn = clamp(wrapAngle(yaw - this.lastYaw) / Math.max(dt, 1e-3), -6, 6) * 0.18;
-      const mx = (i.feet.x - this.lastFeetX) / Math.max(dt, 1e-3) * 0.18, mz = (i.feet.z - this.lastFeetZ) / Math.max(dt, 1e-3) * 0.18, ml = Math.hypot(mx, mz), mc = ml > 1.5 ? 0 : 1;
-      this.from.copy(this.pivot); this.from.x += mx * mc; this.from.z += mz * mc;
-      if (Math.abs(turn) > 0.02 || this.from.distanceToSquared(this.pivot) > 1e-4) {
-        const ahead = this.physics.sphereCastWhere(this.from, this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift), LENS, want, Layer.World, i.exclude, this.solid);
-        if (ahead < want) { w.ahead = Math.max(ARM.min * 0.5, ahead - SKIN); target = Math.min(target, w.ahead); }
+      const rate = clamp(wrapAngle(yaw - this.lastYaw) / Math.max(dt, 1e-3), -6, 6), idt = 1 / Math.max(dt, 1e-3);
+      const vx = (i.feet.x - this.lastFeetX) * idt, vy = (i.feet.y - this.lastFeetY) * idt, vz = (i.feet.z - this.lastFeetZ) * idt;
+      for (const h of AHEAD.horizons) {
+        const turn = rate * h.turn;
+        let mx = vx * h.move, my = vy * h.move, mz = vz * h.move;
+        const ml = Math.hypot(mx, my, mz);
+        if (ml > h.far * 4) mx = my = mz = 0; else if (ml > h.far) { mx *= h.far / ml; my *= h.far / ml; mz *= h.far / ml; }
+        this.from.copy(this.pivot); this.from.x += mx; this.from.y += my; this.from.z += mz;
+        if (Math.abs(turn) < 0.02 && this.from.distanceToSquared(this.pivot) < 1e-4) break;
+        const d = this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift);
+        const room = this.physics.sphereCastWhere(this.from, d, LENS, want, Layer.World, i.exclude, this.solid);
+        let ahead = room < want ? Math.max(ARM.min * 0.5, room - SKIN) : want;
+        // (not while a trunk is already on the arm short of the lens: coming in would cross it)
+        if (h.trunks && !trunkOn && ahead > ARM.min * 0.5) ahead = Math.min(ahead, Math.max(ARM.min * 0.5, this.thinHold(this.from, d, ahead, i.exclude, clear)));
+        if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, LENS * 0.5); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
+        if (ahead < w.ahead) { w.ahead = ahead; target = Math.min(target, ahead); }
       }
     }
-    this.lastYaw = yaw; this.lastFeetX = i.feet.x; this.lastFeetZ = i.feet.z;
-    // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN)
-    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = hard = w.crown = Math.max(CROWN_MIN, c - SKIN); }
+    this.lastYaw = yaw; this.lastFeetX = i.feet.x; this.lastFeetY = i.feet.y; this.lastFeetZ = i.feet.z;
+    // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN).
+    // Lane U: eased in like the look-ahead (boughs have no collider to keep out of): cutting the arm at a
+    // crown was nine in ten of the view's jumps at a gallop.
+    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = w.crown = Math.max(CROWN_MIN, c - SKIN); }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
     this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
     w.target = target; w.dist = this.dist; w.crane = this.crane; w.px = this.pivot.x; w.py = this.pivot.y; w.pz = this.pivot.z;
@@ -212,7 +259,7 @@ export class CameraRig {
       if (r < R && l > r) asideWant = -Math.min(R - r, l - SKIN) * 0.5;
       else if (l < R && r > l) asideWant = Math.min(R - l, r - SKIN) * 0.5;
     }
-    this.aside = damp(this.aside, asideWant, 6, dt);
+    this.aside = damp(this.aside, asideWant, 6, dt); w.aside = this.aside;
     if (Math.abs(this.aside) > 0.002) {
       this.probe.copy(this.right).multiplyScalar(Math.sign(this.aside));
       const room = this.physics.sphereCastWhere(this.tp, this.probe, LENS, Math.abs(this.aside) + SKIN, Layer.World, i.exclude, this.solid) - SKIN;
@@ -223,11 +270,15 @@ export class CameraRig {
     // the hunter fades out when the lens is in the hood
     this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
     // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
-    let viewPitch = pitch - 0.14 * mk;
+    let tilt = 0;
     if (this.crane > 0 && fp < 1) {
       const elev = Math.atan2(this.pivot.y - 0.55 - this.tp.y, Math.max(0.2, Math.hypot(this.tp.x - this.pivot.x, this.tp.z - this.pivot.z)));
-      viewPitch += (keepPitch(pitch, elev, cam.fov * Math.PI / 360) - pitch) * Math.min(1, this.crane / ARM.cranes[0]) * (1 - fp);
+      tilt = (keepPitch(pitch, elev, cam.fov * Math.PI / 360) - pitch) * Math.min(1, this.crane / ARM.cranes[0]);
     }
+    // lane U: that tilt follows the lens's place, which can move fast in a tight spot: it is eased, and
+    // turns the view no faster than TILT_RATE (a lens shut in under a metre tipped it a radian in a frame)
+    this.tilt += clamp((tilt - this.tilt) * (1 - Math.exp(-10 * dt)), -TILT_RATE * dt, TILT_RATE * dt);
+    const viewPitch = pitch - 0.14 * mk + this.tilt * (1 - fp);   // in first person the view is the aim
 
     // shake
     this.trauma = Math.max(0, this.trauma - dt * 1.9);
