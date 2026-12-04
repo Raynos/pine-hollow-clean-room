@@ -6,6 +6,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 ## Contents
 
+- [The Lodge Rifle against a wolf](#the-lodge-rifle-against-a-wolf)
 - [The Ashwood Hunting Bow](#the-ashwood-hunting-bow)
 - [The Marshal's Six against a boar](#the-marshals-six-against-a-boar)
 - [Holt's Lever Rifle against a stag](#holts-lever-rifle-against-a-stag)
@@ -34,15 +35,25 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 - [Boss: Stormcrest](#boss-stormcrest)
 - [Boss: the Hollow King](#boss-the-hollow-king)
 
+## The Lodge Rifle against a wolf
+
+<a href="lodge-rifle-p.jpg"><img src="lodge-rifle-p.jpg" height="180" alt="The Lodge Rifle against a wolf, portrait 402x874"></a> <a href="lodge-rifle-l.jpg"><img src="lodge-rifle-l.jpg" height="180" alt="The Lodge Rifle against a wolf, landscape 874x402"></a> <a href="lodge-rifle-d.jpg"><img src="lodge-rifle-d.jpg" height="180" alt="The Lodge Rifle against a wolf, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Lodge Rifle, the hunter's first gun, fired at a Hollowed Wolf on the South Track: 112 and +11 experience over the wolf as it drops, the magazine down to four. Weak: the wolf is small in the haze and a dark shape (the hunter's own shoulder) edges in at the right in landscape and desktop.
+- **Where:** The South Track (2, 236), at level 2. Staged: the wolf spawned.
+- **Why:** Every hunter starts with a short bolt-action from the lodge (WEAPONS.rifle in src/game/data/weapons.ts).
+
 ## The Ashwood Hunting Bow
 
 <a href="ashwood-bow-p.jpg"><img src="ashwood-bow-p.jpg" height="180" alt="The Ashwood Hunting Bow, portrait 402x874"></a> <a href="ashwood-bow-l.jpg"><img src="ashwood-bow-l.jpg" height="180" alt="The Ashwood Hunting Bow, landscape 874x402"></a> <a href="ashwood-bow-d.jpg"><img src="ashwood-bow-d.jpg" height="180" alt="The Ashwood Hunting Bow, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Ashwood Hunting Bow drawn in first person, the arrow at the cheek, a Hollowed Wolf loping in from the left and a second behind it.
-- **Where:** Elk Meadow (-60, 40), at level 2. Staged: the wolves spawned and set on the hunter.
-- **Why:** The starting weapon: silent, drawn and loosed, harder the longer the draw (WEAPONS.bow in src/game/data/weapons.ts).
+- **What:** The Ashwood Hunting Bow drawn in first person, the arrow at the cheek, a Hollowed Wolf loping in on the crosshair and a second behind it.
+- **Where:** Elk Meadow (-48, 33), at level 2. Staged: the wolves spawned and set on the hunter.
+- **Why:** Silent, drawn and loosed, harder the longer the draw (WEAPONS.bow in src/game/data/weapons.ts).
 
 ## The Marshal's Six against a boar
 
@@ -50,8 +61,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Marshal's Six revolver fired at a Bristle Boar charging across the meadow: a 48 over the boar, the cylinder down to four.
-- **Where:** Elk Meadow (-60, 40), at level 3. Staged.
+- **What:** The Marshal's Six revolver fired at a Bristle Boar charging across the meadow: the hit numbers over the boar, its charge line on the grass, the cylinder down to four.
+- **Where:** Elk Meadow (-48, 33), at level 3. Staged.
 - **Why:** The sidearm: six quick shots, a slow reload (WEAPONS.revolver).
 
 ## Holt's Lever Rifle against a stag
@@ -60,8 +71,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Holt's Lever Rifle raised on a Hollowed Stag across the meadow, aimed at its antler crown. Weak: in portrait the rifle's body covers the stag; only its name plate shows above the sights.
-- **Where:** Elk Meadow (-60, 40), at level 4. Staged.
+- **What:** Holt's Lever Rifle raised on a Hollowed Stag across the meadow by the hunters' camp. Weak: the rifle's body covers the stag; only its name plate shows above the sights.
+- **Where:** Elk Meadow (-48, 33), at level 4. Staged.
 - **Why:** Every creature has a weak point for extra damage; the stag's is its antler crown (weakPoint in src/game/data/enemies.ts).
 
 ## The Barrow Service Pistol against hounds
@@ -100,7 +111,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The dwarven Thunderbore charged and fired into a Rogue Automaton in the Foundry: 441 damage and +54 experience.
+- **What:** The dwarven Thunderbore charged and fired into a Rogue Automaton in the Foundry: 441 damage and +124 experience, the two numbers over each other.
 - **Where:** The Foundry, Brakkenhold, at level 8. Staged.
 - **Why:** The forge's reward: hold to charge, release for one huge shot (WEAPONS.thunderbore, mode charge).
 
@@ -150,7 +161,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Bastion Automaton, the hold's fixed gun, squat in the Foundry by the valve wheel.
+- **What:** A Bastion Automaton, the hold's fixed gun, in the Foundry by the valve wheel, its shots glowing on the way in; on desktop its firing lane lit on the floor.
 - **Where:** The Foundry, Brakkenhold, at level 8. Staged.
 - **Why:** A turret that never moves: break its line of sight (bk_turret, behavior turret).
 
@@ -160,7 +171,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Bough Sentinel, a living wooden guard with glowing blue seams and a blade arm, right in front of the hunter on Dawnward Bridge.
+- **What:** A Bough Sentinel, a living wooden guard with glowing blue seams, under the pavilion on Dawnward Bridge, the pistol up.
 - **Where:** Dawnward Bridge, Silverbough (y 131), at level 12. Staged.
 - **Why:** Its weak point is the amber knot in its chest (sb_sentinel).
 
@@ -170,7 +181,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Two Hollow Wisps, white lights with name plates, over the Aerie's deck.
+- **What:** Two Hollow Wisps, white lights with name plates, over the Aerie's deck, their orange beams crossing toward the hunter.
 - **Where:** The Aerie, Silverbough (y 149), at level 12. Staged.
 - **Why:** Casters keep their distance and throw light (sb_wisp, behavior caster).
 
@@ -200,8 +211,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** An Amber-Eyed Wolf, the rare form of the Hollowed Wolf, its name plate in blue, coming across the meadow.
-- **Where:** Elk Meadow (-60, 40), at level 3. Staged: spawned rare.
+- **What:** An Amber-Eyed Wolf, the rare form of the Hollowed Wolf, its name plate in blue, coming across the meadow on the crosshair.
+- **Where:** Elk Meadow (-48, 33), at level 3. Staged: spawned rare.
 - **Why:** Every creature has a rare form with better loot (rareName in src/game/data/enemies.ts).
 
 ## Legend: Sootpaw
@@ -210,7 +221,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Sootpaw, Legend of the Forest, a black bear on the path at the foot of the crag, the legend bar across the top.
+- **What:** Sootpaw, Legend of the Forest, a black bear coming down the path at the foot of the crag, the revolver up, the legend bar and her title "Keeper of the Bear Cave" across the top.
 - **Where:** Staged at the foot of the crag; she keeps Cinderden, the bear cave.
 - **Why:** A legend is a named, stronger form of a creature (el_sootpaw).
 
@@ -220,7 +231,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Unit Seven, the Rust Warden, a legend automaton on the platform of Cobbleworth Station, the legend bar across the top. Weak: he is a small dark figure among the station's lamps and name plates.
+- **What:** Unit Seven, the Rust Warden, a legend automaton on the rails of Cobbleworth Station under the platform roof, the legend bar and his title across the top, the hunter on the platform at the left.
 - **Where:** Cobbleworth Station, Brakkenhold. Staged.
 - **Why:** el_unit_seven in src/game/data/enemies.ts.
 
