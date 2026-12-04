@@ -6,10 +6,15 @@ import { Avatar, type AvatarPose } from '../game/avatar';
 import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
 import { speakerTurn } from '../game/talkpick';
 import { wrapAngle } from '../core/noise';
-import { Kit, bakePlaced } from './kit';
+import { Kit, bakePlaced, ANCHORS } from './kit';
+import { folkAnchors } from '../game/life/hubs';
 import { canoe } from './sites';
 import type { Fx } from '../fx/fx';
 import { Layer, type Physics } from '../core/physics';
+
+// lane R4-C: the hubs' townsfolk stand at their homes from the first frame, as the site builders' NPCs do
+// (src/game/life/townsfolk.ts); main.ts places every anchor, and each realm's again when it is built
+Object.assign(ANCHORS, folkAnchors());
 
 /** an NPC nearer the camera than this is drawn as the full person; farther, at the phone level */
 const NPC_NEAR = 14;

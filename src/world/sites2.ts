@@ -197,7 +197,8 @@ function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.G
   for (let i = 0; i < 5; i++) k.box('canvas', -2.7 + (i % 3) * 0.62, 0.2 + Math.floor(i / 3) * 0.36, 4.5, 0.6, 0.36, 0.45, { yaw: (rnd() - 0.5) * 0.5, solid: false });
   k.collider(-2.1, 0.4, 4.5, 1.9, 0.8, 0.6);
   barrel(k, 2.3, 0, 4.5); crate(k, -4.2, 0, 2.6, 0.8, 0.4); lampPost(k, -4.6, 0, 5.4, 2.2); k.lantern(0.6, 2.6, 3.95, { intensity: 9, dist: 12 });
-  bench(k, -5.4, 0, -1, Math.PI / 2, 1.8); k.anchor('npc:miller', 1.9, 5.8);
+  // (lane R4-C: in the yard before the door, off the river bank's edge, where she stood over the path up)
+  bench(k, -5.4, 0, -1, Math.PI / 2, 1.8); k.anchor('npc:miller', -0.4, 6.6);
   lamps.add(k.lamps, k.fires, k.smokes);
   g.add(k.finish(physics, 'mill'));
   // the wheel, built at the origin so it can spin about its axle

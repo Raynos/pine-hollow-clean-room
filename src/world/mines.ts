@@ -15,6 +15,7 @@ import { meshSignature, lightSignature } from './cavesignature';
 // Material ids written into the cave mesh (aCave.x): 0 natural rock, 1 masonry, 2 worked ore rock,
 // 3 crystal-lit rock. The cave shader blends triplanar texture pairs by id; see caveMaterial().
 import { workbench } from './workbench';
+import { HALL_MIDDLE } from '../game/life/hubs';
 import { checkedLight, caveLight, restoreLamp } from './cavelight';
 import {packedCave} from './cavepack';
 import * as THREE from 'three';
@@ -865,6 +866,52 @@ function stairAndCourt(k: Kit): void {
   sconce(k, 95.2, Y + 4, 9, 1, 0); sconce(k, 124.8, Y + 4, 2, -1, 0); sconce(k, 108, Y + 4, 11.8, 0, -1);
 }
 
+/** lane R4-C: the Market Hall's middle (src/game/life/hubs.ts HALL_MIDDLE, the placement list for the lead):
+ *  plain stand-ins from the kit's own pieces, so the hall's people walk round real colliders today. A piece
+ *  that would land on a way through, a market-street stall or a pennant pole is left out. No R() here: the
+ *  hall's seeded dressing after this keeps its numbers. */
+export const HALL_BUILT: { kind: string; x: number; z: number; left: string }[] = [];
+/** the market street's stalls, for the tests */
+export const HALL_STALLS: [number, number][] = [];
+function hallMiddle(k: Kit, Y: number, stood: readonly [number, number][]): void {
+  HALL_BUILT.length = 0; HALL_STALLS.length = 0; HALL_STALLS.push(...stood);   // (the market street's and the ring's stalls)
+  for (const q of HALL_MIDDLE) {
+    const { x, z, yaw } = q, r = Math.hypot(q.size[0], q.size[1]) / 2;
+    const rd = routeDist(x, Y, z), st = Math.min(99, ...stood.map(([sx, sz]) => Math.hypot(sx - x, sz - z)));
+    let pole = 99; for (let i = 0; i < 7; i++) { const a = 0.3 + (i / 7) * 6.283; pole = Math.min(pole, Math.hypot(59 + Math.cos(a) * 15 - x, -20 + Math.sin(a) * 12 - z)); }
+    let flat = true; for (const [ox, oz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (Math.abs(floorAt(x + ox, Y, z + oz) - Y) > 0.12) flat = false;
+    const left = rd < r + 0.8 ? 'way ' + rd.toFixed(1) : st < r + 2.2 ? 'stall ' + st.toFixed(1) : pole < r + 0.6 ? 'pole ' + pole.toFixed(1) : !flat ? 'floor' : '';
+    HALL_BUILT.push({ kind: q.kind, x, z, left });
+    if (left) continue;
+    const P = (lx: number, lz: number): [number, number] => at(x, z, yaw, lx, lz);
+    if (q.kind === 'well') {
+      // a round stone curb, two posts and a windlass, a bucket on the rim
+      k.log('blocks', x, Y, z, x, Y + 0.8, z, 1.05, { seg: 16, solid: true });
+      k.log('dark', x, Y + 0.78, z, x, Y + 0.82, z, 0.85, { seg: 16 });
+      for (const s of [-1, 1]) { const [px, pz] = P(s * 0.95, 0); k.log('dark', px, Y + 0.8, pz, px, Y + 2.1, pz, 0.07, { seg: 6 }); }
+      { const [ax, az] = P(-1.0, 0), [bx, bz] = P(1.0, 0); k.log('planks', ax, Y + 1.75, az, bx, Y + 1.75, bz, 0.08, { seg: 6 }); }
+      { const [px, pz] = P(0.55, 0.62); k.log('planks', px, Y + 0.82, pz, px, Y + 1.1, pz, 0.15, { seg: 8, r2: 0.18 }); }
+    } else if (q.kind === 'table') {
+      // a trestle table with a bench each side; one collider over the lot (nothing to walk through)
+      { const [px, pz] = P(0, 0); k.box('planks', px, Y + 0.76, pz, 2.1, 0.08, 0.86, { yaw, solid: false }); }
+      for (const [lx, lz] of [[-0.85, -0.3], [0.85, -0.3], [-0.85, 0.3], [0.85, 0.3]]) { const [px, pz] = P(lx, lz); k.box('dark', px, Y + 0.36, pz, 0.08, 0.72, 0.08, { yaw, solid: false }); }
+      for (const s of [-1, 1]) { const [px, pz] = P(0, s * 0.85); k.box('planks', px, Y + 0.44, pz, 2.0, 0.07, 0.32, { yaw, solid: false }); for (const e of [-0.8, 0.8]) { const [lx, lz] = P(e, s * 0.85); k.box('dark', lx, Y + 0.2, lz, 0.07, 0.4, 0.28, { yaw, solid: false }); } }
+      k.collider(x, Y + 0.45, z, 2.2, 0.9, 2.1, 'wood', yaw);
+    } else if (q.kind === 'cart') {
+      mineCart(k, x, Y, z, yaw, true);
+      k.collider(x, Y + 0.65, z, 1.2, 1.3, 1.85, 'metal', yaw);
+    } else if (q.kind === 'store') {
+      // crates two high, casks and sacks: a porter's pile
+      const C: [number, number, number, number][] = [[-0.7, -0.35, 0.8, 0], [0.15, -0.4, 0.75, 0.3], [-0.65, -0.35, 0.55, 0.8], [0.85, 0.4, 0, 0], [0.2, 0.5, 0, 0]];
+      C.forEach(([lx, lz, s, lift], i) => { const [px, pz] = P(lx, lz); if (i < 3) crate(k, px, Y + lift, pz, s, yaw + i * 0.4); else barrel(k, px, Y, pz, 0.95); });
+      { const [px, pz] = P(-0.6, 0.55); sack(k, px, Y, pz, yaw + 1); }
+      k.collider(x, Y + 0.7, z, q.size[0], 1.4, q.size[1], 'wood', yaw);
+    } else {
+      workbench(k, x, Y, z, yaw, { len: q.size[0], lamp: true });
+    }
+  }
+}
+
 function market(k: Kit, G: Glow): void {
   const Y = Y_MKT;
   // the hearth: a ring seat of dressed stone round a great bronze fire bowl
@@ -893,6 +940,7 @@ function market(k: Kit, G: Glow): void {
     const [cx, cz] = at(gx, gz, yaw, -2.4, -0.3); clutter(k, cx, Y, cz, 3);
     if (goods === 'ore') { const [mx, mz] = at(gx, gz, yaw, 2.7, -0.2); if (routeDist(mx, Y, mz) > 1.8) mineCart(k, mx, Y, mz, yaw + 0.5, true); }
   }
+  hallMiddle(k, Y, [...stood, ...stalls]);
   // lines of pennants and small lanterns from tall poles round the middle of the hall
   const poles: P3[] = [];
   for (let i = 0; i < 7; i++) { const a = 0.3 + (i / 7) * 6.283, x = 59 + Math.cos(a) * 15, z = -20 + Math.sin(a) * 12; if (routeDist(x, Y, z) < 2.2 || stood.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) continue; const h = 5.6 + R() * 0.8; k.log('dark', x, Y - 0.2, z, x, Y + h, z, 0.11, { seg: 7, r2: 0.07, solid: true }); k.log('bronze', x, Y + h, z, x, Y + h + 0.16, z, 0.1, { seg: 7, r2: 0.02 }); poles.push([x, Y + h - 0.1, z]); }
