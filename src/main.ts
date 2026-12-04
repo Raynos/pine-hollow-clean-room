@@ -381,9 +381,11 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    player.frozen = game.player.dead || !!director.ride || !!going || attract || ending;
+    // a full panel (map, bag, journal, gear, a shop, the board) holds the world: one player, so nothing fights, ticks or rides on behind it
+    const hold = !!panels.open && !attract && !ending, sdt = hold ? 0 : dt;
+    player.frozen = game.player.dead || !!director.ride || !!going || attract || ending || hold;
     if (player.frozen && mount.aboard) mount.stable();
-    fight.dodgeStep(dt, input.pressed('dodge') && !mount.aboard, intent.x, intent.y, rig.yaw, player, game.player, (x, y, z) => world.floorY(x, y, z), player.frozen || player.swimming || input.uiMode || mount.aboard);   // the dodge (game/dodge.ts)
+    if (!hold) fight.dodgeStep(dt, input.pressed('dodge') && !mount.aboard, intent.x, intent.y, rig.yaw, player, game.player, (x, y, z) => world.floorY(x, y, z), player.frozen || player.swimming || input.uiMode || mount.aboard);   // the dodge (game/dodge.ts)
     mount.move(dt, intent);
     mount.draw(dt);
     hud.mounted = mount.aboard;
@@ -416,7 +418,7 @@ async function boot(): Promise<void> {
     fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.thirdPerson = game.settings.fightView === 'tp' || q.has('tp'); arsenal.aimHelp = game.settings.aimHelp !== false;
-    arsenal.update(dt, fi);
+    arsenal.update(sdt, fi);
     // a room too tight for the arm (under 3.2 m across inside) is seen in first person
     if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
@@ -430,12 +432,12 @@ async function boot(): Promise<void> {
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
     probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
-    const wdt = fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
+    const wdt = hold ? 0 : fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
     sim.update(wdt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const er = e.def.radius * e.scale / (e.def.scale ?? 1), min = 1.25 + er + Math.max(0, er - 1) * 2.5; /* the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
-    game.update(dt, feet, locPos);
-    director.update(dt, feet);
+    game.update(sdt, feet, locPos);
+    director.update(sdt, feet);
     const ride = director.ride;
     if (ride) { player.teleport(ride.pos.x, ride.pos.y, ride.pos.z); if (ride.kind !== 'lift') { let dy = ride.yaw - rig.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); rig.yaw += dy * Math.min(1, dt * (ride.kind === 'zip' ? 2.6 : 1.2)); if (ride.kind === 'zip') rig.pitch += (-0.3 - rig.pitch) * Math.min(1, dt * 1.6); } }
     {
@@ -463,7 +465,7 @@ async function boot(): Promise<void> {
       audio.setAmbienceParams({ rain: wx.rain, water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
     }
     actors.update(dt, gfx.camera.position, feet);
-    life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
+    if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     panels.update(dt);
     creatures.update(wdt); tellfx.update();
     audio.watch(dt, sim.enemies, game.player.hp, game.player.maxHp);
