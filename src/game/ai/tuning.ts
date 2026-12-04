@@ -10,23 +10,31 @@ export interface Motion {
   strafes: boolean;
   /** weak point sits forward of the capsule axis by this fraction of the radius (heads of quadrupeds) */
   headFwd: number;
+  /**
+   * The drawn body at scale 1, metres from the sim's centre: how far it reaches ahead at the peak of
+   * its strike pose (a wolf's muzzle as it bites), how far behind (the tail), and half its width.
+   * Measured from the rigs (src/world/rigs.ts, beasts.ts, personrig.ts) through every pose; the sim's
+   * capsule radius is much smaller than a long beast (a wolf: 0.45 against a muzzle 1.3 m ahead).
+   */
+  body: Body;
 }
+export interface Body { front: number; back: number; half: number }
 
 export const MOTION: Record<Archetype, Motion> = {
-  wolf: { turn: 7.5, accel: 20, strafes: false, headFwd: 0.9 },
-  boar: { turn: 2.6, accel: 11, strafes: false, headFwd: 0.9 },
-  bear: { turn: 2.2, accel: 7, strafes: false, headFwd: 0.8 },
-  stag: { turn: 4.5, accel: 13, strafes: false, headFwd: 0.8 },
-  human: { turn: 6, accel: 11, strafes: true, headFwd: 0 },
-  crawler: { turn: 9, accel: 26, strafes: false, headFwd: 0.7 },
-  bat: { turn: 5.5, accel: 15, strafes: true, headFwd: 0 },
-  owl: { turn: 3.5, accel: 11, strafes: false, headFwd: 0.3 },
-  automaton: { turn: 3, accel: 7, strafes: true, headFwd: 0 },
-  sentinel: { turn: 3.5, accel: 10, strafes: true, headFwd: 0 },
-  wisp: { turn: 6, accel: 13, strafes: true, headFwd: 0 },
-  treant: { turn: 1.4, accel: 4.5, strafes: false, headFwd: 0.2 },
-  engine: { turn: 1.2, accel: 4, strafes: false, headFwd: 0.3 },
-  king: { turn: 3, accel: 9, strafes: true, headFwd: 0 },
+  wolf: { turn: 7.5, accel: 20, strafes: false, headFwd: 0.9, body: { front: 1.3, back: 1.1, half: 0.21 } },
+  boar: { turn: 2.6, accel: 11, strafes: false, headFwd: 0.9, body: { front: 1.37, back: 0.9, half: 0.25 } },
+  bear: { turn: 2.2, accel: 7, strafes: false, headFwd: 0.8, body: { front: 1.54, back: 1.1, half: 0.42 } },
+  stag: { turn: 4.5, accel: 13, strafes: false, headFwd: 0.8, body: { front: 1.64, back: 1.0, half: 0.5 } },
+  human: { turn: 6, accel: 11, strafes: true, headFwd: 0, body: { front: 0.6, back: 0.34, half: 0.35 } },
+  crawler: { turn: 9, accel: 26, strafes: false, headFwd: 0.7, body: { front: 1.1, back: 1.15, half: 0.94 } },
+  bat: { turn: 5.5, accel: 15, strafes: true, headFwd: 0, body: { front: 0.5, back: 0.5, half: 0.5 } },
+  owl: { turn: 3.5, accel: 11, strafes: false, headFwd: 0.3, body: { front: 0.6, back: 0.6, half: 0.6 } },
+  automaton: { turn: 3, accel: 7, strafes: true, headFwd: 0, body: { front: 0.77, back: 0.74, half: 0.54 } },
+  sentinel: { turn: 3.5, accel: 10, strafes: true, headFwd: 0, body: { front: 1.21, back: 0.73, half: 0.4 } },
+  wisp: { turn: 6, accel: 13, strafes: true, headFwd: 0, body: { front: 0.4, back: 0.4, half: 0.4 } },
+  treant: { turn: 1.4, accel: 4.5, strafes: false, headFwd: 0.2, body: { front: 1.61, back: 1.39, half: 1.22 } },
+  engine: { turn: 1.2, accel: 4, strafes: false, headFwd: 0.3, body: { front: 1.66, back: 1.8, half: 1.59 } },
+  king: { turn: 3, accel: 9, strafes: true, headFwd: 0, body: { front: 2.16, back: 1.55, half: 1.12 } },
 };
 
 export const SIM = {
@@ -102,13 +110,23 @@ export const SIM = {
 };
 
 /**
- * The hunter's arm's length: a grounded enemy of body radius r is held this far from the hunter's
- * feet, centre to centre, so the camera never ends up inside one (the giants keep a little more, or
- * they are all chest). The sim holds its walkers here and the game (src/main.ts) holds every body
- * here after each update. A strike that travels (lunge, charge) lands when it comes within this
- * reach plus STRIKE_REACH, because a body at arm's length is as close as it will ever get.
+ * The hunter's arm's length: the least gap, in metres, kept between the eye (on the hunter's axis)
+ * and the nearest part of a grounded enemy's drawn body, for a body of sim radius r: a plain wolf
+ * 0.79 m, Old Whitemuzzle 0.97, a boar 0.89, a bear 1.09, a person 0.76, the giants up to 1.6.
+ * Bigger things keep a little more, or they are all chest.
  */
-export function armsLength(r: number): number { return 1.25 + r + Math.max(0, r - 1) * 2.5; }
+export function eyeClear(r: number): number { return Math.min(1.6, 0.5 + 0.65 * r); }
+/**
+ * Arm's length, centre to centre, head-on: a body of sim radius r whose drawn front reaches `front`
+ * metres ahead of its centre (Body.front times its scale) is held this far from the hunter's feet,
+ * so its muzzle, tusks or fists stop eyeClear(r) short of the eye at the peak of a strike. Side-on,
+ * the sim holds the flank instead (EnemySim.hold); with no body known, the old radius-only rule.
+ * A strike that travels (lunge, charge) lands when it comes within this reach plus STRIKE_REACH,
+ * because a body at arm's length is as close as it will ever get.
+ */
+export function armsLength(r: number, front?: number): number {
+  return front === undefined ? 1.25 + r + Math.max(0, r - 1) * 2.5 : front + eyeClear(r);
+}
 /** metres past arm's length that a lunge or a charge still connects at */
 export const STRIKE_REACH = 0.2;
 

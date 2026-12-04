@@ -12,7 +12,7 @@ import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
 import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, STRIKE_REACH, armsLength, defaultProjectileSpeed, isMelee, telegraphOf, type Motion } from './tuning';
+import { FLINCH, MOTION, SIM, STRIKE_REACH, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -100,6 +100,9 @@ class Mob implements Enemy {
   outT = 0; away = false;
   // relation to the player, refreshed every tick
   pd = 0; pdx = 0; pdz = 1; gap = 0; pdy = 0;
+  // the drawn body (metres ahead, behind, half its width), the gap it keeps from the hunter's eye,
+  // and arm's length head-on (centre to the hunter's feet): tuning.ts Body, eyeClear, armsLength
+  front = 1; back = 1; half = 0.3; clear = 0.8; hold = 1.8;
 
   constructor(id: number, def: EnemyDef, level: number, rare: boolean, elite: EliteDef | undefined, boss: BossDef | undefined, camp: string | undefined) {
     this.id = id; this.def = def; this.level = level; this.rare = rare;
@@ -388,6 +391,10 @@ export class EnemySim {
     m.scale = baseScale * (elite ? elite.scale : 1) * (rare ? 1.1 : 1);
     m.hitK = m.scale / baseScale;
     m.r = def.radius * m.hitK; m.h = def.height * m.hitK;
+    // the drawn body (tuning.ts Body), at the scale it is drawn at, and the gap it keeps from the eye
+    const B = m.motion.body;
+    m.front = B.front * m.scale; m.back = B.back * m.scale; m.half = B.half * m.scale;
+    m.clear = eyeClear(m.r); m.hold = armsLength(m.r, m.front);
     m.flies = !!def.flies; m.hover = def.hover ?? 3; m.grounded = !m.flies;
     m.maxHp = m.hp = Math.max(1, enemyHp(def, level, m.copts));
     m.stagMax = rare ? 1.6 : SIM.staggerMax;
@@ -734,12 +741,21 @@ export class EnemySim {
     const atks = m.def.attacks;
     for (let i = 0; i < atks.length; i++) {
       const a = atks[i];
-      if (a.kind === 'summon' || m.gap > a.range[1] + 0.5) continue;
+      if (a.kind === 'summon' || m.gap > this.hiOf(m, a) + 0.5) continue;
       if (needsPath(a) && !m.canSee) continue;
       if (isMelee(a) && a.kind !== 'dive' && (m.pdy < -1.2 || m.pdy > m.h + 0.3)) continue;
       return true;
     }
     return false;
+  }
+
+  /**
+   * The far end of an attack's range band. A blow from where the body stands (melee) always reaches
+   * from arm's length: a big body is held further off than its capsule (EnemySim.hold), so its reach
+   * is at least that gap and a little more, or it would stand at the hunter and never land.
+   */
+  private hiOf(m: Mob, a: AttackDef): number {
+    return a.kind === 'melee' ? Math.max(a.range[1], m.hold - m.r - this.pr + 0.4) : a.range[1];
   }
 
   private relate(m: Mob): void {
@@ -1117,10 +1133,10 @@ export class EnemySim {
     for (let i = 0; i < atks.length; i++) {
       const a = atks[i];
       if (m.cd[i] > 0 || a.kind === 'summon') continue;
-      const inBand = m.gap >= a.range[0] - 0.3 && m.gap <= a.range[1];
+      const hi = this.hiOf(m, a), inBand = m.gap >= a.range[0] - 0.3 && m.gap <= hi;
       if (needsPath(a) && !m.canSee) continue;
       if (!isMelee(a)) { if (!inBand) continue; }
-      else if (m.gap > a.range[1] + (rangedFirst ? 0 : 14)) continue;
+      else if (m.gap > hi + (rangedFirst ? 0 : 14)) continue;
       const w = inBand ? 4 : 1;
       total += w;
       if (this.rng() * total < w) best = i;
@@ -1153,7 +1169,7 @@ export class EnemySim {
     if (m.commitT > timeout) { this.abandon(m); return; }
     this.facePlayer(m);
     if (a.kind === 'summon') { this.startAttack(m, m.intent); return; }
-    const lo = a.range[0], hi = a.range[1];
+    const lo = a.range[0], hi = this.hiOf(m, a);
     const margin = Math.min(0.6, (hi - lo) * 0.3);
     const fixed = m.beh === 'turret';
     if (needsPath(a) && !m.canSee) {
@@ -1161,7 +1177,8 @@ export class EnemySim {
       if (m.commitT > 1.5) this.abandon(m);
       return;
     }
-    if (m.gap > hi - margin) {
+    // a blow from where it stands: close in no nearer than arm's length (it would only be held off)
+    if (m.gap > hi - margin && !(a.kind === 'melee' && m.pd <= m.hold + 0.15)) {
       if (!fixed) { this.approach(m, this.approachSpeed(m)); this.moveState(m, 'chase'); }
       return;
     }
@@ -1405,9 +1422,21 @@ export class EnemySim {
         const f = this.moveStep(m, m.hx * sp * dt, m.hz * sp * dt);
         m.forced = true;
         m.vel.x = m.hx * sp * f; m.vel.z = m.hz * sp * f; m.moveSpeed = sp * f;
-        // the hunter holds every body at arm's length (armsLength), so the strike lands when it reaches that far, not the capsule
-        if (!m.hitDone && this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, Math.max(m.r + 0.1, armsLength(m.r) + STRIKE_REACH - this.pr))) {
+        // the hunter holds every body at arm's length (keepClear), so the strike lands when its drawn
+        // front comes that near a hunter standing in its line (as wide as its tell), not the capsule;
+        // there it stops, held at arm's length, instead of running on into the eye
+        const ax = this.px - m.pos.x, az = this.pz - m.pos.z, ady = this.py - m.pos.y;
+        const along = ax * m.hx + az * m.hz, side = Math.abs(ax * m.hz - az * m.hx);
+        const wide = (a.kind === 'charge' ? (a.radius ?? m.r + 0.3) : m.r + 0.35) + this.pr;
+        const contact = this.alive && along > 0 && side <= wide && along - m.front <= m.clear + STRIKE_REACH && ady > -1.2 && ady < m.h + 0.3;
+        if (!m.hitDone && (contact || this.sweptHit(sx, sy + m.h * 0.5, sz, m.pos.x, m.pos.y + m.h * 0.5, m.pos.z, m.r + 0.1))) {
           m.hitDone = true; this.hurt(m, a, sx, sy, sz);
+        }
+        if (contact) {
+          this.keepClear(m, this.px, this.py, this.pz);
+          this.beginRecover(m, a, 1);
+          m.vel.x = m.vel.z = 0;
+          return;
         }
         if (f < 0.35) {
           // ran into something: a charger that hits a tree is stunned for longer
@@ -1615,7 +1644,7 @@ export class EnemySim {
 
   private meleeReach(m: Mob, a: AttackDef): boolean {
     if (!this.alive) return false;
-    if (m.gap > a.range[1] + 0.3) return false;
+    if (m.gap > this.hiOf(m, a) + 0.3) return false;
     if (m.pdy < -1.2 || m.pdy > m.h + 0.3) return false;
     if (m.gap < 0.4) return true;
     if (m.cone) return inCone(this.px - m.cone.pos.x, this.pz - m.cone.pos.z, m.cone.dx, m.cone.dz, m.cone.reach + this.pr, m.cone.half);
@@ -1896,7 +1925,12 @@ export class EnemySim {
         const dy = b.pos.y - a.pos.y;
         if (dy > 2.5 || dy < -2.5) continue;
         const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
-        const minD = a.r + b.r + 0.6;
+        // long bodies keep their length apart along the line between them (a wolf behind a wolf is a
+        // muzzle in a tail, so a pack rings the hunter instead of queueing on one side)
+        const dl = hypot(dx, dz) || 1, ex = dx / dl, ez = dz / dl;
+        const la = Math.abs(ex * Math.sin(a.yaw) + ez * Math.cos(a.yaw)) * (a.front + a.back) * 0.5 + a.half;
+        const lb = Math.abs(ex * Math.sin(b.yaw) + ez * Math.cos(b.yaw)) * (b.front + b.back) * 0.5 + b.half;
+        const minD = Math.max(a.r + b.r + 0.6, la + lb + 0.3);
         const d2 = dx * dx + dz * dz;
         if (d2 >= minD * minD) continue;
         let d = Math.sqrt(d2), nx: number, nz: number;
@@ -1921,6 +1955,7 @@ export class EnemySim {
       m.vel.x *= k; m.vel.z *= k;
       if (!fixed) this.moveStep(m, m.vel.x * dt, m.vel.z * dt);
       m.moveSpeed = hypot(m.vel.x, m.vel.z);
+      if (this.alive) this.keepClear(m, this.px, this.py, this.pz);
       this.hoverY(m, dt);
       return;
     }
@@ -1964,18 +1999,9 @@ export class EnemySim {
     const ax = m.pos.x - ox, az = m.pos.z - oz;
     m.vel.x = ax / dt; m.vel.z = az / dt;
     m.moveSpeed = hypot(m.vel.x, m.vel.z);
-    // keep out of the hunter's reach: held at arm's length, as the game does (armsLength)
-    if (!m.flies && this.alive && m.pdy > -m.h && m.pdy < m.h) {
-      const dx = m.pos.x - this.px, dz = m.pos.z - this.pz;
-      const minD = armsLength(m.r);
-      const d2 = dx * dx + dz * dz;
-      if (d2 < minD * minD) {
-        const d = Math.sqrt(d2);
-        const nx = d > 1e-4 ? dx / d : -Math.sin(m.yaw), nz = d > 1e-4 ? dz / d : -Math.cos(m.yaw);
-        const x = this.px + nx * minD, z = this.pz + nz * minD;
-        if (this.canStand(m, x, z)) this.commit(m, x, z);
-      }
-    }
+    // keep out of the hunter's eye: held at arm's length, body and all (keepClear); a body pressed
+    // against the hold does not run on the spot
+    if (this.alive && this.keepClear(m, this.px, this.py, this.pz)) m.moveSpeed = Math.min(m.moveSpeed, hypot(m.pos.x - ox, m.pos.z - oz) / dt);
 
     // stuck detection → detour
     // stuck = blocked steps, or no headway although already facing the right way (beasts turning are not stuck)
@@ -2063,6 +2089,55 @@ export class EnemySim {
       }
     }
     return 0;
+  }
+
+  /**
+   * Arm's length (tuning.ts eyeClear, armsLength). The hunter's eye stands on their axis; no part of
+   * a grounded body's drawn shape may come nearer it than m.clear. The body is taken as a flat
+   * capsule along its facing, from its tail to the tip of its strike pose, half its width round. A
+   * body inside is put back out along the line from the hunter's axis to the nearest point of that
+   * capsule (straight back when it faces the hunter, out sideways when it stands side-on), sliding
+   * if the way is blocked. True when it moved.
+   */
+  private keepClear(m: Mob, px: number, py: number, pz: number): boolean {
+    if (m.flies || m.state === 'dying' || m.beh === 'turret') return false;
+    const dy = py - m.pos.y;
+    if (dy <= -m.h || dy >= Math.max(m.h, 1.2)) return false;
+    const ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
+    const a0 = -Math.max(0, m.back - m.half), a1 = Math.max(a0, m.front - m.half);
+    const rx = px - m.pos.x, rz = pz - m.pos.z;
+    const t = clamp(rx * ux + rz * uz, a0, a1);
+    let nx = m.pos.x + ux * t - px, nz = m.pos.z + uz * t - pz;   // from the axis to the body
+    const d = hypot(nx, nz), need = m.clear + m.half;
+    if (d >= need) return false;
+    if (d > 1e-4) { nx /= d; nz /= d; } else {
+      const c = hypot(rx, rz);
+      if (c > 1e-4) { nx = -rx / c; nz = -rz / c; } else { nx = -ux; nz = -uz; }
+    }
+    const k = need - d;
+    if (this.canStand(m, m.pos.x + nx * k, m.pos.z + nz * k)) { this.commit(m, m.pos.x + nx * k, m.pos.z + nz * k); return true; }
+    return this.moveStep(m, nx * k, nz * k) > 0;
+  }
+
+  /**
+   * Holds every grounded body at arm's length from a hunter standing at (x, y, z) (feet): the game
+   * calls it after each update, so a hunter who walks or is knocked into a body, or a frame the
+   * world waits through (hit-stop), never leaves the eye inside one.
+   */
+  hold(x: number, y: number, z: number): void {
+    for (let i = 0; i < this.mobs.length; i++) {
+      const m = this.mobs[i];
+      if (Math.abs(m.pos.x - x) > 12 || Math.abs(m.pos.z - z) > 12) continue;
+      this.keepClear(m, x, y, z);
+    }
+  }
+
+  /** Nearest the drawn body comes to the hunter's axis at (x, z), metres (for tests and bots). */
+  bodyGap(e: Enemy, x: number, z: number): number {
+    const m = e as Mob, ux = Math.sin(m.yaw), uz = Math.cos(m.yaw);
+    const a0 = -Math.max(0, m.back - m.half), a1 = Math.max(a0, m.front - m.half);
+    const t = clamp((x - m.pos.x) * ux + (z - m.pos.z) * uz, a0, a1);
+    return hypot(m.pos.x + ux * t - x, m.pos.z + uz * t - z) - m.half;
   }
 
   /** The hunter walked into an enemy: it steps aside to (x, z) if there is ground for it there, else it holds. */
