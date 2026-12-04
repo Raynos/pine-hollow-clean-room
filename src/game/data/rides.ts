@@ -57,7 +57,8 @@ export const RIDES: RideDef[] = [
   },
   {
     id: 'canoe_run', kind: 'canoe', name: 'Alder Canoe', verb: 'Paddle down the river',
-    from: 'mill', to: 'old_bridge', unlock: 'sq_canoe:canoe', speed: 7, ease: 2,
+    // it comes in to the bank short of the old bridge: a giant stands in the river by the bridge
+    from: 'mill', to: 'old_bridge', unlock: 'sq_canoe:canoe', speed: 7, ease: 2, toBack: 24,
   },
   {
     id: 'zip_crag', kind: 'zip', name: 'Fire-Line', verb: 'Ride the zipline down',

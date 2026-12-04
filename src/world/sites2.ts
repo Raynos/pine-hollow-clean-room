@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { Kit, ANCHORS } from './kit';
-import { crossings, groundHeight, poi, CRAG } from './layout';
+import { crossings, groundHeight, poi, CRAG, WEIR } from './layout';
 import type { Lamps } from './lamps';
 import { crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './sites';
 import { SITE_YAW, building } from './plan';
@@ -27,10 +27,12 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   }
   for (let i = 1; i <= 4; i++) {
     const L = i * LV, east = i % 2 === 1, sx = east ? 1 : -1;
-    // deck with a stair opening on one side (x 2.4..4.6, z -3.6..3.6)
-    k.box('old', -sx * 1.4, L - 0.08, 0, 7.6, 0.16, S * 2);           // main part
-    k.box('old', sx * 4.9, L - 0.08, 0, 0.6, 0.16, S * 2);             // outer strip
-    k.box('old', sx * 3.5, L - 0.08, -4.4, 2.2, 0.16, 1.6); k.box('old', sx * 3.5, L - 0.08, 4.4, 2.2, 0.16, 1.6);
+    // deck with a stair opening on one side (x 2.4..4.6, z -3.6..3.6); a walk surface, so the men
+    // on it (and Vane on top) can close in and back off (tests/bosses.test.mjs)
+    const W = { walk: true };
+    k.box('old', -sx * 1.4, L - 0.08, 0, 7.6, 0.16, S * 2, W);           // main part
+    k.box('old', sx * 4.9, L - 0.08, 0, 0.6, 0.16, S * 2, W);             // outer strip
+    k.box('old', sx * 3.5, L - 0.08, -4.4, 2.2, 0.16, 1.6, W); k.box('old', sx * 3.5, L - 0.08, 4.4, 2.2, 0.16, 1.6, W);
     for (const s of [-1, 1]) { k.beam('logs', -S, L - 0.3, s * S, S, L - 0.3, s * S, 0.24, 0.3); k.beam('logs', s * S, L - 0.3, -S, s * S, L - 0.3, S, 0.24, 0.3); }
     for (let j = -2; j <= 2; j++) k.beam('char', -S, L - 0.25, j * 1.7, S, L - 0.25, j * 1.7, 0.14, 0.2);
     // flight from the level below: rises along +z on the east side, along -z on the west
@@ -294,7 +296,7 @@ export function buildSites2(physics: Physics, lamps: Lamps, spinners: Spinner[])
   ANCHORS['npc:jory'] = { x: -146.6, y: 0, z: 209.6, ground: true };
   g.add(lookout(physics, lamps), sawmill(physics, lamps), watermill(physics, lamps, spinners), ashcloakCamp(physics, lamps), listeningStones(physics, lamps));
   g.add(blind(physics, lamps, 124, 152, 2.2), blind(physics, lamps, -146, 150, 0.6, false), blind(physics, lamps, -60, 52, -1.2));
-  g.add(beaverDam(physics, 110, 85, 0.66, 2.75));
+  g.add(beaverDam(physics, WEIR.x, WEIR.z, WEIR.yaw, WEIR.y));
   // where tracks meet the river: east track below the mill, the ring road twice
   // (each track bridge runs from the track's own graded ground on one bank to the other, on its line)
   for (const c of crossings('east')) g.add(bridge(physics, lamps, c.a[0], c.a[1], c.b[0], c.b[1]));

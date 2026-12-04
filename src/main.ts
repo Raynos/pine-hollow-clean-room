@@ -35,7 +35,8 @@ import { buildMount } from './world/beasts';
 import { Hud, type Layout, type Marker } from './ui/hud';
 import { ELITES, ENEMIES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
-import { realmAt, placeName, Director, RESPAWN_DELAY } from './game/director';
+import { DeathNote } from './ui/deathnote';
+import { realmAt, placeName, Director, RESPAWN_DELAY, RESPAWN_GRACE } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
@@ -163,6 +164,9 @@ async function boot(): Promise<void> {
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
+  // Continue: back on the safe ground the hunter saved on, or at the settlement they last checked in at (Director.resumePoint), never the new-game spawn; debug URLs keep their own spawn
+  game.where = () => attract || game.player.dead || director.ride || going ? null : { x: player.body.position.x, y: player.body.position.y, z: player.body.position.z, yaw: rig.yaw };
+  if ([...q.keys()].every((k) => k === 'go' || k === 'ui' || k === 'tier' || k === 'continue')) { const r = director.resumePoint(game.resumeAt); player.teleport(r.x, r.y + 0.1, r.z); at[0] = r.x; at[1] = r.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE); }
   const env = new RealmEnv(gfx);
   env.surface = [world.terrain.group, world.forest.group, world.heart.group, world.scatter.group, world.atmos.group, world.sky.mesh, ...gfx.scene.children.filter((c) => /^(sites|water|canopy)/.test(c.name))];
   const named = (n: string) => gfx.scene.children.filter((c) => c.name === n);
@@ -240,6 +244,7 @@ async function boot(): Promise<void> {
     return h.p ?? t;
   };
   const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
+  new DeathNote(document.getElementById('ui')!, bus, () => director.fall);   // the fall: the HUD goes, one line says who and where you wake
   const fhud = new FightHud(document.getElementById('ui')!, fight, input, bus, hud.hints);   // dodge button and cooldown, edge arrows (ui/fighthud.ts)
   const markerOf = new Map<string, Marker>();
   for (const it of director.interactables) markerOf.set(it.id, { id: it.id, pos: it.pos, name: it.label, title: it.kind === 'npc' ? NPCS[it.ref]?.title : undefined, kind: it.kind === 'npc' || it.kind === 'vendor' ? 'npc' : 'thing', mark: '' });
@@ -378,9 +383,11 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    player.frozen = game.player.dead || !!director.ride || !!going || attract || ending;
+    // a full panel (map, bag, journal, gear, a shop, the board) holds the world: one player, so nothing fights, ticks or rides on behind it
+    const hold = !!panels.open && !attract && !ending, sdt = hold ? 0 : dt;
+    player.frozen = game.player.dead || !!director.ride || !!going || attract || ending || hold;
     if (player.frozen && mount.aboard) mount.stable();
-    fight.dodgeStep(dt, input.pressed('dodge') && !mount.aboard, intent.x, intent.y, rig.yaw, player, game.player, (x, y, z) => world.floorY(x, y, z), player.frozen || player.swimming || input.uiMode || mount.aboard);   // the dodge (game/dodge.ts)
+    if (!hold) fight.dodgeStep(dt, input.pressed('dodge') && !mount.aboard, intent.x, intent.y, rig.yaw, player, game.player, (x, y, z) => world.floorY(x, y, z), player.frozen || player.swimming || input.uiMode || mount.aboard);   // the dodge (game/dodge.ts)
     mount.move(dt, intent);
     mount.draw(dt);
     hud.mounted = mount.aboard;
@@ -413,7 +420,7 @@ async function boot(): Promise<void> {
     fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.thirdPerson = game.settings.fightView === 'tp' || q.has('tp'); arsenal.aimHelp = game.settings.aimHelp !== false;
-    arsenal.update(dt, fi);
+    arsenal.update(sdt, fi);
     // a room too tight for the arm (under 3.2 m across inside) is seen in first person
     if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
@@ -427,12 +434,12 @@ async function boot(): Promise<void> {
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
     probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
-    const wdt = fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
+    const wdt = hold ? 0 : fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
     sim.update(wdt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const er = e.def.radius * e.scale / (e.def.scale ?? 1), min = 1.25 + er + Math.max(0, er - 1) * 2.5; /* the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
-    game.update(dt, feet, locPos);
-    director.update(dt, feet);
+    game.update(sdt, feet, locPos);
+    director.update(sdt, feet);
     const ride = director.ride;
     if (ride) { player.teleport(ride.pos.x, ride.pos.y, ride.pos.z); if (ride.kind !== 'lift') { let dy = ride.yaw - rig.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); rig.yaw += dy * Math.min(1, dt * (ride.kind === 'zip' ? 2.6 : 1.2)); if (ride.kind === 'zip') rig.pitch += (-0.3 - rig.pitch) * Math.min(1, dt * 1.6); } }
     {
@@ -460,7 +467,7 @@ async function boot(): Promise<void> {
       audio.setAmbienceParams({ rain: wx.rain, water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
     }
     actors.update(dt, gfx.camera.position, feet);
-    life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
+    if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     panels.update(dt);
     creatures.update(wdt); tellfx.update();
     audio.watch(dt, sim.enemies, game.player.hp, game.player.maxHp);

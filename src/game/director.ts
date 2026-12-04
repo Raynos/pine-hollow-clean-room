@@ -14,7 +14,7 @@ import type { Game } from './game';
 import type { EnemySim, WorldQuery } from './ai/sim';
 import type { HappeningHost } from './happenings';
 import { needOf } from './quests';
-import { CRAG, MANA, PATHS, POIS, RIVER_LOWER, resample } from '../world/layout';
+import { CRAG, MANA, PATHS, POIS, RIVER_LOWER, WEIR, resample } from '../world/layout';
 import type { GroundHit } from './ai/types';
 import { allLocs, INNER, loc as worldLoc } from '../world/locs';
 
@@ -112,6 +112,13 @@ function hash(s: string): number {
   return (h >>> 0) / 4294967296;
 }
 
+/** Story boss id -> 'questId:stepId' of the first step whose objective is to defeat it: before that step it is not in its arena. */
+export const BOSS_GATE: Record<string, string> = (() => {
+  const out: Record<string, string> = {};
+  for (const q of Object.values(QUESTS)) for (const s of q.steps) for (const o of s.objectives) if (o.kind === 'boss' && !out[o.boss]) out[o.boss] = `${q.id}:${s.id}`;
+  return out;
+})();
+
 const POI_NAMES: Record<string, string> = Object.fromEntries(POIS.map((p) => [p.id, p.name]));
 /** Display name of a location id ('' when it has none). */
 export function placeName(id: LocId): string { return POI_NAMES[id] ?? PLACE_NAMES[id] ?? ''; }
@@ -203,15 +210,21 @@ export class Director {
       if (dealt > 0) this.onPlayerHit?.(dealt, from, knock);
     };
     this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
-    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (!this.worldBosses.has(id) || q.isDone(this.lastMain));
+    // one rule for every boss: it is in its arena only once the story sends the hunter to it (a story
+    // boss from the step of its quest that names it, on for re-runs after; a world boss once the main
+    // quest is done), and wherever it is it fights (tests/bosses.test.mjs)
+    this.sim.uniqueEnabled = (id: string) => !g.isDefeated(id) && (this.worldBosses.has(id) ? q.isDone(this.lastMain) : !BOSS_GATE[id] || this.reached(BOSS_GATE[id]));
     const dirty = (): void => { this.dirty = true; };
     const b = g.bus;
     this.offs.push(
       b.on('questStarted', dirty), b.on('questStep', dirty), b.on('questDone', dirty), b.on('questProgress', dirty),
       b.on('collectible', dirty), b.on('interact', dirty), b.on('playerRespawn', dirty),
-      b.on('playerDied', () => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; this.fellAt.x = this.pp.x; this.fellAt.y = this.pp.y; this.fellAt.z = this.pp.z; }),
+      b.on('playerDied', (e) => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; this.fellAt.x = this.pp.x; this.fellAt.y = this.pp.y; this.fellAt.z = this.pp.z; this.noteFall(e.source); }),
+      b.on('playerRespawn', () => { this.fall = null; }),
       // a boss fight is its own checkpoint: fall to one and you get up at the edge of its arena, not back at the last hub
       b.on('bossStart', (e) => { const a = BOSSES[e.boss]?.arena; if (a && worldLoc(a)) g.setSafe(a); }),
+      // walking onto a settlement's safe ground checks the hunter in there (Continue comes back to it; the save is written)
+      b.on('safeGround', (e) => { if (e.inside && !g.player.dead && g.player.safeLoc !== e.loc) g.setSafe(e.loc); }),
     );
   }
 
@@ -397,6 +410,18 @@ export class Director {
       // moored at the near bank: the first strokes carry it out to midstream
       { const w = river[i0][3] ?? 5, bx = fa.x - out[0], bz = fa.z - out[2], bl = Math.hypot(bx, bz) || 1, K = Math.min(10, out.length / 3 - 1);
         for (let i = 0; i < K; i++) { const q = 1 - i / K, o = Math.max(0, w - 1.1) * q * q * (3 - 2 * q); out[i * 3] += (bx / bl) * o; out[i * 3 + 2] += (bz / bl) * o; } }
+      // the Castor Weir's log pile lies down the middle of the channel: the canoe swings out to pass
+      // it on the wide side and back to midstream below it (tests/rides.test.mjs)
+      { const s = Math.sin(WEIR.yaw), c = Math.cos(WEIR.yaw), flat = WEIR.half + 2.4, ease = 8;
+        for (let i = 0; i < out.length; i += 3) {
+          const ex = out[i] - WEIR.x, ez = out[i + 2] - WEIR.z, along = Math.abs(ex * c - ez * s), side = ex * s + ez * c;
+          if (along > flat + ease || side >= WEIR.pass) continue;
+          const q = Math.min(1, (flat + ease - along) / ease), k = q * q * (3 - 2 * q), o = (WEIR.pass - side) * k;
+          out[i] += s * o; out[i + 2] += c * o;
+        } }
+      // `toBack`: it stops that far up the river from the point by its destination (src/game/landing.ts
+      // then sets the hunter down at the destination)
+      for (let back = 0; def.toBack && out.length > 6 && back < def.toBack; out.length -= 3) { const n = out.length; back += Math.hypot(out[n - 3] - out[n - 6], out[n - 1] - out[n - 4]); }
     } else {
       const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z;
       const L = Math.hypot(dx, dy, dz);
@@ -761,6 +786,48 @@ export class Director {
       if (s && this.groundSpot(s.x, s.y, s.z, worldLoc(s.loc)?.realm ?? 'forest')) { this.respawnLoc = s.loc; return this.respawnP; }
     }
     return this.lastSafePoint();
+  }
+
+  /**
+   * Where Continue stands the hunter after a reload: the saved spot when it is on a settlement's safe
+   * ground (and has a floor), facing the way they faced; else the last safe settlement they checked in
+   * at (or the boss arena that is their checkpoint), on open ground facing down its road; else, when
+   * they never checked in anywhere, the new-game spawn. A new object.
+   */
+  resumePoint(saved: { x: number; y: number; z: number; yaw: number } | null): { x: number; y: number; z: number; yaw: number; from: 'saved' | 'safe' | 'start' } {
+    if (!this.warm) this.warmUp();
+    if (saved && this.sim.safeAt(saved.x, saved.y + 0.5, saved.z)) {
+      const y = this.world.floorY(saved.x, saved.y + 1.5, saved.z);
+      if (y !== null && Math.abs(y - saved.y) < 1.5 && this.world.waterY(saved.x, saved.z) < y + 0.3) return { x: saved.x, y, z: saved.z, yaw: saved.yaw, from: 'saved' };
+    }
+    const id = this.game.player.safeLoc, l = id && id !== 'start' ? this.locOf(id) : undefined;
+    if (l) {
+      this.fellAt.x = l.x; this.fellAt.y = l.y; this.fellAt.z = l.z;
+      const p = this.respawnPoint(), lk = this.respawnLook;
+      // facing: down the road for a settlement (respawnLoc set), else the way into the arena
+      const yaw = this.respawnLoc ? Math.atan2(-(lk.x - p.x), -(lk.z - p.z)) : Math.atan2(-(l.x - p.x), -(l.z - p.z));
+      return { x: p.x, y: p.y, z: p.z, yaw: Number.isFinite(yaw) ? yaw : 0, from: 'safe' };
+    }
+    const s = worldLoc('start')!.pos;
+    return { x: s.x, y: this.world.floorY(s.x, s.y + 2, s.z) ?? s.y, z: s.z, yaw: 0, from: 'start' };
+  }
+
+  /** While the hunter is down: who brought them down and the name of where they will wake (src/ui/deathnote.ts). */
+  fall: { by: string; wake: string } | null = null;
+
+  private noteFall(source: string): void {
+    // the killer: the nearest roused enemy of that kind (a legend or a boss by its own name)
+    const f = this.fellAt;
+    let by = '', bd = Infinity;
+    for (const e of this.sim.enemies) {
+      if (e.def.id !== source || e.state === 'dead') continue;
+      const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z) - (e.aggro ? 1000 : 0);
+      if (d < bd) { bd = d; by = e.boss?.name ?? e.elite?.name ?? e.def.name; }
+    }
+    // where: the place respawnPoint() will choose (it is chosen again, the same way, when the hunter gets up)
+    this.respawnPoint();
+    const id = this.respawnLoc || this.game.player.safeLoc;
+    this.fall = { by, wake: placeName(id) || 'the last safe place' };
   }
 
   /** Settlement nearest the fall, in its realm; known ones (discovered, or the last safe place) first. */
