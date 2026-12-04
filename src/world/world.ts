@@ -15,7 +15,7 @@ import { MANA, Species, groundHeight, groundNormal, waterLevel } from './layout'
 import { locPos } from './locs';
 import type { Vec3 } from '../game/types';
 import { Lamps } from './lamps';
-import { solidHulls } from './solids';
+import { solidHulls, taperedCapsule } from './solids';
 import { buildSites } from './sites';
 import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
@@ -89,16 +89,12 @@ export class World {
     ph.label = 'heartpine';
     { const s = trunkShell(); ph.addTrimesh(s.vertices, s.indices, 'wood'); }
     ph.label = 'heartroot';
+    // each span of a root is the tapered capsule its tube is drawn as (the hull of its two end
+    // spheres), so its back is one smooth surface to walk along or over, with no dips between balls
     const rs = this.heart.rootSamples;
-    for (let i = 0; i < rs.length; i += 4) ph.addBall(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], 'wood');
-    // interpolate between root samples so they can be walked on without gaps
     for (let i = 0; i + 7 < rs.length; i += 4) {
       if (((i / 4) % 10) === 9) continue;
-      const n = 2;
-      for (let k = 1; k <= n; k++) {
-        const u = k / (n + 1);
-        ph.addBall(rs[i] + (rs[i + 4] - rs[i]) * u, rs[i + 1] + (rs[i + 5] - rs[i + 1]) * u, rs[i + 2] + (rs[i + 6] - rs[i + 2]) * u, rs[i + 3] + (rs[i + 7] - rs[i + 3]) * u, 'wood');
-      }
+      ph.addHull(taperedCapsule(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], rs[i + 4], rs[i + 5], rs[i + 6], rs[i + 7]), 'wood', Layer.World);
     }
     ph.label = '';
   }

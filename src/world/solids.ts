@@ -39,3 +39,14 @@ export function solidHulls(s: Solid): Float32Array[] {
   for (let k = 0; k < n; k++) if (top[k] >= KNEE && buckets[k].length >= 12) out.push(new Float32Array(buckets[k]));
   return out;
 }
+
+/** Points whose convex hull is the tapered capsule between two spheres (a span of a drawn root tube). */
+export function taperedCapsule(ax: number, ay: number, az: number, ar: number, bx: number, by: number, bz: number, br: number, count = 48): Float32Array {
+  const out = new Float32Array(count * 6), ga = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i++) {
+    // an even spread over the unit sphere (Fibonacci), put on each end sphere
+    const y = 1 - (2 * (i + 0.5)) / count, r = Math.sqrt(1 - y * y), t = ga * i, x = Math.cos(t) * r, z = Math.sin(t) * r;
+    out.set([ax + x * ar, ay + y * ar, az + z * ar, bx + x * br, by + y * br, bz + z * br], i * 6);
+  }
+  return out;
+}

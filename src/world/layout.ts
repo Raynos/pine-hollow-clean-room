@@ -325,7 +325,7 @@ function bake(): Heightfield {
   }
   // Cut and fill toward the nearest path: each cell takes the graded height of the nearest point on
   // the nearest path (along its segment, so the grade is smooth), never a blend of two paths.
-  const pathPh = new Float32Array(n * n);
+  const pathPh = new Float32Array(n * n), landing = new Uint8Array(n * n);
   for (const { p, s, sm } of graded) {
     const segs = p.closed ? s.length : s.length - 1, R = p.w + 7;
     for (let i = 0; i < segs; i++) {
@@ -337,7 +337,7 @@ function bake(): Heightfield {
         const d = Math.hypot(x - ax - ex * t, z - az - ez * t);
         if (d > R) continue;
         const idx = gj * n + gi, dd = d - p.w;
-        if (dd < pathDist[idx]) { pathDist[idx] = dd; pathPh[idx] = sm[i] + (sm[j] - sm[i]) * t; }
+        if (dd < pathDist[idx]) { pathDist[idx] = dd; pathPh[idx] = sm[i] + (sm[j] - sm[i]) * t; landing[idx] = p.endY !== undefined ? 1 : 0; }
       }
     }
   }
@@ -345,8 +345,9 @@ function bake(): Heightfield {
     const dd = pathDist[idx];
     if (dd > 5.5) continue;
     const m = smoothstep(5.5, 0.2, dd), v = lerp(h[idx], pathPh[idx] - 0.06 * smoothstep(1, -0.5, dd), m * m);
-    // at the water a path only cuts the bank down to its line, never fills: bridges span the bed
-    h[idx] = riverDist[idx] < BRIDGE_DIST ? Math.min(h[idx], v) : v;
+    // at the water a path only cuts the bank down to its line, never fills: bridges span the bed;
+    // a path that ends at a landing stage is built up to meet it
+    h[idx] = riverDist[idx] < BRIDGE_DIST && !landing[idx] ? Math.min(h[idx], v) : v;
   }
   return { n, half, h, pathDist, riverDist, waterY, clear };
 }

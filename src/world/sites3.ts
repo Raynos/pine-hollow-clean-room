@@ -89,7 +89,7 @@ function maw(physics: Physics, lamps: Lamps): THREE.Object3D[] {
   for (let i = 0; i < 11; i++) { if (i === 2 || i === 3) continue; const a = (i / 11) * 6.283; const r = 7.2 + rnd() * 1.2; const w = W(k, Math.sin(a) * r, 0, Math.cos(a) * r); const s = 1.8 + rnd() * 1.6; R.push({ x: w.x, y: groundHeight(w.x, w.z) + s * 0.35, z: w.z, sx: s * 1.2, sy: s, sz: s * 1.1 }); }
   k.log('black', 0, -0.4, 0, 0, 0.1, 0, 5.6, { seg: 22, solid: false }); k.log('stone', 0, -0.3, 0, 0, 0.16, 0, 6.4, { seg: 22, r2: 5.7, solid: false });
   for (let i = 0; i < 14; i++) { const a = rnd() * 6.283, r = 5.2 + rnd() * 1.2; k.box('rock', Math.sin(a) * r, 0.2, Math.cos(a) * r, 0.8 + rnd(), 0.5 + rnd() * 0.5, 0.8 + rnd(), { yaw: rnd() * 3, roll: (rnd() - 0.5) * 0.5, solid: false }); }
-  k.collider(0, 0.6, 0, 9.6, 1.6, 9.6, 'stone');
+  { const c = k.world(0, 0.6, 0); physics.label = 'maw:pit'; physics.addCylinder(c.x, c.y, c.z, 0.8, 5.5, 'stone'); physics.label = ''; } // the pit, round as its rim is drawn
   // hoist: A-frames, a windlass, rope into the pit, lantern
   for (const s of [-1, 1]) { k.log('logs', s * 6.6, 0, -1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); k.log('logs', s * 6.6, 0, 1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); }
   k.log('logs', -1, 6.1, 0, 1, 6.1, 0, 0.2, { seg: 8 }); k.log('rope', 0, 6.0, 0, 0, 0.1, 0, 0.035, { seg: 5 }); k.lantern(0.5, 5.2, 0, { intensity: 9, dist: 13 });
