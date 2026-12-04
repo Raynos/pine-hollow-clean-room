@@ -119,7 +119,7 @@ function strap(B: MeshB, P: Person, hi: number, lo: number, side: number, c: RGB
 export function buildGear(P: Person, carry: Carry): THREE.BufferGeometry {
   const B = new MeshB(), S = P.skel, chest = S.i('chest'), hips = S.i('hips'), lod = P.detail < 1;
   const has = (id: string) => carry.loadout.includes(id) && carry.drawn !== id;
-  const bowId = ['bow', 'starstring'].find((w) => carry.loadout.includes(w)), longId = ['lever', 'ar15', 'crossbow', 'thunderbore'].find(has), sides = carry.loadout.filter((w): w is string => !!w && (w === 'revolver' || w === 'pistol') && w !== carry.drawn);
+  const bowId = ['bow', 'starstring'].find((w) => carry.loadout.includes(w)), longId = ['lever', 'ar15', 'crossbow', 'thunderbore', 'rifle'].find(has), sides = carry.loadout.filter((w): w is string => !!w && (w === 'revolver' || w === 'pistol') && w !== carry.drawn);
   const part = (f: (b: MeshB) => void, m: THREE.Matrix4, bone: number) => { const b = new MeshB(); f(b); B.merge(b, m, bone); };
   const back = v3(0, 0, -1);
   void back;
