@@ -156,7 +156,7 @@ export class Crowd {
     // on foot where the walk grid is baked: its paths, no physics casts (lane N)
     const nav = this.nav;
     if (nav && !(h.leg.mounted && h.leg.kind === 'walk')) {
-      nav.want(p.x, p.z, 8);
+      nav.want(p.x, p.z, 8); nav.want(h.x, h.z, 4);
       if (nav.known(p.x, p.z) && nav.known(h.x, h.z)) { this.walkGrid(b, dt, feet, nav); return; }
     }
     this.steps.sweep++;
