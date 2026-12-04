@@ -15,6 +15,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 - [Mossfall](#mossfall)
 - [Brakkenhold Gate](#brakkenhold-gate)
 - [The Old Bridge](#the-old-bridge)
+- [The Market Hall: a stall and its keeper](#the-market-hall-a-stall-and-its-keeper)
 - [The Market Hall](#the-market-hall)
 - [Glimmerdeep](#glimmerdeep)
 - [The Great Forge](#the-great-forge)
@@ -39,8 +40,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Stillwater from Amber Shore in the dawn mist: a boulder and fallen log on the near bank, a giant pine and a moored boat across the water in grey.
-- **Where:** Lens at (-96, 1.5, 128) toward (-62, 160).
+- **What:** The Stillwater in the dawn mist: a mossy boulder and a fallen log on the near bank at the left, the dock, a moored boat and a giant pine across the water in grey. Weak: the boulder takes a third of the frame and the mist is light at this hour.
+- **Where:** Lens at (-90, 1.5, 134) toward (-62, 160).
 - **Why:** The opening mood of every session (src/main.ts).
 
 ## The Stillwater in the rain
@@ -49,8 +50,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The same lens in a shower: rain streaks over the water, the far shore greyer still.
-- **Where:** Lens at (-96, 1.5, 128).
+- **What:** The same lens in a shower: rain streaks over the water and the boulder, the far shore greyer still.
+- **Where:** Lens at (-90, 1.5, 134).
 - **Why:** Rain is the weather (src/main.ts).
 
 ## The Stillwater in clear light
@@ -59,8 +60,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The same lens with the mist gone: light shafts through the far pines and the water clearer.
-- **Where:** Lens at (-96, 1.5, 128).
+- **What:** The same lens with the mist gone: the far pines sharper, sun on the giant pine across the water. Weak: little changes from the misty take at this lens.
+- **Where:** Lens at (-90, 1.5, 134).
 - **Why:** SUN_DIR in src/core/gfx.ts.
 
 ## Hollow Lodge
@@ -69,8 +70,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Hollow Lodge at the end of the trail, its windows lit, tall pines and sun shafts round it.
-- **Where:** Lens at (-28, 2.5, 132).
+- **What:** Hollow Lodge at the end of the trail: its windows lit, the quartermaster's stall and the hunting board out front, the lodge's people and a horse by the fire, a giant pine behind.
+- **Where:** Lens at (-34, 2.2, 127).
 - **Why:** The quest hub of Stillwater Woods (src/world/layout.ts).
 
 ## The South Track
@@ -113,6 +114,16 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 - **Where:** Lens at (-162, 2, 212); in portrait it turns a little east, onto the bridge.
 - **Why:** The canoe run ends here (src/game/data/rides.ts).
 
+## The Market Hall: a stall and its keeper
+
+<a href="the-market-stalls-p.jpg"><img src="the-market-stalls-p.jpg" height="180" alt="The Market Hall: a stall and its keeper, portrait 402x874"></a> <a href="the-market-stalls-l.jpg"><img src="the-market-stalls-l.jpg" height="180" alt="The Market Hall: a stall and its keeper, landscape 874x402"></a> <a href="the-market-stalls-d.jpg"><img src="the-market-stalls-d.jpg" height="180" alt="The Market Hall: a stall and its keeper, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** A stall of the Market Hall under its yellow awning, its keeper in red before the counter, glowing mushrooms on the shelf, more stalls and bunting beyond. Weak: a cart's corner takes the bottom right.
+- **Where:** Lens 13 m north-east of the Market Hall's centre, 2 m up.
+- **Why:** Checks goods, cloth and the hall's people (src/world/mines.ts stall).
+
 ## The Market Hall
 
 <a href="the-market-hall-p.jpg"><img src="the-market-hall-p.jpg" height="180" alt="The Market Hall, portrait 402x874"></a> <a href="the-market-hall-l.jpg"><img src="the-market-hall-l.jpg" height="180" alt="The Market Hall, landscape 874x402"></a> <a href="the-market-hall-d.jpg"><img src="the-market-hall-d.jpg" height="180" alt="The Market Hall, desktop 1440x900"></a>
@@ -139,7 +150,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Great Forge's hall: brick walls, the hearth at the back and a lit edge round the floor. Weak: the forge is cold at this point of the story and the hall reads as an empty brown room.
+- **What:** The Great Forge's hall: stone walls and lamps, the hearth burning at the back, anvils and benches, and channels of glowing metal round the floor. Weak: a bench and its tub take the near foreground, and the hall's people stand out of frame.
 - **Where:** Lens 9 m south of the forge.
 - **Why:** The forge chapter (src/world/locs.ts).
 
@@ -149,8 +160,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Silverbough Plaza's round deck with two green pavilions and banners, a rail post in the foreground.
-- **Where:** Lens 9 m south of the plaza, 4 m up; in portrait it turns west, onto the far pavilion.
+- **What:** Silverbough Plaza's round deck: the Crown Gate's ring of light in the trunk, two green pavilions and the bridges beyond. Weak: a lamp post, a banner and a bough cut across the foreground.
+- **Where:** Lens 11 m south-west of the plaza, 4 m up.
 - **Why:** A city in the crowns (src/world/locs.ts).
 
 ## Dawnward Bridge
@@ -159,7 +170,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The landing of Dawnward Bridge: a pavilion on a round deck, lanterns and rails, the crowns in haze behind.
+- **What:** The landing of Dawnward Bridge: a pavilion on a round deck, lanterns and rails, the crowns in haze behind. Weak: a post and a rope cut down the left of the frame.
 - **Where:** Lens 10 m east of the bridge.
 - **Why:** Bridges join the decks (src/world/locs.ts).
 
