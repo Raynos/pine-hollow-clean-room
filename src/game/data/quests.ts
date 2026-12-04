@@ -16,9 +16,10 @@ const ride = (r: string, text: string): Objective => ({ kind: 'ride', ride: r, t
 const boss = (b: string, text: string): Objective => ({ kind: 'boss', boss: b, text });
 const defend = (loc: string, waves: [string, number, number][], text: string): Objective =>
   ({ kind: 'defend', loc, text, waves: waves.map(([enemy, count, level]) => ({ enemy, count, level })) });
-function step(id: string, title: string, objectives: Objective[], opt: { marker?: string; onStart?: L[]; onDone?: L[] } = {}): QuestStep {
+function step(id: string, title: string, objectives: Objective[], opt: { marker?: string; huntMarkers?: string[]; onStart?: L[]; onDone?: L[] } = {}): QuestStep {
   const s: QuestStep = { id, title, objectives };
   if (opt.marker) s.marker = opt.marker;
+  if (opt.huntMarkers) s.huntMarkers = opt.huntMarkers;
   if (opt.onStart) s.onStart = lines(opt.onStart);
   if (opt.onDone) s.onDone = lines(opt.onDone);
   return s;
@@ -44,7 +45,7 @@ const MAIN: QuestDef[] = [
       ])], { marker: 'lodge' }),
       step('pond', 'Stillwater', [reach('dock', 'Go down to the Stillwater dock', 14)], { marker: 'dock' }),
       step('wolves', 'Hollowed', [kill('sw_wolf', 5, 'Put down the hollowed wolves around the pond', { zone: 'stillwater' })], {
-        marker: 'dock_reeds', onDone: [['You', 'They came apart into light. Not blood. Light.']],
+        marker: 'dock_reeds', huntMarkers: ['dock_reeds', 'amber_reeds', 'amber_reeds', 'birch_hollow', 'dock_reeds'], onDone: [['You', 'They came apart into light. Not blood. Light.']],
       }),
       step('root', 'The Root', [use('amber_root', 'Cut a sample of the glowing root on the north shore')], {
         marker: 'pond_n', onDone: [['You', 'Root as thick as my arm, running north. Toward the Heartpine.']],
@@ -70,7 +71,7 @@ const MAIN: QuestDef[] = [
       step('camp', 'Tanner\'s Camp', [reach('camp1', 'Find Tanner\'s Camp', 18)], {
         marker: 'camp1', onDone: [['You', 'Racks knocked flat. Tusk marks in the mud. And no Willem.']],
       }),
-      step('boars', 'Bristle and Bark', [kill('sw_boar', 4, 'Drive off the bristle boars wrecking the camp', { zone: 'stillwater' })], { marker: 'tanner_brake' }),
+      step('boars', 'Bristle and Bark', [kill('sw_boar', 4, 'Drive off the bristle boars wrecking the camp', { zone: 'stillwater' })], { marker: 'tanner_brake', huntMarkers: ['tanner_brake', 'tanner_brake', 'tanner_brake', 'blind'] }),
       step('trail', 'A Limping Trail', [use('tanner_trail', 'Follow Willem\'s trail: blood-free, but limping', 3)], {
         marker: 'blind', onDone: [['You', 'The trail ends at the hunters\' blind. Something big has been circling it.']],
       }),

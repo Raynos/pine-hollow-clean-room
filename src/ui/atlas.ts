@@ -3,7 +3,7 @@
 // tracked quest (src/ui/route.ts over the forest roads). No drawing here; see mapview.ts.
 import type { Realm, Vec3 } from '../game/types';
 import { PATHS, crossings, groundHeight, resample, riverDistance, WORLD_HALF } from '../world/layout';
-import { buildGraph, findRoute, pointAlong, type P2, type Route } from './route';
+import { buildGraph, findRoute, pointAlong, polyLength, type P2, type Route } from './route';
 import { FogGrid } from './fog';
 import { realmAt } from '../game/director';
 
@@ -86,17 +86,31 @@ export interface Nav {
   /** metres left along the route */ left: number;
 }
 export const NAV: Nav = { route: null, realm: null, next: null, left: 0 };
+let bankExit: Vec3 | null = null;
 let navKey = '', navT = 0, lastX = NaN, lastY = NaN, lastZ = NaN;
 
 /** Recompute the route (cheap; call a few times a second). `target` is already the threshold when the goal is on another layer. */
 export function navUpdate(pos: Vec3, target: Vec3 | null, now: number): void {
-  if (!target) { NAV.route = null; NAV.next = null; NAV.realm = null; navKey = ''; return; }
+  if (!target) { bankExit = null; NAV.route = null; NAV.next = null; NAV.realm = null; navKey = ''; return; }
   const realm = realmOf(pos);
   if (realmOf(target) !== realm) { NAV.route = null; NAV.next = target; NAV.realm = null; NAV.left = Math.hypot(target.x - pos.x, target.z - pos.z); return; }
   const key = `${realm}|${Math.round(target.x)},${Math.round(target.z)}`;
   // the route is redone when the goal moves, or every 0.6 s as the hunter walks
+  if (key !== navKey || realm !== 'forest') bankExit = null;
+  if (bankExit && (Math.hypot(pos.x-bankExit.x,pos.z-bankExit.z)<2 ||
+      Math.hypot(pos.x-bankExit.x,pos.z-bankExit.z)>48)) bankExit = null;
   if (key === navKey && NAV.route && pos.x === lastX && pos.y === lastY && pos.z === lastZ &&
       NAV.realm === realm) return;
+  if (realm === 'forest') {
+    bankExit ??= bridgeBankExit(pos,target);
+    if (bankExit) {
+      const pts: P2[] = [[pos.x,pos.z],[bankExit.x,bankExit.z],[target.x,target.z]];
+      NAV.route = {pts,length:polyLength(pts),road:0};
+      NAV.left = NAV.route.length; NAV.next = bankExit; NAV.realm = realm;
+      navKey = key; lastX = pos.x; lastY = pos.y; lastZ = pos.z;
+      return;
+    }
+  }
   if (key === navKey && now - navT < 600 && NAV.route) { trimAhead(pos, target); return; }
   lastX = pos.x; lastY = pos.y; lastZ = pos.z; navKey = key; navT = now; NAV.realm = realm;
   if (realm === 'forest') NAV.route = findRoute(forestRoads(), pos.x, pos.z, target.x, target.z, { offroad: 2.4, k: 6, reach: 150, cost: wetCost });
@@ -129,6 +143,35 @@ function trimAhead(pos: Vec3, target: Vec3): void {
 /** The tracks the world bridges (src/world/sites.ts 'south', sites2.ts 'east'): their straight decks. */
 const BRIDGED = ['south', 'east'];
 let decks: { a: [number, number]; b: [number, number] }[] | null = null;
+/** Below a bridge the road overhead cannot be boarded from its side. Follow
+ * the river to walkable ground, then pick up the ordinary road route again. */
+function bridgeBankExit(pos: Vec3, target: Vec3): Vec3 | null {
+  for (const {a,b} of decks ??= BRIDGED.flatMap(id => crossings(id))) {
+    const dx = b[0]-a[0], dz = b[1]-a[1], length = Math.hypot(dx,dz);
+    const along = ((pos.x-a[0])*dx+(pos.z-a[1])*dz)/(length*length);
+    if (along <= 0 || along >= 1 ||
+        Math.hypot(pos.x-a[0]-along*dx,pos.z-a[1]-along*dz)>4) continue;
+    const deckY = groundHeight(...a)*(1-along)+groundHeight(...b)*along+0.5*Math.sin(along*Math.PI);
+    if (pos.y >= deckY-1.7 || Math.hypot(pos.x-target.x,pos.z-target.z)<6) continue;
+    let best: Vec3 | null = null, cost = Infinity;
+    for (let i=0; i<48; i++) {
+      const ux=Math.cos(i*Math.PI/24), uz=Math.sin(i*Math.PI/24);
+      if (Math.abs((ux*dx+uz*dz)/length)>0.85) continue;
+      let prev=groundHeight(pos.x,pos.z);
+      for (let r=1; r<=40; r++) {
+        const x=pos.x+ux*r, z=pos.z+uz*r, y=groundHeight(x,z);
+        if (y-prev>0.62) break;
+        prev=y;
+        if (r<6 || y<deckY || riverDistance(x,z)<5) continue;
+        const distance=r+Math.hypot(x-target.x,z-target.z);
+        if (distance<cost) {cost=distance;best={x,y,z};}
+        break;
+      }
+    }
+    return best;
+  }
+  return null;
+}
 function onDeck(x: number, z: number): boolean {
   for (const d of decks ??= BRIDGED.flatMap((id) => crossings(id))) {
     const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], t = Math.max(0, Math.min(1, ((x - d.a[0]) * dx + (z - d.a[1]) * dz) / (dx * dx + dz * dz)));

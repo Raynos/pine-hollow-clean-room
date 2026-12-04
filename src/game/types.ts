@@ -114,7 +114,7 @@ export type Objective =
   | { kind: 'boss'; boss: string; text: string }
   | { kind: 'defend'; loc: LocId; waves: { enemy: string; count: number; level: number }[]; text: string }
   | { kind: 'ride'; ride: string; text: string };
-export interface QuestStep { id: string; title: string; objectives: Objective[]; onStart?: DialogueLine[]; onDone?: DialogueLine[]; marker?: LocId }
+export interface QuestStep { id: string; title: string; objectives: Objective[]; onStart?: DialogueLine[]; onDone?: DialogueLine[]; marker?: LocId; huntMarkers?: LocId[] }
 export interface QuestReward { xp: number; coins: number; items?: string[]; unlock?: string[] }
 export interface QuestDef {
   id: string; name: string; kind: 'main' | 'side' | 'hunt' | 'happening';

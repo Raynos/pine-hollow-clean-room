@@ -32,7 +32,10 @@ test('walking straight at the route marker over every bridge never leaves the de
       const goal = { x: to[0] + ux * sgn * 60, y: 0, z: to[1] + uz * sgn * 60 };
       for (let step = 0; step < 160; step++) {
         now += 1000;
-        navUpdate({ x, y: L.groundHeight(x, z), z }, goal, now);
+        // Feet are on the planks here. The heightfield alone is the riverbed.
+        const t = Math.min(1,Math.max(0,((x-d.a[0])*dx+(z-d.a[1])*dz)/(l*l)));
+        const deckY = L.groundHeight(...d.a)*(1-t)+L.groundHeight(...d.b)*t+0.5*Math.sin(t*Math.PI);
+        navUpdate({ x, y: onDeck(x,z) ? deckY : L.groundHeight(x,z), z }, goal, now);
         const n = NAV.next; if (!n) break;
         const mx = n.x - x, mz = n.z - z, m = Math.hypot(mx, mz); if (m < 1) break;
         x += mx / m * 0.75; z += mz / m * 0.75;
@@ -42,4 +45,19 @@ test('walking straight at the route marker over every bridge never leaves the de
     }
   }
   assert.deepEqual(wet, []);
+});
+
+test('a hunter underneath the south bridge gets a walkable bank exit', async () => {
+  const {NAV,navUpdate} = await load('/src/ui/atlas.ts');
+  const {groundHeight,riverDistance} = await load('/src/world/layout.ts');
+  const p = {x:4.61,y:1.77,z:167.92}, goal = {x:95,y:8,z:160};
+  navUpdate(p,goal,1e7);
+  const end = NAV.next, distance = Math.hypot(end.x-p.x,end.z-p.z);
+  assert.ok(distance<41 && riverDistance(end.x,end.z)>=5);
+  let previous = groundHeight(p.x,p.z);
+  for (let m=1; m<=distance; m++) {
+    const y = groundHeight(p.x+(end.x-p.x)*m/distance,p.z+(end.z-p.z)*m/distance);
+    assert.ok(y-previous<0.63);
+    previous=y;
+  }
 });
