@@ -112,7 +112,7 @@ function stubDom() {
 }
 const quiet = async (f) => { const w = console.warn, i = console.info; console.warn = () => {}; console.info = () => {}; try { return await f(); } finally { console.warn = w; console.info = i; } };
 
-test('the canopy town draws one batch per material, every triangle kept, in chunks', async () => {
+test('the canopy town and the sites draw one batch per material, every triangle kept, the town in chunks', async () => {
   stubDom();
   await quiet(async () => {
     const { Physics } = await load('/src/core/physics.ts'), { Lamps } = await load('/src/world/lamps.ts');
@@ -139,5 +139,9 @@ test('the canopy town draws one batch per material, every triangle kept, in chun
     const town = check([C.buildCanopy(ph, lamps)], 'canopy:batch', { chunk: { cell: 24, min: 3000 } }, 450);
     assert.equal(town.left, 0, 'the whole town is batched');
     assert.ok(town.parts > 150, `the town is cut into ${town.parts} parts`);
+    const S = await load('/src/world/sites.ts'), S2 = await load('/src/world/sites2.ts');
+    const sites = check([S.buildSites(ph, lamps), S2.buildSites2(ph, lamps, [])], 'sites:batch', {}, 260);
+    // doors and the mill wheel move: they stay meshes of their own
+    assert.ok(sites.left > 0);
   });
 });

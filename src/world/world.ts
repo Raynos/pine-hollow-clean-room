@@ -64,7 +64,8 @@ export class World {
     const lap = (n: string): Promise<void> => { const t = performance.now(); L[n] = Math.round(t - t0); if (!said) { t0 = t; return Promise.resolve(); } said(n); return new Promise((r) => { let done = false; const go = (): void => { if (!done) { done = true; t0 = performance.now(); r(); } }; requestAnimationFrame(go); setTimeout(go, 60); }); };
     await this.scatter.build(this.gfx.quality.phone); await lap('scatter');
     this.physics.label = 'site';
-    { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites); } await lap('sites');
+    { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites);
+      this.gfx.scene.add(batchStatic(sites, 'sites:batch')); } await lap('sites');   // lane T: one draw per material (batch.ts)
     this.physics.label = 'heartwood';
     this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); await lap('heartwood');
     this.physics.label = 'mines';
