@@ -59,6 +59,24 @@ What that rests on:
   and build the characters at once. The room stays on §1.8 meanwhile.
   Jake can overrule; the branch is kept.
 
+## V2: where it stopped (2026-12-04)
+
+- **The bar is not met.** Blind review R4 scored 6.07 against 8 in
+  every group, and nothing merged since has been scored. Run R5 on
+  main first. The ordered list of what is owed is the last entry of
+  "Where it stands" in `docs/V2-PLAN.md`.
+- **Two lanes stopped early** at Jake's call: the camera (lens still
+  in a solid on 8 walk frames, 14 bad talk shots, regression checks
+  not rerun) and town life (no contact sheets, the lodge and the
+  Market Hall over the phone draw-call ceiling).
+- **Hooks with no art yet:** flinch and stagger poses, the boss wave
+  marker, a hit effect on flesh, a carried load, a broom, sitting on
+  the seat point, a vault pose.
+- **Worktrees.** The Claude lane worktrees were removed; every lane
+  branch is merged. The WebGPU spike is kept as the branch
+  `worktree-agent-a90df57496bfd86e0` (not for merge). Astra's
+  worktrees (`astra-3` to `astra-8`, `codex-mount`) are left.
+
 ## Running it
 
 - `pnpm dev` takes the first free port from 5600 up and prints it. There is
