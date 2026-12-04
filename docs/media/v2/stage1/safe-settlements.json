@@ -1,0 +1,235 @@
+[
+ {
+  "settlement": "lodge",
+  "pos": [
+   -52.3,
+   10,
+   120
+  ],
+  "safe": "lodge",
+  "inNotice": 0,
+  "noticed": 0,
+  "near": [
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_dock",
+    "d": 35.5,
+    "aggro": 18,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_dock",
+    "d": 40.3,
+    "aggro": 18,
+    "state": "idle"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_dock",
+    "d": 43.2,
+    "aggro": 18,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_pond_n",
+    "d": 54.2,
+    "aggro": 18,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_pond_n",
+    "d": 56.5,
+    "aggro": 18,
+    "state": "idle"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_pond_n",
+    "d": 58.8,
+    "aggro": 18,
+    "state": "wander"
+   }
+  ]
+ },
+ {
+  "settlement": "mill",
+  "pos": [
+   135.2,
+   6.9,
+   19.1
+  ],
+  "safe": "mill",
+  "inNotice": 0,
+  "noticed": 0,
+  "near": [
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_mill",
+    "d": 48,
+    "aggro": 18,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_mill",
+    "d": 51.5,
+    "aggro": 18,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_mill",
+    "d": 52.6,
+    "aggro": 18,
+    "state": "idle"
+   }
+  ]
+ },
+ {
+  "settlement": "sawmill",
+  "pos": [
+   -174.6,
+   8.1,
+   33.9
+  ],
+  "safe": "sawmill",
+  "inNotice": 0,
+  "noticed": 0,
+  "near": [
+   {
+    "def": "ar_hound",
+    "camp": "c_ar_track_w",
+    "d": 55.7,
+    "aggro": 22,
+    "state": "idle"
+   },
+   {
+    "def": "ar_hound",
+    "camp": "c_ar_track_w",
+    "d": 58.7,
+    "aggro": 22,
+    "state": "wander"
+   },
+   {
+    "def": "ar_hound",
+    "camp": "c_ar_track_w",
+    "d": 68.1,
+    "aggro": 22,
+    "state": "wander"
+   }
+  ]
+ },
+ {
+  "settlement": "plaza",
+  "pos": [
+   -2.5,
+   130.5,
+   31.9
+  ],
+  "safe": "plaza",
+  "inNotice": 0,
+  "noticed": 0,
+  "near": [
+   {
+    "def": "sb_sentinel",
+    "camp": "c_sb_bridge_w",
+    "d": 61.2,
+    "aggro": 30,
+    "state": "wander"
+   },
+   {
+    "def": "sb_sentinel",
+    "camp": null,
+    "d": 65,
+    "aggro": 30,
+    "state": "wander"
+   },
+   {
+    "def": "sb_sentinel",
+    "camp": "c_sb_bridge_e",
+    "d": 65.3,
+    "aggro": 30,
+    "state": "wander"
+   },
+   {
+    "def": "sb_sentinel",
+    "camp": "c_sb_bridge_w",
+    "d": 66.1,
+    "aggro": 30,
+    "state": "wander"
+   },
+   {
+    "def": "sb_sentinel",
+    "camp": "c_sb_bridge_w",
+    "d": 67.1,
+    "aggro": 30,
+    "state": "idle"
+   },
+   {
+    "def": "sb_sentinel",
+    "camp": "c_sb_bridge_e",
+    "d": 67.9,
+    "aggro": 30,
+    "state": "wander"
+   }
+  ]
+ },
+ {
+  "settlement": "market",
+  "pos": [
+   64,
+   -58,
+   -15
+  ],
+  "safe": "market",
+  "inNotice": 0,
+  "noticed": 0,
+  "near": [
+   {
+    "def": "bk_auto",
+    "camp": "c_bk_cartstation",
+    "d": 63.3,
+    "aggro": 30,
+    "state": "idle"
+   },
+   {
+    "def": "bk_auto",
+    "camp": null,
+    "d": 67.4,
+    "aggro": 30,
+    "state": "wander"
+   },
+   {
+    "def": "bk_auto",
+    "camp": "c_bk_cartstation",
+    "d": 68.3,
+    "aggro": 30,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_mill",
+    "d": 75.6,
+    "aggro": 18,
+    "state": "idle"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_mill",
+    "d": 77.5,
+    "aggro": 18,
+    "state": "wander"
+   },
+   {
+    "def": "sw_wolf",
+    "camp": "c_sw_mill",
+    "d": 78.1,
+    "aggro": 18,
+    "state": "idle"
+   }
+  ]
+ }
+]

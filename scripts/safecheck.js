@@ -23,7 +23,7 @@
       def: e.def.id, camp: e.camp ?? null, d: +Math.hypot(e.pos.x - P.x, e.pos.y - P.y, e.pos.z - P.z).toFixed(1), aggro: e.def.aggro, state: e.state,
     })).filter((r) => r.d < 80).sort((a, b) => a.d - b.d);
     const z = sim.safeAt(P.x, P.y, P.z);
-    return JSON.stringify({ pos: [P.x, P.y, P.z].map((v) => +v.toFixed(1)), safe: z ? z.loc : null, inNotice: near.filter((r) => r.d <= r.aggro).length, noticed: near.filter((r) => r.state !== 'idle' && r.state !== 'wander' && r.state !== 'return').length, near });
+    return JSON.stringify({ pos: [P.x, P.y, P.z].map((v) => +v.toFixed(1)), safe: z, inNotice: near.filter((r) => r.d <= r.aggro).length, noticed: near.filter((r) => r.state !== 'idle' && r.state !== 'wander' && r.state !== 'return').length, near });
   };
   return 'safecheck ready';
 })()

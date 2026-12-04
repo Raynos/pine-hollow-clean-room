@@ -1,0 +1,60 @@
+[
+ {
+  "fellAt": [
+   -18,
+   6.5,
+   146
+  ],
+  "shot": "respawn-fresh-save.jpg",
+  "dead": false,
+  "settlement": "lodge",
+  "safeZone": "lodge",
+  "pos": [
+   -52.25,
+   9.95,
+   119.99
+  ],
+  "ground": {
+   "y": 9.95,
+   "walkable": true,
+   "ny": 0.998
+  },
+  "feetOverGround": 0,
+  "facingRoadDot": 1,
+  "lookAt": [
+   -62.8,
+   138.8
+  ],
+  "graceLeft": 2.62,
+  "enemiesNoticing": 0
+ },
+ {
+  "fellAt": [
+   60,
+   9.9,
+   200
+  ],
+  "shot": "respawn-second.jpg",
+  "dead": false,
+  "settlement": "camp1",
+  "safeZone": "camp1",
+  "pos": [
+   67.14,
+   9.09,
+   199.4
+  ],
+  "ground": {
+   "y": 9.09,
+   "walkable": true,
+   "ny": 0.996
+  },
+  "feetOverGround": 0,
+  "facingRoadDot": 1,
+  "lookAt": [
+   50.2,
+   202.9
+  ],
+  "graceLeft": 2.62,
+  "enemiesNoticing": 0
+ }
+]

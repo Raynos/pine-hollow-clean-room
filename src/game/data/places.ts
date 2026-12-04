@@ -106,7 +106,10 @@ export const FOREST_ZONES: Record<LocId, ZoneId> = {
   lookout_l3: 'ashridge', lookout_top: 'ashridge',
   gate: 'brakkenhold', maw: 'brakkenhold',
   liftbase: 'silverbough',
-  stones: 'hush', camp2: 'hush', track_n: 'hush', greywood_w: 'hush', greywood_n: 'hush', greywood_e: 'hush',
+  // Elk Meadow lost its Hush camp to Hart's Glade (lane D): the woods between the lodge and the
+  // Heartpine read as Stillwater again
+  camp2: 'stillwater',
+  stones: 'hush', track_n: 'hush', greywood_w: 'hush', greywood_n: 'hush', greywood_e: 'hush',
   rootdoor: 'hush',
   // re-sited camps
   dock_reeds: 'stillwater', amber_reeds: 'stillwater', tanner_brake: 'stillwater', cabin_hollow: 'stillwater', den_trail: 'stillwater',

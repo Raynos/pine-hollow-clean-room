@@ -1,0 +1,62 @@
+{
+ "simSeconds": 645.9,
+ "ticks": 38756,
+ "walkerTicks": 896877,
+ "counts": {
+  "jump": 0,
+  "offwalk": 0,
+  "wall": 0
+ },
+ "maxDyPerTick": 0.386,
+ "teleportsHome": 0,
+ "legs": [
+  {
+   "x": 14,
+   "z": 176,
+   "simSeconds": 215.3
+  },
+  {
+   "x": 88,
+   "z": 16,
+   "simSeconds": 215.2
+  },
+  {
+   "x": -27,
+   "z": 150,
+   "simSeconds": 215.2
+  }
+ ],
+ "campSeconds": {
+  "c_sw_start": 431,
+  "c_sw_birch": 645.9,
+  "c_sw_dock": 1292.4,
+  "c_sw_wolfden": 1292.4,
+  "c_sw_den_trail": 861.6,
+  "c_sw_camp1": 1357.6,
+  "c_sw_cabin": 1888.7,
+  "c_sw_beaverdam": 540.5,
+  "c_sw_blind": 612,
+  "c_bk_foundry": 1267.4,
+  "c_bk_foundry_guns": 1267.4,
+  "c_sw_pond_n": 823.1,
+  "c_sw_mill": 646.7,
+  "c_sw_weir_boars": 431.6,
+  "c_sw_track_e": 73.3,
+  "c_sw_river_bend": 452.5,
+  "c_sw_boarwallow": 396.7,
+  "c_sw_wallow_n": 37.6
+ },
+ "defs": {
+  "sw_wolf": 531185,
+  "sw_boar": 196952,
+  "sw_stag": 16640,
+  "bk_auto": 101400,
+  "bk_turret": 50700
+ },
+ "slots": {
+  "peakAttacking": 1,
+  "overCap": 0,
+  "peakRoused": 4
+ },
+ "events": []
+}
