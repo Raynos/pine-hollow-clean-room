@@ -26,6 +26,12 @@ export interface BeastSpec {
   fangs?: boolean; tusks?: number;
   /** antler span, metres */
   antlers?: number;
+  /** a mane down the crest of the neck and a forelock: strand length, metres */
+  mane?: number;
+  /** long hair hanging from the dock of the tail: strand length, metres */
+  tailHair?: number;
+  /** a riding animal: no bark, no amber, a dark eye; saddled and bridled */
+  tame?: boolean;
   /** how high the tail lifts at a run, and how far the head hangs at rest */
   tailUp: number; headLow: number;
 }
@@ -102,6 +108,30 @@ export const BEAR: BeastSpec = {
   fangs: true, tailUp: 0.3, headLow: 0.18,
 };
 
+/** A lodge horse: a bay, 1.5 m at the withers, saddled. The first mount. */
+export const HORSE: BeastSpec = {
+  trunk: [[-0.78, 1.28, 0.05, 0.07], [-0.72, 1.26, 0.17, 0.2], [-0.55, 1.22, 0.25, 0.29], [-0.3, 1.18, 0.265, 0.3], [-0.05, 1.15, 0.27, 0.3], [0.2, 1.15, 0.265, 0.32], [0.4, 1.17, 0.25, 0.35], [0.55, 1.2, 0.21, 0.33], [0.66, 1.24, 0.14, 0.24], [0.72, 1.27, 0.07, 0.13]],
+  neck: [[0.48, 1.3, 0.17, 0.31], [0.62, 1.47, 0.14, 0.25], [0.74, 1.64, 0.115, 0.2], [0.85, 1.8, 0.095, 0.16], [0.93, 1.92, 0.085, 0.125]],
+  skull: [[0.88, 1.93, 0.06, 0.07], [0.95, 1.96, 0.098, 0.115], [1.04, 1.93, 0.105, 0.14], [1.14, 1.85, 0.094, 0.155], [1.25, 1.74, 0.078, 0.135], [1.36, 1.63, 0.066, 0.11], [1.45, 1.545, 0.066, 0.092], [1.485, 1.515, 0.036, 0.04]],
+  jaw: [[1.02, 1.78, 0.075, 0.07], [1.23, 1.615, 0.05, 0.036], [1.42, 1.465, 0.042, 0.022]],
+  bones: { hips: [1.3, -0.55], spine: [1.2, -0.05], chest: [1.2, 0.42], neck: [1.35, 0.55], head: [1.93, 0.92], jaw: [1.85, 1.0] },
+  front: { x: 0.17, top: [1.12, 0.46], mid: [0.82, 0.42], low: [0.42, 0.44], foot: [0.06, 0.45], r: [0.15, 0.095, 0.06, 0.052], deep: 1.5 },
+  rear: { x: 0.175, top: [1.28, -0.55], mid: [0.9, -0.4], low: [0.52, -0.66], foot: [0.06, -0.62], r: [0.21, 0.12, 0.062, 0.05], deep: 1.7 },
+  foot: [0.064, 0.1, 0.08], hoof: true,
+  tail: { at: [1.42, -0.76], len: 0.3, r: 0.04, droop: 1.35 },
+  ears: { at: [0.06, 2.05, 0.93], h: 0.13, w: 0.06, out: 0.25 },
+  eye: [0.1, 1.925, 1.06], eyeR: 0.017,
+  fur: { body: 0, ruff: 0, ridge: 0, tail: 0 },
+  coat: { back: 0.82, pale: [0.42, 0.3, 0.2], under: 0.2, legs: -0.7, mask: 0.1 },
+  mane: 0.36, tailHair: 0.85, tame: true, tailUp: 0.5, headLow: 0,
+};
+
+/** Riding animals, built on the beasts' anatomy. `mesh.userData.seat` is where a rider sits, in the rig's own space; it rides the `spine` bone. */
+export function buildMount(kind: 'horse', tint = 0x3b2618): RigInst {
+  void kind;
+  return buildBeast(HORSE, [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255].map((v) => Math.pow(v, 2.2)) as RGB);
+}
+
 const S = Math.sin, C = Math.cos, PI = Math.PI;
 const c01 = (x: number): number => Math.max(0, Math.min(1, x));
 const ease = (x: number): number => { x = c01(x); return x * x * (3 - 2 * x); };
@@ -174,7 +204,7 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
     // eyes: a dark socket with a lit iris
     const e = V(sx * s.eye[0], s.eye[1], s.eye[2]);
     R.blob('head', e.clone().add(V(-sx * 0.006, 0, -0.016)), e.clone().add(V(sx * 0.007, 0, 0.014)), [[0, s.eyeR * 0.9], [0.5, s.eyeR * 1.35], [1, s.eyeR * 0.5]], { seg: 7, c: [0.02, 0.016, 0.014] });
-    R.blob('head', e.clone().add(V(sx * 0.002, 0.001, -0.008)), e.clone().add(V(sx * 0.011, 0.001, 0.012)), [[0, s.eyeR * 0.5], [0.5, s.eyeR * 0.82], [1, s.eyeR * 0.3]], { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
+    R.blob('head', e.clone().add(V(sx * 0.002, 0.001, -0.008)), e.clone().add(V(sx * 0.011, 0.001, 0.012)), [[0, s.eyeR * 0.5], [0.5, s.eyeR * 0.82], [1, s.eyeR * 0.3]], s.tame ? { seg: 6, c: [0.09, 0.07, 0.06] } : { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
     // ears: a cupped triangle, dark inside
     const en = sx < 0 ? 'earl' : 'earr', E = s.ears, eb = V(sx * E.at[0], E.at[1], E.at[2]);
     const tip = eb.clone().add(V(sx * E.h * E.out, E.h, -E.h * 0.12)), fr = eb.clone().add(V(-sx * E.w * 0.3, -0.012, E.w * 0.42)), ou = eb.clone().add(V(sx * E.w * 0.62, -0.02, -E.w * 0.05)), bk = eb.clone().add(V(0, -0.012, -E.w * 0.5));
@@ -236,10 +266,77 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
   }
   if (T.tuft) for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize(); tuft(tp[3].clone().addScaledVector(td, -0.02), _n, td, T.tuft, 0.03, 'tail3', back, 0.12); }
 
+  // ---- a horse's hair: a mane hanging off the crest to the near side, a forelock, a long tail
+  const hairC: RGB = [0.022, 0.016, 0.013];
+  if (s.mane) {
+    const z0 = s.neck[0][0] + 0.06, z1 = s.neck[s.neck.length - 1][0] + 0.02, n = 60;
+    for (let i = 0; i < n; i++) for (const layer of [0, 1]) {
+      const zz = z0 + ((i + rnd() * 0.8) / n) * (z1 - z0), st = at(s.neck, Math.min(zz, s.neck[s.neck.length - 1][0]));
+      _n.set(0.75, 0.6, 0).normalize(); _f.set(0.42 + layer * 0.16, -1, -0.12 + rnd() * 0.1).normalize();
+      tuft(V(layer * 0.012, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.7 + 0.5 * rnd()) * (0.75 + 0.25 * layer), 0.075, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);
+    }
+    const k = s.skull[1];
+    for (let i = 0; i < 6; i++) { _n.set(0, 0.7, 0.7).normalize(); _f.set((i - 2.5) * 0.14, -0.75, 0.66).normalize(); tuft(V((i - 2.5) * 0.012, k[1] + k[3] + 0.004, k[0] + 0.01), _n, _f, s.mane * 0.55 * (0.8 + 0.4 * rnd()), 0.035, 'head', hairC, 0.02); }
+  }
+  if (s.tailHair) for (let i = 0; i < 44; i++) {
+    const t = 0.15 + 0.85 * rnd(), a = rnd() * PI * 2, seg = Math.min(2, Math.floor(t * 3));
+    _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize(); _f.set(C(a) * 0.1, -1, -0.16 + S(a) * 0.08).normalize();
+    tuft(t0.clone().addScaledVector(td, T.len * t).addScaledVector(_n, T.r * 0.7), _n, _f, s.tailHair * (0.55 + 0.5 * t) * (0.8 + 0.3 * rnd()), 0.06, ['tail', 'tail2', 'tail3'][seg], hairC, 0.02);
+  }
+  // ---- tack: a blanket, a saddle with flaps and stirrups, a girth; a bridle and reins
+  let seat: THREE.Vector3 | null = null;
+  if (s.tame) {
+    const on = (sts: St[], z: number, a: number, d = 0): THREE.Vector3 => { const st = at(sts, z); return V(C(a) * (st[2] + d), st[1] + S(a) * (st[3] + d), z); };
+    const tb = (z: number): string => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; };
+    const leather: RGB = [0.13, 0.072, 0.04], dark: RGB = [0.05, 0.035, 0.028], wool: RGB = [0.13, 0.03, 0.025], trim: RGB = [0.5, 0.4, 0.22], steel: RGB = [0.32, 0.32, 0.34];
+    const arc = (z: number, a0: number, a1: number, n: number, d: number): [THREE.Vector3, string][] => Array.from({ length: n + 1 }, (_, j) => [on(s.trunk, z, a0 + ((a1 - a0) * j) / n, d), tb(z)] as [THREE.Vector3, string]);
+    // the blanket lies over the back and a little down each flank, with a trimmed edge
+    const bz = [-0.2, -0.08, 0.06, 0.2, 0.32, 0.4];
+    R.sheet(bz.map((z) => arc(z, -0.28, PI + 0.28, 12, 0.012)), wool);
+    for (const a of [-0.3, PI + 0.3]) R.sheet(bz.map((z) => [[on(s.trunk, z, a, 0.014), tb(z)], [on(s.trunk, z, a + (a < 0 ? 0.07 : -0.07), 0.016), tb(z)]] as [THREE.Vector3, string][]), trim);
+    // the seat, with a raised cantle behind and a pommel in front
+    const top = (z: number): number => { const st = at(s.trunk, z); return st[1] + st[3]; };
+    R.blob('spine', V(0, top(-0.1) + 0.035, -0.12), V(0, top(0.3) + 0.05, 0.32), [[0, 0.06], [0.12, 0.15], [0.45, 0.14], [0.8, 0.12], [1, 0.05]], { seg: 10, sy: 0.4, c: leather });
+    R.blob('spine', V(0, top(-0.1) + 0.03, -0.13), V(0, top(-0.1) + 0.115, -0.15), [[0, 0.13], [0.6, 0.12], [1, 0.05]], { seg: 9, sy: 0.3, c: leather });
+    R.blob('spine', V(0, top(0.3) + 0.04, 0.3), V(0, top(0.3) + 0.14, 0.33), [[0, 0.06], [0.7, 0.035], [1, 0.03]], { seg: 7, c: leather });
+    seat = V(0, top(0.08) + 0.11, 0.08);
+    for (const sx of [-1, 1]) {
+      const a = sx > 0 ? 0 : PI, sg = sx > 0 ? 1 : -1;
+      // flap
+      R.sheet([-0.04, 0.1, 0.24].map((z) => [0.95, 0.55, 0.15, -0.2].map((da) => [on(s.trunk, z, a + sg * da, 0.024), 'spine'] as [THREE.Vector3, string])), leather);
+      // stirrup leather and iron
+      const hang = on(s.trunk, 0.12, a + sg * 0.25, 0.03), foot = V(hang.x + sx * 0.03, 0.74, 0.14);
+      R.blob('spine', hang, foot, [[0, 0.012], [1, 0.012]], { seg: 4, sx: 0.5, c: dark });
+      R.blob('spine', V(foot.x - 0.05, foot.y - 0.04, foot.z), V(foot.x + 0.05, foot.y - 0.04, foot.z), [[0, 0.012], [0.5, 0.016], [1, 0.012]], { seg: 5, sy: 2.2, c: steel });
+      R.blob('spine', V(foot.x, foot.y, foot.z), V(foot.x, foot.y - 0.05, foot.z), [[0, 0.01], [1, 0.045]], { seg: 6, sy: 0.5, c: steel });
+    }
+    // the girth: a strap right round, just behind the elbow
+    R.rings([0.14, 0.18, 0.22].map((z, i) => { const st = at(s.trunk, z), [a, b, w] = trunkW(z), d = i === 1 ? 0.016 : 0.008; return ring([z, st[1], st[2] + d, st[3] + d], a, b, w); }), 20, { capStart: false, capEnd: false, shade: () => dark });
+    // bridle: a noseband, a strap over the poll, cheek pieces, a browband; reins back to the pommel
+    const band = (z: number, w: number, c: RGB): void => R.rings([z - w, z, z + w].map((q, i) => { const st = at(s.skull, q), d = i === 1 ? 0.008 : 0.003; return ring([q, st[1], st[2] + d, st[3] + d], 'head'); }), 14, { capStart: false, capEnd: false, shade: () => c });
+    band(1.31, 0.014, dark); band(0.99, 0.012, dark);
+    for (const sx of [-1, 1]) {
+      const a = sx > 0 ? 0 : PI, sg = sx > 0 ? 1 : -1;
+      const hi = on(s.skull, 0.99, a + sg * 0.25, 0.008), lo = on(s.skull, 1.31, a + sg * 0.1, 0.008), bit = on(s.skull, 1.39, a - sg * 0.45, 0.006);
+      R.blob('head', hi, lo, [[0, 0.009], [1, 0.009]], { seg: 4, sx: 0.4, c: dark });
+      R.blob('head', lo, bit, [[0, 0.009], [1, 0.007]], { seg: 4, sx: 0.4, c: dark });
+      R.blob('head', bit, bit.clone().add(V(sx * 0.012, 0, 0)), [[0, 0.018], [1, 0.016]], { seg: 7, c: steel });
+      // the rein: a strip from the bit, slack along the neck, to the pommel
+      const end = V(sx * 0.03, top(0.3) + 0.1, 0.33), rows: [THREE.Vector3, string][][] = [];
+      for (let i = 0; i <= 6; i++) {
+        const t = i / 6, p = bit.clone().lerp(end, t); p.y -= S(t * PI) * 0.16; p.x = sx * (Math.abs(p.x) + S(t * PI) * 0.07);
+        const bn = t < 0.2 ? 'head' : t < 0.5 ? 'neck' : t < 0.8 ? 'chest' : 'spine';
+        rows.push([[p.clone().add(V(0, 0.009, 0)), bn], [p.clone().add(V(0, -0.009, 0)), bn]]);
+      }
+      R.sheet(rows, dark);
+    }
+  }
+
   const { mat, u } = skinMaterial('fur');
   const mesh = R.build(mat);
   const Bn = R.by, h = B.spine[0];
   mesh.userData.barkH = 1.6; u.uFace.value = s.neck[s.neck.length - 1][0] - 0.06;
+  if (s.tame) { u.uFace.value = -1e3; u.uVein.value = 0; mesh.userData.seat = seat; }
   const phase = [PI / 2, PI * 1.5, 0, PI]; // a walk: left hind, left fore, right hind, right fore
   const top = Math.max(s.ears.at[1] + s.ears.h, s.trunk.reduce((m, st) => Math.max(m, st[1] + st[3]), 0));
   return {
