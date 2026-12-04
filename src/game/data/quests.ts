@@ -44,7 +44,7 @@ const MAIN: QuestDef[] = [
       ])], { marker: 'lodge' }),
       step('pond', 'Stillwater', [reach('dock', 'Go down to the Stillwater dock', 14)], { marker: 'dock' }),
       step('wolves', 'Hollowed', [kill('sw_wolf', 5, 'Put down the hollowed wolves around the pond', { zone: 'stillwater' })], {
-        marker: 'dock', onDone: [['You', 'They came apart into light. Not blood. Light.']],
+        marker: 'dock_reeds', onDone: [['You', 'They came apart into light. Not blood. Light.']],
       }),
       step('root', 'The Root', [use('amber_root', 'Cut a sample of the glowing root on the north shore')], {
         marker: 'pond_n', onDone: [['You', 'Root as thick as my arm, running north. Toward the Heartpine.']],
@@ -70,7 +70,7 @@ const MAIN: QuestDef[] = [
       step('camp', 'Tanner\'s Camp', [reach('camp1', 'Find Tanner\'s Camp', 18)], {
         marker: 'camp1', onDone: [['You', 'Racks knocked flat. Tusk marks in the mud. And no Willem.']],
       }),
-      step('boars', 'Bristle and Bark', [kill('sw_boar', 4, 'Drive off the bristle boars wrecking the camp', { zone: 'stillwater' })], { marker: 'camp1' }),
+      step('boars', 'Bristle and Bark', [kill('sw_boar', 4, 'Drive off the bristle boars wrecking the camp', { zone: 'stillwater' })], { marker: 'tanner_brake' }),
       step('trail', 'A Limping Trail', [use('tanner_trail', 'Follow Willem\'s trail: blood-free, but limping', 3)], {
         marker: 'blind', onDone: [['You', 'The trail ends at the hunters\' blind. Something big has been circling it.']],
       }),
@@ -177,7 +177,7 @@ const MAIN: QuestDef[] = [
       ])], { marker: 'cartstation' }),
       step('ride', 'The Glimmerdeep Line', [ride('cart_glimmer', 'Ride the mine cart down to Glimmerdeep')], { marker: 'cartstation' }),
       step('glimmer', 'Glimmerdeep', [kill(['bk_crawler', 'bk_bat'], 8, 'Break the swarm in the crystal cavern', { zone: 'brakkenhold' })], {
-        marker: 'glimmer', onStart: [['You', 'Crystal everywhere, lit from inside. It would be beautiful if it weren\'t crawling.']],
+        marker: 'glimmer_drift', onStart: [['You', 'Crystal everywhere, lit from inside. It would be beautiful if it weren\'t crawling.']],
       }),
       step('nest', 'The Crawl Nest', [reach('crawlnest', 'Follow the scrape marks to the crawl nest', 16)], { marker: 'crawlnest' }),
       step('cache', 'The Surveyor', [use('surveyor_cache', 'Search the nest for the surveyor\'s cache')], {
@@ -251,7 +251,7 @@ const MAIN: QuestDef[] = [
         ['Caelith', 'The old planting song says one thing heals a hollowed heart: a heart-seed, carried home.'],
       ])], { marker: 'archive' }),
       step('wardpost', 'The Wardpost', [kill(['sb_sentinel', 'sb_wisp'], 8, 'Help Sorrel retake the wardpost', { zone: 'silverbough' })], {
-        marker: 'wardpost', onStart: [['Sorrel', 'Ground-walker! Good timing. Shoot the knots, not the bark!']],
+        marker: 'ward_bridge', onStart: [['Sorrel', 'Ground-walker! Good timing. Shoot the knots, not the bark!']],
       }),
       step('sorrel', 'Sorrel', [talk('sorrel', 'Speak with Sorrel', [
         ['Sorrel', 'You fight like a hunter. No wasted arrows. I like that.'],
@@ -274,14 +274,14 @@ const MAIN: QuestDef[] = [
       step('listen', 'What the Stones Hear', [use('stone_song', 'Lay a hand on the humming stones', 3)], {
         marker: 'stones', onDone: [['You', 'Through the stone: a deep, slow thump. North, then down. Very far down.']],
       }),
-      step('greywood', 'The Greywood', [kill(['hu_stalker', 'hu_treant'], 6, 'Cross the Greywood', { zone: 'hush' })], { marker: 'greywood_w' }),
+      step('greywood', 'The Greywood', [kill(['hu_stalker', 'hu_treant'], 6, 'Cross the Greywood', { zone: 'hush' })], { marker: 'greywood_edge' }),
       step('torvi', 'The Deep-Delver', [talk('delver', 'Find Old Torvi at the deep lift', [
         ['Old Torvi', 'The deep mine? Ha. I went down with forty. I came up with three.'],
         ['Old Torvi', 'Something down there thumps like a heart. The walls sweat amber.'],
         ['Old Torvi', 'Lift still runs. I oil it every week. Habit. Get in, I\'ll work the brake.'],
       ])], { marker: 'deeplift' }),
       step('descend', 'The Deep Lift', [ride('deep_lift', 'Ride the deep lift down into the lost mine')], { marker: 'deeplift' }),
-      step('l1', 'The First Gallery', [kill(['hu_deepauto', 'hu_rootcrawler'], 5, 'Fight through the first gallery', { camp: 'c_hu_deep1' })], { marker: 'deep_l1' }),
+      step('l1', 'The First Gallery', [kill(['hu_deepauto', 'hu_rootcrawler'], 5, 'Fight through the first gallery', { camp: 'c_hu_deep1' })], { marker: 'stope_head' }),
       step('l2', 'The Pump Halls', [kill(['hu_deepauto', 'hu_rootcrawler'], 5, 'Fight through the pump halls', { camp: 'c_hu_deep2' })], {
         marker: 'deep_l2', onDone: [['You', 'The thumping is so loud now my teeth ache with it.']],
       }),
@@ -350,7 +350,7 @@ const SIDE: QuestDef[] = [
         ['Agnes', 'Hear that? Nothing. That\'s my wheel not turning.'],
         ['Agnes', 'Roots came up through the sluice overnight. Glowing ones. And the boars love to eat them.'],
       ])], { marker: 'mill' }),
-      step('boars', 'Root-Eaters', [kill('sw_boar', 3, 'Chase the boars off the riverbank', { zone: 'stillwater' })], { marker: 'river_bend' }),
+      step('boars', 'Root-Eaters', [kill('sw_boar', 3, 'Chase the boars off the riverbank', { zone: 'stillwater' })], { marker: 'alder_bank' }),
       step('sluice', 'The Sluice', [use('mill_sluice', 'Cut the roots out of the sluice gates', 3)], { marker: 'mill' }),
       step('wheel', 'The Wheel', [use('mill_wheel', 'Release the wheel brake')], {
         marker: 'mill', onDone: [['Agnes', 'Listen to that. The whole valley sounds right again.']],
@@ -367,7 +367,7 @@ const SIDE: QuestDef[] = [
         ['Ivo', 'Pull the amber logs out. Leave the rest. The beavers were here first.'],
       ])], { marker: 'cabin' }),
       step('logs', 'The Dam', [use('dam_amber', 'Pull the amber-laced logs from the beaver dam', 3)], { marker: 'beaverdam' }),
-      step('wolves', 'Drawn to the Light', [kill('sw_wolf', 4, 'Deal with the wolves drawn by the glow', { zone: 'stillwater' })], { marker: 'beaverdam' }),
+      step('wolves', 'Drawn to the Light', [kill('sw_wolf', 4, 'Deal with the wolves drawn by the glow', { zone: 'stillwater' })], { marker: 'weir_bank' }),
       step('back', 'Back to Ivo', [talk('ranger', 'Tell Ivo the creek is clear', [
         ['Ivo', 'Good. Running clear by morning, I\'d guess. The beavers will sulk, but they\'ll rebuild.'],
       ])], { marker: 'cabin' }),
@@ -385,7 +385,7 @@ const SIDE: QuestDef[] = [
       ])], { marker: 'lodge' }),
       step('blind', 'The Blind', [reach('blind', 'Go to the hunters\' blind', 14)], { marker: 'blind' }),
       step('tracks', 'Barefoot Tracks', [use('jory_tracks', 'Follow the barefoot tracks west', 3)], { marker: 'track_w' }),
-      step('hounds', 'Hounds on the Trail', [kill('ar_hound', 4, 'Put down the hounds tracking Jory', { zone: 'ashridge' })], { marker: 'track_w' }),
+      step('hounds', 'Hounds on the Trail', [kill('ar_hound', 4, 'Put down the hounds tracking Jory', { zone: 'ashridge' })], { marker: 'hound_hollow' }),
       step('jory', 'Jory', [talk('jory', 'Find Jory at the old bridge', [
         ['Jory', 'Ranger! I wasn\'t lost. I was tracking. Very carefully. Up a tree. For three days.'],
         ['Jory', 'The hounds took my boots, if you must know. Don\'t tell my uncle about the boots.'],
@@ -435,7 +435,7 @@ const SIDE: QuestDef[] = [
         ['Nim', 'Third cart this week in the Undertarn. The haulers keep throwing my switches.'],
         ['Nim', 'Clear them off, set the switches right. Ride the line after, so I know it\'s true.'],
       ])], { marker: 'cartstation' }),
-      step('haulers', 'Haulers', [kill('bk_auto', 3, 'Stop the rogue haulers on the rail line', { zone: 'brakkenhold' })], { marker: 'cartstation' }),
+      step('haulers', 'Haulers', [kill('bk_auto', 3, 'Stop the rogue haulers in the north drift', { zone: 'brakkenhold' })], { marker: 'north_drift' }),
       step('switches', 'Switches', [use('cart_switch', 'Throw the rail switches back', 3)], { marker: 'cartstation' }),
       step('ride', 'Test Run', [ride('cart_glimmer', 'Ride the Glimmerdeep line end to end')], { marker: 'cartstation' }),
       step('back', 'Back to Nim', [talk('cartmaster', 'Report to Nim', [
@@ -505,7 +505,7 @@ const SIDE: QuestDef[] = [
         ['Ivo', 'Three of them are louder than the rest. Find out what they\'re saying.'],
       ])], { marker: 'cabin' }),
       step('stones', 'The Loud Stones', [use('listening_stone', 'Listen at the three loud stones', 3)], { marker: 'stones' }),
-      step('stalkers', 'Silent Hunters', [kill('hu_stalker', 5, 'Deal with the stalkers drawn by the voices', { zone: 'hush' })], { marker: 'greywood_w' }),
+      step('stalkers', 'Silent Hunters', [kill('hu_stalker', 5, 'Deal with the stalkers drawn by the voices', { zone: 'hush' })], { marker: 'greywood_edge' }),
       step('back', 'The Names', [talk('ranger', 'Tell Ivo what you heard', [
         ['Ivo', 'Rangers. The names of rangers. Every one who ever walked this forest.'],
         ['Ivo', 'Did it say yours? No. Good. That means you\'re not done.'],
@@ -557,8 +557,8 @@ const HUNTS: QuestDef[] = [
   hunt('hb_sootpaw', 'Sootpaw', 6, 'ashridge', 'The ember-bear of the bear cave is raiding the sawmill road.', 'el_sootpaw', 1, 'Hunt Sootpaw', 'bearcave', 700, 150, ['ch_ember_coin']),
   hunt('hb_crawlers', 'Down the Hole', 8, 'brakkenhold', 'The dwarves pay the lodge for crawler work. The lodge pays you.', 'bk_crawler', 15, 'Clear cave crawlers', 'crawlnest', 1000, 200, [], true, ['mq5_seal']),
   hunt('hb_duskmantle', 'The Silent Wing', 11, 'silverbough', 'The elves have posted a notice on our board. A first. They want Duskmantle brought down.', 'el_duskmantle', 1, 'Hunt Duskmantle', 'aerie', 1900, 320, [], true, ['mq7_silverbough']),
-  hunt('hb_greybark', 'Old Greybark', 14, 'hush', 'An ancient treant is walking toward the Heartpine and flattening everything in its path.', 'el_greybark', 1, 'Hunt Old Greybark', 'greywood_e', 3200, 500, []),
-  hunt('hb_amber_hart', 'The Amber Hart', 15, 'hush', 'The white stag of Elk Meadow, antlers of solid amber. The hunt of a lifetime.', 'el_amber_hart', 1, 'Hunt the Amber Hart', 'camp2', 4000, 800, [], true, ['mq9_king']),
+  hunt('hb_greybark', 'Old Greybark', 14, 'hush', 'An ancient treant is walking toward the Heartpine and flattening everything in its path.', 'el_greybark', 1, 'Hunt Old Greybark', 'greybark_walk', 3200, 500, []),
+  hunt('hb_amber_hart', 'The Amber Hart', 15, 'hush', 'The white stag of Elk Meadow, antlers of solid amber. The hunt of a lifetime.', 'el_amber_hart', 1, 'Hunt the Amber Hart', 'hart_glade', 4000, 800, [], true, ['mq9_king']),
 ];
 
 export const HUNT_BOARD: string[] = HUNTS.map((q) => q.id);
@@ -578,9 +578,9 @@ const HAPPENING_QUESTS: QuestDef[] = [
   happeningQuest('hq_sawmill_raid', 'Ashcloak Raid', 5, 'ashridge', 'The Ashcloaks are back at Barrow Sawmill.',
     defend('sawmill', [['ar_hound', 3, 5], ['ar_skirm', 3, 5], ['ar_gunner', 4, 5]], 'Drive the Ashcloaks from the sawmill'), 'sawmill', 520, 90),
   happeningQuest('hq_bear_surge', 'Bears on the Ridge', 6, 'ashridge', 'Hollowed bears are pouring down from the crag.',
-    kill('ar_bear', 4, 'Turn back the bears at the crag foot', { zone: 'ashridge' }), 'cragfoot', 650, 110),
+    kill('ar_bear', 4, 'Turn back the bears at the crag foot', { zone: 'ashridge' }), 'crag_scree', 650, 110),
   happeningQuest('hq_glimmer_swarm', 'The Glimmer Swarm', 8, 'brakkenhold', 'The crawlers are swarming up out of the crystal.',
-    kill('bk_crawler', 18, 'Break the swarm in Glimmerdeep', { zone: 'brakkenhold' }), 'glimmer', 1100, 200),
+    kill('bk_crawler', 18, 'Break the swarm in Glimmerdeep', { zone: 'brakkenhold' }), 'glimmer_drift', 1100, 200),
   happeningQuest('hq_cart_siege', 'Cart Station Siege', 9, 'brakkenhold', 'Rogue haulers are marching on Nim\'s cart station.',
     defend('cartstation', [['bk_auto', 2, 9], ['bk_crawler', 6, 9], ['bk_auto', 3, 9]], 'Hold the cart station'), 'cartstation', 1400, 240),
   happeningQuest('hq_wisp_bloom', 'Wisp Bloom', 11, 'silverbough', 'Amber is boiling up through the moonwell, and the wisps are gathering.',
