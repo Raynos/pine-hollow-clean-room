@@ -21,9 +21,9 @@ const BODY = [0.55, 1.05, 1.55], R = 0.28;
 /** the canoe's hull (src/world/actors.ts: 4.8 m long, 0.96 m wide, its keel 0.3 m under the rider; spheres
  *  as wide as the hull reaching 0.15 m under the keel) */
 const HULL = [-1.9, 0, 1.9], HULL_Y = 0, HULL_R = 0.45;
-/** snags left for the lead, as `ride at metre`: the Fire-Line's rider swings through the lookout's
- *  north-west corner post just off the deck (the cable and its anchor would have to move: models) */
-const KNOWN = ['zip_crag at 3 of'];
+/** snags left for the lead, as `ride at metre` (the Fire-Line's rider swung through the lookout's corner
+ *  post just off the deck; its anchor moved from the west rail, along which it ran, to the south rail) */
+const KNOWN = [];
 
 async function paths() {
   const THREE = await load('three');

@@ -65,8 +65,10 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   k.box('rust', -2.4, T + 0.3, -2.6, 0.9, 0.6, 0.6); k.box('bronze', -2.4, T + 0.62, -2.6, 0.94, 0.06, 0.64, { solid: false });
   k.log('rust', 0, T + 2.8, 0, 0, T + 2.5, 0, 0.012, { seg: 3, solid: false }); k.lantern(0, T + 2.36, 0, { intensity: 18, dist: 18 }); k.lantern(2.2, T + 0.62, -2.4, { intensity: 5, dist: 6, size: 0.12 });
   crate(k, 3.6, T, 2.8, 0.9, 0.5); crate(k, -3.9, T, 3.2, 1.0, 0.2); barrel(k, 0.5, T, 4.2);
-  // zipline anchor on the west rail and the old signal brazier
-  k.log('logs', -S, T, 2.0, -S, T + 3.4, 2.0, 0.16, { seg: 7 }); k.beam('logs', -S, T + 3.3, 2.0, -S - 1.2, T + 3.3, 2.0, 0.14);
+  // zipline anchor on the south rail by the boarding spot, its arm out over the edge (the line leaves
+  // straight off the deck: from the west rail it ran along it into the corner post, tests/rides.test.mjs);
+  // and the old signal brazier
+  k.log('logs', -1.5, T, S, -1.5, T + 3.4, S, 0.16, { seg: 7 }); k.beam('logs', -1.5, T + 3.3, S, -1.5, T + 3.3, S + 0.9, 0.14);
   k.log('rust', 4.2, T, -4.2, 4.2, T + 0.9, -4.2, 0.3, { seg: 8, r2: 0.42 }); k.box('ember', 4.2, T + 0.92, -4.2, 0.6, 0.06, 0.6, { solid: false }); k.lamp(4.2, T + 1.4, -4.2, 0xff7030, 14, 16, 0.3);
   k.fires.push({ x: CRAG.x + 4.2, y: y + T + 1.0, z: CRAG.z - 4.2, size: 0.7 });
   // ground level: palisade stubs and a guard fire

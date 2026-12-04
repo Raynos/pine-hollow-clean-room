@@ -169,9 +169,9 @@ function lostCamp(physics: Physics, lamps: Lamps): THREE.Group {
   return k.finish(physics, 'camp2');
 }
 
-/** Crag zipline: from the lookout's west rail down over the treetops to a landing post on the sawmill road. */
+/** Crag zipline: from the arm on the lookout's south rail down over the treetops to a landing post on the sawmill road. */
 function zipline(physics: Physics): THREE.Group {
-  const top = groundHeight(CRAG.x, CRAG.z) + 20.8; const s = [CRAG.x - 4.6, top, CRAG.z + 2.0], e = [-169, groundHeight(-169, 10) + 0.6, 10]; const sag = 4, n = 28;
+  const top = groundHeight(CRAG.x, CRAG.z) + 20.8; const s = [CRAG.x - 1.5, top, CRAG.z + 5.65], e = [-169, groundHeight(-169, 10) + 0.6, 10]; const sag = 4, n = 28;
   const pts: [number, number, number][] = [];
   for (let i = 0; i <= n; i++) { const t = i / n; pts.push([s[0] + (e[0] - s[0]) * t, s[1] + (e[1] - s[1]) * t - Math.sin(t * Math.PI) * sag, s[2] + (e[2] - s[2]) * t]); }
   RIDE_PATHS.zip_crag = pts;

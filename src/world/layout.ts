@@ -477,7 +477,7 @@ function populate(): TreeInst[] {
     for (let j = out.length - 1; j >= keepGiants.length; j--) if (Math.hypot(out[j].x - g.x, out[j].z - g.z) < g.r + 2.5) out.splice(j, 1);
   }
   // (the same two ends and sag as the cable in sites3)
-  const za = [CRAG.x - 4.6, sample(hf.h, CRAG.x, CRAG.z, hf) + 20.8, CRAG.z + 2.0], zb = [-169, sample(hf.h, -169, 10, hf) + 0.6, 10], zdx = zb[0] - za[0], zdz = zb[2] - za[2], zl2 = zdx * zdx + zdz * zdz;
+  const za = [CRAG.x - 1.5, sample(hf.h, CRAG.x, CRAG.z, hf) + 20.8, CRAG.z + 5.65], zb = [-169, sample(hf.h, -169, 10, hf) + 0.6, 10], zdx = zb[0] - za[0], zdz = zb[2] - za[2], zl2 = zdx * zdx + zdz * zdz;
   const lb = POIS.find((p) => p.id === 'liftbase')!, ldx = out[3].x - lb.x, ldz = out[3].z - lb.z, ll2 = ldx * ldx + ldz * ldz;
   return out.filter((t) => {
     if (t.sp === Species.Giant) return true;
