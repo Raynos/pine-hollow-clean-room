@@ -49,7 +49,8 @@
     chain(1.2, 0, -4.6); chain(3.5, 0, -4.4);
     for (let i = 1; i <= 4; i++) {
       const Li = i * LV, sx = i % 2 === 1 ? 1 : -1, dir = sx;
-      chain(sx * 3.5, Li - LV, -dir * 3.6); chain(sx * 3.5, Li, dir * 3.6); chain(sx * 3.5, Li, dir * 4.5);
+      // up the outer half of each flight: the cab's low log walls stand over the inner half of the last one
+      chain(sx * 3.95, Li - LV, -dir * 3.6); chain(sx * 3.95, Li, dir * 3.6); chain(sx * 3.95, Li, dir * 4.5);
       if (i < 4) { const edge = chain(-sx * 3.5, Li, dir * 4.5); const mid = lk(-sx * 1.4, Li, 0); link(edge, mid); }
       else chain(1.5, Li, -4.6);
     }
@@ -69,7 +70,7 @@
     const pts = []; for (let u = s1; u >= 0; u = from[u]) pts.push(NAV.N[u]); pts.reverse();
     if (!isFinite(dist[s1])) return [g];
     // straight off the road when the road would wind more than twice the straight line
-    if (dist[s1] > Math.hypot(g.x - f.x, g.z - f.z) * 2.2 && Math.abs(g.y - f.y) < 6) return [g];
+    if (dist[s1] > Math.hypot(g.x - f.x, g.z - f.z) * 2.2 && Math.abs(g.y - f.y) < 2) return [g];
     pts.push(g); return pts;
   };
   /** go to (x, y, z) and stop within `arrive` m; true when there */
@@ -89,7 +90,7 @@
     return false;
   };
   const goNear = (pos, d) => go(pos.x, pos.y, pos.z, d);
-  bot.nav = { plan: (f, g) => plan(f, g), local: (f, g) => local(f, g) };
+  bot.nav = { plan: (f, g) => plan(f, g), local: (f, g) => local(f, g), go: (x, y, z, d) => go(x, y, z, d) };
   /** round an obstacle: A* on a 1.5 m grid between f and g (lines probed at knee and chest height, floors in step reach); null if none */
   const local = (f, g) => {
     const C = 1.5, pad = 14, x0 = Math.min(f.x, g.x) - pad, z0 = Math.min(f.z, g.z) - pad;
@@ -144,9 +145,10 @@
   const use = (it, d) => { if (D.focus && D.focus.id === it.id) { if (W) W.route = null; p.hud.onUse(); wait = 3; } else if (W) goNear(it.pos, 1.2); else stand(it.pos, d); };
   const done = (id) => 'DONE ' + id + ' L' + P.level + ' t' + Math.round(bot.clock()) + ' deaths' + deaths + (W ? ' walked' + Math.round(W.metres) + 'm tps' + W.tps : '');
   const a = setInterval(() => {
+    if (bot.paused) return;   // a test drives the walker itself (bot.nav.go)
     if (bot.god) P.hp = P.maxHp; else if (P.hp < P.maxHp * 0.4) p.hud.useTonic();
     if (wait > 0) { wait--; return; }
-    if (P.dead !== wasDead) { wasDead = P.dead; if (P.dead) log.push('DIED ' + last + ' L' + P.level + ' at ' + at()); }
+    if (P.dead !== wasDead) { wasDead = P.dead; if (P.dead) { const bs = p.sim.enemies.find((e) => e.boss && live(e)); log.push('DIED ' + last + ' L' + P.level + ' at ' + at() + (bs ? ' boss ' + Math.round(100 * bs.hp / bs.maxHp) + '% phase ' + bs.phase : '')); } }
     if (P.dead) { target = null; if (W) W.route = null; return; }
     if (p.hud.talking) { target = null; if (W) W.route = null; p.hud.advance(); return; }
     if (p.panels.open) p.panels.close();
@@ -155,7 +157,8 @@
     if (!id) { const g = D.interactables.find((i) => i.kind === 'npc' && i.mark === '!'); if (g) { if (!W && g.realm !== D.area.realm) tp(g.pos.x, g.pos.y, g.pos.z); use(g, 2); } else if (last !== 'idle') { if (last && q.isDone(last.split(':')[0])) log.push(done(last.split(':')[0])); last = 'idle'; log.push('idle L' + P.level + ' t' + Math.round(bot.clock())); } return; }
     const run = q.toJSON().active.find((r) => r.id === id); const def = QUESTS[id]; const step = def.steps[run.step];
     const key = id + ':' + step.id; if (key !== last) { if (last && !last.startsWith(id + ':') && q.isDone(last.split(':')[0])) log.push(done(last.split(':')[0])); last = key; stuck = 0; log.push(key + ' L' + P.level + ' t' + Math.round(bot.clock())); }
-    if (++stuck === 600) log.push('slow ' + key + ' at ' + at()); else if (stuck === 3000) log.push('STUCK ' + key + ' at ' + at());   // 2 min on a step is slow, 10 is stuck
+    const o0 = step.objectives[0];
+    if (++stuck === 600) log.push('slow ' + key + ' at ' + at()); else if (stuck === (o0 && o0.kind === 'boss' ? 9000 : 3000)) log.push('STUCK ' + key + ' at ' + at());   // 2 min on a step is slow, 10 is stuck
     const oi = step.objectives.findIndex((o, i) => q.objectiveOpen(id, i)); if (oi < 0) return; const o = step.objectives[oi];
     const home = step.marker ? D.resolve(step.marker) : null;
     if (o.kind !== 'kill' && o.kind !== 'boss' && o.kind !== 'defend' && o.kind !== 'collect') target = null;
