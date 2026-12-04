@@ -232,11 +232,18 @@ const SPECS: Record<MatId, MatSpec> = {
     m.emissive.setRGB(2.5, 1.12, 0.3); m.emissiveIntensity = 1;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uIndoors = shared.uIndoors;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uIndoors;')
+      // a lit room is not one flat yellow: the lamp is somewhere in it, old glass is uneven, and the pane is
+      // dimmer where it is dirty. Mottle the glow in world space (two scales of value noise).
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGlassW;').replace('#include <project_vertex>', '#include <project_vertex>\nvGlassW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+uniform float uIndoors; varying vec3 vGlassW;
+float glH( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
+float glN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( glH( i ), glH( i + vec3( 1, 0, 0 ) ), f.x ), mix( glH( i + vec3( 0, 1, 0 ) ), glH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( glH( i + vec3( 0, 0, 1 ) ), glH( i + vec3( 1, 0, 1 ) ), f.x ), mix( glH( i + vec3( 0, 1, 1 ) ), glH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix( 0.62, 0.16, uIndoors );')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= 1.0 - uIndoors;');
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= ( 1.0 - uIndoors ) * ( 0.42 + 1.0 * glN( vGlassW * 2.3 ) ) * ( 0.8 + 0.4 * glN( vGlassW * 13.0 ) );');
     };
-    m.customProgramCacheKey = () => 'ph:glass';
+    m.customProgramCacheKey = () => 'ph:glass2';
     return m;
   }, uv: 1, tag: 'wood', shadow: false },
 };
