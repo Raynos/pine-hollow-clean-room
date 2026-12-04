@@ -317,10 +317,10 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): SkinRig {
     const n = sx < 0 ? 'l' : 'r';
     const armLen = H * (s.style === 'treant' || s.style === 'engine' ? 0.44 : 0.36);
     R.bone('a' + n + '0', 'chest', sx * s.shoulder, sh, 0); R.bone('a' + n + '1', 'a' + n + '0', sx * (s.shoulder + 0.02), sh - armLen * 0.5, 0);
-    if (!hum) R.limb(['a' + n + '0', 'a' + n + '1'], V(sx * (s.shoulder + 0.03), sh - armLen, 0.02), [s.limb * 1.25, s.limb, s.limb * (s.style === 'treant' ? 1.6 : boxy ? 1.3 : 0.8)], { seg, c: s.style === 'human' ? base : dark });
+    if (!hum && !boxy) R.limb(['a' + n + '0', 'a' + n + '1'], V(sx * (s.shoulder + 0.03), sh - armLen, 0.02), [s.limb * 1.25, s.limb, s.limb * (s.style === 'treant' ? 1.6 : boxy ? 1.3 : 0.8)], { seg, c: s.style === 'human' ? base : dark });
     R.bone('l' + n + '0', 'root', sx * s.torso * 0.55, hip, 0); R.bone('l' + n + '1', 'l' + n + '0', sx * s.torso * 0.55, hip * 0.5, 0.02);
-    if (!hum) R.limb(['l' + n + '0', 'l' + n + '1'], V(sx * s.torso * 0.55, 0.02, 0), [s.limb * 1.6, s.limb * 1.2, s.limb * (boxy || s.style === 'treant' ? 1.7 : 1.0)], { seg, c: dark });
-    if (!hum) R.blob('l' + n + '1', V(sx * s.torso * 0.55, 0.06, -s.limb), V(sx * s.torso * 0.55, 0.04, s.limb * 2.6), [[0, s.limb * 0.9], [0.5, s.limb * 1.2], [1, s.limb * 0.7]], { seg: boxy ? 4 : 6, sy: 0.6, c: dark });
+    if (!hum && !boxy) R.limb(['l' + n + '0', 'l' + n + '1'], V(sx * s.torso * 0.55, 0.02, 0), [s.limb * 1.6, s.limb * 1.2, s.limb * (boxy || s.style === 'treant' ? 1.7 : 1.0)], { seg, c: dark });
+    if (!hum && !boxy) R.blob('l' + n + '1', V(sx * s.torso * 0.55, 0.06, -s.limb), V(sx * s.torso * 0.55, 0.04, s.limb * 2.6), [[0, s.limb * 0.9], [0.5, s.limb * 1.2], [1, s.limb * 0.7]], { seg: boxy ? 4 : 6, sy: 0.6, c: dark });
   }
   // torso
   if (hum) {
@@ -351,12 +351,73 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): SkinRig {
     for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.28; R.panel([[V(S(a) * 0.05, sh + s.head * 2.2, C(a) * 0.05), 'head'], [V(S(a + 0.5) * 0.05, sh + s.head * 2.2, C(a + 0.5) * 0.05), 'head'], [V(S(a) * 0.4, sh + s.head * 3.4, C(a) * 0.4), 'head']], [0.25, 0.5, 0.3], 0.1); }
     for (const sx of [-1, 1]) R.blob('a' + (sx < 0 ? 'l' : 'r') + '1', V(sx * (s.shoulder + 0.03), sh - H * 0.36, 0.02), V(sx * (s.shoulder + 0.03), sh - H * 0.36 - 0.65, 0.3), [[0, 0.04], [0.7, 0.03], [1, 0.004]], { seg: 5, c: light, g: 0.3 });
   } else {
-    // automaton / engine: riveted drum body, lantern head, furnace core
-    R.limb(['root', 'spine', 'chest'], V(0, sh + s.torso * 0.3, 0), [s.torso * 0.85, s.torso * 1.05, s.torso * 1.15, s.torso * 0.7], { seg: 8, sy: 0.85 });
-    R.blob('chest', V(0, sh - s.torso * 0.55, s.torso * 0.78), V(0, sh - s.torso * 0.55, s.torso * 1.0), [[0, s.torso * 0.42], [1, s.torso * 0.34]], { seg: 8, g: 1, c: [0.1, 0.05, 0.02] });
-    R.blob('head', V(0, sh + s.torso * 0.2, 0), V(0, sh + s.torso * 0.2 + s.head * 1.9, 0), [[0, s.head * 0.8], [0.2, s.head], [0.8, s.head], [1, s.head * 0.5]], { seg: 6, c: light });
-    R.blob('head', V(0, sh + s.torso * 0.2 + s.head * 0.95, s.head * 0.7), V(0, sh + s.torso * 0.2 + s.head * 0.95, s.head * 1.0), [[0, s.head * 0.5], [1, s.head * 0.4]], { seg: 6, sy: 0.35, g: 1, c: [0.1, 0.05, 0.02] });
-    for (const sx of [-1, 1]) R.blob('chest', V(sx * s.shoulder * 0.95, sh + 0.02, 0), V(sx * s.shoulder * 1.25, sh + 0.04, 0), [[0, s.limb * 1.9], [1, s.limb * 1.7]], { seg: 6, c: light });
+    // automaton / engine: a dwarven machine. A riveted boiler for a body with a furnace door in the chest, a helm
+    // with a lit visor, pauldrons, arms and legs of sleeves on piston rods with ball joints, plated feet.
+    const T = s.torso, L = s.limb, hd = s.head, big = s.style === 'engine';
+    const brass: RGB = [0.5, 0.33, 0.1], steel: RGB = [0.2, 0.2, 0.21], soot: RGB = [0.015, 0.013, 0.012], ember: RGB = [0.1, 0.05, 0.02];
+    const ySp = hip + (sh - hip) * 0.45, yCh = sh - T * 0.3;
+    const ball = (bone: string, c0: THREE.Vector3, r: number, c: RGB): void => R.blob(bone, c0.clone().add(V(0, r, 0)), c0.clone().add(V(0, -r, 0)), [[0, r * 0.3], [0.15, r * 0.72], [0.5, r], [0.85, r * 0.72], [1, r * 0.3]], { seg: 8, c });
+    R.limb(['root', 'spine', 'chest'], V(0, sh + T * 0.3, 0), [T * 0.85, T * 1.05, T * 1.15, T * 0.7], { seg: 14 });
+    // hoops round the boiler, each with its ring of rivets
+    for (const [bone, y, r] of [['root', hip + T * 0.08, T * 0.87], ['spine', ySp, T * 1.05], ['chest', yCh, T * 1.15]] as [string, number, number][]) {
+      R.blob(bone, V(0, y - T * 0.07, 0), V(0, y + T * 0.07, 0), [[0, r * 1.035], [1, r * 1.035]], { seg: 14, c: brass });
+      for (let i = 0; i < 12; i++) { const an = ((i + 0.5) / 12) * Math.PI * 2, q = V(S(an) * r * 1.03, y, C(an) * r * 1.03); R.blob(bone, q, q.clone().add(V(S(an) * T * 0.035, 0, C(an) * T * 0.035)), [[0, T * 0.04], [0.6, T * 0.034], [1, T * 0.012]], { seg: 5, c: light }); }
+    }
+    R.blob('root', V(-T * 0.78, hip - T * 0.06, 0), V(T * 0.78, hip - T * 0.06, 0), [[0, L * 0.8], [0.1, L * 1.15], [0.9, L * 1.15], [1, L * 0.8]], { seg: 8, c: dark });   // the axle the legs hang on
+    // the furnace door: a brass frame, the fire behind bars, hinges and a latch
+    const fy = (ySp + yCh) / 2, fz = T * 1.08;
+    R.blob('chest', V(0, fy, fz - T * 0.12), V(0, fy, fz + T * 0.07), [[0, T * 0.5], [1, T * 0.47]], { seg: 12, c: brass });
+    R.blob('chest', V(0, fy, fz + T * 0.05), V(0, fy, fz + T * 0.085), [[0, T * 0.38], [1, T * 0.36]], { seg: 12, g: 1, c: ember });
+    for (let i = -2; i <= 2; i++) { const hh = Math.sqrt(0.4 * 0.4 - 0.14 * 0.14 * i * i) * T; R.blob('chest', V(i * T * 0.14, fy - hh, fz + T * 0.1), V(i * T * 0.14, fy + hh, fz + T * 0.1), [[0, T * 0.03], [1, T * 0.03]], { seg: 5, c: soot }); }
+    for (const dy of [-0.26, 0.26]) R.blob('chest', V(-T * 0.5, fy + dy * T - T * 0.09, fz - T * 0.02), V(-T * 0.5, fy + dy * T + T * 0.09, fz - T * 0.02), [[0, T * 0.06], [1, T * 0.06]], { seg: 6, c: light });
+    R.blob('chest', V(T * 0.4, fy, fz + T * 0.05), V(T * 0.62, fy, fz - T * 0.04), [[0, T * 0.05], [1, T * 0.04]], { seg: 5, c: light });
+    // a pressure gauge on the breast
+    { const an = 0.78, nn = V(S(an), 0.3, C(an)).normalize(), q = V(S(an) * T * 0.98, yCh + T * 0.17, C(an) * T * 0.98);
+      R.blob('chest', q, q.clone().addScaledVector(nn, T * 0.1), [[0, T * 0.16], [1, T * 0.15]], { seg: 10, c: brass });
+      R.blob('chest', q.clone().addScaledVector(nn, T * 0.09), q.clone().addScaledVector(nn, T * 0.112), [[0, T * 0.12], [1, T * 0.115]], { seg: 10, c: [0.5, 0.47, 0.38] });
+      const q2 = q.clone().addScaledVector(nn, T * 0.118); R.blob('chest', q2, q2.clone().add(V(-T * 0.05, T * 0.08, T * 0.02)), [[0, T * 0.014], [1, T * 0.006]], { seg: 4, c: soot }); }
+    // a tank on the back, and for the small machine one stack
+    R.blob('chest', V(0, ySp - T * 0.25, -T * 0.95), V(0, yCh + T * 0.3, -T * 1.0), [[0, T * 0.3], [0.15, T * 0.52], [0.85, T * 0.52], [1, T * 0.3]], { seg: 10, c: dark });
+    if (!big) R.blob('chest', V(T * 0.3, yCh, -T * 1.3), V(T * 0.36, sh + T * 1.15, -T * 1.42), [[0, T * 0.16], [0.88, T * 0.14], [0.9, T * 0.2], [1, T * 0.2]], { seg: 8, c: soot });
+    // the helm: a collar, a domed helmet with a rim, a lit visor under a brow, breather slats, bolts at the ears, a valve on the crown
+    const hy = sh + T * 0.26, vy = hy + hd * 1.05;
+    R.blob('chest', V(0, sh + T * 0.2, 0), V(0, sh + T * 0.36, 0), [[0, T * 0.78], [1, T * 0.6]], { seg: 14, c: brass });
+    R.blob('head', V(0, hy, 0), V(0, hy + hd * 2.0, 0), [[0, hd * 0.8], [0.1, hd * 1.02], [0.55, hd * 1.02], [0.8, hd * 0.86], [0.95, hd * 0.5], [1, hd * 0.2]], { seg: 12, c: light });
+    R.blob('head', V(0, hy + hd * 0.1, 0), V(0, hy + hd * 0.28, 0), [[0, hd * 1.08], [1, hd * 1.08]], { seg: 12, c: brass });
+    R.blob('head', V(0, vy, hd * 0.8), V(0, vy, hd * 1.06), [[0, hd * 0.7], [1, hd * 0.6]], { seg: 10, sy: 0.3, g: 1, c: ember });
+    R.blob('head', V(-hd * 0.85, vy + hd * 0.3, hd * 0.72), V(hd * 0.85, vy + hd * 0.3, hd * 0.72), [[0, hd * 0.12], [0.2, hd * 0.24], [0.8, hd * 0.24], [1, hd * 0.12]], { seg: 6, c: brass });
+    for (let i = -2; i <= 2; i++) R.blob('head', V(i * hd * 0.2, vy - hd * 0.3, hd * (1.0 - 0.045 * i * i)), V(i * hd * 0.2, vy - hd * 0.75, hd * (0.98 - 0.045 * i * i)), [[0, hd * 0.06], [1, hd * 0.06]], { seg: 4, c: soot });
+    for (const sx of [-1, 1]) R.blob('head', V(sx * hd * 0.95, vy, 0), V(sx * hd * 1.22, vy, 0), [[0, hd * 0.3], [0.7, hd * 0.26], [1, hd * 0.14]], { seg: 8, c: brass });
+    R.blob('head', V(0, hy + hd * 1.9, 0), V(0, hy + hd * 2.3, 0), [[0, hd * 0.16], [0.6, hd * 0.16], [0.62, hd * 0.3], [1, hd * 0.3]], { seg: 8, c: brass });
+    for (const sx of [-1, 1]) {
+      const n = sx < 0 ? 'l' : 'r', armLen = H * (big ? 0.44 : 0.36);
+      const S0 = V(sx * s.shoulder, sh, 0), E0 = V(sx * (s.shoulder + 0.02), sh - armLen * 0.5, 0), W0 = V(sx * (s.shoulder + 0.03), sh - armLen, 0.02);
+      // pauldron with a brass rim
+      R.blob('chest', V(sx * s.shoulder * 0.8, sh + L * 0.2, 0), V(sx * (s.shoulder + L * 1.5), sh + L * 0.1, 0), [[0, L * 1.3], [0.35, L * 1.62], [0.75, L * 1.45], [1, L * 0.6]], { seg: 10, c: light });
+      R.blob('chest', V(sx * s.shoulder * 0.8, sh + L * 0.2, 0), V(sx * (s.shoulder * 0.8 + L * 0.3), sh + L * 0.2, 0), [[0, L * 1.5], [1, L * 1.5]], { seg: 10, c: brass });
+      // upper arm: a piston rod in a sleeve; a ball at the elbow; a gauntlet with a cuff
+      R.blob('a' + n + '0', S0, E0, [[0, L * 0.5], [1, L * 0.5]], { seg: 6, c: steel });
+      R.blob('a' + n + '0', S0.clone().lerp(E0, 0.1), S0.clone().lerp(E0, 0.68), [[0, L * 0.95], [0.9, L * 0.95], [1, L * 0.7]], { seg: 8, c: dark });
+      ball('a' + n + '1', E0, L * 0.9, brass);
+      R.blob('a' + n + '1', E0.clone().lerp(W0, 0.12), W0, [[0, L * 0.7], [0.2, L * 1.2], [0.85, L * 1.35], [1, L * 1.2]], { seg: 8, c: dark });
+      R.blob('a' + n + '1', E0.clone().lerp(W0, 0.76), E0.clone().lerp(W0, 0.92), [[0, L * 1.48], [1, L * 1.48]], { seg: 8, c: brass });
+      // a hand of three hooked claws (the small machine's right arm ends in its rivet gun)
+      if (!(s.gun && sx > 0)) for (let k = 0; k < 3; k++) {
+        const an = k * 2.094 + 0.5, c0 = W0.clone().add(V(C(an) * L * 0.75, -L * 0.1, S(an) * L * 0.75)), mid = c0.clone().add(V(C(an) * L * 0.7, -L * 1.5, S(an) * L * 0.7)), tip = V(W0.x + C(an) * L * 0.25, W0.y - L * 2.9, W0.z + S(an) * L * 0.25);
+        R.blob('a' + n + '1', c0, mid, [[0, L * 0.34], [1, L * 0.28]], { seg: 5, c: steel }); R.blob('a' + n + '1', mid, tip, [[0, L * 0.28], [1, L * 0.06]], { seg: 5, c: steel });
+      }
+      // legs: a ball at the hip, a thigh sleeve with a piston behind it, a ball and a cap at the knee, a heavy shin, a plated foot
+      const lx = sx * T * 0.55, HP = V(lx, hip, 0), KN = V(lx, hip * 0.5, 0.02), AN = V(lx, L * 1.2, 0);
+      ball('l' + n + '0', HP, L * 1.35, brass);
+      R.blob('l' + n + '0', HP.clone().lerp(KN, 0.1), KN.clone().lerp(HP, 0.08), [[0, L * 1.1], [0.15, L * 1.45], [0.8, L * 1.25], [1, L * 0.95]], { seg: 8, c: dark });
+      R.blob('l' + n + '0', HP.clone().add(V(0, 0, -L * 1.3)), KN.clone().add(V(0, L * 0.5, -L * 1.1)), [[0, L * 0.3], [1, L * 0.3]], { seg: 5, c: steel });
+      ball('l' + n + '1', KN, L * 1.2, brass);
+      R.blob('l' + n + '1', KN.clone().add(V(0, 0, L * 0.9)), KN.clone().add(V(0, 0, L * 1.4)), [[0, L * 1.0], [0.6, L * 0.9], [1, L * 0.5]], { seg: 8, c: light });
+      R.blob('l' + n + '1', KN.clone().lerp(AN, 0.14), AN, [[0, L * 0.9], [0.2, L * 1.4], [0.75, L * 1.6], [1, L * 1.3]], { seg: 8, c: dark });
+      R.blob('l' + n + '1', KN.clone().lerp(AN, 0.66), KN.clone().lerp(AN, 0.8), [[0, L * 1.68], [1, L * 1.7]], { seg: 8, c: brass });
+      R.blob('l' + n + '1', V(lx, L * 0.78, -L * 1.5), V(lx, L * 0.62, L * 3.0), [[0, L * 0.9], [0.15, L * 1.4], [0.7, L * 1.5], [1, L * 1.1]], { seg: 8, sy: 0.55, c: dark });
+      R.blob('l' + n + '1', V(lx, L * 0.62, L * 2.1), V(lx, L * 0.56, L * 3.15), [[0, L * 1.54], [0.6, L * 1.46], [1, L * 0.9]], { seg: 8, sy: 0.55, c: brass });
+    }
     if (s.style === 'engine') { for (const sx of [-1, 1]) R.blob('chest', V(sx * s.torso * 0.5, sh + s.torso * 0.2, -s.torso * 0.6), V(sx * s.torso * 0.6, sh + s.torso * 1.5, -s.torso * 0.9), [[0, 0.22], [0.9, 0.18], [1, 0.24]], { seg: 6, c: dark }); }
   }
   if (s.gun && hum) {
@@ -368,7 +429,9 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): SkinRig {
     R.blob('ar1', V(hx, hy + 0.03, 0.26), V(hx, hy + 0.036, 0.6), [[0, 0.024], [1, 0.02]], { seg: 5, sx: 0.7, c: [0.07, 0.04, 0.02] });
   } else if (s.gun) {
     const hx = s.shoulder + 0.03, hy = sh - H * 0.36;
-    R.blob('ar1', V(hx, hy + 0.02, -0.25), V(hx, hy + 0.06, 0.75), [[0, 0.035], [0.3, 0.03], [0.32, 0.018], [1, 0.016]], { seg: 5, c: [0.08, 0.07, 0.06] });
+    R.blob('ar1', V(hx, hy + 0.03, -0.16), V(hx, hy + 0.05, 0.3), [[0, 0.05], [0.1, 0.085], [0.9, 0.08], [1, 0.05]], { seg: 6, c: [0.05, 0.045, 0.04] });
+    R.blob('ar1', V(hx - 0.075, hy - 0.05, 0.06), V(hx + 0.075, hy - 0.05, 0.06), [[0, 0.05], [0.12, 0.08], [0.88, 0.08], [1, 0.05]], { seg: 8, c: [0.5, 0.33, 0.1] });
+    R.blob('ar1', V(hx, hy + 0.05, 0.28), V(hx, hy + 0.06, 0.74), [[0, 0.036], [0.9, 0.03], [0.91, 0.046], [1, 0.044]], { seg: 7, c: [0.09, 0.09, 0.1] });
   }
   const { mat, u } = skinMaterial(skin);
   const mesh = R.build(mat); const B = R.by;
