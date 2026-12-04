@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
 import { patchMaterial, texPair } from '../core/gfx';
-import { mulberry32 } from '../core/noise';
+import { mulberry32, wrapAngle } from '../core/noise';
 import type { Lamps } from './lamps';
 import { bakeLampLight, type Lamp } from './kit';
 import { SdfScene, type SdfField } from './sdf';
@@ -57,7 +57,7 @@ function plan() {
   if (roots.length) {
     const ang: number[] = []; for (let i = 8; i < roots.length; i += 40) ang.push(Math.atan2(roots[i], roots[i + 2]));
     ang.sort((p, q) => p - q); let best = 1e9;
-    for (let i = 0; i < ang.length; i++) { const p = ang[i], q = i + 1 < ang.length ? ang[i + 1] : ang[0] + TAU; const mid = (p + q) / 2; const w = Math.atan2(Math.sin(mid), Math.cos(mid)); const s = Math.abs(w) - (q - p) * 0.8; if (s < best) { best = s; doorA = w; } }
+    for (let i = 0; i < ang.length; i++) { const p = ang[i], q = i + 1 < ang.length ? ang[i + 1] : ang[0] + TAU; const mid = (p + q) / 2; const w = wrapAngle(mid); const s = Math.abs(w) - (q - p) * 0.8; if (s < best) { best = s; doorA = w; } }
   }
   const doorTh = Math.atan2(Math.cos(doorA), Math.sin(doorA)); // azimuth-from-+z to theta
   // Sapway: five turns of 18 m from the hall floor to the heart chamber floor

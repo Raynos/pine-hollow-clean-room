@@ -4,13 +4,12 @@ import * as THREE from 'three';
 import type { Director, Interactable } from '../game/director';
 import { Avatar, type AvatarPose } from '../game/avatar';
 import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
+import { wrapAngle } from '../core/noise';
 import { Kit } from './kit';
 import { canoe } from './sites';
 import type { Fx } from '../fx/fx';
 import { Layer, type Physics } from '../core/physics';
 
-type RGB = [number, number, number];
-const rgb = (h: number): RGB => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 /** an NPC nearer the camera than this is drawn as the full person; farther, at the phone level */
 const NPC_NEAR = 14;
 
@@ -205,9 +204,9 @@ export class Actors {
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
       n.speed = w ? w.speed : 0;
       const talk = this.talking === n.it.ref;
-      if (talk) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
-      else if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
-      else if (pd2 < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 4); }
+      if (talk) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
+      else if (w) { const dy = wrapAngle(w.yaw - n.yaw); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
+      else if (pd2 < 64) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * step * 4); }
       n.feet.set(p.x, p.y, p.z);
       const moving = n.speed > 0.25, look = pd2 < 81 ? Math.atan2(dx, dz) : n.yaw;
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };

@@ -10,10 +10,10 @@ import { giantShell } from './treegen';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
 import { installCulling } from './lod';   // lane P
-import { Heartpine, HEART, trunkShell } from './heartpine';
+import { Heartpine, trunkShell } from './heartpine';
 import { buildHeartwood } from './heartwood';
 import { Atmos } from './atmos';
-import { MANA, Species, groundHeight, groundNormal, waterLevel } from './layout';
+import { Species, groundNormal, waterLevel } from './layout';
 import { locPos } from './locs';
 import type { Vec3 } from '../game/types';
 import { Lamps } from './lamps';
