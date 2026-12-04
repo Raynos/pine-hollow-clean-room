@@ -39,8 +39,9 @@
       if (cur.length > best.length) best = cur;
       if (best.length < 4) continue;
       for (const q of best) roadPts.push(q);
-      S.routes.push({ kind: 'road', id: path.id + '>', pts: best, mode: 'run', dt: o.roadDt });
-      S.routes.push({ kind: 'road', id: path.id + '<', pts: best.slice().reverse(), mode: 'run', dt: o.roadDt });
+      const mode = o.mounted ? 'gallop' : 'run';
+      S.routes.push({ kind: 'road', id: path.id + '>', pts: best, mode, dt: o.roadDt });
+      S.routes.push({ kind: 'road', id: path.id + '<', pts: best.slice().reverse(), mode, dt: o.roadDt });
     }
     // (b) seeded random 60 m straight lines on the forest floor that keep out of deep water
     const rnd = mulberry(o.seed);
@@ -155,10 +156,15 @@
     if (r.goal && Math.hypot(r.goal.x - pts[0][0], r.goal.z - pts[0][1]) < r.goal.reach) return { id: r.id, kind: r.kind, mode: r.mode, len: 0, slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: 'reached', at: [pts[0][0], pts[0][1]] };
     while (si < n - 2 && !clear(si)) si++;
     if (si > 0 && si >= n - 2) return { id: r.id, kind: r.kind, skipped: 'start blocked' };
+    const mount = S.opts.mounted && r.kind === 'road' ? p.mount : null;
+    if (mount) {
+      mount.state = 'ridden'; mount.speed = mount.cruise = 0;
+      mount.yaw = Math.atan2(pts[si][0]-pts[si+1][0], pts[si][1]-pts[si+1][1]);
+    }
     startAt(si);
-    const intent = { x: 0, y: r.mode === 'walk' ? 0.5 : 1, yaw: 0, sprint: r.mode === 'sprint', jump: false, crouch: false, aiming: false };
+    const intent = { x: 0, y: r.mode === 'walk' ? 0.5 : 1, yaw: 0, sprint: !!mount || r.mode === 'sprint', jump: false, crouch: false, aiming: false };
     const dt = r.dt, look = 2.5;
-    let idx = si, prog = acc[si], t = 0, lastY = body.position.y;
+    let idx = si, prog = acc[si], t = 0, lastStart = 0, lastY = body.position.y;
     let slowT = 0, slowAt = null, slowMin = 1, slideT = 0, slideAt = null, steepT = 0, steepAt = null, wasClimbing = false, wasSwim = pl.swimming; const flips = [];
     let bestProg = prog, bestT = 0, airTop = null;
     const ev = (kind, at, extra) => { const e = Object.assign({ route: r.id, rk: r.kind, kind, x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), mode: r.mode, dt: +(1 / dt).toFixed(0), dir: [+(dirx / (Math.hypot(dirx, dirz) || 1)).toFixed(2), +(dirz / (Math.hypot(dirx, dirz) || 1)).toFixed(2)] }, extra); S.events.push(e); return e; };
@@ -185,10 +191,11 @@
       intent.yaw = Math.atan2(-dirx, -dirz);
       const x0 = pos.x, z0 = pos.z, y0 = pos.y, wasG = body.grounded;
       pl.frozen = false;
-      pl.update(dt, intent);
+      if (mount) mount.move(dt, intent);
+      else pl.update(dt, intent);
       ph.step(dt);
       t += dt;
-      const hs = Math.hypot(pos.x - x0, pos.z - z0) / dt, wish = pl.wishSpeed;
+      const hs = Math.hypot(pos.x - x0, pos.z - z0) / dt, wish = mount ? mount.targetSpeed : pl.wishSpeed;
       // a climb over a log or low wall is a way past, not a snag: counted, not judged
       const climbing = (pl.climbing ?? -1) >= 0;
       if (climbing && !wasClimbing) { res.climb = (res.climb || 0) + 1; S.climbs.push({ route: r.id, rk: r.kind, x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), z: +pos.z.toFixed(2), touch: touching(pos, dirx, dirz) }); }
@@ -200,7 +207,7 @@
       if (Math.abs(dy) > 0.5 && (dy > 0 || (wasG && body.grounded))) { res.pop++; ev('pop', pos, { dy: +dy.toFixed(2), touch: touching(pos, dirx, dirz) }); }
       if (!body.grounded && !pl.swimming) { if (airTop === null) airTop = y0; } else if (airTop !== null) { if (airTop - pos.y > 1.5) { res.fall++; ev('fall', pos, { drop: +(airTop - pos.y).toFixed(1) }); } airTop = null; }
       // slow (against what the controller asked for; ignore the first half second of a start)
-      if (t > 0.5 && wish > 0.8 && hs < wish * 0.45 && !climbing) {
+      if ((mount ? t-lastStart > 2 : t > 0.5) && wish > 0.8 && hs < wish * 0.45 && !climbing) {
         if (slowT === 0) slowAt = { x: pos.x, y: pos.y, z: pos.z, touch: touching(pos, dirx, dirz), wish };
         slowT += dt; slowMin = Math.min(slowMin, hs / wish);
       } else {
@@ -216,19 +223,20 @@
       // stuck: no progress for 2 s
       if (t - bestT > 2) {
         res.stuck++;
-        ev('stuck', pos, { prog: +(prog - acc[si]).toFixed(1), touch: touching(pos, dirx, dirz), swim: pl.swimming, wish: +wish.toFixed(2) });
+        ev('stuck', pos, { prog: +(prog - acc[si]).toFixed(1), touch: touching(pos, dirx, dirz), swim: pl.swimming, wish: +wish.toFixed(2), barrier: mount?.barrier });
         slowT = 0; slideT = 0; steepT = 0;
         if (r.kind !== 'road') { res.end = 'stuck'; break; }
         // roads: log it and carry on from 4 m further along
         let k = idx; while (k < n - 1 && acc[k] - acc[idx] < 4) k++;
         if (k >= n - 2) { res.end = 'stuck'; break; }
-        res.skips++; startAt(k); idx = k; bestProg = acc[k]; bestT = t;
+        res.skips++; startAt(k); lastStart = t; idx = k; bestProg = acc[k]; bestT = t;
       }
       lastY = pos.y;
     }
     if (!res.end) res.end = 'timeout';
     res.time = +t.toFixed(1);
     res.at = [+body.position.x.toFixed(1), +body.position.z.toFixed(1)];
+    if (mount) mount.stable();
     void lastY;
     return res;
   }
