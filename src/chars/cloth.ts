@@ -11,7 +11,7 @@ const COLS = 17, ROWS = 14, H = 1 / 60;
 export function cloakRest(u: number, v: number, out: V3 = v3()): V3 {
   // more cloth at the hem than the hang needs, so it falls in folds
   const spread = (66 + 10 * v) * Math.PI / 180, a = Math.PI + (u - 0.5) * 2 * spread;
-  return out.set(Math.sin(a) * (0.23 + 0.1 * v), 1.335 - v * 1.0, -0.004 + Math.cos(a) * (0.16 + 0.11 * v));
+  return out.set(Math.sin(a) * (0.23 + 0.1 * v), 1.335 - v * 0.98, -0.004 + Math.cos(a) * (0.16 + 0.11 * v));
 }
 /** The folds the cloth falls in: drawn, not simulated (a free hem will not hold a pleat). Signed depth in metres along the sheet's normal. */
 function fold(u: number, v: number): number {
@@ -42,7 +42,7 @@ export class Cloak {
       const k = j * SC + i, u = i / (SC - 1), v = j / (SR - 1), sh = (1 - 0.25 * sm(0.8, 1, v)) * (0.92 + 0.1 * Math.sin(u * 17) * Math.sin(v * 5 + u * 3)) * (0.56 + 7.4 * (fold(u, v) + 0.05 * Math.pow(v, 0.75)));
       col[k * 3] = color[0] * sh; col[k * 3 + 1] = color[1] * sh; col[k * 3 + 2] = color[2] * sh * (1 - 0.15 * sm(0.8, 1, v));
       cloakRest(u, v, tmp); rst[k * 3] = tmp.x; rst[k * 3 + 1] = tmp.y; rst[k * 3 + 2] = tmp.z; mt[k] = MAT.cloth;
-      msk[k * 4] = lerp(0.55, 1, sm(0, 0.12, v)); msk[k * 4 + 3] = -1;
+      msk[k * 4] = lerp(0.55, 1, sm(0, 0.12, v)); msk[k * 4 + 2] = v; msk[k * 4 + 3] = -2;   // z, w: how far down the sheet, and that this is the cloak (the hem tears in the material)
       if (i < SC - 1 && j < SR - 1) idx.push(k, k + SC, k + 1, k + 1, k + SC, k + SC + 1);
     }
     this.fd = new Float32Array(nv); this.chord = [];

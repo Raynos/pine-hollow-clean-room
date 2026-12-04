@@ -15,7 +15,7 @@ export interface Look {
 }
 export const HUNTER: Look = {
   skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
-  cloak: 0x424a30, tunic: 0x746a55, jerkin: 0x4c3324, trousers: 0x38322a, boots: 0x30241b, belt: 0x2a1e16, metal: 0xa08040,
+  cloak: 0x4a5038, tunic: 0x746a55, jerkin: 0x493625, trousers: 0x38322a, boots: 0x2b2420, belt: 0x2a1e16, metal: 0xa08040,
   hood: true, face: FACE0,
 };
 

@@ -34,7 +34,7 @@ export function charMaterial(o: { double?: boolean; canopy?: boolean } = {}): { 
   };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
   patchMaterial(mat, {
-    key: 'char4' + (o.double ? 'd' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>) },
+    key: 'char5' + (o.double ? 'd' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
@@ -50,14 +50,25 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
       float chH = 0.0, chLip = 0.0; vec3 chMask = vec3( 0.0 );
       if ( cm < 0.5 ) {
         float weave = phN( rp * vec3( 700.0, 260.0, 700.0 ) );
-        diffuseColor.rgb *= ( 0.72 + 0.5 * chN1 ) * ( 0.86 + 0.28 * chN2 ) * mix( 1.0, 0.82 + 0.36 * weave, chFine ) * ( 1.0 - 0.3 * uWet );
-        chH = ( chN1 - 0.5 ) * 0.004 + ( chN2 - 0.5 ) * 0.0015 + ( weave - 0.5 ) * 0.0005 * chFine;
+        // wool: felted in blotches, pilled, never one flat colour; a worn cloth is greyer than its dye
+        float felt = phN( rp * 150.0 ) * 0.6 + phN( rp * 340.0 ) * 0.4;
+        float pill = smoothstep( 0.7, 0.9, phN( rp * 900.0 ) ) * chFine;
+        diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.74 );
+        diffuseColor.rgb *= ( 0.72 + 0.5 * chN1 ) * ( 0.86 + 0.28 * chN2 ) * ( 0.66 + 0.68 * felt ) * mix( 1.0, 0.82 + 0.36 * weave, chFine ) * ( 1.0 + 0.5 * pill ) * ( 1.0 - 0.3 * uWet );
+        chH = ( chN1 - 0.5 ) * 0.004 + ( chN2 - 0.5 ) * 0.0015 + ( felt - 0.5 ) * 0.0011 + ( weave - 0.5 ) * 0.0005 * chFine;
+        // the cloak's hem is torn, not cut: the sheet carries its own length in the mask (cloth.ts)
+        if ( vMsk.w < -1.5 && vMsk.z > 0.9 - 0.035 * phN( vec3( rp.x * 23.0, 0.5, rp.z * 23.0 ) ) ) {
+          float rag = phN( vec3( rp.x * 70.0, 0.5, rp.z * 70.0 ) ) * 0.65 + phN( vec3( rp.x * 260.0, 0.5, rp.z * 260.0 ) ) * 0.35;
+          if ( vMsk.z > 0.9 + 0.1 * rag ) discard;
+          diffuseColor.rgb *= 0.78;
+        }
         roughnessFactor = 0.95 - 0.3 * uWet;
       } else if ( cm < 1.5 ) {
-        float scuff = smoothstep( 0.55, 0.8, phN( rp * 27.0 + 3.7 ) ), grain = phN( rp * 520.0 );
-        diffuseColor.rgb *= ( 0.86 + 0.24 * chN1 ) * mix( 1.0, 0.86 + 0.28 * grain, chFine );
-        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.008, scuff * 0.22 );
-        chH = ( chN2 - 0.5 ) * 0.0012 + ( grain - 0.5 ) * 0.0004 * chFine;
+        float scuff = smoothstep( 0.5, 0.8, phN( rp * 27.0 + 3.7 ) * 0.6 + phN( rp * 90.0 ) * 0.4 ), grain = phN( rp * 520.0 );
+        float crease = smoothstep( 0.6, 0.8, phN( vec3( rp.x * 60.0, rp.y * 210.0, rp.z * 60.0 ) ) );
+        diffuseColor.rgb *= ( 0.74 + 0.48 * chN1 ) * ( 0.86 + 0.28 * chN2 ) * ( 1.0 - 0.3 * crease ) * mix( 1.0, 0.8 + 0.4 * grain, chFine );
+        diffuseColor.rgb = mix( diffuseColor.rgb, dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) * vec3( 1.9, 1.55, 1.2 ) + 0.01, scuff * 0.32 );   // a scuff is paler and greyer, never redder
+        chH = ( chN2 - 0.5 ) * 0.0016 - crease * 0.0009 + ( grain - 0.5 ) * 0.0005 * chFine;
         roughnessFactor = 0.66 - 0.16 * scuff - 0.2 * uWet;
       } else if ( cm < 2.5 ) {
         roughnessFactor = 0.6;
@@ -90,7 +101,10 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
           chMask = vec3( sock + lash, chLip, brow );
         }
       } else if ( cm < 3.5 ) {
-        roughnessFactor = 0.34 + 0.22 * chN2; metalnessFactor = 0.92; diffuseColor.rgb *= 0.8 + 0.3 * chN1;
+        float mw = smoothstep( 0.55, 0.85, phN( rp * 60.0 ) ), ms = phN( vec3( rp.x * 600.0, rp.y * 40.0, rp.z * 600.0 ) );
+        roughnessFactor = 0.42 + 0.2 * chN2 + 0.14 * ( ms - 0.5 ); metalnessFactor = 0.5;   // a rough, dark iron: full metal only mirrors the blue fill light
+        diffuseColor.rgb *= ( 0.7 + 0.4 * chN1 ) * ( 0.85 + 0.3 * ms ) * vec3( 1.0, 0.93, 0.82 );
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.6 + 0.02, mw * 0.4 );
       } else if ( cm < 4.5 ) {
         roughnessFactor = 0.06;
         diffuseColor.rgb *= 1.0 - 0.5 * smoothstep( 0.0005, 0.0062, vMsk.w );   // the lid shades the top of the ball
@@ -99,7 +113,10 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
         diffuseColor.rgb *= 0.55 + 0.9 * st; chH = ( st - 0.5 ) * 0.0008; roughnessFactor = 0.5;
       } else {
         float gr = phN( vec3( rp.x * 40.0, rp.y * 40.0, rp.z * 40.0 ) + phN( rp * 9.0 ) * 3.0 );
-        diffuseColor.rgb *= 0.7 + 0.5 * gr; roughnessFactor = 0.58;
+        float fig = phN( vec3( rp.x * 300.0, rp.y * 300.0, rp.z * 18.0 ) ) * 0.5 + phN( vec3( rp.x * 18.0, rp.y * 300.0, rp.z * 300.0 ) ) * 0.5;
+        float dent = smoothstep( 0.78, 0.9, phN( rp * 130.0 ) );
+        diffuseColor.rgb *= ( 0.62 + 0.5 * gr ) * ( 0.7 + 0.6 * fig ) * ( 1.0 - 0.5 * dent );
+        chH = ( fig - 0.5 ) * 0.0006 - dent * 0.0008; roughnessFactor = 0.46 + 0.2 * fig;
       }
       {
         vec3 dp1 = dFdx( - vViewPosition ), dp2 = dFdy( - vViewPosition ); float d1 = dFdx( chH ), d2 = dFdy( chH );
