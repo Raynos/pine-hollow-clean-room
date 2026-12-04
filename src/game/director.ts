@@ -332,7 +332,9 @@ export class Director {
   /** Floor under (x,z) near the location's height; the location's own height when there is none. */
   private floorNear(x: number, baseY: number, z: number, realm: Realm): number {
     const enclosed = realm === 'mines' || realm === 'heartwood';
-    const y = this.world.floorY(x, baseY + (enclosed ? 0.5 : 4), z) ?? (enclosed ? null : this.world.floorY(x, baseY - 2, z));
+    // lane W: the floor at the person's own level first (a ray from 2 m over it): asked from 5.5 m up, a
+    // spot 2 m out from Maren under the lodge's porch roof found the roof and stood the hunter on it
+    const y = this.world.floorY(x, baseY + 0.5, z) ?? (enclosed ? null : this.world.floorY(x, baseY + 4, z) ?? this.world.floorY(x, baseY - 2, z));
     return y === null || Math.abs(y - baseY) > 6 ? baseY : y;
   }
 
