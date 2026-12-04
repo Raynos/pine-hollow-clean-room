@@ -50,7 +50,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
-    key: 'minescave8', canopy: false, uniforms,
+    key: 'minescave9', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
       attribute vec3 aCvLit;
@@ -121,13 +121,18 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float cvWorn = smoothstep( 0.38, 0.62, cvNoise( p * vec3( 0.13, 0.0, 0.13 ) + 31.0 ) ) * smoothstep( 0.35, 0.8, ra.y );
         alb *= mix( 1.0, ( 0.3 + 0.26 * cvFlag ) * mix( 0.4, 1.0, smoothstep( 0.3, 0.75, ra.y ) ), cvFl );
         alb = mix( alb, alb * vec3( 1.12, 0.96, 0.82 ), cvFl * 0.6 );
+        // a cave's own floor: gravel trodden dark along the ways through, and damp where the rock sweats
+        float cvRf = up * mR;
+        float cvTrod = smoothstep( 0.42, 0.6, cvNoise( p * vec3( 0.09, 0.0, 0.09 ) + 17.0 ) );
+        float cvPud = smoothstep( 0.6, 0.74, cvNoise( p * vec3( 0.21, 0.0, 0.21 ) + 53.0 ) ) * smoothstep( 0.2, 0.6, ra.y );
+        alb *= mix( 1.0, mix( 0.62, 0.4, cvTrod ) * ( 0.85 + 0.3 * cvNoise( p * vec3( 0.7, 0.0, 0.7 ) + 3.0 ) ) * mix( 1.0, 0.6, cvPud ), cvRf );
         alb *= mix( 1.0, 0.54, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
         // a wall is not one sheet: damp runs down it in streaks from the vault, and whole reaches of it are darker
         float cvWall = mM * ( 1.0 - up ) * ( 1.0 - cvVault );
         float cvDamp = smoothstep( 0.5, 0.8, cvNoise( p * vec3( 0.6, 0.06, 0.6 ) + 11.0 ) ) * smoothstep( 0.35, 0.65, cvNoise( p * 0.07 + 4.0 ) );
         alb *= mix( 1.0, mix( 1.0, 0.5, cvDamp ) * ( 0.74 + 0.5 * cvNoise( p * 0.09 + 2.0 ) ), cvWall );
         alb *= mix( 1.0, 0.6, cvVault );
-        cvRough = clamp( ra.x * mix( 1.0, mix( 0.62, 0.3, cvWorn ), cvFl ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.2, 1.0 );
+        cvRough = clamp( ra.x * mix( 1.0, mix( 0.62, 0.3, cvWorn ), cvFl ) * mix( 1.0, 0.3, cvPud * cvRf ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.2, 1.0 );
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
         // worked ore rock: thin copper-gold veins
@@ -158,7 +163,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
           vec3 cvV = normalize( cameraPosition - p );
           float cvNV = clamp( dot( cvNrm, cvV ), 0.0, 1.0 ), cvFr = pow( 1.0 - cvNV, 4.0 );
           float cvTilt = smoothstep( 0.3, 0.8, dot( dn.xz, cvV.xz ) * 2.6 + 0.2 );     // faces that lean toward the eye
-          cvEmit += cvLit * vec3( 1.2, 0.82, 0.5 ) * uCvBake * cvFl * ( 0.15 + 0.85 * cvWorn ) * ( cvFr * 1.6 + 0.03 ) * cvTilt * smoothstep( 0.25, 0.7, ra.y );
+          cvEmit += cvLit * vec3( 1.2, 0.82, 0.5 ) * uCvBake * ( cvFl * ( 0.15 + 0.85 * cvWorn ) + cvRf * ( 0.1 + 0.9 * cvPud ) ) * ( cvFr * 1.6 + 0.03 ) * cvTilt * smoothstep( 0.25, 0.7, ra.y );
         }
       }`,
     fragmentNormal: /* glsl */ `
