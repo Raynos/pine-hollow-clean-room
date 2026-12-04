@@ -83,7 +83,7 @@ export function batchStatic(roots: THREE.Object3D[], name: string, o: BatchOpts 
     for (const g of ok) {
       const gid = bm.addGeometry(g), id = bm.addInstance(gid);
       bm.setMatrixAt(id, _id);
-      if (o.occlusion) { if (!g.boundingBox) g.computeBoundingBox(); boxes[id] = g.boundingBox!; cells[id] = o.occlusion.add(boxes[id]); }
+      if (o.occlusion) { if (!g.boundingBox) g.computeBoundingBox(); boxes[id] = g.boundingBox!; cells[id] = o.occlusion.add(boxes[id], g.index!.count / 3); }
       spheres.push(bm.getBoundingSphereAt(gid, new THREE.Sphere()) ?? new THREE.Sphere(new THREE.Vector3(), 1e5));
     }
     bm.computeBoundingBox(); bm.computeBoundingSphere();

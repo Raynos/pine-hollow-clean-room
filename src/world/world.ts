@@ -30,7 +30,7 @@ import { DECKS } from './kit';
 import type { GroundHit } from '../game/ai/types';
 
 /** lane T: the canopy town's big meshes are cut into chunks this many metres a side, each culled on its own */
-const CANOPY_CHUNK = { cell: 24, min: 3000 };
+const CANOPY_CHUNK = { cell: 6, min: 150 };
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -107,8 +107,9 @@ export class World {
     { const c = buildCanopy(this.physics, this.lamps);
       const occlusion = this.canopyOcclusion = new CanopyOcclusion();
       occlusion.enabled = !cullOff('canopyocc');
-      this.gfx.scene.add(c,batchStatic([c], 'canopy:batch', {chunk: CANOPY_CHUNK, occlusion}));
-      occlusion.finish(); this.gfx.afterWorld = (r,cam) => occlusion.afterWorld(r,cam);
+      const town = batchStatic([c], 'canopy:batch', {chunk: CANOPY_CHUNK, occlusion});
+      this.gfx.scene.add(c, town); occlusion.finish();
+      this.gfx.afterWorld = (r,cam) => occlusion.afterWorld(r, cam, town.visible);
     } await lap('canopy');
     await Promise.all(pending); await lap('textures');
     this.forest.finish(this.gfx.renderer); await lap('forest');
