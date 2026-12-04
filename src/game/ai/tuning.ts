@@ -126,7 +126,20 @@ export const SIM = {
   /** lane U: metres of ground a boss's circle keeps past its body before the edge of its deck */
   orbitRoom: 0.5,
   cornerGain: 0.4,
+  /**
+   * Lane R4-B ("adds", docs/REVIEW-R4-INTERIM.md W5: Vane in a crowd of about 18): a boss fight never
+   * has more than this many adds alive, counting its own waves and any creature that joins the fight
+   * in its arena. Camps on the boss's ground (their centre within its arena plus `bossGround` metres,
+   * 30 m up or down) hold still while the fight is on: they notice nothing and do not respawn; one
+   * already roused joins as an add while there is room, else goes home. Every add has `addHp` of its
+   * health. A wave is shown `waveIn` seconds before it comes, at one spot of the arena (the bossWave
+   * event), and its creatures step in `waveGap` seconds apart.
+   */
   maxBossAdds: 6,
+  addHp: 0.5,
+  bossGround: 25,
+  waveIn: 2.5,
+  waveGap: 0.4,
   bossRespawn: 300,
   shotGravity: 12,
   /** enemy bullets are capped so the player can still read and sidestep them on a phone */

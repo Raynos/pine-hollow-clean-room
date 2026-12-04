@@ -42,7 +42,11 @@ interface Slot { def: string; enemy: Mob | null; respawnAt: number; killed: bool
 interface Group {
   loc: string; radius: number; center: Vec3 | null; active: boolean; respawn: number;
   camp?: CampDef; elite?: EliteDef; boss?: BossDef; slots: Slot[];
+  /** lane R4-B: on the ground of a boss whose fight is on (SIM.bossGround): notices nothing, spawns nothing */
+  hush?: boolean;
 }
+/** lane R4-B: a boss's wave of adds on its way in (SIM.waveIn) */
+interface Wave { enemy: string; left: number; t: number; x: number; y: number; z: number }
 
 class TeleImpl implements Telegraph {
   id = 0; owner = 0; shape: 'ground' | 'line' = 'ground';
@@ -99,6 +103,8 @@ class Mob implements Enemy {
   // countdown and length, the time until which it cannot be staggered again, its last flinch pose,
   // and a legend's or boss's bucket of health lost quickly
   flinch = 0; staggerT = 0; staggerDur = 0; immuneT = -99; poseT = -99; burst = 0;
+  // lane R4-B, bosses: adds over this fight (BossDef.addBudget) and the waves on their way
+  addsTotal = 0; waves: Wave[] = [];
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
   noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
   // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
@@ -515,7 +521,7 @@ export class EnemySim {
   private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
 
   /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
-  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)); }
+  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)) || !!m.group?.hush; }
 
   // =============================================================================================
   // attack slots (slots.ts)
@@ -621,7 +627,7 @@ export class EnemySim {
       g.active = false;
       return;
     }
-    if (!enabled) return;
+    if (!enabled || g.hush) return;   // a camp on the ground of a boss fight waits for it to end (SIM.bossGround)
     let spawned = 0;
     for (let k = 0; k < slots.length; k++) {
       const s = slots[k];
@@ -751,6 +757,7 @@ export class EnemySim {
         this.fight(m, dt);
     }
     if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m, dt); } else { m.outT = 0; m.away = false; }
+    if (m.boss && m.bossActive) this.bossAdds(m, dt);
   }
 
   /**
@@ -853,7 +860,8 @@ export class EnemySim {
     if (!m.boss && m.leashR < BIG) m.leashR = Math.max(m.leashBase, hypot(this.px - m.leashC.x, this.pz - m.leashC.z) + 25);
     this.bus.emit('enemyAlert', { enemyId: m.id, def: m.def.id, pos: v3(m.pos.x, m.pos.y, m.pos.z) });
     if (m.boss && !m.bossActive) {
-      m.bossActive = true;
+      m.bossActive = true; m.addsTotal = 0;
+      this.hushGround(m, true);
       this.bus.emit('bossStart', { boss: m.boss.id });
       const p0 = m.phases[m.phase];   // a resumed fight opens at the phase it reached, adds and all
       if (p0 && p0.say) this.bus.emit('bossPhase', { boss: m.boss.id, phase: m.phase, say: p0.say });
@@ -943,8 +951,91 @@ export class EnemySim {
   private dismissAdds(m: Mob): void {
     for (let i = 0; i < this.mobs.length; i++) {
       const o = this.mobs[i];
-      if (o.master === m && o.state !== 'dying') this.fade(o);
+      if (o.master !== m || o.state === 'dying') continue;
+      // a camp creature that joined the fight goes with it, and its camp fills again in its own time
+      if (o.seat) { o.seat.killed = true; o.seat.respawnAt = this.time + (o.group ? o.group.respawn : 60); }
+      this.fade(o);
     }
+    m.waves.length = 0;
+    this.hushGround(m, false);
+  }
+
+  /** Camps on a boss's ground (SIM.bossGround) hold still while its fight is on, or wake when it ends. */
+  private hushGround(m: Mob, on: boolean): void {
+    const b = m.boss;
+    if (!b) return;
+    const c = m.leashC, R = b.arenaRadius + SIM.bossGround;
+    for (const g of this.groups) {
+      if (!g.camp || !g.center) continue;
+      if (hypot(g.center.x - c.x, g.center.z - c.z) > R || Math.abs(g.center.y - c.y) > 30) continue;
+      g.hush = on;
+      if (on) for (const o of this.mobs) if (o.group === g && !o.aggro && o.alertT >= 0) o.alertT = -1;   // a mate's call goes unanswered
+    }
+  }
+
+  /**
+   * A boss's fight, each tick: its waves come in (SIM.waveIn, waveGap), and any other
+   * roused creature in its arena joins as an add while there is room (SIM.maxBossAdds, BossDef.addBudget)
+   * or goes home (immune while it walks, and on guard after), shot or not: six at once is the most.
+   */
+  private bossAdds(m: Mob, dt: number): void {
+    const budget = m.boss?.addBudget ?? Infinity;
+    for (let i = m.waves.length - 1; i >= 0; i--) {
+      const w = m.waves[i];
+      w.t -= dt;
+      if (w.t > 0) continue;
+      if (w.left > 0 && m.adds < SIM.maxBossAdds && m.addsTotal < budget) {
+        const def = this.defs[w.enemy];
+        const a = this.rng() * TAU, d = this.rng() * 1.5;
+        this.sp.x = w.x + Math.sin(a) * d; this.sp.y = w.y; this.sp.z = w.z + Math.cos(a) * d;
+        if (def) this.makeAdd(m, w.enemy, Math.max(def.levels[0], m.level - 1));
+        w.left--; w.t = SIM.waveGap;
+      } else w.left = 0;
+      if (w.left <= 0) m.waves.splice(i, 1);
+    }
+    const c = m.leashC, R = m.boss!.arenaRadius + 10;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const o = this.mobs[i];
+      if (o === m || o.master || o.boss || o.elite || !o.aggro || o.state === 'dying' || o.state === 'return') continue;
+      if (hypot(o.pos.x - c.x, o.pos.z - c.z) > R || Math.abs(o.pos.y - c.y) > 30) continue;
+      if (m.adds < SIM.maxBossAdds && m.addsTotal < budget) {
+        o.master = m; m.adds++; m.addsTotal++;
+        o.maxHp = Math.max(1, Math.round(o.maxHp * SIM.addHp)); o.hp = Math.min(o.hp, o.maxHp);
+      } else { o.guarded = true; o.guardT = SIM.guardTime; this.startReturn(o); }
+    }
+  }
+
+  /** One add for a boss at this.sp: roused, half its health (SIM.addHp), bound to the boss's arena. */
+  private makeAdd(m: Mob, enemy: string, level: number): Mob {
+    const add = this.spawn(enemy, this.sp, level, { camp: m.camp, aggro: true }) as Mob;
+    add.master = m; m.adds++; m.addsTotal++;
+    if (m.boss) add.maxHp = add.hp = Math.max(1, Math.round(add.maxHp * SIM.addHp));
+    add.leashC.x = m.leashC.x; add.leashC.y = m.leashC.y; add.leashC.z = m.leashC.z;
+    add.leashR = m.leashR + 10;
+    return add;
+  }
+
+  /**
+   * Where a boss's wave comes in → this.sp: a spot of floor in its arena on the boss's storey, on the far
+   * side of the boss from the hunter, at least 8 m from the hunter and in the hunter's sight, so the
+   * wave is seen coming; false when there is none (it comes in beside the boss, as before).
+   */
+  private waveEntry(m: Mob): boolean {
+    const c = m.leashC, R = m.boss ? m.boss.arenaRadius : 10;
+    const base = yawOf(m.pos.x - this.px, m.pos.z - this.pz);
+    for (const r of [0.75 * R, 0.55 * R, 0.35 * R, 7, 5]) {
+      for (let k = 0; k < 9; k++) {
+        const ang = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.45;
+        const x = c.x + Math.sin(ang) * r, z = c.z + Math.cos(ang) * r;
+        const fy = this.world.floorY(x, m.floorRef + 1, z);
+        if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
+        if (hypot(x - this.px, z - this.pz) < 8) continue;
+        if (!this.world.los(this.px, this.py + this.ph * 0.9, this.pz, x, fy + 1, z)) continue;
+        this.sp.x = x; this.sp.y = fy; this.sp.z = z;
+        return true;
+      }
+    }
+    return false;
   }
 
   private returning(m: Mob, dt: number): void {
@@ -1723,20 +1814,29 @@ export class EnemySim {
     const def = this.defs[enemy];
     if (!def) { this.warnOnce('missing summon def ' + enemy); return; }
     const level = Math.max(def.levels[0], m.level - 1);
-    for (let i = 0; i < count && m.adds < SIM.maxBossAdds; i++) {
-      for (let k = 0; k < 5; k++) {
-        const a = this.rng() * TAU, d = 5 + this.rng() * 4;
-        const x = m.pos.x + Math.sin(a) * d, z = m.pos.z + Math.cos(a) * d;
-        const fy = this.world.floorY(x, m.floorRef + 1, z);
-        if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
-        this.sp.x = x; this.sp.y = fy; this.sp.z = z;
-        const add = this.spawn(enemy, this.sp, level, { camp: m.camp, aggro: true }) as Mob;
-        add.master = m; m.adds++;
-        add.leashC.x = m.leashC.x; add.leashC.y = m.leashC.y; add.leashC.z = m.leashC.z;
-        add.leashR = m.leashR + 10;
-        break;
-      }
+    if (m.boss) {
+      // a boss's adds come as a wave the hunter sees coming, at one spot of the arena (SIM.waveIn)
+      const room = Math.min(count, (m.boss.addBudget ?? Infinity) - m.addsTotal - m.waves.reduce((n, w) => n + w.left, 0));
+      if (room <= 0) return;
+      if (!this.waveEntry(m) && !this.besideBoss(m)) return;
+      m.waves.push({ enemy, left: room, t: SIM.waveIn, x: this.sp.x, y: this.sp.y, z: this.sp.z });
+      this.bus.emit('bossWave', { boss: m.boss.id, enemy, count: room, pos: v3(this.sp.x, this.sp.y, this.sp.z), in: SIM.waveIn });
+      return;
     }
+    for (let i = 0; i < count && m.adds < SIM.maxBossAdds; i++) if (this.besideBoss(m)) this.makeAdd(m, enemy, level);
+  }
+
+  /** A spot of floor 5 to 9 m round a boss or a legend on its storey → this.sp (false: none found in five tries). */
+  private besideBoss(m: Mob): boolean {
+    for (let k = 0; k < 5; k++) {
+      const a = this.rng() * TAU, d = 5 + this.rng() * 4;
+      const x = m.pos.x + Math.sin(a) * d, z = m.pos.z + Math.cos(a) * d;
+      const fy = this.world.floorY(x, m.floorRef + 1, z);
+      if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
+      this.sp.x = x; this.sp.y = fy; this.sp.z = z;
+      return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------------------------------------

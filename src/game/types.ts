@@ -79,7 +79,11 @@ export interface EliteDef {
   after?: string;
 }
 export interface BossPhase { at: number /* hp fraction */; attacks: string[]; speedMult?: number; summon?: { enemy: string; count: number }; say?: string }
-export interface BossDef { id: string; base: string; name: string; title: string; level: number; hp: number; arena: LocId; arenaRadius: number; phases: BossPhase[]; loot: string; music: 'boss'; lore: string }
+export interface BossDef {
+  id: string; base: string; name: string; title: string; level: number; hp: number; arena: LocId; arenaRadius: number; phases: BossPhase[]; loot: string; music: 'boss'; lore: string;
+  /** lane R4-B: the most adds over the whole fight, its waves and any creature that joins it (ai/sim.ts); unset: no cap but SIM.maxBossAdds alive */
+  addBudget?: number;
+}
 export interface CampDef {
   id: string; loc: LocId; radius: number; zone: ZoneId;
   enemies: { def: string; count: number }[];
@@ -139,6 +143,8 @@ export interface GameEvents {
   /** lane R4-B: a hit cut a creature's attack short (ai/tuning.ts STAGGER); `cut` names the attack it lost, if any */
   enemyStagger: { enemyId: number; def: string; pos: Vec3; dir: Vec3; dur: number; cut?: string; boss?: string };
   bossStart: { boss: string }; bossPhase: { boss: string; phase: number; say?: string }; bossEnd: { boss: string; win: boolean };
+  /** lane R4-B: a boss's wave of adds will come in at `pos` in `in` seconds (a marker for the hunter to see it coming) */
+  bossWave: { boss: string; enemy: string; count: number; pos: Vec3; in: number };
   playerHurt: { amount: number; from?: Vec3; source: string }; playerHealed: { amount: number }; playerDied: { source: string }; playerRespawn: { loc: LocId };
   xp: { amount: number; source: string; pos?: Vec3 }; levelUp: { level: number };
   loot: { item: string; count: number; rarity: Rarity; pos?: Vec3 }; coins: { amount: number };

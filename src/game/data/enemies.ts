@@ -422,6 +422,9 @@ export const BOSSES: Record<string, BossDef> = {
   bs_chief: {
     id: 'bs_chief', base: 'b_chief', name: 'Garrick Vane', title: 'Chief of the Ashcloaks', level: 6, hp: 4400,
     arena: 'lookout_top', arenaRadius: 14, loot: 'lt_b_chief', music: 'boss',
+    // eight adds at most over the whole fight, the two waves and any Ashcloak from the landings who
+    // climbs up to join it; the R4 review fought him in a crowd of about 18 (docs/REVIEW-R4-INTERIM.md W5)
+    addBudget: 8,
     phases: [
       { at: 1, attacks: ['vane_shot', 'vane_kick', 'vane_firepot'], say: 'A Warden. Up all those stairs, just to die at the top.' },
       { at: 0.6, attacks: ['vane_shot', 'vane_fan', 'vane_firepot', 'vane_kick', 'vane_barrel'], summon: { enemy: 'ar_hound', count: 2 }, say: 'Hounds! Take its legs!' },
