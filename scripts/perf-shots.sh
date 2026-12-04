@@ -3,7 +3,7 @@
 # Each page runs on tools/media/init.js's fixed 60 Hz clock with a seeded Math.random and a fresh save; the
 # camera's setup runs on frame 2 and the frame is frozen at frame 600 (10 s of game time), so two builds
 # that draw the same thing give the same picture up to GPU noise. Compare two runs with scripts/perf-diff.mjs.
-# Usage: PH_PORT=<port> scripts/perf-shots.sh <out-dir> [-t desktop|phone|"desktop phone"] [camera ...]
+# Usage: PH_PORT=<port> [PERF_Q=&nocull=..] scripts/perf-shots.sh <out-dir> [-t desktop|phone|"desktop phone"] [camera ...]
 set -uo pipefail
 : "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -38,7 +38,7 @@ for tier in $TIERS; do
     if [ ${#WANT[@]} -gt 0 ]; then ok=0; for w in "${WANT[@]}"; do [ "$w" = "$name" ] && ok=1; done; [ $ok = 1 ] || continue; fi
     hash="$(node -e 'console.log(encodeURIComponent(JSON.stringify({ setup: process.argv[1] || undefined, god: process.argv[2] === "1" })))' "$setup" "$god")"
     agent-browser open "about:blank" >/dev/null 2>&1
-    agent-browser open "http://localhost:${PH_PORT}/?media&${query}$(tier_q "$tier")#${hash}" >/dev/null
+    agent-browser open "http://localhost:${PH_PORT}/?media&${query}$(tier_q "$tier")${PERF_Q:-}#${hash}" >/dev/null
     agent-browser wait 6000 >/dev/null
     for i in $(seq 1 60); do
       d="$(agent-browser eval "window.__shotDone || 0" 2>/dev/null)"; [ "${d:-0}" != 0 ] && break; sleep 0.5
