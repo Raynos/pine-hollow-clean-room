@@ -594,13 +594,31 @@ the build keeps going.
   5.40. G 5.8, W 5.4, M 5.4, A 4.6, U 6.7, P 5.0. One criterion of
   54 is at 8 (the zone map). Its "fix first" and "broken" lists
   set the order of work.
-- Running: lane H (the story by bot; on its last runs, the King);
-  lane Q (the review's rule faults: no legend or pack near the
-  start, Continue at the saved place, the world held while a panel
-  is open, a death screen, no passive boss, rides that pass
-  through nothing, the NaN rigs); lane R (the camera out of trees
-  and roots, trunk pinning, ride cameras, talk framing, one hint
-  at a time, mount and dismount moves).
+- Merged on 2026-12-04, main at 187 tests: lane Q (`92b4937`: a
+  safe first minute, Continue at the saved place, panels pause the
+  world, a death screen, boss gates, the canoe round the weir, the
+  horses' NaN vertices); lane H (`b7a3a11`: the story by bot to
+  the King, lunges that land and can be dodged, boss health for 3
+  to 5 minutes, the boss leash); lane R (`0c323f5`: trunks and
+  crowns stop the camera arm, a giant carries the hunter round it,
+  ride shots, talk framing, a quiet screen, a mount move); lane G
+  round 3 (`973c5f0`: every hoof strikes once a stride).
+- Running: lane S (enemies out of the first-person camera on
+  `armsLength`, lane K's four notes, Rook Halloran, Vane on the
+  top deck, the zipline post); lane T (the seven calls in
+  `docs/PERF.md`, picture unchanged, proof by pixel diff); Astra
+  batch 3 under hc (`ph-mount`, worktree `astra-3`, brief in the
+  scratchpad: the story on merged main, Garrick's boss bar, every
+  side quest by bot, walking inside the realms, a bot with human
+  aim for boss lengths, a review of the merges, cleanup). Jake on
+  2026-12-04: Astra has plenty of usage, give it more; all looks
+  stay with the lead.
+- Lane R's shortfalls, owed to a later engine lane: leaves over
+  the hunter at a gallop (11 to 10), camera pops level (499 to
+  494), the lens inside giants when mounted, the view behind the
+  A-frame after the zipline.
+- Lane H's notes for the lead: the lookout cab's low log walls
+  overhang the last stair flight (a model change).
 - The lead since the review, all pushed:
   the horse (`ce8b509`: black hair, no facets, a leaner head);
   sights (`64ad2f6`: the lever rifle's hammer under the sight
@@ -623,8 +641,15 @@ the build keeps going.
   green hood; rounder gloves; the quest props in
   `src/world/actors.ts` (boxes with ember tags); the white slab in
   the Heartchamber; crystals that hang in the air in Glimmerdeep.
-- Owed, engine (a lane after Q and R): enemies stop short of the
-  camera in first person (a scale 1.6 wolf stood inside it).
+- The lead after the merges, all pushed: hair on bare heads in
+  five cuts, beards, nobody but the hero in a green hood
+  (`130741b`, `3c24e5c`; turntable `?zoo=hunter&zl=<look>`);
+  the Market Hall (`260d8df`: a wheel of candles as key light,
+  stalls that show their goods, pennant lines, six dwarves);
+  forge hands and plaza elves (`1440f01`). Still owed there: hair
+  reads as a moulded cap, faces are flat, the market floor is
+  bare near the entrance, the forge and plaza cameras show little
+  of the new people.
 - Owed from lane K's notes: the aim tell is unproven at 30 m; a
   pop at 16 to 19 m where the simulated cloak becomes the still
   cape; the fall is always forward; the tracer starts at the sim's
