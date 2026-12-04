@@ -24,6 +24,9 @@ export interface Motion {
    * capsule radius times headFwd fell half a head short (a wolf's 0.41 m against its head at 0.84 m).
    */
   head?: { fwd: number; up: number };
+  /** Centre of the head in a held attack pose, in unscaled rig metres. */
+  attackHead?: { fwd:number; up:number };
+  windupHead?: { fwd:number; up:number };
   /** Lane U: a boss of this kind is built this many times larger by its rig (the Tarnmother: a crawler at 2.4) */
   bossK?: number;
 }
@@ -39,7 +42,7 @@ export const MOTION: Record<Archetype, Motion> = {
   human: { turn: 6, accel: 11, strafes: true, headFwd: 0, body: { front: 0.6, back: 0.34, half: 0.35 } },
   crawler: { turn: 9, accel: 26, strafes: false, headFwd: 0.7, body: { front: 1.1, back: 1.15, half: 0.94 }, head: { fwd: 0.36, up: 0.29 }, bossK: 2.4 },
   bat: { turn: 5.5, accel: 15, strafes: true, headFwd: 0, body: { front: 0.5, back: 0.5, half: 0.5 }, head: { fwd: 0.23, up: 0.07 } },
-  owl: { turn: 3.5, accel: 11, strafes: false, headFwd: 0.3, body: { front: 0.6, back: 0.6, half: 0.6 }, head: { fwd: 0.56, up: 0.18 } },
+  owl: { turn: 3.5, accel: 11, strafes: false, headFwd: 0.3, body: { front: 0.6, back: 0.6, half: 0.6 }, head: { fwd: 0.56, up: 0.18 }, attackHead: { fwd: 0.456, up: -0.181 }, windupHead: { fwd: .395, up: .408 } },
   automaton: { turn: 3, accel: 7, strafes: true, headFwd: 0, body: { front: 0.77, back: 0.74, half: 0.54 } },
   sentinel: { turn: 3.5, accel: 10, strafes: true, headFwd: 0, body: { front: 1.21, back: 0.73, half: 0.4 } },
   wisp: { turn: 6, accel: 13, strafes: true, headFwd: 0, body: { front: 0.4, back: 0.4, half: 0.4 } },

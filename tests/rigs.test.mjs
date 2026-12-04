@@ -27,3 +27,18 @@ test('every mount and beast rig has finite vertices', async () => {
   }
   assert.deepEqual(bad, []);
 });
+
+
+test('the two UV vertices of a ring share a unit normal after welding',async()=>{
+  const T=await load('three'),{RigBuilder}=await load('/src/world/rigs.ts');
+  const r=new RigBuilder();r.bone('root',null,0,0,0);
+  r.rings([0,1,2,3].map(i=>({p:new T.Vector3(i*.1,i,0),r:1-i*.13,b0:0,b1:0,w1:0,sx:1,sy:.75})),8);
+  const mesh=r.build(new T.MeshBasicMaterial());
+  const normal=mesh.geometry.getAttribute('normal'),uv=mesh.geometry.getAttribute('uv');
+  for(let i=0;i<4;i++){
+    const first=i*9,last=first+8;
+    const a=new T.Vector3().fromBufferAttribute(normal,first),b=new T.Vector3().fromBufferAttribute(normal,last);
+    assert.ok(Math.abs(a.length()-1)<1e-6);
+    assert.deepEqual(a,b);assert.notEqual(uv.getX(first),uv.getX(last));
+  }
+});

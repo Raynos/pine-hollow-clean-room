@@ -91,6 +91,17 @@ test('every townsperson\'s posts are joined by paths on walkable ground with 0.3
   // in sight from home at waist height, as src/game/life/life.ts asks
   const o = new THREE.Vector3(), dv = new THREE.Vector3();
   const los = (ax, ay, az, bx, by, bz) => { dv.set(bx - ax, by - ay, bz - az); const l = dv.length(); dv.multiplyScalar(1 / l); return !ph.raycast(o.set(ax, ay, az), dv, l, 1); };
+  const lodge=anchors['npc:quartermaster'];
+  const crates=[];
+  ph.world.forEachCollider(c=>{
+    const p=c.translation();
+    if(Math.hypot(p.x-lodge.x,p.z-lodge.z)>32||ph.labels.get(c.handle)!=='lodge:box'||c.shapeType()!==1)return;
+    const h=c.halfExtents();
+    if(Math.abs(h.x-h.y)<1e-6&&Math.abs(h.x-h.z)<1e-6&&[.26,.28,.36].some(r=>Math.abs(h.x-r)<1e-6))crates.push(c);
+  });
+  assert.equal(crates.length,6,'three solid boxes beside each lodge stall');
+  const outsideCrates=(x,z)=>crates.every(c=>!c.containsPoint({x,y:c.translation().y,z}));
+  for(const [id,a] of Object.entries(anchors))assert.ok(outsideCrates(a.x,a.z),id+' anchor in a stall crate');
   const taken = [], bad = [];
   let pairs = 0;
   for (const id of Object.keys(TASKS)) {
@@ -109,6 +120,7 @@ test('every townsperson\'s posts are joined by paths on walkable ground with 0.3
       if (!path) { bad.push(`${id}: no path ${p.task} -> ${q.task}`); continue; }
       let ph0 = NaN;
       for (const [x, z] of along(path)) {
+        assert.ok(outsideCrates(x,z),id+' route inside a stall crate');
         const c = g.clearance(x, z), h = g.height(x, z);
         if (c < 0.3) { bad.push(`${id} ${p.task} -> ${q.task}: ${c.toFixed(2)} m clear at ${x.toFixed(1)},${z.toFixed(1)}`); break; }
         if (Math.abs(h - ph0) > STEP) { bad.push(`${id}: a ledge at ${x.toFixed(1)},${z.toFixed(1)}`); break; }

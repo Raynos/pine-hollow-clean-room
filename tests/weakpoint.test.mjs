@@ -32,11 +32,11 @@ test('every head weak point lies inside the drawn head', async () => {
   const sim = new EnemySim(flat(), { rng: () => 0.5, bus: new EventBus(), camps: [], safe: [] });
   // the drawn head of an archetype at scale 1: the box of its head-bone vertices, idle (cached)
   const heads = new Map();
-  const headBox = (a, boss) => {
-    const key = a + boss;
+  const headBox = (a,boss,state='idle',t=0,time=0) => {
+    const key=[a,boss,state,t,time].join('/');
     if (heads.has(key)) return heads.get(key);
     const rig = buildRig(a, 0x6b6052, boss);
-    rig.pose({ gait: 0, pace: 0, state: 'idle', t: 0, dur: 1, atk: '', time: 0, hit: 0, phase: 0, aggro: true, dying: 0 });
+    rig.pose({ gait: 0, pace: 0, state,t,dur:1,atk:'dive',time, hit: 0, phase: 0, aggro: true, dying: 0 });
     const sm = rig.mesh; sm.updateMatrixWorld(true);
     const bones = sm.skeleton.bones, inHead = new Set();
     rig.head.traverse((b) => { const i = bones.indexOf(b); if (i >= 0) inHead.add(i); });
@@ -64,6 +64,22 @@ test('every head weak point lies inside the drawn head', async () => {
     b.min.multiplyScalar(e.scale); b.max.multiplyScalar(e.scale);
     const p = new THREE.Vector3(wp.x, wp.y, wp.z);
     if (!b.expandByScalar(0.02).containsPoint(p)) bad.push(`${name}: weak point (${p.z.toFixed(2)} ahead, ${p.y.toFixed(2)} up), head ${b.min.z.toFixed(2)}..${b.max.z.toFixed(2)} ahead, ${b.min.y.toFixed(2)}..${b.max.y.toFixed(2)} up`);
+  }
+  const owl=sim.spawn('b_stormcrest',{x:80,y:0,z:80},15,{boss:'bs_stormcrest'});
+  owl.yaw=0;
+  for(const state of ['windup','attack'])for(const t of [0,.5,.9,1])for(const time of [0,.105,.315]){
+    owl.state=state;owl.stateTime=t;owl.stateDur=1;
+    owl.attack=owl.def.attacks.find(a=>a.kind==='dive');
+    const b=headBox('owl',true,state,t,time).clone();
+    b.min.multiplyScalar(owl.scale);b.max.multiplyScalar(owl.scale);
+    sim.weakPoint(owl,wp);
+    const p=new THREE.Vector3(wp.x-owl.pos.x,wp.y-owl.pos.y,wp.z-owl.pos.z);
+    if(!b.containsPoint(p))bad.push(state+' weak y/z '+[p.y,p.z]+' outside '+[b.min.y,b.max.y,b.min.z,b.max.z]);
+    const centre=b.getCenter(new THREE.Vector3());
+    const hit=sim.raycast(owl.pos.x+centre.x,owl.pos.y+centre.y,owl.pos.z+centre.z+10,0,0,-1,15);
+    assert.equal(hit?.enemy,owl);
+    if(process.env.OWL_LOG)console.log(state,'centre',centre.toArray(),'aim',p.toArray(),hit.part);
+    if(hit.part!=='weak')bad.push(state+' centre shot scored '+hit.part);
   }
   assert.deepEqual(bad, []);
 });

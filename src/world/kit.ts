@@ -258,7 +258,7 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 /** Build something new without moving the kit's dice: every piece built after it keeps the texture offsets and lumps it had. */
-export function kitHold(f: () => void): void { const s = seed; f(); seed = s; }
+export function kitHold(f: () => void): void { const s = seed; try { f(); } finally { seed = s; } }
 /** Throw away n draws of the kit's dice: what a removed piece used to draw. */
 export function kitBurn(n: number): void { for (let i = 0; i < n; i++) rnd(); }
 

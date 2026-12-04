@@ -306,10 +306,8 @@ export class EnemySim {
       let y0 = m.pos.y + m.r, y1 = m.pos.y + m.h - m.r;
       if (y1 < y0) { y0 = y1 = m.pos.y + m.h * 0.5; }
       const tb = rayVCapsule(ox, oy, oz, dx, dy, dz, m.pos.x, y0, y1, m.pos.z, r);
-      const fwd = m.wpF;
-      const wx = m.pos.x + Math.sin(m.yaw) * fwd, wz = m.pos.z + Math.cos(m.yaw) * fwd;
-      const wy = m.pos.y + m.wpY;
-      const tw = raySphere(ox, oy, oz, dx, dy, dz, wx, wy, wz, wr);
+      const weakPoint=this.weakPoint(m,this.sp);
+      const tw = raySphere(ox, oy, oz, dx, dy, dz, weakPoint.x,weakPoint.y,weakPoint.z,wr);
       let t = -1, weak = false;
       if (tw >= 0 && (tb < 0 || tw <= tb + 2 * wr)) { t = tw; weak = true; } else if (tb >= 0) t = tb;
       if (t >= 0 && t <= bestT) { best = m; bestT = t; bestWeak = weak; }
@@ -336,9 +334,16 @@ export class EnemySim {
   /** weak-point centre of an enemy (for aim assist / debug) */
   weakPoint(e: Enemy, out: Vec3): Vec3 {
     const m = e as Mob;
-    const fwd = m.wpF;
+    const pose=m.state==='attack'?m.motion.attackHead:m.state==='windup'?m.motion.windupHead:undefined;
+    let fwd=m.wpF,up=m.wpY;
+    if(pose){
+      const t=m.state==='windup'&&m.stateDur>0?clamp(m.stateTime/m.stateDur,0,1):1;
+      const weight=t*t*(3-2*t);
+      fwd+=(pose.fwd*m.scale-fwd)*weight;
+      up+=(pose.up*m.scale-up)*weight;
+    }
     out.x = m.pos.x + Math.sin(m.yaw) * fwd;
-    out.y = m.pos.y + m.wpY;
+    out.y = m.pos.y + up;
     out.z = m.pos.z + Math.cos(m.yaw) * fwd;
     return out;
   }
