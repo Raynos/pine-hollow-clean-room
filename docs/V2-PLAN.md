@@ -480,3 +480,25 @@ the build keeps going.
   The Lodge Rifle's aimed view is clear (`47412da`).
 - The renderer: the spike passed; the swap waits for stage 6
   (`docs/REMASTER-PLAN.md`, The decision).
+- Merged since: the riding system (Codex worker), lane C stage 2
+  (hinged doors, enterable buildings, rooms, warded doorways), lane
+  G (`c5e8879`: audio rebuilt by measurement; 67 tests pass).
+  Running: lane D stage 2 (the fight), lane F (a living zone), lane
+  G round 2 (riding, door and body sounds, a check in the running
+  game).
+- **The target loop, first rounds** (targets are
+  `target-<view>.jpg`; `scripts/targets.sh` reshoots the eight
+  views). Done against them: white balance and grade (the lodge
+  frame averages (77, 78, 66), the target (77, 78, 68)); fog clear
+  at arm's length; spruce boughs as limbs with sprays; bark and
+  needle contrast; lit windows, weathered logs; the cloak; a sleek
+  horse coat; ferns along the tracks.
+- Owed against the targets, biggest first: the horse's shape (head,
+  neck, muscle); the wolf's coat; pine and birch crowns; far trees
+  that read as cut-outs; stones and moss in the ground cover; the
+  hunter's mantle, wool and boots; wear on the rifle's steel and
+  walnut; the lodge's steps and roof moss; the title frames reshot
+  (`public/ui/title-*.webp`) once the forest pass settles.
+- Cost to watch: the spruce rebuild added about 0.7 M triangles to
+  a forest view on desktop (3.0 M to 3.7 M at the lodge). The phone
+  tier has not been measured since; do it before stage 6.
