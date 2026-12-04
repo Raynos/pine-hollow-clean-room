@@ -281,10 +281,15 @@ PH_PORT=<port> scripts/audio-live.sh out.json
 ```
 
 plays a scripted minute in the real game (`scripts/audio-live.js`):
-five rifle shots with the bolt, a reload, a wolf that bites, steps
-outside and inside the lodge and the sawmill, a door opened, shut and
-run through, the horse called, ridden at a walk, trot and gallop on
-the south track, a hard turn, a rest, a dismount, a sprint, a fall. It
+five rifle shots with the bolt, a reload, a wolf shot (`hit_confirm`)
+that bites (`hurt_heavy`), steps outside and inside the lodge and the
+sawmill, a door opened, shut and run through, the horse called,
+ridden at every gait over the south track bridge (wood), the
+Brakkenhold gate step (stone) and the lower river bank (water), then
+on the south track, a hard turn, a rest, a dismount, a sprint, a fall.
+The last run: 42 ids, 306 calls, every hoof id heard, no page errors,
+at most 8 voices. `node scripts/mount-hoofbeats.mjs` counts hoof
+strikes per stride on the real rig without a browser. It
 wraps `audio.play` and reports per id how often it was asked for and
 how often a voice really started (and why not), page errors, the most
 voices alive at once (the limit is 24), and the footstep and space of
