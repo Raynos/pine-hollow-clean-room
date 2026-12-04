@@ -71,7 +71,7 @@ export class Face {
 /** How a bare head wears its hair. crop: short all round. shag: a fringe and hair over the ears to the collar.
  *  tied: drawn back to a tail. long: down the back, a lock before each shoulder. thin: a receded, close crop. */
 export type HairStyle = 'crop' | 'shag' | 'tied' | 'long' | 'thin';
-export interface HeadSpec { skin: RGB; hair: RGB; iris: RGB; hood: boolean; detail: number; /** hair for a bare head */ style?: HairStyle; /** 0 none, 0.3 short, 1 to the chest */ beard?: number }
+export interface HeadSpec { /** how far a long beard is carried forward as it hangs, to lie on a deep chest */ beardOut?: number; skin: RGB; hair: RGB; iris: RGB; hood: boolean; detail: number; /** hair for a bare head */ style?: HairStyle; /** 0 none, 0.3 short, 1 to the chest */ beard?: number }
 // thickness, the edge's height at the brow, over the ear and at the nape, how ragged the edge is, the height below which it hangs instead of following the skull
 const HAIRS: Record<HairStyle, [number, number, number, number, number, number]> = {
   crop: [0.011, 0.06, -0.024, -0.064, 0.005, -0.07],
@@ -144,7 +144,7 @@ function buildBeard(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, len: nu
   }
   // what hangs below the chin
   const L = 0.012 + 0.17 * len ** 1.5, path: V3[] = [], n = len > 0.45 ? 7 : 4;
-  for (let i = 0; i <= n; i++) { const t = i / n; path.push(v3(origin.x + 0.004 * Math.sin(t * 3 + seed) * len, origin.y - 0.098 - L * t, origin.z + lerp(0.05, 0.05 + 0.04 * len, t))); }
+  for (let i = 0; i <= n; i++) { const t = i / n; path.push(v3(origin.x + 0.004 * Math.sin(t * 3 + seed) * len, origin.y - 0.098 - L * t, origin.z + lerp(0.05, 0.05 + 0.04 * len, t) + (o.beardOut ?? 0) * sm(0, 0.55, t))); }
   B.tube(path, (t) => { const k = 1 - 0.72 * t ** 1.3; return [(0.04 + 0.012 * len) * k * (1 + 0.06 * Math.sin(t * 8 + seed)), (0.027 + 0.013 * len) * k]; }, 10, w1(head), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: col(0.5 + 0.5 * Math.sin(q.x * 190 + seed)), m: MAT.hair, ao: 0.85 }) });
 }
 

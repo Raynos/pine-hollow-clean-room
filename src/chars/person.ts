@@ -14,7 +14,21 @@ export interface Look {
   hood: boolean; face: FaceLook;
   /** a bare head's hair (src/chars/head.ts), and a beard: 0 none, 0.3 short, 1 to the chest */
   hairStyle?: HairStyle; beard?: number;
+  /** another build of the same body: a dwarf's, an elf's */
+  frame?: Frame;
+  /** what is worn over the tunic in place of the hunter's jerkin, bracers and pouches. robe: to the knee, a cloth
+   *  sash, sleeves that flare at the wrist, a circlet. coat: to above the knee under a wide belt. apron: a smith's
+   *  leather apron over the jerkin, from the breast to the knee. */
+  garb?: 'robe' | 'coat' | 'apron';
+  /** ears that come to a point and stand through the hair */
+  ears?: boolean;
 }
+/** How a body differs from the hunter's, as factors: leg and torso length, the trunk's girth and the legs', the
+ *  head's size, the arm's length and thickness, the hand's size, the foot's height. Applied to the skin and the
+ *  bones together when the person is built, so the skeleton is truly that shape and nothing is scaled at run time. */
+export interface Frame { leg: number; torso: number; girth: number; legGirth: number; head: number; arm: number; armGirth: number; hand: number; foot: number }
+export const DWARF_FRAME: Frame = { leg: 0.6, torso: 0.92, girth: 1.34, legGirth: 1.35, head: 1.14, arm: 0.84, armGirth: 1.2, hand: 1.3, foot: 0.92 };
+export const ELF_FRAME: Frame = { leg: 1.07, torso: 1.0, girth: 0.9, legGirth: 0.92, head: 0.96, arm: 1.05, armGirth: 0.9, hand: 1.0, foot: 1 };
 export const HUNTER: Look = {
   skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
   cloak: 0x36412e, tunic: 0x746a55, jerkin: 0x493625, trousers: 0x38322a, boots: 0x44321f, belt: 0x2a1e16, metal: 0xa08040,
@@ -39,22 +53,22 @@ export const LIFE_LOOKS: Record<string, Look> = {
  *  trade wears one. `scale`: [girth, height] of the whole body, for the dwarves and the elves. */
 export interface NpcLook { look: Look; cloak: boolean; scale?: [number, number] }
 const TOWN: Look = { ...HUNTER, hood: false };
-const DWARF: Look = { ...TOWN, hairStyle: 'shag', beard: 1, skin: 0xb07a5a, hair: 0x5a3018, eyes: 0x3a2a1a, boots: 0x2a1e16, face: { ...FACE0, eye: 0.96, jaw: 1.2, nose: 1.2, brow: 1.2, cheek: 1.08 } };
-const ELF: Look = { ...HUNTER, hood: false, hairStyle: 'long', skin: 0xdcc0a4, hair: 0xc8c0a0, eyes: 0x6a8a7a, boots: 0x3a382e, belt: 0x3a3426, metal: 0xb8b8a8, face: { ...FACE0, eye: 1.15, jaw: 0.9, nose: 0.92, cheek: 1.05, asym: 0.01 } };
+const DWARF: Look = { ...TOWN, frame: DWARF_FRAME, garb: 'coat', hairStyle: 'shag', beard: 1.45, skin: 0xb07a5a, hair: 0x5a3018, eyes: 0x3a2a1a, boots: 0x2a1e16, face: { ...FACE0, eye: 0.96, jaw: 1.2, nose: 1.2, brow: 1.2, cheek: 1.08 } };
+const ELF: Look = { ...HUNTER, frame: ELF_FRAME, garb: 'robe', ears: true, hood: false, hairStyle: 'long', skin: 0xdcc0a4, hair: 0xc8c0a0, eyes: 0x6a8a7a, boots: 0x3a382e, belt: 0x3a3426, metal: 0xb8b8a8, face: { ...FACE0, eye: 1.15, jaw: 0.9, nose: 0.92, cheek: 1.05, asym: 0.01 } };
 export const NPC_LOOKS: Record<string, NpcLook> = {
   hunter: { look: { ...TOWN, tunic: 0x6e6450, jerkin: 0x4a3524, trousers: 0x3a3126 }, cloak: false },
   ranger: { look: { ...TOWN, hairStyle: 'tied', cloak: 0x4a3626, tunic: 0x6c6250, jerkin: 0x3e3020 }, cloak: true },   // the green hood is the hero's alone
   trader: { look: { ...TOWN, tunic: 0x8a7248, jerkin: 0x4e3622, trousers: 0x3c2e24, belt: 0x33200f }, cloak: false },
   miller: { look: { ...TOWN, hairStyle: 'thin', beard: 0.35, hair: 0x6e6a62, tunic: 0x9a927c, jerkin: 0x6a6048, trousers: 0x4a4436 }, cloak: false },
   sawyer: { look: { ...TOWN, hairStyle: 'crop', beard: 0.45, hair: 0x20140c, tunic: 0x6e4a38, jerkin: 0x4e2c20, trousers: 0x33291f }, cloak: false },
-  dwarf_miner: { look: { ...DWARF, tunic: 0x5c4a3a, jerkin: 0x3a2c20, trousers: 0x2e2822 }, cloak: false, scale: [1.2, 0.76] },
-  dwarf_smith: { look: { ...DWARF, hairStyle: 'crop', beard: 0.7, hair: 0x2a1a10, tunic: 0x6a3e28, jerkin: 0x2e2420, trousers: 0x2a2420 }, cloak: false, scale: [1.24, 0.76] },
-  dwarf_trader: { look: { ...DWARF, hairStyle: 'tied', beard: 0.85, tunic: 0x7a5a26, jerkin: 0x2c4a4e, trousers: 0x33281f, belt: 0x3a2412 }, cloak: false, scale: [1.22, 0.76] },
-  dwarf_keeper: { look: { ...DWARF, hairStyle: 'long', beard: 0, hair: 0x7a4a22, tunic: 0x8a8068, jerkin: 0x6e2c22, trousers: 0x3a2e26 }, cloak: false, scale: [1.14, 0.74] },
-  dwarf_thane: { look: { ...DWARF, hairStyle: 'tied', hair: 0x9a8a70, tunic: 0x6a4a24, jerkin: 0x7a5a2a, trousers: 0x33281c, metal: 0xc09a40, cloak: 0x4a1e18 }, cloak: true, scale: [1.2, 0.78] },
-  elf_archer: { look: { ...ELF, cloak: 0x4a6052, tunic: 0x8a9a88, jerkin: 0x4e5a48, trousers: 0x3a4238 }, cloak: true, scale: [0.93, 1.05] },
-  elf_keeper: { look: { ...ELF, cloak: 0x6a7480, tunic: 0x9aa6b0, jerkin: 0x5a6470, trousers: 0x40464e }, cloak: true, scale: [0.93, 1.05] },
-  elf_speaker: { look: { ...ELF, hair: 0xe0dcc8, cloak: 0xa8a894, tunic: 0xc8ccb8, jerkin: 0x8a8c78, trousers: 0x5a5c50 }, cloak: true, scale: [0.93, 1.07] },
+  dwarf_miner: { look: { ...DWARF, garb: 'apron', beard: 1.2, tunic: 0x5c4a3a, jerkin: 0x3a2c20, trousers: 0x2e2822 }, cloak: false },
+  dwarf_smith: { look: { ...DWARF, garb: 'apron', hairStyle: 'crop', beard: 1.05, hair: 0x2a1a10, tunic: 0x6a3e28, jerkin: 0x2e2420, trousers: 0x2a2420 }, cloak: false },
+  dwarf_trader: { look: { ...DWARF, hairStyle: 'tied', beard: 1.3, tunic: 0x7a5a26, jerkin: 0x2c4a4e, trousers: 0x33281f, belt: 0x3a2412 }, cloak: false },
+  dwarf_keeper: { look: { ...DWARF, hairStyle: 'long', beard: 0, hair: 0x7a4a22, tunic: 0x8a8068, jerkin: 0x6e2c22, trousers: 0x3a2e26 }, cloak: false },
+  dwarf_thane: { look: { ...DWARF, hairStyle: 'tied', beard: 1.7, hair: 0x9a8a70, tunic: 0x6a4a24, jerkin: 0x7a5a2a, trousers: 0x33281c, metal: 0xc09a40, cloak: 0x4a1e18 }, cloak: false },   // (the cloak is cut for the hunter's frame and stands off a dwarf's back)
+  elf_archer: { look: { ...ELF, cloak: 0x4a6052, tunic: 0x8a9a88, jerkin: 0x4e5a48, trousers: 0x3a4238 }, cloak: true },
+  elf_keeper: { look: { ...ELF, cloak: 0x6a7480, tunic: 0x9aa6b0, jerkin: 0x5a6470, trousers: 0x40464e }, cloak: true },
+  elf_speaker: { look: { ...ELF, hair: 0xe0dcc8, cloak: 0xa8a894, tunic: 0xc8ccb8, jerkin: 0x8a8c78, trousers: 0x5a5c50 }, cloak: true },
 };
 /** One person of a trade: the trade's clothes, their own skin, hair and face (from `seed`, any integer). A bare
  *  head with no style of its trade gets one, and one in three of those a short beard. */
@@ -185,24 +199,53 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     const pts: V3[] = []; for (let i = 0; i < nt; i++) { const a = (i / nt) * Math.PI * 2; const p = torsoPt(y, a, off); if (amp) { const k = fold(a, y, 4, amp); p.x *= k; p.z *= k; } pts.push(p); }
     return B.ring(pts, wf, o);
   };
+  const garb = look.garb, long = garb === 'robe' || garb === 'coat', hemY = garb === 'robe' ? 0.47 : 0.57, stout = (look.frame?.girth ?? 1) > 1.15;
+  /** a ring of a garment that hangs below the trunk's last row: it falls from there, flaring a little */
+  const lring = (y: number, off: number, o?: { c?: RGB; ao?: number; m?: number }, amp = 0) => {
+    const pts: V3[] = []; for (let i = 0; i < nt; i++) { const a = (i / nt) * Math.PI * 2, p = torsoPt(0.755, a, off + (0.755 - y) * 0.07); p.y = y; if (amp) { const k = fold(a, y * 0.4, 4, amp); p.x *= k; p.z *= k; } pts.push(p); }
+    return B.ring(pts, wSkirt, o);
+  };
   B.c = tunic; B.m = MAT.cloth;
-  B.loft([tring(0.77, -0.022, wSkirt, { ao: 0.4 }), tring(0.706, -0.012, wSkirt, { ao: 0.5 }), tring(0.7, -0.002, wSkirt, undefined, 0.03), tring(0.76, -0.006, wSkirt, undefined, 0.02), tring(0.8, -0.008, wSkirt, { ao: 0.6 })], { flip: true });
-  B.c = jerkin; B.m = MAT.leather;
+  if (!long) B.loft([tring(0.77, -0.022, wSkirt, { ao: 0.4 }), tring(0.706, -0.012, wSkirt, { ao: 0.5 }), tring(0.7, -0.002, wSkirt, undefined, 0.03), tring(0.76, -0.006, wSkirt, undefined, 0.02), tring(0.8, -0.008, wSkirt, { ao: 0.6 })], { flip: true });
+  B.c = jerkin; B.m = garb === 'robe' ? MAT.cloth : MAT.leather;
   const jys = thin([0.8, 0.86, 0.93, 0.985, 1.02, 1.06, 1.12, 1.2, 1.28, 1.34, 1.39, 1.43, 1.465], det);
-  B.loft([tring(0.775, -0.012, wSkirt, { ao: 0.45 }), tring(0.757, -0.004, wSkirt, { c: mul(jerkin, 0.8) }), tring(0.755, 0.002, wSkirt, { c: mul(jerkin, 1.2) }, 0.012), ...jys.map((y) => tring(y, 0, y < 1.0 ? wSkirt : wTorso, { ao: y > 1.3 ? 0.6 : 1 }, 0.01))], { flip: true });
+  const trim = mul(tunic, 1.1), lys: number[] = []; for (let y = hemY + 0.09; y < 0.74; y += 0.055) lys.push(y);
+  const hem = long
+    ? [lring(hemY + 0.03, -0.016, { ao: 0.4 }), lring(hemY + 0.002, -0.006, { c: mul(trim, 0.7) }), lring(hemY, 0.002, { c: trim }, 0.035), lring(hemY + 0.04, 0.002, { c: trim }, 0.035), lring(hemY + 0.045, 0, { c: mul(jerkin, 0.85) }, 0.035), ...lys.map((y) => lring(y, 0, undefined, 0.035)), tring(0.755, 0, wSkirt, undefined, 0.02)]
+    : [tring(0.775, -0.012, wSkirt, { ao: 0.45 }), tring(0.757, -0.004, wSkirt, { c: mul(jerkin, 0.8) }), tring(0.755, 0.002, wSkirt, { c: mul(jerkin, 1.2) }, 0.012)];
+  B.loft([...hem, ...jys.map((y) => tring(y, 0, y < 1.0 ? wSkirt : wTorso, { ao: y > 1.3 ? 0.6 : 1 }, 0.01))], { flip: true });
+  if (garb === 'apron') {
+    // a smith's apron: a bib on the breast, a skirt of hide to the knee, tied under the belt, hung from the neck
+    const hide = mul(belt, 1.7), NA = 9, rows: number[][] = [];
+    for (const y of [1.35, 1.3, 1.22, 1.14, 1.08, 1.045, 0.995, 0.93, 0.86, 0.79, 0.72, 0.65, 0.58, 0.53]) {
+      const A = lerp(1.02, 0.5, sm(1.03, 1.12, y)) * (y < 0.6 ? 0.94 : 1), off = y > 0.99 && y < 1.05 ? 0.005 : 0.013, row: number[] = [];
+      for (let i = 0; i <= NA; i++) { const a = lerp(-A, A, i / NA), q = y >= 0.755 ? torsoPt(y, a, off) : torsoPt(0.755, a, off + (0.755 - y) * 0.05); q.y = y + (y < 0.54 ? 0.012 * Math.cos((i / NA - 0.5) * Math.PI) - 0.012 : 0);
+        row.push(B.v(q, y < 1.0 ? wSkirt(q) : wTorso(q), { c: mul(hide, (y < 0.8 ? 0.75 : 1) * (0.9 + 0.2 * vnoise(a * 5, y * 9, 3))), m: MAT.leather, ao: i === 0 || i === NA ? 0.75 : 1 })); }
+      rows.push(row);
+    }
+    B.loft(rows, { open: true });
+    for (const sg of [1, -1]) B.tube([torsoPt(1.345, sg * 0.5, 0.013), torsoPt(1.4, sg * 0.46, 0.012), torsoPt(1.44, sg * 0.55, 0.011), torsoPt(1.458, sg * 1.2, 0.009)], () => [0.003, 0.013], 5, (q) => wTorso(q), { up: AZ, caps: true, of: { c: mul(hide, 0.8), m: MAT.leather } });
+  }
   // ---- belt, buckle, pouches
-  B.c = belt;
+  const sash = garb === 'robe', bw = stout ? 0.016 : 0, bc = sash ? mul(cloak, 1.25) : belt;
+  B.c = bc; if (sash) B.m = MAT.cloth;
   const bl = (y: number, off: number, c?: RGB) => tring(y, off, wTorso, c ? { c } : undefined);
-  B.loft([bl(0.998, 0.001), bl(1.002, 0.0075, mul(belt, 1.35)), bl(1.041, 0.0075, mul(belt, 1.35)), bl(1.045, 0.001)]);
-  { // the buckle: a brass loop, and the belt's tail through it
+  B.loft([bl(0.998 - bw, 0.001), bl(1.002 - bw, 0.0075, mul(bc, 1.35)), bl(1.041 + bw, 0.0075, mul(bc, 1.35)), bl(1.045 + bw, 0.001)]);
+  B.m = MAT.leather;
+  if (sash) {
+    // the sash is knotted at the left hip and its two ends hang
+    for (const [a0, len, dx] of [[0.62, 0.3, 0.012], [0.74, 0.24, -0.006]]) { const path = [0, 0.3, 0.65, 1].map((t) => { const q = torsoPt(1.02 - len * t > 0.755 ? 1.02 - len * t : 0.755, a0 + dx * t * 8, 0.012 + 0.006 * t); q.y = 1.02 - len * t; return q; });
+      B.tube(path, (t) => [0.003, 0.021 * (1 + 0.25 * t)], 6, w1(hips), { up: AZ, caps: true, of: { c: mul(bc, 1.1), m: MAT.cloth } }); }
+    const kn = torsoPt(1.022, 0.68, 0.014); B.tube([v3(kn.x - 0.016, kn.y, kn.z + 0.004), v3(kn.x + 0.016, kn.y, kn.z - 0.004)], (t) => { const k = 0.6 + 0.4 * Math.sin(t * Math.PI); return [0.017 * k, 0.02 * k]; }, 6, w1(hips), { up: AZ, caps: true, of: { c: mul(bc, 1.3), m: MAT.cloth } });
+  } else { // the buckle: a brass loop, and the belt's tail through it
     const c = torsoPt(1.0215, 0, 0.012), path: V3[] = [];
-    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); path.push(v3(c.x + Math.sign(ca) * Math.abs(ca) ** 0.6 * 0.027, c.y + Math.sign(sa) * Math.abs(sa) ** 0.6 * 0.025, c.z + 0.002)); }
-    B.tube(path, () => [0.0042, 0.0042], 5, w1(hips), { closed: true, up: AZ, of: { c: metal, m: MAT.metal } });
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a); path.push(v3(c.x + Math.sign(ca) * Math.abs(ca) ** 0.6 * 0.027 * (stout ? 1.25 : 1), c.y + Math.sign(sa) * Math.abs(sa) ** 0.6 * (stout ? 0.04 : 0.025), c.z + 0.002)); }
+    B.tube(path, () => stout ? [0.0055, 0.0075] : [0.0042, 0.0042], 5, w1(hips), { closed: true, up: AZ, of: { c: metal, m: MAT.metal } });
     B.tube([v3(c.x - 0.02, c.y, c.z), v3(c.x + 0.022, c.y, c.z + 0.001)], () => [0.0025, 0.0025], 4, w1(hips), { up: AZ, caps: true, of: { c: metal, m: MAT.metal } });
     const tail = [0.02, 0.05, 0.085, 0.11].map((a, i) => { const p = torsoPt(1.0215 - i * i * 0.004, a * 4.2, 0.011 - i * 0.001); return p; });
     B.tube(tail, (t) => [0.0028, 0.016 * (1 - 0.4 * t * t)], 6, w1(hips), { up: AZ, caps: true, of: { c: mul(belt, 1.2), m: MAT.leather } });
   }
-  for (const [a, w, h, d] of [[-0.95, 0.052, 0.085, 0.034], [2.25, 0.046, 0.075, 0.03], [0.9, 0.034, 0.06, 0.024]]) {
+  for (const [a, w, h, d] of (sash ? [] : garb === 'apron' ? [[2.25, 0.046, 0.075, 0.03]] : [[-0.95, 0.052, 0.085, 0.034], [2.25, 0.046, 0.075, 0.03], [0.9, 0.034, 0.06, 0.024]])) {
     // a pouch: a rounded bag under a flap, hung from the belt
     const at = torsoPt(0.985, a, 0.004), nrm = v3(Math.sin(a), 0, Math.cos(a)), tan = v3(Math.cos(a), 0, -Math.sin(a)), np = sides(10, det);
     const bag = [[0.012, 0.55, 0.5], [0.0, 0.92, 0.9], [-0.035, 1, 1], [-0.07, 0.96, 1.05], [-0.086, 0.7, 0.8]].map(([dy, kw, kd]) =>
@@ -237,8 +280,9 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     B.loft([aring(Lu + 0.04, 0.004, { ao: 0.6 }), aring(Lu + 0.07, 0.003, undefined, 0.05), aring(Lu + 0.075, -0.004, { ao: 0.5 })]);   // the sleeve bunched over the bracer
     B.c = jerkin; B.m = MAT.leather;
     const bu = thin([0.07, 0.1, 0.135, 0.17, 0.205, 0.232], det), bt = (u: number, off: number, o?: { c?: RGB; ao?: number }) => aring(Lu + u, off, o);
-    B.loft([bt(0.062, -0.002, { ao: 0.5 }), bt(0.064, 0.0045, { c: mul(jerkin, 1.25) }), ...bu.map((u) => bt(u, 0.0055)), bt(0.236, 0.0045, { c: mul(jerkin, 1.25) }), bt(0.238, -0.002, { ao: 0.5 })]);
-    for (const u of [0.09, 0.15, 0.21]) B.loft([bt(u - 0.008, 0.0055, { c: belt }), bt(u - 0.006, 0.0085, { c: belt }), bt(u + 0.006, 0.0085, { c: belt }), bt(u + 0.008, 0.0055, { c: belt })]);
+    if (garb === 'robe') { B.c = tunic; B.m = MAT.cloth; B.loft([bt(0.06, 0.002), bt(0.11, 0.007), bt(0.16, 0.014), bt(0.205, 0.022), bt(0.236, 0.029, { c: mul(tunic, 1.12) }), bt(0.243, 0.027, { c: mul(tunic, 1.12) }), bt(0.236, 0.02, { ao: 0.6, c: mul(tunic, 0.8) }), bt(0.2, 0.004, { ao: 0.5, c: mul(tunic, 0.7) })]); }
+    else B.loft([bt(0.062, -0.002, { ao: 0.5 }), bt(0.064, 0.0045, { c: mul(jerkin, 1.25) }), ...bu.map((u) => bt(u, 0.0055)), bt(0.236, 0.0045, { c: mul(jerkin, 1.25) }), bt(0.238, -0.002, { ao: 0.5 })]);
+    if (garb !== 'robe') for (const u of [0.09, 0.15, 0.21]) B.loft([bt(u - 0.008, 0.0055, { c: belt }), bt(u - 0.006, 0.0085, { c: belt }), bt(u + 0.006, 0.0085, { c: belt }), bt(u + 0.008, 0.0055, { c: belt })]);
     B.c = tunic; B.m = MAT.cloth;
     B.loft([bt(0.232, 0.001, { ao: 0.6 }), bt(0.246, 0.003), bt(0.2505, 0.002), bt(0.2515, -0.004, { ao: 0.4 })]);
     // the hand: palm, four fingers, thumb
@@ -265,8 +309,19 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
   B.loft([[1.45, 0.056, -0.012], [1.49, 0.051, -0.01], [1.53, 0.048, -0.006], [1.565, 0.05, -0.002]].map(([y, r, z]) => B.ring(ell(v3(0, y, z), AZ, AX, r * 1.02, r, sides(12, det)), wmix([chest, sm(1.5, 1.45, y)], [neck, 1], [head, sm(1.5, 1.565, y) * 1.4]))));
   B.ao = 1; B.hood = 0;
   const HO = v3(0, 1.555 + FACE.eyeLine, 0.004);
-  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det, style: look.hairStyle, beard: look.beard }, HO);
+  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det, style: look.hairStyle, beard: look.beard, beardOut: stout ? 0.085 : 0 }, HO);
 
+  if (look.ears) for (const sg of [1, -1]) {
+    // an ear that comes to a point, standing back and out through the hair
+    const path = [[0.07, -0.03, -0.004], [0.079, -0.012, -0.012], [0.087, 0.012, -0.024], [0.094, 0.04, -0.04], [0.098, 0.066, -0.056]].map(([x, y, z]) => v3(sg * x, HO.y + y, HO.z + z));
+    B.tube(path, (t) => [0.0036 * (1 - 0.4 * t), 0.018 * (0.55 + 0.7 * Math.sin(Math.min(1, t * 1.7) * Math.PI * 0.5)) * (1 - 0.86 * t * t)], 6, w1(head), { up: v3(sg, 0, 0.35).normalize(), caps: true, of: { c: mul(skin, 1.04), m: MAT.skin } });
+  }
+  if (garb === 'robe') {
+    // a circlet: a thin band of metal round the brow that dips to a point between the eyes
+    const path: V3[] = [], nc = 28;
+    for (let i = 0; i < nc; i++) { const a = (i / nc) * Math.PI * 2, q = hpt(HO.y + 0.05 - 0.014 * Math.exp(-((a > Math.PI ? a - Math.PI * 2 : a) ** 2) / 0.05), a, HO.z, 0.079, 0.097, 0.108, 2.2); path.push(q); }
+    B.tube(path, () => [0.003, 0.0045], 5, w1(head), { closed: true, up: AY, of: { c: metal, m: MAT.metal } });
+  }
   // ---- the hood, its cowl and the mantle over the shoulders: one cloth shell with an opening for the face
   if (look.hood) {
     // y, half width, front depth, back depth, centre z
@@ -338,6 +393,30 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     B.tube([0.3, 0.1, -0.3, -0.7, -0.97].map((y) => v3(o.x, o.y + y, o.z)), () => [0.015, 0.015], 6, w1(pb), { caps: true, of });
     B.tube([0.285, 0.3, 0.315].map((y) => v3(o.x, o.y + y, o.z)), (t) => [0.016 + 0.014 * Math.sin(t * Math.PI), 0.02 + 0.03 * Math.sin(t * Math.PI)], 6, w1(pb), { caps: true, of });
     B.tube([-0.93, -1.0, -1.12, -1.3, -1.4, -1.43].map((y) => v3(o.x, o.y + y, o.z)), (t) => [0.02 + 0.058 * Math.sin(Math.min(1, t * 1.25) * Math.PI * 0.5) * (t > 0.92 ? 0.8 : 1), 0.012 - 0.006 * t], 8, w1(pb), { caps: true, of });
+  }
+  // ---- the frame: a dwarf or an elf is this body re-proportioned. Each bone's part moves as one piece (the trunk
+  // and legs by height, an arm about its shoulder, a hand about its wrist, the head about the neck), and a vertex
+  // goes where its bones' parts take it, blended by its skin weights, so the seams stay closed.
+  if (look.frame) {
+    const f = look.frame, yHip = 0.93, yFoot = 0.14, hipY = yFoot * f.foot + (yHip - yFoot) * (yHip * f.leg - yFoot * f.foot) / (yHip - yFoot);
+    const T = (p: V3, o: V3): V3 => { const g = lerp(f.legGirth, f.girth, sm(0.82, 1.0, p.y)); return o.set(p.x * g, p.y <= yFoot ? p.y * f.foot : p.y <= yHip ? yFoot * f.foot + (p.y - yFoot) * (hipY - yFoot * f.foot) / (yHip - yFoot) : hipY + (p.y - yHip) * f.torso, p.z * g); };
+    const N = S.at('neck').clone(), N1 = T(N, v3());
+    const arms = ['L', 'R'].map((n) => { const Sh = S.at('upper' + n).clone(), Wr = S.at('hand' + n).clone(), Sh1 = T(Sh, v3()), Wr1 = Sh1.clone().addScaledVector(Wr.clone().sub(Sh), f.arm); return { Sh, Wr, Sh1, Wr1 }; });
+    const A = (k: number, p: V3, o: V3): V3 => { const a = arms[k], t = (a.Sh.y - p.y) / (a.Sh.y - a.Wr.y), ax = a.Sh.x + (a.Wr.x - a.Sh.x) * t, az = a.Sh.z + (a.Wr.z - a.Sh.z) * t; return o.set(ax + (p.x - ax) * f.armGirth - a.Sh.x, p.y - a.Sh.y, az + (p.z - az) * f.armGirth - a.Sh.z).multiplyScalar(f.arm).add(a.Sh1); };
+    const Hn = (k: number, p: V3, o: V3): V3 => o.copy(p).sub(arms[k].Wr).multiplyScalar(f.arm * f.hand).add(arms[k].Wr1);
+    const Hd = (p: V3, o: V3): V3 => o.copy(p).sub(N).multiplyScalar(f.head).add(N1);
+    // which part each bone belongs to: 0 trunk and legs, 1 2 arms, 3 4 hands, 5 head
+    const part = S.bones.map((b) => { const n = b.name, k = n.endsWith('L') ? 0 : 1; return /^(upper|elbow|fore)[LR]$/.test(n) ? 1 + k : /^(hand|thumb\d|index\d|grip\d)[LR]$/.test(n) ? 3 + k : /^(head|eye[LR]|lid[LR]|hoodTip)$/.test(n) ? 5 : 0; });
+    const by = (g: number, p: V3, o: V3): V3 => g === 0 ? T(p, o) : g < 3 ? A(g - 1, p, o) : g < 5 ? Hn(g - 3, p, o) : Hd(p, o);
+    const p0 = v3(), q = v3(), acc = v3();
+    for (let i = 0; i < B.count; i++) {
+      B.p(i, p0); acc.set(0, 0, 0); let ws = 0;
+      for (let k = 0; k < 4; k++) { const w = B.sw[i * 4 + k]; if (w > 0) { acc.addScaledVector(by(part[B.si[i * 4 + k]], p0, q), w); ws += w; } }
+      if (ws > 0) { acc.multiplyScalar(1 / ws); B.pos[i * 3] = acc.x; B.pos[i * 3 + 1] = acc.y; B.pos[i * 3 + 2] = acc.z; }
+    }
+    const rest1 = S.rest.map((r, i) => by(part[i], r, v3()));
+    S.rest.forEach((r, i) => r.copy(rest1[i]));
+    S.bones.forEach((b, i) => { const pa = b.parent as THREE.Bone | null; if (pa && S.idx[pa.name] !== undefined) b.position.copy(S.rest[i]).sub(S.rest[S.idx[pa.name]]); else b.position.copy(S.rest[i]); });
   }
   const { mat, u } = charMaterial({ fx });
   u.uHair.value.setRGB(hair[0], hair[1], hair[2]);

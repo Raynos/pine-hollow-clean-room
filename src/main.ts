@@ -408,7 +408,7 @@ async function boot(): Promise<void> {
   const up = new THREE.Vector3(0, 1, 0);
   let stride = 0, moveYaw = 0, crouch = false;
   rig.snap(player.body.position);
-  avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
+  if (zlN) avatar.setCarry([], null, []); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);   // townsfolk on the turntable carry nothing
   const prepareEntry = async (feet: THREE.Vector3) => {
     const realm = realmAt(feet.x, feet.y + 1, feet.z);
     rig.update(0, { feet, mounted: mount.aboard, crouch: player.crouching, speed: 0,
@@ -505,7 +505,7 @@ async function boot(): Promise<void> {
     if (mount.changingSeat) { rig.wantFP = false; rig.wantADS = false; }
     rig.update(dt, { feet, mounted: mount.aboard && (mount.state !== 'mounting' || rig.fp < 0.002), crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
-    if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
+    if (hz) hz.update(dt); else if (!zlN) avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
     if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard && mount.seatK > 0.45   // lane R: on foot to the flank, then astride
       ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }
       : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed: mount.aboard ? 1.6 : speed, moveYaw: mount.aboard ? mount.yaw : moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing, face: talkFace ?? (mount.aboard ? mount.yaw : undefined) }, rig.wantFP || rig.tpAim);
