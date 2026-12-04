@@ -95,7 +95,7 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
   for (let i = 0; i < NA; i++) {
     const a = (i / NA) * Math.PI * 2, aa = a > Math.PI ? Math.PI * 2 - a : a, fr = 1 - sm(0.6, 1.0, aa);
     const t0 = style === 'shag' || style === 'long' ? 0.78 : 0.98;   // short hair leaves the temple bare; longer hair frames the face
-    const e = (aa < 1.4 ? lerp(front + 0.005 * Math.cos(aa * 3.4) + 0.004 * Math.sin(a * 2 + seed), side, sm(t0, t0 + 0.34, aa)) : lerp(side, back, sm(1.45, 2.5, aa))) + chop * ((i % 2 ? 0.6 : -0.4) + 0.5 * Math.sin(i * 2.7 + seed)) * (style === 'shag' ? 1 : 1 - 0.6 * fr);
+    const e = (aa < 1.4 ? lerp(front + 0.005 * Math.cos(aa * 3.4) + 0.004 * Math.sin(a * 2 + seed), side, sm(t0, t0 + 0.34, aa)) : lerp(side, back, sm(1.45, 2.5, aa))) + chop * ((i % 2 ? 0.6 : -0.4) * (1 - fr) + (0.5 + 0.4 * fr) * Math.sin(i * 1.3 + seed) + 0.3 * fr * Math.sin(i * 0.57 + seed * 3)) * (style === 'shag' ? 1 : 1 - 0.6 * fr);
     for (let j = 0; j <= NT; j++) {
       const u = j / NT, y = 0.1 - (0.1 - e) * u ** 1.4;
       const vol = (1 - (0.45 + (style === 'shag' ? 0 : 0.47 * fr)) * sm(0.6, 1, u)) * (1 + 0.14 * n1(a, u));
@@ -114,8 +114,8 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
   if (style === 'long') {
     // the fall down the back: a flat mass from the nape to the shoulder blades
     const path: V3[] = [];
-    for (let i = 0; i <= 8; i++) { const t = i / 8; path.push(v3(origin.x, origin.y - 0.04 - 0.27 * t, origin.z + lerp(-0.086, -0.128, sm(0.15, 0.75, t)))); }
-    B.tube(path, (t) => [0.071 * (1 - 0.32 * t * t) * (1 + 0.05 * Math.sin(t * 9 + seed)), 0.017 * (1 - 0.45 * t)], 12, (_p, i) => wmix([head, 1 - sm(1, 6, i)], [chest, sm(1, 6, i)]), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: mul(o.hair, 0.82 + 0.2 * (0.5 + 0.5 * Math.sin(q.x * 160 + seed))), m: MAT.hair, ao: 0.85 }) });
+    for (let i = 0; i <= 9; i++) { const t = i / 9; path.push(v3(origin.x, origin.y - 0.005 - 0.31 * t, origin.z + lerp(-0.07, -0.132, sm(0, 0.8, t) ** 0.7))); }
+    B.tube(path, (t) => [0.088 * (1 - 0.3 * t * t) * (1 + 0.04 * Math.sin(t * 9 + seed)) * (0.25 + 0.75 * sm(0, 0.3, t)), (0.024 - 0.012 * t) * (1 - 0.6 * sm(0.85, 1, t)) * (0.3 + 0.7 * sm(0, 0.25, t))], 14, (_p, i) => wmix([head, 1 - sm(2, 7, i)], [chest, sm(2, 7, i)]), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: mul(o.hair, 0.82 + 0.2 * (0.5 + 0.5 * Math.sin(q.x * 160 + seed))), m: MAT.hair, ao: 0.85 }) });
   }
 }
 
