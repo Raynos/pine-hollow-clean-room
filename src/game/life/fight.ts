@@ -87,9 +87,11 @@ export class Fight {
   private refreshWanted(): void {
     const q = this.d.game.quests, out: typeof this.wanted = [];
     for (const id of q.active()) {
-      const def = QUESTS[id], st = def?.steps[q.stepIndex(id)];
-      if (!st) continue;
-      st.objectives.forEach((o, i) => { if (o.kind === 'kill' && q.objectiveOpen(id, i)) out.push({ enemy: o.enemy, zone: o.zone, camp: o.camp }); });
+      // the open kills of the step in hand, and every kill of the steps still to come (a hunter
+      // who clears a camp before the player's step opens leaves the player waiting for it to refill)
+      const def = QUESTS[id], at = q.stepIndex(id);
+      if (!def) continue;
+      for (let k = at; k < def.steps.length; k++) def.steps[k].objectives.forEach((o, i) => { if (o.kind === 'kill' && (k > at || q.objectiveOpen(id, i))) out.push({ enemy: o.enemy, zone: o.zone, camp: o.camp }); });
     }
     this.wanted = out;
   }
