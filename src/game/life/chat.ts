@@ -55,11 +55,12 @@ export class Chat {
     return ['hand', 'seen'];
   }
 
-  /** Per frame. */
-  update(dt: number, pos: Vec3): void {
+  /** Per frame. `quiet`: the hunter is away from the forest floor (below, indoors, riding, at a boss); sightings wait. */
+  update(dt: number, pos: Vec3, quiet = false): void {
     this.time += dt; this.px = pos.x; this.pz = pos.z;
     for (let i = this.due.length - 1; i >= 0; i--) if (this.due[i].at <= this.time) { const d = this.due[i]; this.due.splice(i, 1); d.run(); }
     for (let i = this.marks.length - 1; i >= 0; i--) if (this.marks[i].until <= this.time) { this.marks.splice(i, 1); this.version++; }
+    if (quiet) return;
     if ((this.sightT -= dt) <= 0) { this.sightT = SIGHT_GAP[0] + this.rng() * (SIGHT_GAP[1] - SIGHT_GAP[0]); this.callSighting(); }
   }
 

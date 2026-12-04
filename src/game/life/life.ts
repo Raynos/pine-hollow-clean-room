@@ -22,6 +22,7 @@ import { walkProbe } from './walkprobe';
 import type { Physics } from '../../core/physics';
 import type { Interactable } from '../director';
 import { NPCS } from '../data';
+import { eventsWait } from '../happenings';
 
 export interface LifeDeps {
   scene: THREE.Object3D;
@@ -218,7 +219,8 @@ export class Life {
       this.herald.update(dt, feet);
       this.column(dt);
     }
-    this.chat?.update(dt, feet);
+    // the hunters' sighting calls are surface news: they wait while the hunter is below, indoors, riding or at a boss
+    this.chat?.update(dt, feet, !floor || eventsWait(this.d.fight?.game.happenings.where ?? null, 'forest'));
     this.chatUI?.update(!floor);
     this.rounds(dt, feet);
     this.finds?.update(feet, floor);

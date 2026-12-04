@@ -220,6 +220,9 @@ async function boot(): Promise<void> {
   }
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
+  // happenings wait for a hunter who is below, indoors, riding or at a boss (filled each frame below)
+  const whereabouts = { realm: 'forest', indoors: false, riding: false, boss: false };
+  game.happenings.where = whereabouts; game.happenings.realmOf = (id) => loc(id)?.realm;
   actors.walk = (ref) => life.walkOf(ref);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
@@ -464,6 +467,8 @@ async function boot(): Promise<void> {
     // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
     if (!hold) {
       if (probe.alive) sim.hold(feet.x, feet.y, feet.z, player.push);   // lane U: a body with no ground to give holds her off
+      // where the hunter is, for the world's events: they wait below, indoors, on a ride and at a boss (happenings.ts Whereabouts)
+      whereabouts.realm = director.area.realm; whereabouts.indoors = !!HERE.room; whereabouts.riding = !!director.ride; whereabouts.boss = !!sim.encounter()?.boss;
       if (!attract) game.update(sdt, feet, locPos);
       director.view = rig;
       if (!attract) director.update(sdt, feet);

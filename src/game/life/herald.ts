@@ -91,7 +91,8 @@ export class Herald {
     const her = hp.heralding, act = hp.active;
     if (her) {
       this.mark = { id: her.id, name: her.name, pos: her.pos, inS: her.inS };
-      if ((this.lineT -= dt) <= 0) { this.lineT = 10; this.say(pos, her.pos, her.name, her.inS); }
+      // no horn line reaches a hunter the happening waits for (underground, indoors, riding, at a boss)
+      if (!hp.held && (this.lineT -= dt) <= 0) { this.lineT = 10; this.say(pos, her.pos, her.name, her.inS); }
     } else if (act) {
       const p = this.d.look(act.loc);
       this.mark = p ? { id: act.id, name: act.name, pos: p, inS: 0 } : null;
