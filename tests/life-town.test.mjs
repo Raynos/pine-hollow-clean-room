@@ -89,20 +89,29 @@ test('two standing near each other say a word to each other', async () => {
   assert.ok(a.talkCd > 0 && b.talkCd > 0, 'and wait a while before the next word');
 });
 
-test('a quest giver with business for the player goes home and stays there while the player is about', async () => {
-  const { Town } = await T();
-  const town = new Town([square('huntmaster', 0, 0)]);
+test('a quest giver with business keeps short rounds near home, and is home when the player walks up', async () => {
+  const { Town, SHORT_R, HOME_R } = await T();
+  // home, a post 6 m off (within the short rounds) and one 11 m off (beyond them)
+  const def = { id: 'huntmaster', home: { x: 0, z: 0 }, posts: [{ x: 0, z: 0, task: 'board', dur: [3, 4] }, { x: 6, z: 0, task: 'pelts', dur: [3, 4] }, { x: 0, z: 11, task: 'snares', dur: [3, 4] }] };
+  const town = new Town([def]);
   const f = town.folk[0];
-  // send them off to the far post first
-  run(town, 200, ctx(), () => {}); let n = 0;
-  while (f.post !== 1 && n++ < 4000) town.tick(1 / 20, ctx());
-  assert.equal(f.post, 1, 'at the far post');
-  const biz = ctx({ player: { x: -15, z: 0 }, business: new Set(['huntmaster']) });
-  run(town, 12, biz);
+  // the player about the yard (15 m from home): the giver keeps walking, but only near home
+  const about = ctx({ player: { x: -15, z: 0 }, business: new Set(['huntmaster']) });
+  const seen = new Set(); let far = 0;
+  run(town, 200, about, () => { seen.add(f.post); far = Math.max(far, Math.hypot(f.x, f.z)); });
+  assert.ok(seen.has(0) && seen.has(1), `walks the short rounds (${[...seen]})`);
+  assert.ok(far <= SHORT_R + 0.2, `stays within ${SHORT_R} m of home (${far.toFixed(1)} m)`);
+  // the player walks up to within HOME_R of home: home, and stays
+  const up = ctx({ player: { x: -(HOME_R - 1), z: 0 }, business: new Set(['huntmaster']) });
+  run(town, 12, up);
   assert.ok(Math.hypot(f.x, f.z) < 0.2, `home (${f.x.toFixed(2)}, ${f.z.toFixed(2)})`);
-  let left = 0; run(town, 120, biz, () => { left = Math.max(left, Math.hypot(f.x, f.z)); });
-  assert.ok(left < 0.2, `stays home while the player has business (${left.toFixed(2)} m)`);
-  // business done: back on the rounds
-  let moved = 0; run(town, 60, ctx({ player: { x: -15, z: 0 } }), () => { moved = Math.max(moved, Math.hypot(f.x, f.z)); });
-  assert.ok(moved > 2, 'goes back to the rounds');
+  let left = 0; run(town, 120, up, () => { left = Math.max(left, Math.hypot(f.x, f.z)); });
+  assert.ok(left < 0.2, `stays home while the player is near (${left.toFixed(2)} m)`);
+  // tracking their marker from afar also keeps them home
+  const tracked = ctx({ player: { x: -25, z: 0 }, business: new Set(['huntmaster']), tracked: 'huntmaster' });
+  left = 0; run(town, 60, tracked, () => { left = Math.max(left, Math.hypot(f.x, f.z)); });
+  assert.ok(left < 0.2, 'stays home while the player tracks them');
+  // business done: back on the full rounds
+  const done = new Set(); run(town, 200, ctx({ player: { x: -15, z: 0 } }), () => done.add(f.post));
+  assert.ok(done.has(2), 'goes back to the far post too');
 });

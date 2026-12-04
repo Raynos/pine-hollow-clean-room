@@ -16,13 +16,16 @@ import { FindsView } from './findsview';
 import { locPos } from '../../world/locs';
 import { audio } from '../../audio/audio';
 import { Crowd, type CrowdWorld } from './crowd';
-import { Town, TASKS, roundsFor, type TownCtx } from './town';
+import { Town, TASKS, roundsFor, type TownCtx, type Person } from './town';
+import { WalkGrid } from './walkgrid';
+import { walkProbe } from './walkprobe';
+import type { Physics } from '../../core/physics';
 import type { Interactable } from '../director';
 import { NPCS } from '../data';
 
 export interface LifeDeps {
   scene: THREE.Object3D;
-  world: CrowdWorld & { floorY(x: number, yHint: number, z: number): number | null };
+  world: CrowdWorld & { floorY(x: number, yHint: number, z: number): number | null; physics?: Physics };
   phone: boolean;
   start: { x: number; z: number };
   seed?: number;
@@ -46,7 +49,12 @@ export class Life {
   /** the townsfolk's rounds, made once their homes are placed */
   town: Town | null = null;
   private townIts: Interactable[] = [];
-  private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set() };
+  private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set(), people: [] };
+  /** where people walk (lane N): baked round the settlements and wherever a hunter's body walks */
+  readonly nav: WalkGrid | null;
+  /** the townsfolk as people the hunters keep clear of */
+  private readonly folkPeople: Person[] = [];
+  private readonly player: Person = { x: 0, z: 0, r: 0.35 };
   private readonly threats: { x: number; z: number; t: number }[] = [];
   /** name plates for the hunters with a body, in the style of the NPC plates */
   readonly markers: Marker[] = [];
@@ -95,6 +103,8 @@ export class Life {
       return f;
     };
     this.crowd = new Crowd(this.sim, w, ground, d.phone);
+    this.nav = w.physics ? new WalkGrid(walkProbe(w.physics)) : null;
+    this.crowd.nav = this.nav; this.crowd.others = () => this.folkPeople;
     d.scene.add(this.crowd.group);
     this.fight = d.fight ? new Fight(this.sim, this.crowd, { ...d.fight, los: (a, b, c, e, f, g) => w.los(a, b, c, e, f, g) }) : null;
     const bus = d.fight?.bus;
@@ -121,6 +131,9 @@ export class Life {
     if (!this.town) {
       const list = its.filter((it) => it.kind === 'npc' && TASKS[it.ref] && it.realm === 'forest' && (it.pos.x !== 0 || it.pos.z !== 0));
       if (list.length < Object.keys(TASKS).length) return;   // wait until the sites have placed them all
+      // and until the walk grid round their homes is baked (a few frames' slices at the start)
+      const nav = this.nav;
+      if (nav) { for (const it of list) nav.want(it.pos.x, it.pos.z, 16); if (list.some((it) => !nav.known(it.pos.x - 14, it.pos.z - 14) || !nav.known(it.pos.x + 14, it.pos.z + 14) || !nav.known(it.pos.x - 14, it.pos.z + 14) || !nav.known(it.pos.x + 14, it.pos.z - 14))) return; }
       this.townIts = list;
       // a post must be in plain sight from home at waist height (no stall, fence or wall between)
       const w = this.d.world, clear = (it: Interactable) => (x: number, z: number): boolean => {
@@ -128,8 +141,8 @@ export class Life {
         return Math.abs(y - it.pos.y) < 1.2 && w.los(it.pos.x, it.pos.y + 0.8, it.pos.z, x, y + 0.8, z);
       };
       const taken: { x: number; z: number }[] = list.map((it) => ({ x: it.pos.x, z: it.pos.z }));
-      const defs = list.map((it) => { const r = roundsFor(it.ref, { x: it.pos.x, z: it.pos.z }, this.d.seed ?? 1, clear(it), taken.filter((q) => q.x !== it.pos.x || q.z !== it.pos.z)); taken.push(...r.posts.slice(1)); return r; });
-      this.town = new Town(defs, this.d.seed ?? 1);
+      const defs = list.map((it) => { const r = roundsFor(it.ref, { x: it.pos.x, z: it.pos.z }, this.d.seed ?? 1, clear(it), taken.filter((q) => q.x !== it.pos.x || q.z !== it.pos.z), nav ?? undefined); taken.push(...r.posts.slice(1)); return r; });
+      this.town = new Town(defs, this.d.seed ?? 1, nav);
     }
     const c = this.townCtx, th = c.threats as { x: number; z: number }[], biz = c.business as Set<string>;
     c.player.x = feet.x; c.player.z = feet.z; th.length = 0; biz.clear();
@@ -137,7 +150,16 @@ export class Life {
     const sim = this.d.fight?.sim;
     if (sim) for (const e of sim.enemies) if (e.hp > 0 && (e.state === 'chase' || e.state === 'strafe' || e.state === 'windup' || e.state === 'attack')) th.push(e.pos);
     for (const it of this.townIts) if (it.mark !== '' || NPCS[it.ref]?.vendor?.length) biz.add(it.ref);   // a quest, or a shop
+    // the NPC the player's tracked quest points at: home, waiting (lane N)
+    const q = this.d.fight?.game.quests, tq = q?.tracked, tm = tq ? q!.currentMarker(tq) : undefined;
+    c.tracked = tm && NPCS[tm] ? tm : undefined;
+    // people to keep out of: the player and the hunters' bodies
+    const ppl = c.people as Person[]; ppl.length = 0;
+    this.player.x = feet.x; this.player.z = feet.z; ppl.push(this.player);
+    for (const b of this.crowd.bodies.values()) if (b.shown) ppl.push({ x: b.pos.x, z: b.pos.z, r: 0.34 });
     this.town.tick(dt, c);
+    this.folkPeople.length = 0;
+    for (const f of this.town.folk) this.folkPeople.push({ x: f.x, z: f.z, r: 0.3 });
     for (let i = 0; i < this.townIts.length; i++) {
       const it = this.townIts[i], f = this.town.folk[i];
       if (it.pos.x === f.x && it.pos.z === f.z) continue;
@@ -177,6 +199,8 @@ export class Life {
     if (!Number.isNaN(this.last.x) && this.last.distanceTo(feet) > 12) this.sim.cut();
     this.last.copy(feet);
     this.sim.tick(dt, { x: feet.x, z: feet.z });
+    // the walk grid bakes a slice a frame where people are (lane N)
+    if (this.nav?.busy) this.nav.pump(this.town ? 1.5 : 4);
     this.crowd.update(dt, feet, cam, floor);
     this.fight?.update(dt, feet);
     if (this.herald) {
