@@ -9,6 +9,8 @@ import { QuestLog, type LocLookup } from './quests';
 import { Happenings, type HappeningHost } from './happenings';
 import { MOUNTS } from './data/mounts';
 import { Save, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
+import { Hobby } from './hobby/hobby';
+import type { CacheDef } from './hobby/data';
 
 export interface GameOptions {
   bus?: EventBus;
@@ -33,6 +35,8 @@ export class Game {
   readonly player: PlayerState;
   readonly quests: QuestLog;
   readonly happenings: Happenings;
+  /** lane V: gathering, the benches, caches, puzzles, buy-back (src/game/hobby) */
+  readonly hobby = new Hobby();
   readonly mounts = new Set<string>();
   readonly collected = new Set<string>();
   /** the caches on the walk opened, and the sights and hidden paths come upon (src/game/life/findsview.ts) */
@@ -57,6 +61,7 @@ export class Game {
     this.happenings = new Happenings(this.player, this.quests, { bus, rng });
 
     const touch = (): void => this.touch();
+    this.hobby.onChange = touch;
     this.offs.push(
       bus.on('discover', (e) => {
         if (this.player.discovered.has(e.loc)) return;
@@ -106,6 +111,7 @@ export class Game {
     this.happenings.reset();
     this.collected.clear();
     this.finds.clear(); this.sights.clear();
+    this.hobby.reset();
     this.defeated.clear();
     this.playTime = 0;
     this.player.unlockWeapon(STARTER_WEAPON);
@@ -149,8 +155,17 @@ export class Game {
     const npc = NPCS[npcId];
     if (npc) this.player.safeLoc = npc.loc;
     const lines = this.quests.talk(npcId);
+    // lane V: they say what they know of a hidden cache, once, after their own lines
+    const told = this.hear(npcId);
     this.touch();
-    return lines;
+    return told.length ? [...lines, ...told.map((c) => ({ who: npc?.name ?? '', text: c.rumour.text }))] : lines;
+  }
+
+  /** lane V: whoever the hunter talks or trades with tells what they know of hidden caches (into the journal). */
+  hear(npcId: string): CacheDef[] {
+    const told = this.hobby.talked(npcId);
+    if (told.length) this.bus.emit('toast', { text: `Rumour${told.length > 1 ? 's' : ''} of a hidden cache: written in your journal`, kind: 'info' });
+    return told;
   }
 
   setSafe(loc: LocId): void { this.player.safeLoc = loc; this.touch(); }
@@ -187,6 +202,7 @@ export class Game {
       mounts: [...this.mounts], collected: [...this.collected], finds: [...this.finds], sights: [...this.sights], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
       at: this.player.dead ? null : this.resumeAt,
+      hobby: this.hobby.toJSON(),
     };
   }
 
@@ -203,6 +219,7 @@ export class Game {
     for (const c of d.collected) this.collected.add(c);
     this.finds.clear(); for (const c of d.finds ?? []) this.finds.add(c);
     this.sights.clear(); for (const c of d.sights ?? []) this.sights.add(c);
+    this.hobby.fromJSON(d.hobby);
     this.defeated.clear();
     for (const [k, t] of Object.entries(d.defeated)) this.defeated.set(k, t);
     if (d.safeLoc) this.player.safeLoc = d.safeLoc;

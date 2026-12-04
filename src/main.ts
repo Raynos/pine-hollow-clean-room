@@ -63,6 +63,10 @@ import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } fro
 import { allLocs } from './world/locs';
 import { RIDE_BY_ID } from './game/data/rides';
 import { Life } from './game/life/life';
+import { HobbyView } from './game/hobby/view';   // lane V: gathering, benches, caches, puzzles
+import { mineRoutes } from './world/mines';
+import { canopyRoutes } from './world/canopy';
+import { heartRoutes } from './world/heartwood';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -146,13 +150,13 @@ async function boot(): Promise<void> {
     raycast: (ox, oy, oz, dx, dy, dz, max, r) => sim.raycast(ox, oy, oz, dx, dy, dz, max, r),
     damage: (enemy, def, dist, part, point, dir, mult) => {
       const e = enemy as Enemy; const crit = part === 'weak';
-      const amount = hitDamage(def, game.player.level, dist, part, e.def, game.player.bonuses) * mult;
+      const amount = hitDamage(def, game.player.level, dist, part, e.def, game.player.bonuses) * mult * game.hobby.damageMult(def.id);
       sim.damage(e, amount, { weapon: def.id, crit, part, point, dir, stagger: def.stagger });
       return e.hp <= 0;
     },
     splash: (x, y, z, radius, def, mult, dir) => {
       const list = sim.query(x, y, z, radius, []);
-      for (const e of list) { pt.x = e.pos.x; pt.y = e.pos.y + e.def.height * 0.5; pt.z = e.pos.z; const d = Math.hypot(e.pos.x - x, e.pos.z - z); sim.damage(e, weaponDamage(def, game.player.level, 0, false, game.player.bonuses) * mult * (1 - 0.5 * Math.min(1, d / radius)), { weapon: def.id, crit: false, part: 'body', point: pt, dir, stagger: 1 }); }
+      for (const e of list) { pt.x = e.pos.x; pt.y = e.pos.y + e.def.height * 0.5; pt.z = e.pos.z; const d = Math.hypot(e.pos.x - x, e.pos.z - z); sim.damage(e, weaponDamage(def, game.player.level, 0, false, game.player.bonuses) * mult * game.hobby.damageMult(def.id) * (1 - 0.5 * Math.min(1, d / radius)), { weapon: def.id, crit: false, part: 'body', point: pt, dir, stagger: 1 }); }
       return list.length;
     },
     nearMiss: (ox, oy, oz, dx, dy, dz, len, flown) => fight.nearMiss(ox, oy, oz, dx, dy, dz, len, flown),
@@ -241,6 +245,11 @@ async function boot(): Promise<void> {
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
   actors.walk = (ref) => life.walkOf(ref);
+  // the hobbies in the world (src/game/hobby/view.ts, lane V); a shot spends the load in the gun
+  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
+    say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
+  { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
+  let hobbyFirst = false;
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('coins', ({ amount }) => { if (amount) audio.play('coin'); });
@@ -314,6 +323,7 @@ async function boot(): Promise<void> {
   hud.onUse = () => {
     if (!canUse()) return;
     if (life.use()) return;
+    if (hobbyFirst && hobby.use()) return;
     if (mount.nearby) { mountAction(); return; }
     if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
     if (!director.focus && nearDoor) {
@@ -425,7 +435,7 @@ async function boot(): Promise<void> {
     finally { pooled.removeFromParent(); pooled.clear(); }
   };
   await prepareEntry(player.body.position);
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, firstHop, atlas: { NAV, fog, buildLinks } };
   let firstDraw = true;
   let last = performance.now();
   const frame = (now: number) => {
@@ -552,6 +562,7 @@ async function boot(): Promise<void> {
     }
     actors.update(dt, gfx.camera.position, feet);
     if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
+    if (!hold) hobby.update(dt, feet, director.area.realm);
     panels.update(dt);
     creatures.update(wdt); tellfx.update();
     audio.watch(dt, sim.enemies, game.player.hp, game.player.maxHp);
@@ -588,7 +599,8 @@ async function boot(): Promise<void> {
     // ---- prompt, markers, place label
     const focus = director.focus;
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
-    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
+    hobbyFirst = !!hobby.prompt && !life.prompt && !mount.nearby && (!focus || hobby.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z));
+    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
@@ -599,7 +611,7 @@ async function boot(): Promise<void> {
         if (!npc && (!it.active || it.spent)) continue;
         const m = markerOf.get(it.id)!; m.mark = it.mark; m.name = it.label; list.push(m);
       }
-      list.push(...life.markers); hud.markers = list;
+      list.push(...life.markers, ...hobby.markers); hud.markers = list;
       const a = director.area; const key = a.name + a.zone;
       if (key !== placeKey) { placeKey = key; const z = ZONES[a.zone]; hud.setPlace(a.name || z.name, 'Levels ' + z.levels[0] + ' – ' + z.levels[1]); }
     }

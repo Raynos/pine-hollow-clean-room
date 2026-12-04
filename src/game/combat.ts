@@ -17,8 +17,9 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 /** The one power curve: enemy hp, weapon damage and xp all move 13% per level. */
 export const levelScale = (level: number): number => 1.13 ** (level - 1);
 
-/** XP needed to go from `level` to `level + 1`. */
-export const xpToNext = (level: number): number => (level >= MAX_LEVEL ? 0 : Math.round(90 * level ** 1.6));
+/** XP needed to go from `level` to `level + 1`. Lane V pace: the old 90·L^1.6 plus a flat 70 (rounded
+ *  to 5), so the first levels cost more (160 not 90 for level 2) and the last about the same. */
+export const xpToNext = (level: number): number => (level >= MAX_LEVEL ? 0 : Math.round((90 * level ** 1.6 + 70) / 5) * 5);
 
 /** Total xp from level 1 to reaching `level`. */
 export function xpTotal(level: number): number {

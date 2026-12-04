@@ -18,8 +18,11 @@ import { GLYPH, itemIcon } from './itemicons';
 import { forestSheet, SHEET_HALF, drawDiamond, drawFog, drawLinkIcon, drawPlayer, drawRoute, drawSheet, INK } from './mapview';
 import { LAYERS, LINKS, NAV, layerMetres as layerMetresOf, layerVersion, layerXY, realmOf, registerMapLayer, seenAt, type MapBounds } from './atlas';
 import { cluster, placeLabels, type Box, type Mark } from './mapmarks';
+import { BENCHES, RECIPE_BY_ID, type BenchId } from '../game/hobby/data';   // lane V: the hobbies' pages
+import { buybackHtml, craftHtml, notebookHtml, notebookRow, stockHtml } from './hobbyui';
+import { HOBBY_MARKS, drawHobbyMark } from './hobbymarks';
 
-export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt';
+export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt' | 'craft';
 type Layout = 'portrait' | 'landscape' | 'desktop';
 export interface PanelDeps {
   /** the #ui element; one `.ph-panel` container is appended to it (construct after the Hud) */
@@ -103,8 +106,9 @@ export class Panels {
   private bagView: 'items' | 'loadout' = 'items'; private selItem = -1; private selItemId = '';
   private selWeapon: WeaponId | null = null; private assigning = false; private pickCharm = -1;
   private selQuest: string | null = null; private selSet: string | null = null; private qDetail = false; private abandonArm = '';
-  private vendorNpc = ''; private vendTab: 'buy' | 'sell' = 'buy'; private sellArm = ''; private flash = '';
+  private vendorNpc = ''; private vendTab: 'buy' | 'sell' | 'back' = 'buy'; private sellArm = ''; private flash = '';
   private confirmNew = false; private note = '';
+  private bench: BenchId = 'lodge'; private book = false;   // lane V: the bench open, the notebook page shown
 
   constructor(d: PanelDeps) {
     this.d = d;
@@ -114,7 +118,7 @@ export class Panels {
     this.side = el.querySelector('.pp-side')!; this.body = el.querySelector('.pp-body')!;
     this.tabs.innerHTML = TABS.map((t) => `<button type="button" class="pp-tab" data-act="tab" data-arg="${t.id}">${icon(t.icon)}<span>${t.label}</span></button>`).join('');
     const mk = (id: PanelId): HTMLElement => { const s = document.createElement('section'); s.className = 'pp-sec pp-' + id; this.body.appendChild(s); return s; };
-    this.sec = { bag: mk('bag'), quests: mk('quests'), map: mk('map'), gear: mk('gear'), vendor: mk('vendor'), hunt: mk('hunt') };
+    this.sec = { bag: mk('bag'), quests: mk('quests'), map: mk('map'), gear: mk('gear'), vendor: mk('vendor'), hunt: mk('hunt'), craft: mk('craft') };
     this.map = new MapPane(d, this.sec.map);
     d.root.appendChild(el);
 
@@ -140,7 +144,9 @@ export class Panels {
       if (!arg || !NPCS[arg]?.vendor) return;
       if (arg !== this.vendorNpc) this.vendTab = 'buy';
       this.vendorNpc = arg;
+      this.d.game.hear(arg);   // a merchant passes on the rumours they carry too
     }
+    if (id === 'craft') { if (!arg || !(arg in BENCHES)) return; this.bench = arg as BenchId; }
     const was = this._open; this._open = id;
     this.note = ''; this.abandonArm = ''; this.sellArm = ''; this.confirmNew = false; this.pickCharm = -1; this.assigning = false;
     if (id === 'quests' && !this.selQuest && !this.selSet) this.selQuest = this.d.game.quests.tracked ?? this.d.game.quests.active()[0] ?? null;
@@ -150,7 +156,7 @@ export class Panels {
       this.frame.classList.remove('in'); void this.frame.offsetWidth; this.frame.classList.add('in');
     } else if (was !== id) sfx('ui_tap');
     this.el.dataset.l = this.d.layout(); this.el.dataset.p = id;
-    this.el.classList.toggle('notabs', id === 'vendor' || id === 'hunt');
+    this.el.classList.toggle('notabs', id === 'vendor' || id === 'hunt' || id === 'craft');
     for (const k in this.sec) this.sec[k as PanelId].classList.toggle('on', k === id);
     for (const b of this.tabs.children) (b as HTMLElement).classList.toggle('on', (b as HTMLElement).dataset.arg === id);
     this.render();
@@ -188,12 +194,13 @@ export class Panels {
       case 'gear': title = 'Settings'; sub = 'Controls · Graphics · Sound'; break;
       case 'vendor': { const n = NPCS[this.vendorNpc]; title = n?.name ?? 'Merchant'; sub = n?.title ?? ''; break; }
       case 'hunt': title = 'Hunting Board'; sub = 'Hollow Lodge · Aldo Fenn'; break;
+      case 'craft': title = BENCHES[this.bench].name; sub = 'Crafting'; break;
     }
     this.head.innerHTML = `<h1>${esc(title)}</h1><small>${esc(sub)}</small>`;
     this.side.innerHTML = `${id === 'map' ? '' : coin(p.coins, 'purse')}<button type="button" class="pp-x" data-act="close" aria-label="Close">${icon('close')}</button>`;
     if (id === 'map') { this.map.refresh(); return; }
     const sec = this.sec[id];
-    const html = id === 'bag' ? (this.bagView === 'items' ? this.bagHtml() : this.loadoutHtml()) : id === 'quests' ? this.questsHtml() : id === 'gear' ? this.gearHtml() : id === 'vendor' ? this.vendorHtml() : this.huntHtml();
+    const html = id === 'bag' ? (this.bagView === 'items' ? this.bagHtml() : this.loadoutHtml()) : id === 'quests' ? this.questsHtml() : id === 'gear' ? this.gearHtml() : id === 'vendor' ? this.vendorHtml() : id === 'craft' ? craftHtml(this.d.game, this.bench) : this.huntHtml();
     // keep scroll positions across rebuilds
     const keep: Record<string, number> = {};
     sec.querySelectorAll<HTMLElement>('[data-sk]').forEach((s) => { keep[s.dataset.sk!] = s.scrollTop; });
@@ -344,8 +351,9 @@ export class Panels {
       const set = COLLECTIBLE_SETS[k]; const all = COLLECTIBLES.filter((c) => c.set === k); const n = all.filter((c) => this.d.game.collected.has(c.id)).length;
       list += `<button type="button" class="pp-srow2${this.selSet === k ? ' sel' : ''}" data-act="set" data-arg="${k}"><div><b>${esc(set.name)}</b><small>${REALMS.find((r) => r.id === set.realm)?.name ?? ''}</small></div><span class="n">${n}<small>/${all.length}</small></span><i class="pp-prog"><u style="width:${(n / all.length) * 100}%"></u></i></button>`;
     }
+    list += notebookRow(this.d.game, this.book);
     list += `<div class="pp-done">${GLYPH.check}<span><b>${this.completedCount()}</b> quests completed</span></div>`;
-    const det = this.selSet ? this.setDetail(this.selSet) : this.selQuest ? this.questDetail(this.selQuest) : `<div class="pp-empty"><div class="pp-orn"></div><p>Choose a quest to read its entry.</p></div>`;
+    const det = this.book ? notebookHtml(this.d.game) : this.selSet ? this.setDetail(this.selSet) : this.selQuest ? this.questDetail(this.selQuest) : `<div class="pp-empty"><div class="pp-orn"></div><p>Choose a quest to read its entry.</p></div>`;
     return `<div class="pp-split${this.qDetail ? ' det' : ''}"><div class="pp-list pp-scroll" data-sk="qlist">${list}</div><div class="pp-det pp-scroll" data-sk="qdet"><button type="button" class="pp-back" data-act="qback">${GLYPH.back}<span>Journal</span></button>${det}</div></div>`;
   }
 
@@ -467,15 +475,10 @@ export class Panels {
   private vendorHtml(): string {
     const p = this.d.game.player; const npc = NPCS[this.vendorNpc]; if (!npc?.vendor) return '';
     let rows = '';
-    if (this.vendTab === 'buy') {
-      for (const id of npc.vendor) {
-        const d = ITEMS[id]; if (!d) continue;
-        const price = p.buyPrice(id); const owned = d.kind === 'weapon' && !!d.weapon && p.owned.has(d.weapon);
-        const poor = p.coins < price; const full = !owned && p.room(id) < 1;
-        const btn = owned ? `<span class="pp-tag">Owned</span>` : full ? `<span class="pp-tag warn">Bags full</span>` : `<button type="button" class="pp-btn sm gold" data-act="buy" data-arg="${id}"${poor ? ' disabled' : ''}>Buy</button>`;
-        rows += `<div class="pp-vrow ${rc(d.rarity)}${owned ? ' dim' : ''}" data-row="${id}"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${this.vendLine(d)}</small></div><div class="pr${poor && !owned ? ' poor' : ''}">${coin(price)}</div>${btn}</div>`;
-      }
-    } else {
+    // lane V: the stock by level band and day (src/game/hobby/shop.ts), and the buy-back list
+    if (this.vendTab === 'buy') rows = stockHtml(this.d.game, this.vendorNpc, (d) => this.vendLine(d));
+    else if (this.vendTab === 'back') rows = buybackHtml(this.d.game);
+    else {
       const seen = new Map<string, number>(); for (const s of p.inventory) seen.set(s.item, (seen.get(s.item) ?? 0) + s.count);
       const ids = [...seen.keys()].sort((a, b) => (p.sellPrice(b) ? 1 : 0) - (p.sellPrice(a) ? 1 : 0) || KIND_ORDER[ITEMS[a].kind] - KIND_ORDER[ITEMS[b].kind]);
       for (const id of ids) {
@@ -487,8 +490,8 @@ export class Panels {
       }
       if (!ids.length) rows = `<div class="pp-empty"><div class="pp-orn"></div><p>Your bags are empty.</p></div>`;
     }
-    return this.seg('vtab', this.vendTab, [['buy', 'Buy'], ['sell', 'Sell']])
-      + `<div class="pp-vlist pp-scroll" data-sk="v${this.vendTab}">${rows}</div><div class="pp-vfoot"><span>Bag <b>${p.inventory.length}</b> / ${INVENTORY_SLOTS}</span><span>${this.vendTab === 'buy' ? 'Prices include the merchant\'s markup' : 'Charms in use are removed when sold'}</span></div>`;
+    return this.seg('vtab', this.vendTab, [['buy', 'Buy'], ['sell', 'Sell'], ['back', 'Buy back']])
+      + `<div class="pp-vlist pp-scroll" data-sk="v${this.vendTab}">${rows}</div><div class="pp-vfoot"><span>Bag <b>${p.inventory.length}</b> / ${INVENTORY_SLOTS}</span><span>${this.vendTab === 'buy' ? 'Stock grows with your level; rare goods change each day' : this.vendTab === 'back' ? 'Bought back at the price it fetched' : 'Charms in use are removed when sold'}</span></div>`;
   }
 
   private vendLine(d: ItemDef): string {
@@ -568,8 +571,9 @@ export class Panels {
       case 'cslot': { const i = Number(arg); this.pickCharm = this.pickCharm === i ? -1 : i; break; }
       case 'cpick': ok = p.equipCharm(this.pickCharm, arg); this.pickCharm = -1; g.touch(); break;
       case 'cremove': ok = p.equipCharm(this.pickCharm, null); this.pickCharm = -1; g.touch(); break;
-      case 'quest': this.selQuest = arg; this.selSet = null; this.qDetail = true; this.abandonArm = ''; break;
-      case 'set': this.selSet = arg; this.selQuest = null; this.qDetail = true; break;
+      case 'quest': this.selQuest = arg; this.selSet = null; this.book = false; this.qDetail = true; this.abandonArm = ''; break;
+      case 'set': this.selSet = arg; this.selQuest = null; this.book = false; this.qDetail = true; break;
+      case 'notebook': this.book = true; this.selSet = null; this.selQuest = null; this.qDetail = true; break;
       case 'qback': this.qDetail = false; break;
       case 'track': g.quests.track(arg); g.touch(); break;
       case 'abandon':
@@ -589,22 +593,26 @@ export class Panels {
       case 'newgame': this.confirmNew = true; break;
       case 'cancelnew': this.confirmNew = false; break;
       case 'confirmnew': g.newGame(); location.reload(); return;
-      case 'vtab': this.vendTab = arg as 'buy' | 'sell'; this.sellArm = ''; break;
+      case 'vtab': this.vendTab = arg as 'buy' | 'sell' | 'back'; this.sellArm = ''; break;
+      case 'hbuy': { const [id, price] = arg.split('|'); ok = g.hobby.buy(id, Number(price), p); if (ok) { this.flash = id; if (id.startsWith('recipe:')) this.note = `Learned: ${RECIPE_BY_ID[id.slice(7)]?.name ?? id}`; g.touch(); } break; }
+      case 'hback': ok = g.hobby.buyBack(Number(arg), p); if (ok) { g.touch(); } break;
+      case 'craft': { const r = RECIPE_BY_ID[arg]; ok = !!r && g.hobby.craft(r, this.bench, p); if (ok) { this.flash = arg; sfx('coin'); g.touch(); } break; }
+      case 'upgrade': ok = g.hobby.upgrade(arg as WeaponId, this.bench, p); if (ok) { this.flash = arg; sfx('coin'); g.touch(); } break;
       case 'buy': ok = p.buy(arg); if (ok) { this.flash = arg; g.touch(); } break;
       case 'sell': {
         const d = ITEMS[arg];
         const risky = !!d && (RARITY_RANK[d.rarity] >= 3 || p.charms.includes(arg) || d.kind === 'charm');
         if (risky && this.sellArm !== arg) { this.sellArm = arg; break; }
-        this.sellArm = ''; ok = p.sell(arg); if (ok) { this.flash = arg; g.touch(); }
+        this.sellArm = ''; ok = g.hobby.sell(arg, p); if (ok) { this.flash = arg; g.touch(); }
         break;
       }
-      case 'sellall': { let n = 0; while (p.sell(arg)) n++; ok = n > 0; if (ok) { g.touch(); } break; }
+      case 'sellall': { let n = 0; while (g.hobby.sell(arg, p)) n++; ok = n > 0; if (ok) { g.touch(); } break; }
       case 'accept': ok = g.quests.start(arg); if (ok) { g.touch(); } break;
       default: return;
     }
     if (a !== 'abandon') this.abandonArm = '';
     if (a !== 'sell') this.sellArm = '';
-    if (!ok) sfx('ui_error'); else if (a !== 'buy' && a !== 'sell' && a !== 'sellall' && a !== 'accept' && a !== 'use') sfx('ui_tap');
+    if (!ok) sfx('ui_error'); else if (a !== 'buy' && a !== 'hbuy' && a !== 'hback' && a !== 'craft' && a !== 'upgrade' && a !== 'sell' && a !== 'sellall' && a !== 'accept' && a !== 'use') sfx('ui_tap');
     this.render(); this.dirty = false;
   }
 }
@@ -832,6 +840,14 @@ class MapPane {
         if (m.mark) { ctx.font = `700 15px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffb648'; ctx.strokeStyle = 'rgba(8,10,8,0.85)'; ctx.lineWidth = 3; ctx.strokeText(m.mark, x2, y2 - 12); ctx.fillText(m.mark, x2, y2 - 12); }
       } });
       if (s >= 2.2) names.push({ id, text: m.name, x, y, r: r + 1.5, pri: 8, font: `500 11px ${SANS}`, fill: shop ? '#ead8a8' : '#d6ecc0' });
+    }
+    // the hobbies: benches, puzzles, hidden caches sensed or found (lane V, ./hobbymarks.ts)
+    for (const hm of HOBBY_MARKS) {
+      if (realmOf(hm) !== realm) continue;
+      const [x, y] = MP(hm); if (!onSheet(x, y)) continue;
+      const id = 'hobby:' + hm.id;
+      marks.push({ id, x, y, r: 6, pri: hm.kind === 'cache' ? 26 : 14, draw: (x2, y2) => drawHobbyMark(ctx, hm, x2, y2, INK.gold) });
+      if (s >= 1.6) names.push({ id, text: hm.name, x, y, r: 6, pri: 6, font: `italic 500 ${(fs - 1.5).toFixed(1)}px ${SERIF}`, fill: '#e8d3a0' });
     }
     // gather by overlap (a group shows its lead with a count)
     const groups = cluster(marks, 1.15);

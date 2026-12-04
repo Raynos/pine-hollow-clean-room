@@ -222,7 +222,7 @@ const MAIN: QuestDef[] = [
         ['Halvra', 'The Whisper Lift stands at the foot of the tallest firs. Go up. Ask them what they\'ve been hiding.'],
       ])], { marker: 'market' }),
     ],
-    reward: { xp: 2000, coins: 400, items: ['w_thunderbore', 'k_lift_token'], unlock: ['thunderbore'] },
+    reward: { xp: 3000, coins: 400, items: ['w_thunderbore', 'k_lift_token'], unlock: ['thunderbore'] },
   },
   {
     id: 'mq7_silverbough', name: 'Above the Boughs', kind: 'main', giver: 'thane', level: 10, zone: 'silverbough',
@@ -296,7 +296,7 @@ const MAIN: QuestDef[] = [
         ['Old Torvi', 'Whatever you\'re carrying, carry it careful. And go finish this.'],
       ])], { marker: 'deeplift' }),
     ],
-    reward: { xp: 4500, coins: 800, items: ['k_heart_seed', 'ch_thane_cog', 'tonic_moonwell'] },
+    reward: { xp: 2500, coins: 800, items: ['k_heart_seed', 'ch_thane_cog', 'tonic_moonwell'] },
   },
   {
     id: 'mq9_king', name: 'The Hollow King', kind: 'main', giver: 'speaker', level: 14, zone: 'hush',
@@ -358,7 +358,7 @@ const SIDE: QuestDef[] = [
         marker: 'mill', onDone: [['Agnes', 'Listen to that. The whole valley sounds right again.']],
       }),
     ],
-    reward: { xp: 150, coins: 40, items: ['tonic', 'tonic', 'tonic'] },
+    reward: { xp: 45, coins: 40, items: ['tonic', 'tonic', 'tonic'] },
   },
   {
     id: 'sq_dam', name: 'Amber in the Dam', kind: 'side', giver: 'ranger', level: 3, zone: 'stillwater',
@@ -374,7 +374,7 @@ const SIDE: QuestDef[] = [
         ['Ivo', 'Good. Running clear by morning, I\'d guess. The beavers will sulk, but they\'ll rebuild.'],
       ])], { marker: 'cabin' }),
     ],
-    reward: { xp: 160, coins: 35, items: ['ch_antler_tine'] },
+    reward: { xp: 50, coins: 35, items: ['ch_antler_tine'] },
   },
   {
     id: 'sq_jory', name: 'The Empty Blind', kind: 'side', giver: 'huntmaster', level: 4, zone: 'ashridge',
@@ -393,7 +393,7 @@ const SIDE: QuestDef[] = [
         ['Jory', 'The hounds took my boots, if you must know. Don\'t tell my uncle about the boots.'],
       ])], { marker: 'old_bridge' }),
     ],
-    reward: { xp: 380, coins: 60, items: ['ch_wolf_fang', 'tonic_resin'] },
+    reward: { xp: 115, coins: 60, items: ['ch_wolf_fang', 'tonic_resin'] },
   },
   {
     id: 'sq_canoe', name: 'Down the Alder', kind: 'side', giver: 'miller', level: 4, zone: 'stillwater',
@@ -409,7 +409,7 @@ const SIDE: QuestDef[] = [
         ['Jory', 'Flour! And it\'s only a little wet. Tell Agnes she\'s my favourite.'],
       ])], { marker: 'old_bridge' }),
     ],
-    reward: { xp: 300, coins: 70, items: ['tonic_resin', 'tonic_resin'] },
+    reward: { xp: 90, coins: 70, items: ['tonic_resin', 'tonic_resin'] },
   },
   {
     id: 'sq_zipline', name: 'The Long Way Down', kind: 'side', giver: 'sawyer', level: 6, zone: 'ashridge',
@@ -426,7 +426,7 @@ const SIDE: QuestDef[] = [
         ['Hamish', 'You\'re alive! Excellent. I\'ll send the apprentice first anyway.'],
       ])], { marker: 'sawmill' }),
     ],
-    reward: { xp: 600, coins: 110, items: ['ch_ash_fletch'] },
+    reward: { xp: 180, coins: 110, items: ['ch_ash_fletch'] },
   },
   {
     id: 'sq_switches', name: 'Runaway Rails', kind: 'side', giver: 'cartmaster', level: 8, zone: 'brakkenhold',
@@ -444,7 +444,7 @@ const SIDE: QuestDef[] = [
         ['Nim', 'Didn\'t hear a splash. Best news all month.'],
       ])], { marker: 'cartstation' }),
     ],
-    reward: { xp: 1100, coins: 180, items: ['tonic_stonebrew', 'tonic_stonebrew'] },
+    reward: { xp: 330, coins: 180, items: ['tonic_stonebrew', 'tonic_stonebrew'] },
   },
   {
     id: 'sq_lanterns', name: 'Lanterns of the Undertarn', kind: 'side', giver: 'smith', level: 9, zone: 'brakkenhold',
@@ -461,7 +461,7 @@ const SIDE: QuestDef[] = [
         ['Dorrik', 'Saw the glow from the forge door. The boatmen will drink to you tonight.'],
       ])], { marker: 'forge' }),
     ],
-    reward: { xp: 1300, coins: 220, items: ['ch_glimmerstone'] },
+    reward: { xp: 390, coins: 220, items: ['ch_glimmerstone'] },
   },
   {
     id: 'sq_songleaf', name: 'The Unsung Leaves', kind: 'side', giver: 'archivist', level: 11, zone: 'silverbough',
@@ -478,7 +478,7 @@ const SIDE: QuestDef[] = [
         ['Caelith', 'Hear that? A planting song. Nobody has heard it in four hundred years.'],
       ])], { marker: 'archive' }),
     ],
-    reward: { xp: 1700, coins: 280, items: ['ch_moonleaf'] },
+    reward: { xp: 510, coins: 280, items: ['ch_moonleaf'] },
   },
   {
     id: 'sq_aerie', name: 'Fledglings', kind: 'side', giver: 'sorrel', level: 11, zone: 'silverbough',
@@ -495,7 +495,7 @@ const SIDE: QuestDef[] = [
         ['Sorrel', 'They\'ll fly by midsummer. And they\'ll remember who carried them. Owls do.'],
       ])], { marker: 'wardpost' }),
     ],
-    reward: { xp: 1800, coins: 300, items: ['tonic_moonwell', 'tonic_moonwell', 'tonic_moonwell'] },
+    reward: { xp: 540, coins: 300, items: ['tonic_moonwell', 'tonic_moonwell', 'tonic_moonwell'] },
   },
   {
     id: 'sq_stones', name: 'What the Stones Hear', kind: 'side', giver: 'ranger', level: 13, zone: 'hush',
@@ -513,7 +513,7 @@ const SIDE: QuestDef[] = [
         ['Ivo', 'Did it say yours? No. Good. That means you\'re not done.'],
       ])], { marker: 'cabin' }),
     ],
-    reward: { xp: 2400, coins: 380, items: ['ch_greybark_rune'] },
+    reward: { xp: 720, coins: 380, items: ['ch_greybark_rune'] },
   },
   {
     id: 'sq_lastshift', name: 'The Last Shift', kind: 'side', giver: 'delver', level: 13, zone: 'hush',
@@ -529,7 +529,7 @@ const SIDE: QuestDef[] = [
         ['Old Torvi', 'Brannoc. Hild. Little Edda. I\'ll read them all at the forge tonight. Thank you.'],
       ])], { marker: 'deeplift' }),
     ],
-    reward: { xp: 2600, coins: 420, items: ['tonic_moonwell', 'tonic_moonwell'] },
+    reward: { xp: 780, coins: 420, items: ['tonic_moonwell', 'tonic_moonwell'] },
   },
 ];
 
@@ -551,16 +551,16 @@ function hunt(id: string, name: string, level: number, zone: QuestDef['zone'], s
 }
 
 const HUNTS: QuestDef[] = [
-  hunt('hb_wolves', 'Thin the Pack', 2, 'stillwater', 'Hollowed wolves are circling the lodge at night. Thin them out.', 'sw_wolf', 8, 'Hunt hollowed wolves', 'wolfden', 120, 30),
-  hunt('hb_boars', 'Bristle Season', 2, 'stillwater', 'The boars are tearing up every root in the south woods.', 'sw_boar', 6, 'Hunt bristle boars', 'boarwallow', 130, 30),
-  hunt('hb_whitemuzzle', 'Old Whitemuzzle', 3, 'stillwater', 'The old alpha of the wolfden has turned. Somebody should do it properly.', 'el_whitemuzzle', 1, 'Hunt Old Whitemuzzle', 'wolfden', 260, 80, ['ch_wolf_fang']),
-  hunt('hb_cartbreaker', 'The Cartbreaker', 3, 'stillwater', 'A boar the size of an ore cart. Bring a big gun, or a lot of small ones.', 'el_cartbreaker', 1, 'Hunt the Cartbreaker', 'boarwallow', 260, 80, ['ch_bristle_knot']),
-  hunt('hb_ashcloaks', 'Ashcloak Bounty', 5, 'ashridge', 'The lodge pays for every Ashcloak sent running off the ridge.', ['ar_gunner', 'ar_skirm'], 10, 'Defeat Ashcloak poachers', 'poachers', 480, 90, [], true, ['mq3_barrow']),
-  hunt('hb_sootpaw', 'Sootpaw', 6, 'ashridge', 'The ember-bear of the bear cave is raiding the sawmill road.', 'el_sootpaw', 1, 'Hunt Sootpaw', 'bearcave', 700, 150, ['ch_ember_coin']),
-  hunt('hb_crawlers', 'Down the Hole', 8, 'brakkenhold', 'The dwarves pay the lodge for crawler work. The lodge pays you.', 'bk_crawler', 15, 'Clear cave crawlers', 'crawlnest', 1000, 200, [], true, ['mq5_seal']),
-  hunt('hb_duskmantle', 'The Silent Wing', 11, 'silverbough', 'The elves have posted a notice on our board. A first. They want Duskmantle brought down.', 'el_duskmantle', 1, 'Hunt Duskmantle', 'aerie', 1900, 320, [], true, ['mq7_silverbough']),
-  hunt('hb_greybark', 'Old Greybark', 14, 'hush', 'An ancient treant is walking toward the Heartpine and flattening everything in its path.', 'el_greybark', 1, 'Hunt Old Greybark', 'greybark_walk', 3200, 500, []),
-  hunt('hb_amber_hart', 'The Amber Hart', 15, 'hush', 'The white stag of Elk Meadow, antlers of solid amber. The hunt of a lifetime.', 'el_amber_hart', 1, 'Hunt the Amber Hart', 'hart_glade', 4000, 800, [], true, ['mq9_king']),
+  hunt('hb_wolves', 'Thin the Pack', 2, 'stillwater', 'Hollowed wolves are circling the lodge at night. Thin them out.', 'sw_wolf', 8, 'Hunt hollowed wolves', 'wolfden', 35, 30),
+  hunt('hb_boars', 'Bristle Season', 2, 'stillwater', 'The boars are tearing up every root in the south woods.', 'sw_boar', 6, 'Hunt bristle boars', 'boarwallow', 40, 30),
+  hunt('hb_whitemuzzle', 'Old Whitemuzzle', 3, 'stillwater', 'The old alpha of the wolfden has turned. Somebody should do it properly.', 'el_whitemuzzle', 1, 'Hunt Old Whitemuzzle', 'wolfden', 80, 80, ['ch_wolf_fang']),
+  hunt('hb_cartbreaker', 'The Cartbreaker', 3, 'stillwater', 'A boar the size of an ore cart. Bring a big gun, or a lot of small ones.', 'el_cartbreaker', 1, 'Hunt the Cartbreaker', 'boarwallow', 80, 80, ['ch_bristle_knot']),
+  hunt('hb_ashcloaks', 'Ashcloak Bounty', 5, 'ashridge', 'The lodge pays for every Ashcloak sent running off the ridge.', ['ar_gunner', 'ar_skirm'], 10, 'Defeat Ashcloak poachers', 'poachers', 145, 90, [], true, ['mq3_barrow']),
+  hunt('hb_sootpaw', 'Sootpaw', 6, 'ashridge', 'The ember-bear of the bear cave is raiding the sawmill road.', 'el_sootpaw', 1, 'Hunt Sootpaw', 'bearcave', 210, 150, ['ch_ember_coin']),
+  hunt('hb_crawlers', 'Down the Hole', 8, 'brakkenhold', 'The dwarves pay the lodge for crawler work. The lodge pays you.', 'bk_crawler', 15, 'Clear cave crawlers', 'crawlnest', 300, 200, [], true, ['mq5_seal']),
+  hunt('hb_duskmantle', 'The Silent Wing', 11, 'silverbough', 'The elves have posted a notice on our board. A first. They want Duskmantle brought down.', 'el_duskmantle', 1, 'Hunt Duskmantle', 'aerie', 570, 320, [], true, ['mq7_silverbough']),
+  hunt('hb_greybark', 'Old Greybark', 14, 'hush', 'An ancient treant is walking toward the Heartpine and flattening everything in its path.', 'el_greybark', 1, 'Hunt Old Greybark', 'greybark_walk', 960, 500, []),
+  hunt('hb_amber_hart', 'The Amber Hart', 15, 'hush', 'The white stag of Elk Meadow, antlers of solid amber. The hunt of a lifetime.', 'el_amber_hart', 1, 'Hunt the Amber Hart', 'hart_glade', 1200, 800, [], true, ['mq9_king']),
 ];
 
 export const HUNT_BOARD: string[] = HUNTS.map((q) => q.id);
@@ -575,23 +575,23 @@ function happeningQuest(id: string, name: string, level: number, zone: QuestDef[
 const HAPPENING_QUESTS: QuestDef[] = [
   // lane F: the first happening, on the way from Hollow Lodge to the first hunt (src/game/life/herald.ts)
   happeningQuest('hq_first_howl', 'Wolves at the Reed Turn', 1, 'stillwater', 'A hollowed pack has come up from the reeds onto the lodge road.',
-    defend('reed_turn', [['sw_wolf', 2, 1], ['sw_wolf', 3, 1]], 'Hold the reed turn with the lodge\'s hunters'), 'reed_turn', 90, 20),
+    defend('reed_turn', [['sw_wolf', 2, 1], ['sw_wolf', 3, 1]], 'Hold the reed turn with the lodge\'s hunters'), 'reed_turn', 25, 20),
   happeningQuest('hq_dock_howl', 'Howl over Stillwater', 2, 'stillwater', 'A hollowed pack is closing on the dock.',
-    defend('dock', [['sw_wolf', 3, 2], ['sw_wolf', 4, 2], ['sw_wolf', 4, 3]], 'Hold the dock against the pack'), 'dock', 140, 30),
+    defend('dock', [['sw_wolf', 3, 2], ['sw_wolf', 4, 2], ['sw_wolf', 4, 3]], 'Hold the dock against the pack'), 'dock', 40, 30),
   happeningQuest('hq_tanner_raid', 'Tanner\'s Camp Raid', 3, 'stillwater', 'Boars and wolves are tearing through the drying racks.',
-    defend('camp1', [['sw_boar', 3, 3], ['sw_wolf', 4, 3], ['sw_boar', 3, 3]], 'Defend Tanner\'s Camp'), 'camp1', 200, 40),
+    defend('camp1', [['sw_boar', 3, 3], ['sw_wolf', 4, 3], ['sw_boar', 3, 3]], 'Defend Tanner\'s Camp'), 'camp1', 60, 40),
   happeningQuest('hq_sawmill_raid', 'Ashcloak Raid', 5, 'ashridge', 'The Ashcloaks are back at Barrow Sawmill.',
-    defend('sawmill', [['ar_hound', 3, 5], ['ar_skirm', 3, 5], ['ar_gunner', 4, 5]], 'Drive the Ashcloaks from the sawmill'), 'sawmill', 520, 90),
+    defend('sawmill', [['ar_hound', 3, 5], ['ar_skirm', 3, 5], ['ar_gunner', 4, 5]], 'Drive the Ashcloaks from the sawmill'), 'sawmill', 155, 90),
   happeningQuest('hq_bear_surge', 'Bears on the Ridge', 6, 'ashridge', 'Hollowed bears are pouring down from the crag.',
-    kill('ar_bear', 4, 'Turn back the bears at the crag foot', { zone: 'ashridge' }), 'crag_scree', 650, 110),
+    kill('ar_bear', 4, 'Turn back the bears at the crag foot', { zone: 'ashridge' }), 'crag_scree', 195, 110),
   happeningQuest('hq_glimmer_swarm', 'The Glimmer Swarm', 8, 'brakkenhold', 'The crawlers are swarming up out of the crystal.',
-    kill('bk_crawler', 18, 'Break the swarm in Glimmerdeep', { zone: 'brakkenhold' }), 'glimmer_drift', 1100, 200),
+    kill('bk_crawler', 18, 'Break the swarm in Glimmerdeep', { zone: 'brakkenhold' }), 'glimmer_drift', 330, 200),
   happeningQuest('hq_cart_siege', 'Cart Station Siege', 9, 'brakkenhold', 'Rogue haulers are marching on Nim\'s cart station.',
-    defend('cartstation', [['bk_auto', 2, 9], ['bk_crawler', 6, 9], ['bk_auto', 3, 9]], 'Hold the cart station'), 'cartstation', 1400, 240),
+    defend('cartstation', [['bk_auto', 2, 9], ['bk_crawler', 6, 9], ['bk_auto', 3, 9]], 'Hold the cart station'), 'cartstation', 420, 240),
   happeningQuest('hq_wisp_bloom', 'Wisp Bloom', 11, 'silverbough', 'Amber is boiling up through the moonwell, and the wisps are gathering.',
-    defend('moonwell', [['sb_wisp', 3, 11], ['sb_sentinel', 2, 11], ['sb_wisp', 4, 12]], 'Guard the moonwell'), 'moonwell', 2000, 340),
+    defend('moonwell', [['sb_wisp', 3, 11], ['sb_sentinel', 2, 11], ['sb_wisp', 4, 12]], 'Guard the moonwell'), 'moonwell', 600, 340),
   happeningQuest('hq_greywood_stirs', 'The Greywood Stirs', 13, 'hush', 'The old trees are walking. Stalkers run ahead of them.',
-    kill(['hu_treant', 'hu_stalker'], 10, 'Stop the Greywood\'s march', { zone: 'hush' }), 'greywood_n', 3000, 500),
+    kill(['hu_treant', 'hu_stalker'], 10, 'Stop the Greywood\'s march', { zone: 'hush' }), 'greywood_n', 900, 500),
 ];
 
 export const HAPPENINGS: HappeningDef[] = [
