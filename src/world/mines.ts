@@ -397,7 +397,7 @@ function brazier(k: Kit, x: number, y: number, z: number, s = 1, lit = true): vo
   k.log('bronze', x, y + 1.05 * s, z, x, y + 1.5 * s, z, 0.32 * s, { seg: 10, r2: 0.68 * s });
   if (!lit) { k.box('black', x, y + 1.44 * s, z, 0.9 * s, 0.06, 0.9 * s, { solid: false, yaw: 0.4 }); return; }
   k.box('ember', x, y + 1.46 * s, z, 0.85 * s, 0.08, 0.85 * s, { solid: false, yaw: 0.4 });
-  k.fires.push({ x, y: y + 1.6 * s, z, size: 0.8 * s });
+  k.fires.push({ x, y: y + 1.6 * s, z, size: 1.25 * s });   // (at 0.8 a hall's brazier burned like a candle stub)
   k.lamp(x, y + 2.3 * s, z, BRAZIER, 26 * s, 22 * s, 0.3);
 }
 function crate(k: Kit, x: number, y: number, z: number, s: number, yaw = 0): void {
