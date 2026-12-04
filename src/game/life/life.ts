@@ -10,9 +10,15 @@ import { HunterSim } from './hunters';
 import { settleFires } from './places';
 import { Fight, type FightDeps } from './fight';
 import { Herald } from './herald';
+import { Chat } from './chat';
+import { ChatUI } from './chatui';
+import { FindsView } from './findsview';
 import { locPos } from '../../world/locs';
 import { audio } from '../../audio/audio';
 import { Crowd, type CrowdWorld } from './crowd';
+import { Town, TASKS, roundsFor, type TownCtx } from './town';
+import type { Interactable } from '../director';
+import { NPCS } from '../data';
 
 export interface LifeDeps {
   scene: THREE.Object3D;
@@ -24,6 +30,8 @@ export interface LifeDeps {
   fires?: readonly { x: number; y: number; z: number; size: number }[];
   /** the enemy sim, bus, game and fx: the hunters fight (without them they only walk) */
   fight?: Omit<FightDeps, 'los'>;
+  /** the director's interactables: the townsfolk among them go on their rounds (./town.ts) */
+  npcs?: readonly Interactable[];
 }
 
 export class Life {
@@ -31,11 +39,21 @@ export class Life {
   readonly crowd: Crowd;
   readonly fight: Fight | null;
   readonly herald: Herald | null;
+  readonly chat: Chat | null;
+  chatUI: ChatUI | null = null;
+  /** the finds on the walk: caches, hidden paths, sights */
+  readonly finds: FindsView | null;
+  /** the townsfolk's rounds, made once their homes are placed */
+  town: Town | null = null;
+  private townIts: Interactable[] = [];
+  private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set() };
+  private readonly threats: { x: number; z: number; t: number }[] = [];
   /** name plates for the hunters with a body, in the style of the NPC plates */
   readonly markers: Marker[] = [];
   private readonly cam = new THREE.Vector3();
   private readonly last = new THREE.Vector3(NaN, 0, 0);
   private readonly plates = new Map<string, Marker>();
+  private readonly cMarks: Marker[] = [];
   private readonly hMark: Marker = { id: '', pos: { x: 0, y: 0, z: 0 }, name: '', title: '', kind: 'npc', mark: '!' };
   private colT = 0; private colT2 = 0; private readonly colP = new THREE.Vector3(); private colMesh: THREE.Mesh | null = null;
   /** The smoke column over a heralded or running happening: plain fx smoke, for the lead to restyle. */
@@ -86,6 +104,51 @@ export class Life {
       // the horn: the elven horn played low until a hunting horn exists (wished-for id: horn_hunt)
       horn: (pos) => audio.play('horn_elven', { pos, volume: 1, pitch: 0.62 }),
     }) : null;
+    this.chat = d.fight ? new Chat(this.sim, d.fight.bus) : null;
+    this.finds = d.fight ? new FindsView(d.fight.game, d.fight.bus, groundHeight, d.seed ?? 1) : null;
+    if (this.finds) d.scene.add(this.finds.group);
+    // the noise of a fight: shots that hit, and the hunters' shots (the townsfolk flinch from them)
+    d.fight?.bus.on('enemyHit', (e) => this.threats.push({ x: e.info.pos.x, z: e.info.pos.z, t: 3 }));
+    d.fight?.bus.on('hunterShot', (e) => this.threats.push({ x: e.pos.x, z: e.pos.z, t: 3 }));
+  }
+
+  /** For src/world/actors.ts: a townsperson's facing (sim yaw) and pace, or null if not on rounds. */
+  walkOf(ref: string): { yaw: number; speed: number } | null { return this.town?.state(ref) ?? null; }
+
+  /** The townsfolk's rounds: positions move the director's NPCs (so their markers and talk follow). */
+  private rounds(dt: number, feet: THREE.Vector3): void {
+    const its = this.d.npcs; if (!its) return;
+    if (!this.town) {
+      const list = its.filter((it) => it.kind === 'npc' && TASKS[it.ref] && it.realm === 'forest' && (it.pos.x !== 0 || it.pos.z !== 0));
+      if (list.length < Object.keys(TASKS).length) return;   // wait until the sites have placed them all
+      this.townIts = list;
+      // a post must be in plain sight from home at waist height (no stall, fence or wall between)
+      const w = this.d.world, clear = (it: Interactable) => (x: number, z: number): boolean => {
+        const y = w.floorY(x, it.pos.y + 1.2, z) ?? groundHeight(x, z);
+        return Math.abs(y - it.pos.y) < 1.2 && w.los(it.pos.x, it.pos.y + 0.8, it.pos.z, x, y + 0.8, z);
+      };
+      const taken: { x: number; z: number }[] = list.map((it) => ({ x: it.pos.x, z: it.pos.z }));
+      const defs = list.map((it) => { const r = roundsFor(it.ref, { x: it.pos.x, z: it.pos.z }, this.d.seed ?? 1, clear(it), taken.filter((q) => q.x !== it.pos.x || q.z !== it.pos.z)); taken.push(...r.posts.slice(1)); return r; });
+      this.town = new Town(defs, this.d.seed ?? 1);
+    }
+    const c = this.townCtx, th = c.threats as { x: number; z: number }[], biz = c.business as Set<string>;
+    c.player.x = feet.x; c.player.z = feet.z; th.length = 0; biz.clear();
+    for (let i = this.threats.length - 1; i >= 0; i--) if ((this.threats[i].t -= dt) <= 0) this.threats.splice(i, 1); else th.push(this.threats[i]);
+    const sim = this.d.fight?.sim;
+    if (sim) for (const e of sim.enemies) if (e.hp > 0 && (e.state === 'chase' || e.state === 'strafe' || e.state === 'windup' || e.state === 'attack')) th.push(e.pos);
+    for (const it of this.townIts) if (it.mark !== '' || NPCS[it.ref]?.vendor?.length) biz.add(it.ref);   // a quest, or a shop
+    this.town.tick(dt, c);
+    for (let i = 0; i < this.townIts.length; i++) {
+      const it = this.townIts[i], f = this.town.folk[i];
+      if (it.pos.x === f.x && it.pos.z === f.z) continue;
+      const y = this.d.world.floorY(f.x, it.pos.y + 1.2, f.z) ?? groundHeight(f.x, f.z);
+      it.pos.x = f.x; it.pos.z = f.z; it.pos.y = y;
+    }
+  }
+
+  /** The horn-talk panel, once the HUD's root is up. `phone`: start it folded. */
+  attachUI(root: HTMLElement, phone: boolean, blocked: () => boolean): void {
+    if (this.chat && !this.chatUI) this.chatUI = new ChatUI(root, this.chat, phone, blocked);
   }
 
   /** Hunters answering a happening who are within 40 m of its place (they make its waves bigger). */
@@ -95,10 +158,10 @@ export class Life {
     return this.sim.hunters.filter((q) => h.answering.includes(q.def.id) && Math.hypot(q.x - p.x, q.z - p.z) < 40).length;
   }
 
-  /** The interact prompt Life wants, if any (helping a wounded hunter up). */
-  get prompt(): string | null { return this.fight?.prompt ?? null; }
+  /** The interact prompt Life wants, if any (helping a wounded hunter up, opening a cache). */
+  get prompt(): string | null { return this.fight?.prompt ?? this.finds?.prompt ?? null; }
   /** The interact key: true if Life used it. */
-  use(): boolean { return this.fight?.use() ?? false; }
+  use(): boolean { return (this.fight?.use() ?? false) || (this.finds?.use() ?? false); }
 
   /** Debug and shots: gather n hunters round a point (5 to 9 m out), hunting there. */
   gather(x: number, z: number, n = 4, kind: 'hunt' | 'rest' = 'hunt'): string[] {
@@ -121,6 +184,10 @@ export class Life {
       this.herald.update(dt, feet);
       this.column(dt);
     }
+    this.chat?.update(dt, feet);
+    this.chatUI?.update(!floor);
+    this.rounds(dt, feet);
+    this.finds?.update(feet, floor);
     // plates for the bodies that show
     this.markers.length = 0;
     if (!floor) return;
@@ -131,6 +198,18 @@ export class Life {
       if (!m) { m = { id: 'hunter:' + h.def.id, pos: b.pos, name: h.def.name, title: h.def.title, kind: 'npc', mark: '' }; this.plates.set(h.def.id, m); }
       m.pos = b.seated ? b.seatPos : b.pos;
       this.markers.push(m);
+    }
+    // a townsperson's word to a neighbour, over their head
+    if (this.town) for (let i = 0; i < this.town.folk.length; i++) {
+      const f = this.town.folk[i], it = this.townIts[i];
+      if (!f.say) continue;
+      this.markers.push({ id: 'say:' + f.id + ':' + f.say, pos: { x: f.x, y: it.pos.y + 2.0, z: f.z }, name: '\u201c' + f.say + '\u201d', title: '', kind: 'thing', range: 18 });
+    }
+    // places a hunter marked on the horn-talk
+    if (this.chat) for (let i = 0; i < this.chat.marks.length; i++) {
+      const cm = this.chat.marks[i];
+      const m = this.cMarks[i] ??= { id: 'sighting:' + i, pos: cm.pos, name: '', title: 'Marked by a hunter', kind: 'npc', mark: '!' };
+      m.pos = cm.pos; m.name = cm.name; this.markers.push(m);
     }
     // the happening's mark on both maps (and its plate up close)
     const hm = this.herald?.mark;

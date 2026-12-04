@@ -165,7 +165,8 @@ async function boot(): Promise<void> {
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
-  const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx } });
+  const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
+  actors.walk = (ref) => life.walkOf(ref);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
@@ -230,6 +231,7 @@ async function boot(): Promise<void> {
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
   hud.onMenu = (m) => panels.toggle(m);
+  life.attachUI(document.getElementById('ui')!, hud.layout !== 'desktop', () => hud.talking || !!panels.open || !!attract);
   const mountAction = () => {
     if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
     const message = stable.action(rig.yaw);
