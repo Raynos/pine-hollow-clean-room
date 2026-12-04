@@ -183,7 +183,7 @@ class PersonRig implements RigInst {
   private readonly feet = v3(); private readonly gp = v3(); private readonly gn = v3(0, 1, 0);
   private readonly ap: AvatarPose = { speed: 0, moveYaw: 0, grounded: true, crouch: false, swimming: false, vy: 0, stride: 0 };
   private dying = 0; private readonly fallQ = new THREE.Quaternion(); private fallSide = 0;
-  private hitF = 0; private hitS = 0;
+  private hitF = 0; private hitS = 0; private fallBack = false;
   private readonly post = (b: Record<string, THREE.Bone>, root: THREE.Object3D): void => this.lay(b, root);
 
   constructor(tint: number, boss: boolean, o: RigFor) {
@@ -465,7 +465,45 @@ class PersonRig implements RigInst {
       _q.setFromEuler(_e.set(-0.3 * ext, 0, 0)); b.footR.quaternion.slerp(_q, Math.min(1, k * 2));
       b.kneeR.quaternion.copy(b.shinR.quaternion).slerp(_q2.identity(), 0.5);
     }
-    if (this.key === 'fall') this.fall(b, root);
+    if (this.key === 'fall') { if (this.fallBack) this.fallOver(b, root); else this.fall(b, root); }
+  }
+
+  /**
+   * Killed by a shot from in front: it goes away from the shot, over backwards. The knees give, the
+   * arms fly up and it topples back about its heels onto its back, lying on the slope of the ground,
+   * twisted a little to the side the shot came across.
+   */
+  private fallOver(b: Record<string, THREE.Bone>, root: THREE.Object3D): void {
+    const d = this.dying, kn = ease(d / 0.16), fl = Math.pow(k01(d, 0.06, 0.4), 1.9), land = k01(d, 0.4, 0.48), bounce = Math.sin(land * Math.PI) * 0.08 * (1 - land);
+    const side = this.fallSide, th = (Math.PI / 2 - 0.1) * fl - bounce;
+    const hp = lerp(0.12, 0.28, fl) * kn;   // a little bent at the hips, more as it lands
+    b.hips.quaternion.slerp(_q.setFromEuler(_e.set(hp, side * 0.2 * fl, side * 0.25 * fl, 'YXZ')), kn);
+    for (const n of ['L', 'R']) {
+      const s = n === 'L' ? 1 : -1;
+      // the knees give first, then the legs go out along the ground
+      const thighA = lerp(-0.42, -0.2, fl) - (n === 'L' ? 0.06 : -0.04) * fl, shinW = lerp(0.75, 0.3, fl);
+      b['thigh' + n].quaternion.slerp(_q.setFromEuler(_e.set(thighA - hp, 0, s * lerp(0.04, 0.14, fl))), kn);
+      b['shin' + n].quaternion.slerp(_q.setFromEuler(_e.set(shinW, 0, 0)), kn);
+      b['knee' + n].quaternion.copy(b['shin' + n].quaternion).slerp(_q2.identity(), 0.5);
+      b['foot' + n].quaternion.slerp(_q.setFromEuler(_e.set(lerp(-0.2, 0.5, fl), 0, s * 0.15)), kn);
+      // the arms fly up and out as it goes, and lie loose above the shoulders
+      const ux = lerp(lerp(-0.3, -2.3, fl), -2.0, land), uz = s * lerp(0.2, 0.75, fl);
+      b['upper' + n].quaternion.slerp(_q.setFromEuler(_e.set(ux, 0, uz, 'YXZ')), kn);
+      b['fore' + n].quaternion.slerp(_q.setFromEuler(_e.set(lerp(-0.2, -0.65, fl), 0, 0)), kn);
+      b['elbow' + n].quaternion.copy(b['fore' + n].quaternion).slerp(_q2.identity(), 0.5);
+      b['hand' + n].quaternion.slerp(_q.setFromEuler(_e.set(0.2, 0, s * 0.3)), kn);
+    }
+    b.spine.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.12, 0.02, fl), 0, 0)), kn); b.chest.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.1, 0, fl), 0, 0)), kn);
+    b.neck.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.35, 0.05, fl), side * 0.35 * fl, 0, 'YXZ')), kn);
+    b.head.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.25, -0.1, fl), side * 0.45 * fl, 0, 'YXZ')), kn);
+    // the whole body topples back about the heels, then lies on the slope under it
+    const sc = root.scale.z, pz = -0.12 * sc;
+    _q.setFromAxisAngle(_v.set(1, 0, 0), -th);
+    _w.set(0, 0, pz).applyQuaternion(_q);   // the heel after the turn; move the root so it stays put
+    _v.set(0, -_w.y, pz - _w.z).applyQuaternion(root.quaternion);
+    root.position.add(_v);
+    root.quaternion.multiply(_q);
+    _q.setFromUnitVectors(_v.set(0, 1, 0), this.gn); root.quaternion.premultiply(_q2.identity().slerp(_q, kn));
   }
 
   /** Killed: down onto the knees, then forward onto the face, lying on the slope of the ground. */
@@ -509,7 +547,8 @@ class PersonRig implements RigInst {
   /** the dying share, and the knock of a hit while it is fresh */
   private prime(p: Pose, e: PoseBody): void {
     if (p.state === 'stagger' || p.dying > 0) { if (p.t < 0.05 || this.dying === 0) this.knock(e); }
-    if (p.dying > 0 && this.dying === 0) { this.fallSide = this.hitS; }
+    // it falls away from the shot: over backwards when shot from in front, on its face from behind
+    if (p.dying > 0 && this.dying === 0) { this.fallSide = this.hitS; this.fallBack = this.hitF < -0.3; }
     this.dying = p.dying > 0 ? p.dying : p.state === 'dead' ? 1 : 0;
   }
 }

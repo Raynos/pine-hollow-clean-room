@@ -77,10 +77,19 @@ test('the rig poses every state and attack: finite bones, never frozen, standing
       assert.ok(a.some((x, i) => Math.abs(x - b[i]) > 1e-5), `${id} ${state} ${atkId}: moves`);
       assert.ok(head() > 0.9, `${id} ${state} ${atkId}: stands (crouched at the least) (head at ${head().toFixed(2)})`);
     }
-    Object.assign(pose, { state: 'dying', atk: '', atkId: '', t: 0, dur: 1.5, dying: 0 });
-    step(0.3); const knees = head(); step(0.6); const down = head();
-    assert.ok(knees < 1.45 && knees > 0.6, `${id} on its knees: head at ${knees.toFixed(2)}`);
-    assert.ok(down < 0.5, `${id} lying down: head at ${down.toFixed(2)}`);
+    // it falls away from the shot (lane K's note: it always fell forward): shot from behind, onto its
+    // face by way of its knees; shot from in front, over backwards
+    for (const [from, dir] of [['behind', 1], ['in front', -1]]) {
+      body.id++; body.lastHitDir = { x: Math.sin(0.3) * dir, y: 0, z: Math.cos(0.3) * dir };
+      Object.assign(pose, { state: 'stagger', t: 0, dur: 0.2, dying: 0 }); step(0.05);
+      Object.assign(pose, { state: 'dying', atk: '', atkId: '', t: 0, dur: 1.5, dying: 0 });
+      step(0.3); const mid = head(); step(0.6); const down = head();
+      const hv = new THREE.Vector3(); rig.head.getWorldPosition(hv);
+      const away = hv.x * body.lastHitDir.x + hv.z * body.lastHitDir.z;
+      if (dir > 0) assert.ok(mid < 1.45 && mid > 0.6, `${id} shot from ${from}: on its knees, head at ${mid.toFixed(2)}`);
+      assert.ok(down < 0.5, `${id} shot from ${from}: lying down, head at ${down.toFixed(2)}`);
+      assert.ok(away > 0.6, `${id} shot from ${from}: its head lies ${away.toFixed(2)} m away from the shot`);
+    }
     rig.dispose();
   }
 });
