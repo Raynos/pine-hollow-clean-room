@@ -123,7 +123,7 @@ export class Bank {
 
 /** Per-voice synthesis context. `p` is a pitch multiplier applied by noise/osc/modal/fm helpers. */
 export interface Ctx {
-  ac: AudioContext;
+  ac: BaseAudioContext;
   bank: Bank;
   out: AudioNode;
   t: number;
@@ -131,6 +131,10 @@ export interface Ctx {
   env: Env;
   tail: number;
   srcs: AudioScheduledSourceNode[];
+  /** metres from the listener (0: the player's own sound) */
+  dist?: number;
+  /** wanted length (s) for stretchable cues such as wind-ups; 0 or absent: the voice's own */
+  len?: number;
 }
 
 const FLOOR = 0.0001;
@@ -439,4 +443,7 @@ export interface SfxDef {
   jit?: number;    // random pitch jitter (ratio); default 0.04
   duck?: number;   // duck ambience/music by this amount (0..1)
   pri?: number;    // stealing priority multiplier (higher = keep)
+  far?: boolean;   // a loud sound heard far off: positioned copies arrive late (speed of sound)
+  cue?: boolean;   // a gameplay warning (wind-ups): ducks the music under it and is never stolen
+  ref?: number;    // distance (m) under which a positioned copy plays at full level; default 4
 }

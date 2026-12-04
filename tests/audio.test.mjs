@@ -1,0 +1,118 @@
+// The procedural audio: id coverage, and every voice builds without NaN against a mock graph.
+// The real loudness figures come from `node scripts/audio-measure.mjs` (a browser render);
+// when its "after" results exist, they are checked here too.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { load, unload } from './load.mjs';
+
+after(unload);
+
+// ───────────────────────── a mock Web Audio graph ─────────────────────────
+class Param {
+  constructor(v = 0) { this.value = v; this.events = 0; }
+  check(v, what) { if (!Number.isFinite(v)) throw new Error(`${what}: ${v}`); this.events++; return this; }
+  setValueAtTime(v, t) { this.check(v, 'setValueAtTime'); this.check(t, 'time'); return this; }
+  linearRampToValueAtTime(v, t) { this.check(v, 'linearRamp'); this.check(t, 'time'); return this; }
+  exponentialRampToValueAtTime(v, t) { this.check(v, 'expRamp'); this.check(t, 'time'); if (v <= 0) throw new Error(`expRamp to ${v}`); return this; }
+  setTargetAtTime(v, t, k) { this.check(v, 'setTarget'); this.check(t, 'time'); this.check(k, 'timeConstant'); return this; }
+  setValueCurveAtTime() { return this; }
+  cancelScheduledValues() { return this; }
+  cancelAndHoldAtTime() { return this; }
+}
+let started = 0;
+class Node {
+  constructor(params = {}) { for (const [k, v] of Object.entries(params)) this[k] = new Param(v); this.outs = 0; }
+  connect(to) { if (!to) throw new Error('connect to nothing'); this.outs++; return to; }
+  disconnect() {}
+}
+class Source extends Node {
+  start(t = 0) { if (!Number.isFinite(t)) throw new Error(`start ${t}`); started++; }
+  stop(t = 0) { if (!Number.isFinite(t)) throw new Error(`stop ${t}`); }
+}
+function mockContext() {
+  return {
+    sampleRate: 48000, currentTime: 0, state: 'running', destination: new Node(),
+    listener: new Node({ positionX: 0, positionY: 0, positionZ: 0, forwardX: 0, forwardY: 0, forwardZ: -1, upX: 0, upY: 1, upZ: 0 }),
+    createGain: () => new Node({ gain: 1 }),
+    createBiquadFilter: () => Object.assign(new Node({ frequency: 350, Q: 1, gain: 0, detune: 0 }), { type: 'lowpass' }),
+    createOscillator: () => Object.assign(new Source({ frequency: 440, detune: 0 }), { type: 'sine', setPeriodicWave() {} }),
+    createBufferSource: () => Object.assign(new Source({ playbackRate: 1, detune: 0 }), { buffer: null, loop: false }),
+    createConstantSource: () => new Source({ offset: 1 }),
+    createWaveShaper: () => Object.assign(new Node(), { curve: null, oversample: 'none' }),
+    createStereoPanner: () => new Node({ pan: 0 }),
+    createConvolver: () => Object.assign(new Node(), { buffer: null }),
+    createDelay: () => new Node({ delayTime: 0 }),
+    createDynamicsCompressor: () => new Node({ threshold: 0, knee: 0, ratio: 1, attack: 0, release: 0 }),
+    createChannelMerger: () => new Node(),
+    createChannelSplitter: () => new Node(),
+    createPanner: () => Object.assign(new Node({ positionX: 0, positionY: 0, positionZ: 0 }), { setPosition() {} }),
+    createBuffer: (ch, n) => { const d = Array.from({ length: ch }, () => new Float32Array(n)); return { length: n, numberOfChannels: ch, getChannelData: (c) => d[c] }; },
+  };
+}
+
+const types = () => load('/src/audio/types.ts');
+
+test('every sfx id has a voice, and every voice has an id', async () => {
+  const { SFX_IDS } = await types();
+  const { SFX } = await load('/src/audio/audio.ts');
+  for (const id of SFX_IDS) assert.ok(SFX[id], `no voice for ${id}`);
+  for (const id of Object.keys(SFX)) assert.ok(SFX_IDS.includes(id), `voice ${id} has no id in types.ts`);
+  assert.equal(new Set(SFX_IDS).size, SFX_IDS.length, 'duplicate ids');
+});
+
+test('every sfx id named by a weapon exists', async () => {
+  const { SFX_IDS } = await types();
+  const { WEAPONS } = await load('/src/game/data/weapons.ts');
+  for (const w of Object.values(WEAPONS)) {
+    for (const [k, id] of Object.entries(w.sfx)) assert.ok(SFX_IDS.includes(id), `${w.id}.sfx.${k} = ${id} is not a sound`);
+  }
+});
+
+test('every enemy archetype has a full voice and every attack kind a wind-up cue', async () => {
+  const { CREATURES, VOICE_ROLES, SFX_IDS } = await types();
+  const src = readFileSync(new URL('../src/game/types.ts', import.meta.url), 'utf8');
+  const line = src.match(/export type Archetype = ([^;]+);/)[1];
+  const arch = [...line.matchAll(/'([a-z]+)'/g)].map((m) => m[1]);
+  assert.deepEqual([...CREATURES].sort(), arch.sort(), 'CREATURES in src/audio/types.ts must match Archetype');
+  for (const a of arch) for (const r of VOICE_ROLES) assert.ok(SFX_IDS.includes(`${a}_${r}`), `${a}_${r}`);
+  const { ENEMIES } = await load('/src/game/data/enemies.ts');
+  const { cueOf } = await load('/src/audio/combat.ts');
+  for (const e of Object.values(ENEMIES)) {
+    for (const at of e.attacks) assert.ok(SFX_IDS.includes(cueOf(at.kind)), `${e.id}.${at.id}: ${at.kind}`);
+  }
+});
+
+test('every voice builds on a mock graph: sources start, no NaN, a finite length', async () => {
+  const { SFX_IDS, ENVS } = await types();
+  const { SFX } = await load('/src/audio/audio.ts');
+  const { Bank } = await load('/src/audio/dsp.ts');
+  const ac = mockContext();
+  const bank = new Bank(ac);
+  for (const id of SFX_IDS) {
+    for (const env of ENVS) {
+      for (const dist of [0, 60]) {
+        started = 0;
+        const c = { ac, bank, out: ac.createGain(), t: 0.01, p: 1, env, tail: 1, srcs: [], dist, len: 0.8 };
+        let d;
+        assert.doesNotThrow(() => { d = SFX[id].f(c); }, `${id} in ${env}`);
+        assert.ok(Number.isFinite(d) && d > 0 && d < 30, `${id}: length ${d}`);
+        assert.ok(started > 0, `${id}: starts no source (silent)`);
+      }
+    }
+  }
+});
+
+test('measured "after": no sound is silent, NaN, or over -1 dBFS at the master', async (t) => {
+  const file = new URL('../docs/media/v2/audio/after/measure.json', import.meta.url);
+  if (!existsSync(file)) { t.skip('run node scripts/audio-measure.mjs after'); return; }
+  const { SFX_IDS } = await types();
+  const rows = new Map(JSON.parse(readFileSync(file, 'utf8')).map((r) => [r.name, r]));
+  for (const id of SFX_IDS) {
+    const r = rows.get(id);
+    assert.ok(r, `${id} was not measured: rerun the script`);
+    assert.equal(r.nan, 0, `${id} renders NaN`);
+    assert.ok(r.peak > -60, `${id} is silent (${r.peak.toFixed(1)} dBFS)`);
+  }
+  for (const r of rows.values()) assert.ok(r.peak <= -1, `${r.name} peaks at ${r.peak.toFixed(2)} dBFS`);
+});

@@ -168,7 +168,7 @@ export class Arsenal {
 
   private startReload(def: WeaponDef): void {
     this.reloading = true; this.reloadT = 0; this.roundT = 0; this.draw = 0;
-    audio.play(def.cls === 'crossbow' ? 'crossbow_crank' : def.reloadPerRound ? 'reload_bolt' : 'reload_mag_out', { volume: 0.7 });
+    audio.play(def.cls === 'crossbow' ? 'crossbow_crank' : def.reloadPerRound ? 'reload_bolt' : def.cls === 'rifle' ? 'rifle_reload_open' : 'reload_mag_out', { volume: 0.7 });
   }
 
   // ------------------------------------------------------------------ aim assist

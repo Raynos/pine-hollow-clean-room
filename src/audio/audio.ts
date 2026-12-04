@@ -10,16 +10,24 @@
 // Everything is a no-op until unlock() is called from a user gesture, and permanently a no-op
 // where Web Audio is unavailable (SSR / headless tests).
 import { Ambience } from './ambience';
+import { CombatAudio } from './combat';
+import { bus } from '../game/events';
+import type { Enemy } from '../game/ai/types';
 import { Bank, clamp, type Ctx, type IRSpec, type SfxDef } from './dsp';
 import { LOOPS, type LoopHooks } from './loops';
-import { Music } from './music';
+import { Music, type StyleKey } from './music';
+import { calmFor, type Calm } from './place';
+import type { Realm, ZoneId } from '../game/types';
 import { COMBAT_SFX } from './sfx-combat';
+import { CREATURE_SFX } from './sfx-creatures';
+import { FEEDBACK_SFX } from './sfx-feedback';
+import { GUN_SFX } from './sfx-guns';
 import { WORLD_SFX } from './sfx-world';
 import type { AmbienceParams, Audio3D, Env, LoopId, MusicState, PlayOpts, SfxId, Vec3, Volumes } from './types';
 
 export * from './types';
 
-const SFX: Record<SfxId, SfxDef> = { ...COMBAT_SFX, ...WORLD_SFX };
+export const SFX = { ...COMBAT_SFX, ...GUN_SFX, ...FEEDBACK_SFX, ...WORLD_SFX, ...CREATURE_SFX } as Record<SfxId, SfxDef>;
 
 const MAX_VOICES = 24;
 const REF_DIST = 4;
@@ -54,8 +62,24 @@ interface LoopRun {
 
 type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
+/** No sample leaves the master above this (about -1.4 dBFS). */
+const MASTER_CEILING = 0.85;
+
+/** Soft clipper: straight up to 70% of the ceiling, then a tanh knee that never passes it. */
+function ceilingCurve(ceil: number): Float32Array<ArrayBuffer> {
+  const n = 4096, c = new Float32Array(n), knee = ceil * 0.7;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+    const y = a <= knee ? a : knee + (ceil - knee) * Math.tanh((a - knee) / (ceil - knee));
+    c[i] = Math.sign(x) * y;
+  }
+  return c;
+}
+
+const DEFAULT_VOLUMES: Volumes = { master: 1, sfx: 1, music: 0.7, ambience: 0.8 };
+
 function loadVolumes(): Volumes {
-  const v: Volumes = { master: 1, sfx: 1, music: 0.7, ambience: 0.8 };
+  const v: Volumes = { ...DEFAULT_VOLUMES };
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     if (raw) {
@@ -75,7 +99,10 @@ function setPos(p: PannerNode, v: Vec3): void {
 }
 
 export class AudioEngine implements Audio3D {
-  private ac: AudioContext | null = null;
+  private ac: BaseAudioContext | null = null;
+  private isOffline = false;
+  /** measuring taps (pre: the summed mix before the master compressor and limiter) */
+  taps: { pre: AudioNode } | null = null;
   private supported: boolean;
   private bank!: Bank;
   private vols: Volumes = loadVolumes();
@@ -92,6 +119,9 @@ export class AudioEngine implements Audio3D {
   private musicBus!: GainNode;
   private duckA!: GainNode;
   private duckM!: GainNode;
+  /** music and ambience dips under wind-up cues (separate from the transient duck) */
+  private cueM!: GainNode;
+  private cueA!: GainNode;
   private sfxRev!: GainNode;
   private ambRev!: GainNode;
   private revIn!: GainNode;
@@ -117,10 +147,13 @@ export class AudioEngine implements Audio3D {
   constructor() {
     this.supported = typeof window !== 'undefined' &&
       typeof (window.AudioContext ?? (window as WebkitWindow).webkitAudioContext) === 'function';
+    // the score follows the place
+    bus.on('zoneEntered', ({ zone }) => { this.zone = zone; });
+    bus.on('realmChanged', ({ realm }) => { this.realm = realm; });
   }
 
   /** True once a running AudioContext exists. */
-  get ready(): boolean { return !!this.ac && this.ac.state === 'running'; }
+  get ready(): boolean { return !!this.ac && (this.isOffline || this.ac.state === 'running'); }
   get volumes(): Readonly<Volumes> { return this.vols; }
 
   // ───────────────────────── lifecycle ─────────────────────────
@@ -129,7 +162,7 @@ export class AudioEngine implements Audio3D {
     if (!this.supported) return;
     try {
       if (!this.ac) this.init();
-      const ac = this.ac;
+      const ac = this.ac as AudioContext | null;
       if (!ac) return;
       if (ac.state !== 'running') void ac.resume().catch(() => undefined);
       // iOS: a silent buffer started inside the gesture fully unlocks output
@@ -143,30 +176,56 @@ export class AudioEngine implements Audio3D {
     }
   }
 
+  /**
+   * An engine that renders into an OfflineAudioContext (the measuring page, scripts/audio-measure.mjs).
+   * Volumes start at the shipped defaults, not the player's saved ones. Call update() from
+   * ac.suspend() callbacks to drive music, ambience and loops.
+   */
+  static offline(ac: OfflineAudioContext, out?: AudioNode): AudioEngine {
+    const e = new AudioEngine();
+    e.vols = { ...DEFAULT_VOLUMES };
+    e.isOffline = true;
+    e.ac = ac;
+    e.build(ac, out ?? ac.destination);
+    return e;
+  }
+
   private init(): void {
     const Ctor = window.AudioContext ?? (window as WebkitWindow).webkitAudioContext;
     if (!Ctor) { this.supported = false; return; }
     const ac = new Ctor({ latencyHint: 'interactive' });
     this.ac = ac;
+    this.build(ac, ac.destination);
+    this.lifecycle(ac);
+  }
+
+  private build(ac: BaseAudioContext, dest: AudioNode): void {
     this.bank = new Bank(ac);
     const now = ac.currentTime;
     const G = (v: number, to?: AudioNode): GainNode => { const g = ac.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
 
-    // master chain: glue compressor → brickwall-ish limiter → master volume
-    this.master = G(this.vols.master, ac.destination);
+    // master chain: a gentle glue compressor (slow enough to let gun transients through), a peak
+    // limiter, then a soft clipper whose ceiling is under -1 dBFS, then the master volume
+    this.master = G(this.vols.master, dest);
+    const clip = ac.createWaveShaper();
+    clip.curve = ceilingCurve(MASTER_CEILING);
+    clip.oversample = '4x';
+    clip.connect(this.master);
     const lim = ac.createDynamicsCompressor();
-    lim.threshold.value = -2.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.09;
-    lim.connect(this.master);
+    lim.threshold.value = -5; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+    lim.connect(clip);
     const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -20; comp.knee.value = 10; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.22;
+    comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 2; comp.attack.value = 0.012; comp.release.value = 0.25;
     comp.connect(lim);
-    const pre = G(0.85, comp);
+    const pre = G(0.8, comp);
 
     this.sfxBus = G(this.vols.sfx, pre);
     this.duckA = G(1, pre);
-    this.ambBus = G(this.vols.ambience, this.duckA);
+    this.cueA = G(1, this.duckA);
+    this.ambBus = G(this.vols.ambience, this.cueA);
     this.duckM = G(1, pre);
-    this.musicBus = G(this.vols.music, this.duckM);
+    this.cueM = G(1, this.duckM);
+    this.musicBus = G(this.vols.music, this.cueM);
 
     // environment reverb: two convolvers, crossfaded on env change
     this.revOut = G(ENV_SPECS[this.env].wet * this.wetness, pre);
@@ -204,7 +263,17 @@ export class AudioEngine implements Audio3D {
 
     this.ambience = new Ambience(ac, this.bank, this.ambBus, this.ambRev);
     this.musicEng = new Music(ac, this.bank, this.musicBus, this.bank.ir('music', MUSIC_IR));
+    this.taps = { pre };
 
+    // apply state requested before unlock
+    this.ambience.setEnv(this.env, now);
+    this.ambience.setParams(this.ambParams, now);
+    this.musicEng.set(this.pickMusic(now), now);
+    for (const [key, l] of this.pendingLoops) this.loop(l.id, key, l.opts);
+    this.pendingLoops.clear();
+  }
+
+  private lifecycle(ac: AudioContext): void {
     // lifecycle: tab hidden → suspend; iOS interruptions → resume on next gesture
     document.addEventListener('visibilitychange', this.onVisibility);
     ac.onstatechange = () => {
@@ -216,18 +285,11 @@ export class AudioEngine implements Audio3D {
     };
     const gesture = () => { if (this.needsResume || ac.state !== 'running') { if (document.visibilityState === 'visible') void ac.resume().catch(() => undefined); } };
     for (const ev of ['pointerdown', 'touchend', 'keydown', 'mousedown']) window.addEventListener(ev, gesture, { capture: true, passive: true });
-
-    // apply state requested before unlock
-    this.ambience.setEnv(this.env, now);
-    this.ambience.setParams(this.ambParams, now);
-    this.musicEng.set(this.musicState, now);
-    for (const [key, l] of this.pendingLoops) this.loop(l.id, key, l.opts);
-    this.pendingLoops.clear();
   }
 
   private onVisibility = (): void => {
     const ac = this.ac;
-    if (!ac) return;
+    if (!ac || this.isOffline || !(ac instanceof AudioContext)) return;
     if (document.visibilityState === 'hidden') void ac.suspend().catch(() => undefined);
     else void ac.resume().catch(() => { this.needsResume = true; });
   };
@@ -309,18 +371,20 @@ export class AudioEngine implements Audio3D {
     if (!def) return;
     try {
       const now = ac.currentTime;
-      const t = now + Math.max(0, opts?.delay ?? 0) + 0.004;
+      const pos = opts?.pos;
+      const d = pos ? this.dist(pos) : 0;
+      if (pos && d > MAX_DIST * 1.05) return;
+      // loud things far off are heard late: sound covers 343 m a second
+      const t = now + Math.max(0, opts?.delay ?? 0) + 0.004 + (pos && def.far ? d / 343 : 0);
       const cd = def.cd ?? 0.04;
       const last = this.last[id];
       if (cd > 0 && last !== undefined && Math.abs(t - last) < cd) return;
 
-      const pos = opts?.pos;
-      const d = pos ? this.dist(pos) : 0;
-      if (pos && d > MAX_DIST * 1.05) return;
       const level = Math.max(0, (opts?.volume ?? 1) * (def.v ?? 1));
-      const audible = level * (pos ? REF_DIST / Math.max(REF_DIST, d) : 1);
+      const ref = def.ref ?? REF_DIST;
+      const audible = level * (pos ? ref / Math.max(ref, d) : 1);
       if (audible < 0.002) return;
-      const pri = def.pri ?? 1;
+      const pri = def.cue ? 6 : def.pri ?? 1;
 
       if (this.voices.length >= MAX_VOICES) {
         // steal the quietest / most-finished voice
@@ -343,7 +407,7 @@ export class AudioEngine implements Audio3D {
       if (pos) {
         const lp = ac.createBiquadFilter();
         lp.frequency.value = this.cutoff(d);
-        const pn = this.makePanner(pos);
+        const pn = this.makePanner(pos, ref);
         vin.connect(lp); lp.connect(pn); pn.connect(this.sfxBus);
         nodes.push(lp, pn);
       } else {
@@ -366,20 +430,22 @@ export class AudioEngine implements Audio3D {
         ac, bank: this.bank, out: vin, t,
         p: (opts?.pitch ?? 1) * (1 + (Math.random() * 2 - 1) * jit),
         env: this.env, tail: ENV_SPECS[this.env].tail, srcs: [],
+        dist: d, len: opts?.len ?? 0,
       };
       let dur = 1;
       try { dur = def.f(c); } catch { /* a broken voice must never break the game */ }
       this.voices.push({ id, in: vin, nodes, srcs: c.srcs, start: t, end: t + dur + 0.15, level: audible, pri });
       if (def.duck) this.duck(def.duck * Math.min(1, audible), t);
+      if (def.cue) this.cueDuck(t, Math.max(0.3, opts?.len ?? dur * 0.6), Math.min(1, audible * 2));
     } catch { /* never throw into gameplay */ }
   }
 
-  private makePanner(pos: Vec3): PannerNode {
+  private makePanner(pos: Vec3, ref = REF_DIST): PannerNode {
     const ac = this.ac as AudioContext;
     const pn = ac.createPanner();
     pn.panningModel = 'equalpower';
     pn.distanceModel = 'inverse';
-    pn.refDistance = REF_DIST;
+    pn.refDistance = ref;
     pn.maxDistance = MAX_DIST;
     pn.rolloffFactor = 1;
     setPos(pn, pos);
@@ -405,6 +471,17 @@ export class AudioEngine implements Audio3D {
     gm.setTargetAtTime(1 - a * 0.3, t, 0.015);
     ga.setTargetAtTime(1, t + 0.12, 0.45);
     gm.setTargetAtTime(1, t + 0.15, 0.6);
+  }
+
+  /** Hold music and ambience down while a wind-up cue sounds, so the warning is never masked. */
+  private cueDuck(t: number, len: number, amount: number): void {
+    const a = clamp(amount, 0, 1);
+    const gm = this.cueM.gain, ga = this.cueA.gain;
+    gm.cancelScheduledValues(t); ga.cancelScheduledValues(t);
+    gm.setTargetAtTime(1 - a * 0.6, t, 0.03);
+    ga.setTargetAtTime(1 - a * 0.4, t, 0.03);
+    gm.setTargetAtTime(1, t + len + 0.1, 0.35);
+    ga.setTargetAtTime(1, t + len + 0.1, 0.35);
   }
 
   // ───────────────────────── loops ─────────────────────────
@@ -482,12 +559,82 @@ export class AudioEngine implements Audio3D {
     }
   }
 
+  // ───────────────────────── the fight ─────────────────────────
+
+  private combat: CombatAudio | null = null;
+  private threat = 0;
+
+  /**
+   * Once a frame from the game: the live enemies and the player's health. Drives creature voices,
+   * wind-up cues, the heartbeat and the music's sense of a real fight; the first call also starts
+   * listening to the game bus for hits, kills, alerts, attacks and hurts.
+   */
+  watch(dt: number, enemies: readonly Enemy[], hp: number, maxHp: number): void {
+    try {
+      this.combat ??= new CombatAudio({ play: (id, o) => this.play(id, o), listenerPos: () => this.listener, setThreat: (t) => { this.threat = t; } }, bus);
+      this.combat.update(dt, enemies, hp, maxHp);
+    } catch { /* never throw into the frame loop */ }
+  }
+
   // ───────────────────────── music / volume ─────────────────────────
 
+  /**
+   * The game asks for a music state; the score decides what plays. 'explore' plays the theme of
+   * the place; 'combat' is honoured only for a real fight (see `fighting`), otherwise the calm
+   * theme carries on; the Heartwood's 'tension' plays the Heartpine theme.
+   */
   music(state: MusicState): void {
     this.musicState = state;
     const ac = this.ac;
-    if (ac && this.musicEng) this.musicEng.set(state, ac.currentTime);
+    if (ac && this.musicEng) this.musicEng.set(this.pickMusic(ac.currentTime), ac.currentTime);
+  }
+
+  private forced: StyleKey | null = null;
+  /** Audition a theme directly (the measuring page and the audio lab); null hands back to the game. */
+  forceMusic(k: StyleKey | null): void {
+    this.forced = k;
+    const ac = this.ac;
+    if (ac && this.musicEng) this.musicEng.set(this.pickMusic(ac.currentTime), ac.currentTime);
+  }
+
+  private zone: ZoneId = 'stillwater';
+  private realm: Realm = 'forest';
+  private calm: Calm = 'stillwater';
+  private calmT = 0;
+  /** in a real fight: threat held high for a moment; out of it after a calm spell */
+  private fighting = false;
+  private hotT = 0;
+  private coolT = 0;
+
+  private pickMusic(now: number): StyleKey {
+    const req = this.musicState;
+    const cur = this.musicEng?.current ?? 'none';
+    void now;
+    if (this.forced) return this.forced;
+    if (req === 'explore') return this.calm;
+    if (req === 'tension') return this.realm === 'heartwood' || this.env === 'interior' ? 'heartpine' : 'tension';
+    if (req === 'combat') {
+      if (!this.combat || this.fighting) return 'combat'; // nothing reports threat: trust the game
+      // not (or no longer) a real fight: the calm theme carries on (leaving combat resolves)
+      return cur !== 'none' && cur !== 'combat' && cur !== 'boss' && cur !== 'victory' ? cur : this.calm;
+    }
+    return req;
+  }
+
+  /** per frame: the place's theme and the fight gate */
+  private musicTick(dt: number, now: number): void {
+    this.calmT -= dt;
+    if (this.calmT <= 0) {
+      this.calmT = 1;
+      this.calm = calmFor(this.zone, this.realm, this.listener);
+    }
+    if (this.combat) {
+      const t = this.threat;
+      if (!this.fighting) { this.hotT = t >= 2 ? this.hotT + dt : 0; if (this.hotT > 0.4) { this.fighting = true; this.coolT = 0; } }
+      else { this.coolT = t < 0.6 ? this.coolT + dt : 0; if (this.coolT > 4) { this.fighting = false; this.hotT = 0; } }
+    }
+    const want = this.pickMusic(now);
+    if (this.musicEng && want !== this.musicEng.current) this.musicEng.set(want, now);
   }
 
   setVolumes(v: Partial<Volumes>): void {
@@ -495,7 +642,7 @@ export class AudioEngine implements Audio3D {
       const x = v[k];
       if (typeof x === 'number' && isFinite(x)) this.vols[k] = clamp(x, 0, 1);
     }
-    try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(this.vols)); } catch { /* ignore */ }
+    try { if (!this.isOffline && typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(this.vols)); } catch { /* ignore */ }
     const ac = this.ac;
     if (!ac) return;
     const now = ac.currentTime;
@@ -512,7 +659,7 @@ export class AudioEngine implements Audio3D {
 
   update(_dt: number): void {
     const ac = this.ac;
-    if (!ac || ac.state !== 'running') return;
+    if (!ac || (!this.isOffline && ac.state !== 'running')) return;
     try {
       const now = ac.currentTime;
       // retire finished voices (in-place compaction, no allocation)
@@ -548,6 +695,7 @@ export class AudioEngine implements Audio3D {
       ls.length = w;
 
       this.ambience?.update(now, 0.3);
+      this.musicTick(_dt, now);
       this.musicEng?.update(now);
     } catch { /* never throw into the frame loop */ }
   }

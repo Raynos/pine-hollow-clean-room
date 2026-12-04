@@ -345,6 +345,7 @@ async function boot(): Promise<void> {
     actors.update(dt, gfx.camera.position, feet);
     panels.update(dt);
     creatures.update(dt);
+    audio.watch(dt, sim.enemies, game.player.hp, game.player.maxHp);
     hurtFx = Math.max(0, hurtFx - dt * 1.6);
     const low = 1 - game.player.hp / game.player.maxHp;
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));

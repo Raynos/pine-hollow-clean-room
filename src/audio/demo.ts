@@ -1,5 +1,5 @@
 // Audition page for the procedural audio engine: /src/audio/demo.html
-import audio, { ENVS, LOOP_IDS, MUSIC_STATES, SFX_IDS, type AmbienceParams, type LoopId, type SfxId, type Vec3 } from './audio';
+import audio, { ENVS, LOOP_IDS, MUSIC_STATES, SFX_GROUPS, type AmbienceParams, type LoopId, type SfxId, type Vec3 } from './audio';
 
 const app = document.getElementById('app') as HTMLElement;
 const stateEl = document.getElementById('state') as HTMLElement;
@@ -114,18 +114,10 @@ for (const id of LOOP_IDS) {
 }
 
 // ── sfx groups ──
-const GROUPS: [string, number, number][] = [
-  ['Weapons', 0, SFX_IDS.indexOf('arrow_fly')],
-  ['Projectiles / impacts', SFX_IDS.indexOf('arrow_fly'), SFX_IDS.indexOf('footstep_ground')],
-  ['Player', SFX_IDS.indexOf('footstep_ground'), SFX_IDS.indexOf('wolf_growl')],
-  ['Creatures', SFX_IDS.indexOf('wolf_growl'), SFX_IDS.indexOf('lift_start')],
-  ['World / rides', SFX_IDS.indexOf('lift_start'), SFX_IDS.indexOf('ui_tap')],
-  ['UI / progression', SFX_IDS.indexOf('ui_tap'), SFX_IDS.length],
-];
-for (const [title, a, b] of GROUPS) {
+for (const [title, ids] of Object.entries(SFX_GROUPS)) {
   const g = section(title);
   g.className = 'grid';
-  for (const id of SFX_IDS.slice(a, b)) el('button', id, g).onclick = () => play(id);
+  for (const id of ids) el('button', id, g).onclick = () => play(id);
 }
 
 // ── frame loop ──

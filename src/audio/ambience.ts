@@ -319,7 +319,7 @@ export class Ambience {
   private layers: { rain?: Layer; water?: Layer; fire?: Layer } = {};
   private danger?: { out: GainNode; stop: (t: number) => void };
 
-  constructor(private ac: AudioContext, private bank: Bank, private out: AudioNode, revIn: AudioNode) {
+  constructor(private ac: BaseAudioContext, private bank: Bank, private out: AudioNode, revIn: AudioNode) {
     this.shared = { p: { rain: 0, wind: 0.5, water: 0, fire: 0, height: 0, danger: 0 }, revIn };
     this.muffle = bq({ ac }, 'lowpass', 20000, 0.5, out);
     this.layerBus = gain({ ac }, 1, this.muffle);
