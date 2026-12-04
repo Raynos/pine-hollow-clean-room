@@ -27,9 +27,27 @@ export default defineConfig(async ({ command }) => {
   if (!port && command === 'serve') { port = 5600; while (await taken(port)) port++; }
   return {
     base: './',
+    // The compat distribution embeds its entire WASM module in the JavaScript
+    // initializer. Emit those same bytes as WASM so the browser can stream it.
+    plugins: [{
+      name: 'rapier-wasm-asset', apply: 'build', enforce: 'pre',
+      transform(code,id) {
+        if (!id.endsWith('/rapier3d-compat/dist/rapier.mjs')) return;
+        const inline = /[\w$]+\.toByteArray\("(AGFzbQ[A-Za-z0-9+/=]+)"\)\.buffer/;
+        const found = code.match(inline);
+        if (!found) return;
+        const asset = this.emitFile({type:'asset',name:'rapier.wasm',
+          source:Buffer.from(found[1],'base64')});
+        return code.replace(inline,'import.meta.ROLLUP_FILE_URL_'+asset);
+      },
+    }],
     // one dependency cache per port, so two servers from one checkout never invalidate each other
     cacheDir: command === 'serve' ? `node_modules/.vite-${port}` : undefined,
     server: { port, strictPort: true, hmr: process.env.PH_NOHMR ? false : undefined },
-    build: { target: 'es2022', chunkSizeWarningLimit: 4000 },
+    build: { target: 'es2022', chunkSizeWarningLimit: 4000,
+      rolldownOptions: { output: { codeSplitting: { groups: [
+        { name: 'physics', test: /node_modules.*rapier3d/ },
+        { name: 'three', test: /node_modules.*[/\\]three[/\\]/ },
+      ] } } } },
   };
 });

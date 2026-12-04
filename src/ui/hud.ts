@@ -53,6 +53,7 @@ export class Hud {
   private readonly d: HudDeps;
   private readonly root: HTMLElement;
   private readonly hpFill: HTMLElement; private readonly hpLag: HTMLElement; private readonly xpFill: HTMLElement; private readonly lvl: HTMLElement; private readonly hpNum: HTMLElement;
+  private miniCss = 104;
   private readonly mini: HTMLCanvasElement; private readonly miniN: HTMLElement; private readonly zone: HTMLElement;
   private readonly quest: HTMLElement; private readonly cross: HTMLElement; private readonly crossParts: HTMLElement[]; private readonly arc: HTMLElement;
   private readonly hit: HTMLElement; private readonly dmgDir: HTMLElement; private readonly plates: HTMLElement;
@@ -139,15 +140,15 @@ export class Hud {
     this.promptEl = el('div', 'ph-prompt hide', '<kbd>E</kbd><span></span>', r); this.promptText = this.promptEl.querySelector('span')!;
     this.tap(this.promptEl, () => { this.hints.done('interact'); this.onUse?.(); });
     this.catcher = el('div', 'ph-catch hide', '', r); this.catch(this.catcher);
-    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
+    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more"></div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
     this.tap(this.talk, () => this.advance());
     this.caption = el('div', 'ph-caption', '', r);
-    this.hints = new Hints(r, (id) => hintText(id, this.layout !== 'desktop', d.input.toggles, this.fireKind()));
+    this.hints = new Hints(r, (id) => hintText(id, d.input.promptTouch, d.input.toggles, this.fireKind()));
     addEventListener('keydown', (e) => {
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
       else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
-    addEventListener('mousedown', () => { if (this.modal && this.lines.length) this.advance(); });
+    addEventListener('mousedown', e => { if (this.modal && this.lines.length && !this.talk.contains(e.target as Node)) this.advance(); });
     this.listen();
     this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -191,7 +192,9 @@ export class Hud {
     // the move stick owns the lower-left of the screen
     this.d.input.setMoveZone(this.layout === 'portrait' ? { x: 0, y: this.h * 0.42, w: this.w * 0.5, h: this.h * 0.58 } : { x: 0, y: this.h * 0.25, w: this.w * 0.42, h: this.h * 0.75 });
     const dpr = Math.min(2, devicePixelRatio || 1); const s = this.mini.clientWidth || 104;
+    this.miniCss = s;
     this.mini.width = this.mini.height = Math.round(s * dpr);
+    if (this.talking) this.sizeConversation();
   }
 
   // ------------------------------------------------------------------ events
@@ -250,15 +253,28 @@ export class Hud {
   /** Show dialogue. Blocking conversations hide the HUD and wait for taps; others run as subtitles. */
   say(lines: DialogueLine[], modal: boolean): void {
     if (!lines.length) return;
-    if (this.lines.length && this.modal && !modal) { this.lines = this.lines.concat(lines); return; }
+    if (this.lines.length && this.modal && !modal) { this.lines = this.lines.concat(lines); this.sizeConversation(); return; }
     this.lines = lines.slice(); this.lineI = 0; this.modal = modal; this.show();
+    if (modal) this.sizeConversation();
   }
+  private sizeConversation(): void {
+    const text = this.talkText.textContent;
+    this.talkText.style.minHeight = '';
+    let height = this.talkText.offsetHeight;
+    for (const line of this.lines) {
+      this.talkText.textContent = line.text;
+      height = Math.max(height,Math.ceil(this.talkText.getBoundingClientRect().height));
+    }
+    this.talkText.style.minHeight = height + 'px';
+    this.talkText.textContent = text;
+  }
+
   private show(): void {
     const l = this.lines[this.lineI]; this.lineT = 0; this.typed = 0;
     if (this.modal) {
       // lane R: the hunter stands still, but the view still turns (input.still, not uiMode): the player may look away
       this.talking = true; this.d.input.still = true; this.root.classList.add('cine');
-      this.more.textContent = this.layout === 'desktop' ? 'E' : 'Tap';
+      this.more.textContent = this.d.input.promptTouch ? 'Tap' : 'E';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
     } else {
@@ -447,7 +463,7 @@ export class Hud {
     const pk = this.talking || p.dead ? '' : this.prompt ?? '';
     if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; }
     // the prompt's glyph fits the device: a key cap on desktop, the hand on touch
-    if (this.set('pglyph', this.layout)) { const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = this.layout === 'desktop' ? 'E' : icon('use'); kb.classList.toggle('touch', this.layout !== 'desktop'); }
+    if (this.set('pglyph', Number(input.promptTouch))) { this.more.textContent = input.promptTouch ? 'Tap' : 'E'; this.hints.refresh(); const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = input.promptTouch ? icon('use') : 'E'; kb.classList.toggle('touch', input.promptTouch); }
 
     // ---- toasts: one slot, a queue behind it
     this.toastT -= dt;
@@ -498,7 +514,8 @@ export class Hud {
       if (html !== this.questHtml) { this.questHtml = html; this.quest.innerHTML = html; }
       let tonics = 0, cd = 0; for (const s of p.inventory) if (ITEMS[s.item]?.kind === 'consumable') { tonics += s.count; cd = Math.max(cd, p.cooldown(s.item)); }
       if (this.set('ton', tonics)) { this.tonicCt.textContent = String(tonics); this.btn.tonic.classList.toggle('hide', tonics === 0); }
-      this.tonicCd.style.transform = `scaleY(${Math.min(1, cd / 8).toFixed(2)})`;
+      const fill = Math.min(1, cd / 8).toFixed(2);
+      if (this.set('tonicCd',fill)) this.tonicCd.style.transform = `scaleY(${fill})`;
     }
     // waypoint
     let showWay = false;
@@ -512,7 +529,8 @@ export class Hud {
         x = Math.max(padX, Math.min(this.w - padX, x)); y = Math.max(top, Math.min(bot, y));
         // never on the hunter: a mark that falls on her body in third person sits over her head instead
         if (this.project(pos.x, pos.y + 1.95, pos.z) && Math.abs(x - _v.x) < 84 && y > _v.y - 40) y = Math.max(top, _v.y - 52);
-        this.way.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+        const transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+        if (this.set('wayPos', transform)) this.way.style.transform = transform;
         if (this.set('wd', Math.round(dist))) this.wayText.textContent = `${Math.round(dist)} m`;
         showWay = true;
       }
@@ -524,7 +542,7 @@ export class Hud {
     if (this.mapT <= 0) {
       this.mapT = 0.1;
       const rotate = game.settings.minimapRotate === true, realm = realmOf(pos);
-      drawMinimap(this.mini, { pos, yaw, level: p.level, realm, rotate, scale: this.layout === 'desktop' ? 0.62 : this.layout === 'portrait' ? 0.5 : 0.46, enemies: sim.enemies, markers: this.markers, quest: this.hasMarker ? this.markerPos : null, t: performance.now() / 1000 });
+      drawMinimap(this.mini, { cssWidth: this.miniCss, pos, yaw, level: p.level, realm, rotate, scale: this.layout === 'desktop' ? 0.62 : this.layout === 'portrait' ? 0.5 : 0.46, enemies: sim.enemies, markers: this.markers, quest: this.hasMarker ? this.markerPos : null, t: performance.now() / 1000 });
       const nr = rotate && realm !== 'heartwood' ? yaw : 0;
       if (this.set('nrot', Math.round(nr * 100))) { const st = this.miniN.style; st.left = `${(50 + Math.sin(nr) * 50).toFixed(2)}%`; st.top = `calc(${(50 - Math.cos(nr) * 50).toFixed(2)}% + 3px)`; st.transform = 'translate(-50%, -50%)'; }
       const zk = (this.cache.zoneName as string) ?? '';

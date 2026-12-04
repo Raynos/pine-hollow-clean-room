@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { Director, Interactable } from '../game/director';
 import { Avatar, type AvatarPose } from '../game/avatar';
 import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
+import { speakerTurn } from '../game/talkpick';
 import { wrapAngle } from '../core/noise';
 import { Kit } from './kit';
 import { canoe } from './sites';
@@ -147,6 +148,9 @@ export class Actors {
   /** lane R: the NPC the player is talking with (ref): faces the player and talks with a hand */
   talking: string | null = null;
   private talkK = 0;
+  private glance: Npc | null = null;
+  private nextGlance = 0;
+  private glanceEnd = 0;
   /** lane R: a speaker's hand gesture, laid over the bones (AvatarPose.post): the right forearm lifts and turns
    *  with the words, the chest leans in a little, the head nods now and then */
   private readonly gesture = (b: Record<string, THREE.Bone>): void => {
@@ -158,7 +162,8 @@ export class Actors {
     b.head.rotation.x += 0.07 * k * Math.max(0, Math.sin(t * 3.1)) * Math.max(0, Math.sin(t * 0.7));
   };
 
-  constructor(private readonly director: Director, private readonly fx: Fx, physics: Physics) {
+  constructor(private readonly director: Director, private readonly fx: Fx, private readonly physics: Physics,
+    ready: (realm: Interactable['realm']) => boolean = () => true) {
     const cache = new Map<string, THREE.Group>();
     let i = 0;
     for (const it of director.interactables) {
@@ -172,9 +177,36 @@ export class Actors {
       } else if (it.kind !== 'board') {
         let src = cache.get(it.prop); if (!src) { src = prop(it.prop); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);
-        if (it.kind !== 'collectible') placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
+        if (it.kind !== 'collectible' && ready(it.realm)) placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
         this.things.push({ it, obj, float: it.kind === 'collectible' });
       }
+    }
+  }
+
+  placeRealm(realm: string): void {
+    for (const {it,obj} of this.things) {
+      if (it.realm === realm && it.kind !== 'collectible')
+        placeFootprint(this.physics,it.prop,it.pos.x,it.pos.y,it.pos.z,obj.rotation.y);
+    }
+  }
+
+  private body(n: Npc, near: boolean): Avatar {
+    let a = near ? n.near : n.far;
+      if (!a) {
+        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale });
+        a.group.name = 'npc:' + n.it.ref + (near ? ':near' : ':far');
+        if (!near) a.group.traverse((o) => { o.castShadow = false; });
+        a.group.visible = false; this.group.add(a.group); if (near) n.near = a; else n.far = a;
+      }
+    return a;
+  }
+
+  warm(feet: THREE.Vector3, realm: string): void {
+    for (const n of this.npcs) {
+      if (n.it.realm !== realm) continue;
+      const p = n.it.pos, d = Math.hypot(p.x-feet.x,p.y-feet.y,p.z-feet.z);
+      if (d < 100) this.body(n,false);
+      if (d < NPC_NEAR + 8) this.body(n,true);
     }
   }
 
@@ -183,19 +215,24 @@ export class Actors {
     this.talkK += ((this.talking ? 1 : 0) - this.talkK) * Math.min(1, dt * 3); const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
     const realm = this.director.area.realm;
     this.frame++;
+    if (this.t >= this.nextGlance) {
+      let nearest: Npc | null = null, best = 9;
+      for (const n of this.npcs) {
+        if (n.it.realm !== realm || n.speed > 0.25 || this.talking === n.it.ref) continue;
+        const p = n.it.pos, d = (p.x-player.x)**2+(p.y-player.y)**2+(p.z-player.z)**2;
+        if (d < best) { best = d; nearest = n; }
+      }
+      this.glance = nearest;
+      this.glanceEnd = this.t + 1.1;
+      this.nextGlance = this.t + (nearest ? 2.2 + (nearest.stagger%5)*0.18 : 0.24);
+    }
     for (const n of this.npcs) {
       const p = n.it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
       const vis = n.it.realm === realm && d2 < 90 * 90;
       if (!vis) { if (n.cur) { n.cur.group.visible = false; n.cur = null; } n.seen = false; continue; }
       // the full person close by, the phone level beyond (with a band between, so it does not flicker)
       const near = d2 < (n.cur && n.cur === n.near ? (NPC_NEAR + 3) ** 2 : NPC_NEAR ** 2);
-      let a = near ? n.near : n.far;
-      if (!a) {
-        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale });
-        a.group.name = 'npc:' + n.it.ref + (near ? ':near' : ':far');
-        if (!near) a.group.traverse((o) => { o.castShadow = false; });
-        this.group.add(a.group); if (near) n.near = a; else n.far = a;
-      }
+      const a = this.body(n,near);
       if (n.cur !== a) { if (n.cur) n.cur.group.visible = false; a.group.visible = true; n.cur = a; n.seen = false; }
       // far ones move at a quarter of the frames
       const slow = d2 > 45 * 45, step = slow ? 4 : 1;
@@ -204,11 +241,10 @@ export class Actors {
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
       n.speed = w ? w.speed : 0;
       const talk = this.talking === n.it.ref;
-      if (talk) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
+      if (talk) { const want = Math.atan2(dx, dz); n.yaw = speakerTurn(n.yaw,want,dt); n.speed = 0; }
       else if (w) { const dy = wrapAngle(w.yaw - n.yaw); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
-      else if (pd2 < 64) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * step * 4); }
       n.feet.set(p.x, p.y, p.z);
-      const moving = n.speed > 0.25, look = pd2 < 81 ? Math.atan2(dx, dz) : n.yaw;
+      const moving = n.speed > 0.25, look = talk || (n === this.glance && this.t < this.glanceEnd && pd2 < 9) ? Math.atan2(dx, dz) : n.yaw;
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
       if (!moving) P.face = n.yaw + Math.PI;
       if (talk) P.post = this.gesture;

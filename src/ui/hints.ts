@@ -74,7 +74,11 @@ export class Hints {
   /** Forget every hint (new game). */
   reset(): void { this.seen.clear(); this.save(); }
 
+  refresh(): void { if (this.cur) this.el.innerHTML = this.text(this.cur); }
+
   update(dt: number, blocked: boolean): void {
+    const display = blocked ? 'none' : '';
+    if (this.el.style.display !== display) this.el.style.display = display;
     if (this.cur) {
       this.t -= dt;
       if (blocked && this.t > 4) { this.el.classList.remove('on'); this.queue.unshift(this.cur); this.cur = null; this.t = -0.5; return; }   // barely seen: again later
@@ -83,7 +87,7 @@ export class Hints {
     }
     if (this.t < 0) { this.t += dt; return; }
     if (blocked || !this.queue.length) return;
-    this.cur = this.queue.shift()!; this.t = 7;
+    this.cur = this.queue.shift()!; this.t = 5;
     this.el.innerHTML = this.text(this.cur); this.el.classList.add('on');
   }
 

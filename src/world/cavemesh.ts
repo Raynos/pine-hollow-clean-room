@@ -22,6 +22,8 @@ export { heightUnder } from './sdf';
 export interface MeshOpts {
   /** lattice spacing in metres (default 1.0) */
   cell?: number;
+  /** Select lattice chunks by vertical extent before sending work to the pool. */
+  heights?: (bottom: number, top: number) => boolean;
   /** cells per chunk side (default 24) */
   chunk?: number;
   /** bake SDF-probe ambient occlusion into attrs.y (default true) */
@@ -42,7 +44,16 @@ export async function meshField(field: SdfField, o: MeshOpts = {}): Promise<Cave
   const t0 = performance.now();
   const cell = o.cell ?? 1, chunk = Math.max(4, Math.round(o.chunk ?? 24));
   const L = makeLattice(field, cell, chunk, o.ao ?? true);
-  const cand = candidateChunks(field, L);
+  let cand = candidateChunks(field, L);
+  if (o.heights) {
+    const kept: number[] = [];
+    for (let i = 0; i < cand.length; i += 3) {
+      const bottom = L.min[1] + cand[i+1] * L.chunk * L.cell;
+      if (o.heights(bottom,bottom+(L.chunk+1)*L.cell))
+        kept.push(cand[i],cand[i+1],cand[i+2]);
+    }
+    cand = Int32Array.from(kept);
+  }
   const total = cand.length / 3;
   const hc = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
   const nw = Math.min(o.workers ?? Math.min(12, Math.max(1, hc - 1)), Math.ceil(total / 4));

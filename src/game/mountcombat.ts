@@ -32,6 +32,7 @@ export class MountCombat {
     if (blocked) { this.clear(); return { fire: false, aim: false }; }
     if (mount.aboard) {
       latch.cancel(); arsenal.cancelDraw();
+      if (mount.changingSeat) return { fire: false, aim: false };
       if (exitReason(false, aim, down || pressed)) {
         if (mount.state !== 'dismounting' && !mount.leave(QUICK_EXIT, true)) return { fire: false, aim: false };
         if (!arsenal.current) arsenal.equip(arsenal.owned[0] ?? null);

@@ -164,6 +164,8 @@ export class Input {
   private readonly canvas: HTMLCanvasElement;
   private readonly abort = new AbortController();
   private _isTouch: boolean;
+  /** Device that most recently activated a control, independent of viewport. */
+  promptTouch = false;
   private _uiMode = false;
   private _locked = false;
   private lockWanted = false;   // re-grab pointer lock when uiMode ends (desktop)
@@ -212,6 +214,11 @@ export class Input {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this._isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    this.promptTouch = this._isTouch;
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pointerdown', e => { this.promptTouch = e.pointerType === 'touch'; }, {capture:true,signal:this.abort.signal});
+      window.addEventListener('keydown', () => { this.promptTouch = false; }, {capture:true,signal:this.abort.signal});
+    }
     this.sensitivity = this.makeSensitivity();
     try { if (localStorage.getItem(HOLD_KEY) === 'hold') this._holdMode = 'hold'; } catch { /* storage unavailable */ }
     this.fx = new OneEuro(this.touchLook.filterMinCutoff, this.touchLook.filterBeta);

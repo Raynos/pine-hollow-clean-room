@@ -20,7 +20,7 @@ const hook = `;(() => { const H = window.__media; if (!H) return;
   // god: the hunter keeps full health, and the red hurt flash stays off (when a blow lands is not repeatable)
   H.pre = (f) => { const p = window.__ph; if (!p) return; if (c.god) { const P = p.game.player; P.hp = P.maxHp;
       if (!H.noHurt) { H.noHurt = true; Object.defineProperty(p.gfx.fx, "damage", { get: () => 0, set: () => {} }); } }
-    if (c.setup && !H.didSetup && f >= 2) { H.didSetup = true; (0, eval)(c.setup); } };
+    if (c.setup && !H.didSetup && f >= 2) { H.didSetup = true; (0, eval)(c.setup); } window.__perfWalk?.(f); };
   H.post = (f) => { if (f >= (c.freeze || 600)) { H.freeze(); window.__shotDone = f; } };
 })();`;
 fs.writeFileSync(out, "window.__MEDIA_OPTS = { touch: false, virtualNow: true };\n" + fs.readFileSync(init, "utf8") + hook);
@@ -38,13 +38,19 @@ for tier in $TIERS; do
     if [ ${#WANT[@]} -gt 0 ]; then ok=0; for w in "${WANT[@]}"; do [ "$w" = "$name" ] && ok=1; done; [ $ok = 1 ] || continue; fi
     hash="$(node -e 'console.log(encodeURIComponent(JSON.stringify({ setup: process.argv[1] || undefined, god: process.argv[2] === "1" })))' "$setup" "$god")"
     agent-browser open "about:blank" >/dev/null 2>&1
-    agent-browser open "http://localhost:${PH_PORT}/?media&${query}$(tier_q "$tier")${PERF_Q:-}#${hash}" >/dev/null
+    agent-browser open "http://localhost:${PH_PORT}/?media&${query}$(tier_q "$tier")${PERF_Q:-}#${hash}" >/dev/null || exit 1
     agent-browser wait 6000 >/dev/null
     for i in $(seq 1 60); do
       d="$(agent-browser eval "window.__shotDone || 0" 2>/dev/null)"; [ "${d:-0}" != 0 ] && break; sleep 0.5
     done
+    [ "${d:-0}" = 600 ] || { echo "$name-$tier failed to reach frame 600" >&2; exit 1; }
     agent-browser wait 300 >/dev/null
     agent-browser screenshot "$OUT/$name-$tier.png" >/dev/null && echo "$OUT/$name-$tier.png frame ${d:-?}"
+    if [ -n "${PH_PAIR_DIR:-}" ]; then
+      mkdir -p "$PH_PAIR_DIR"
+      agent-browser eval '(()=>{const p=__ph;p.world.canopyOcclusion.enabled=false;p.gfx.render(0);return true})()' >/dev/null || exit 1
+      agent-browser screenshot "$PH_PAIR_DIR/$name-$tier.png" >/dev/null || exit 1
+    fi
   done
 done
 agent-browser close >/dev/null 2>&1

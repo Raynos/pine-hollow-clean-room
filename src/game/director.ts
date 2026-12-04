@@ -4,7 +4,7 @@
 //
 // Per frame: director.update(dt, feet, realmHint?) after game.update(). It is allocation-free after
 // the first call except when a game event fires (discover, zone change, use()).
-import { pickCost, type View } from './talkpick';
+import { personCost, pickCost, type View } from './talkpick';
 import type { CampDef, DialogueLine, LocId, NpcDef, Realm, Vec3, ZoneId } from './types';
 import {
   BOSSES, COLLECTIBLES, DEEP_MINE_Y, DISCOVER_RADIUS, ELITES, FOREST_ZONES, HAPPENINGS, HUNT_BOARD,
@@ -184,6 +184,8 @@ export class Director {
   private focusE: Entry | null = null;
   /** lane R: the view, for picking what E acts on (set per frame by the game; null: nearest) */
   view: View | null = null;
+  private readonly talkSight = (ax:number,ay:number,az:number,bx:number,by:number,bz:number) =>
+    this.world.los(ax,ay,az,bx,by,bz);
   private dead = 0;
   private riding: RideSlot | null = null;
   private readonly rs: RideState = { id: '', kind: 'cart', t: 0, dur: 0, pos: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, dir: { x: 0, y: 0, z: -1 } };
@@ -359,6 +361,11 @@ export class Director {
     for (const e of this.entries) this.spot(e);
     for (const s of this.rides.values()) if (!s.def.reverseOf) this.buildPath(s);
     for (const s of this.rides.values()) if (s.def.reverseOf) this.buildPath(s);
+  }
+
+  /** Refit unanchored entries once the interior floors exist. */
+  placeRealm(realm: Realm): void {
+    for (const e of this.entries) if (e.it.realm === realm) this.spot(e);
   }
 
   /** The renderer knows better: move an interactable (instance id) to (x,y,z). */
@@ -660,7 +667,8 @@ export class Director {
         const d = this.d2(it.pos);
         if (d > e.r2!) continue;
         // lane R: in front, nearest the view's middle, quest marks first (talkpick.ts), not just the nearest
-        const c = pickCost(it.pos.x - this.pp.x, it.pos.z - this.pp.z, Math.sqrt(d), REACH[it.kind], it.mark, this.view);
+        const person = it.kind === 'npc' || it.kind === 'vendor';
+        const c = person && this.view ? personCost(this.pp,it.pos,this.view,this.talkSight) : pickCost(it.pos.x - this.pp.x, it.pos.z - this.pp.z, Math.sqrt(d), REACH[it.kind], it.mark, this.view);
         if (c < bd) { bd = c; best = e; }
       }
     }

@@ -118,3 +118,33 @@ test('stagger throws and weapon intent requests a quick exit', async () => {
   assert.equal(exitReason(false,true,false), 'combat');
   assert.equal(exitReason(false,false,false), null);
 });
+
+test('all three mounts interpolate feet and camera support both ways and refuse a ledge', async () => {
+  const {Mount}=await load('/src/game/mount.ts');
+  const {MOUNTS}=await load('/src/game/data/mounts.ts');
+  const {Vector3}=await import('three');
+  for(const def of MOUNTS){
+    const y={horse:20,ram:-58,elk:128}[def.id], x=80,z=60;
+    let ledge=false;
+    const world={waterY:()=>-1000,physics:{overlapSphere(){},
+      raycast:o=>ledge && o.x>x+0.2?null:{point:{y},normal:{x:0,y:1,z:0},tag:'wood'}}};
+    const feet=new Vector3(x+1.5,y,z);
+    const player={body:{position:feet},teleport:(x,y,z)=>feet.set(x,y,z),
+      update(){assert.ok(this.frozen);}};
+    const m=new Mount(world,player,def);
+    m.position.set(x,y,z);m.state='waiting';
+    ledge=true;assert.match(m.action(0),/ledge/);assert.equal(m.state,'waiting');ledge=false;
+    for(const board of [true,false]){
+      assert.equal(m.action(0),null);
+      const prev=feet.clone(), visual=board?feet.clone():m.riderFeet.clone();
+      for(let i=0;i<27;i++){
+        m.move(1/60,{x:1,y:1,sprint:true});m.draw(1/60);
+        assert.ok(feet.distanceTo(prev)<0.14,def.id+' camera anchor');
+        const drawn=m.aboard?m.riderFeet:feet;
+        assert.ok(drawn.distanceTo(visual)<0.4,def.id+' rider');
+        prev.copy(feet);visual.copy(drawn);
+      }
+      assert.equal(m.state,board?'ridden':'waiting');
+    }
+  }
+});

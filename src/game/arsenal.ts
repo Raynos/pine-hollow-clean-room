@@ -111,7 +111,7 @@ export class Arsenal {
     return v;
   }
   /** build all owned models up front so the first equip never hitches */
-  warm(): void { for (const id of this.owned) this.model(id); }
+  warm(ids: readonly WeaponId[] = this.owned): void { for (const id of ids) this.model(id); }
 
   update(dt: number, i: FireIntent): void {
     this.t += dt; this.sinceShot += dt;
@@ -141,6 +141,9 @@ export class Arsenal {
     this.cooldown -= dt;
     this.cycleT = Math.min(1, this.cycleT + dt / this.cycleDur);
 
+    // The empty trigger is heard before automatic reload claims the press.
+    if (i.firePressed && ready && !this.reloading && ammo === 0 && def.mode !== 'draw')
+      audio.play('dry_fire', { volume: 0.6 });
     // ---- reload
     if (ready && !this.reloading && i.reload && ammo < mag && def.mode !== 'draw') this.startReload(def);
     if (ready && !this.reloading && ammo === 0 && def.mode !== 'draw' && this.cooldown <= 0 && (i.firePressed || def.mag === 1 || this.sinceShot > 0.35)) this.startReload(def);
@@ -171,9 +174,7 @@ export class Arsenal {
         if ((i.fireReleased || !i.fire) && canFire && this.draw > 0.22) this.fire(def, vm, def.mode === 'draw' ? 0.3 + 0.7 * this.draw : 0.55 + 0.45 * this.draw, def.mode === 'draw' ? 0.45 + 0.55 * this.draw : 1);
         this.draw = 0; this.drawSfx = false;
       } else this.drawSfx = false;
-      if (i.firePressed && ready && !this.reloading && def.mode === 'charge' && ammo === 0) audio.play('dry_fire', { volume: 0.6 });
     } else if (canFire && ammo > 0 && (def.mode === 'auto' ? i.fire : i.firePressed)) this.fire(def, vm, 1, 1);
-    else if (i.firePressed && ready && ammo === 0 && !this.reloading) audio.play('dry_fire', { volume: 0.6 });
 
     // ---- spread
     const ads = rig.ads;

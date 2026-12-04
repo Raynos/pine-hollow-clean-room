@@ -44,15 +44,16 @@ function seeded(name: string): () => number {
 }
 
 // ───────────────────────── rendering ─────────────────────────
-export async function render(job: Job): Promise<Float32Array[]> {
+export async function render(job: Job, buses = false): Promise<Float32Array[]> {
   const realRandom = Math.random;
   Math.random = seeded(job.name);
   try {
     const n = Math.ceil(job.dur * SR);
-    const ac = new OfflineAudioContext({ numberOfChannels: 4, length: n, sampleRate: SR });
-    ac.destination.channelCount = 4;
+    const channels = buses ? 16 : 4;
+    const ac = new OfflineAudioContext({ numberOfChannels: channels, length: n, sampleRate: SR });
+    ac.destination.channelCount = channels;
     ac.destination.channelInterpretation = 'discrete';
-    const merge = ac.createChannelMerger(4);
+    const merge = ac.createChannelMerger(channels);
     merge.connect(ac.destination);
     const out = ac.createGain();
     const s1 = ac.createChannelSplitter(2);
@@ -60,6 +61,13 @@ export async function render(job: Job): Promise<Float32Array[]> {
     const e = AudioEngine.offline(ac, out);
     const s2 = ac.createChannelSplitter(2);
     e.taps?.pre.connect(s2); s2.connect(merge, 0, 2); s2.connect(merge, 1, 3);
+    if (buses && e.taps) {
+      const nodes = [e.taps.sfx, e.taps.ambience, e.taps.music, e.taps.reverb, e.taps.echo, e.taps.menu];
+      nodes.forEach((node, index) => {
+        const split = ac.createChannelSplitter(2), channel = 4 + index * 2;
+        node.connect(split); split.connect(merge, 0, channel); split.connect(merge, 1, channel + 1);
+      });
+    }
     e.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 1, z: 0 });
     // the engine's frame loop, every 50 ms of render time
     const calls = new Map<number, (() => void)[]>();
@@ -81,7 +89,7 @@ export async function render(job: Job): Promise<Float32Array[]> {
     }
     const buf = await ac.startRendering();
     e.dispose();
-    return [0, 1, 2, 3].map((c) => buf.getChannelData(c));
+    return Array.from({length: channels}, (_, c) => buf.getChannelData(c));
   } finally {
     Math.random = realRandom;
   }

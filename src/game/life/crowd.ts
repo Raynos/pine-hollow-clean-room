@@ -126,6 +126,21 @@ export class Crowd {
     return a;
   }
 
+  warm(feet: THREE.Vector3): void {
+    for (const h of this.sim.hunters) {
+      const d = Math.hypot(h.x-feet.x, h.z-feet.z);
+      if (d > 90) continue;
+      const b = this.bodies.get(h.def.id) ?? this.make(h);
+      const far = this.avatar(b, false);
+      if (b.cur !== far) far.setCarry([h.def.weapon], null, []);
+      if (!this.phone && d < NEAR_LOD + 8) {
+        const near = this.avatar(b, true);
+        if (b.cur !== near) near.setCarry([h.def.weapon], null, []);
+      }
+      if (h.def.rides && !b.horse) this.horseRig(b).mesh.visible = false;
+    }
+  }
+
   private appear(b: Body): void {
     // a body takes up where its hunter's point is: it was out of the player's sight until now
     // the terrain first (a hint far below finds no deck), then any deck or step just above it
@@ -284,7 +299,7 @@ export class Crowd {
     a.update(dt, b.pos, look + Math.PI, P, !!b.aim);
   }
 
-  private horse(b: Body, dt: number, mounted: boolean): void {
+  private horseRig(b: Body): SkinRig {
     if (!b.horse) {
       const tint = [0x3b2618, 0x5a3a22, 0x2a1e16, 0x6a5040][Math.abs(b.h.def.id.charCodeAt(0) + b.h.def.id.length) % 4];
       b.horse = buildMount('horse', tint); b.horse.mesh.name = 'life:horse:' + b.h.def.id; b.horse.mesh.castShadow = false;
@@ -292,7 +307,12 @@ export class Crowd {
       b.seat = b.spine ? b.spine.worldToLocal((b.horse.mesh.userData.seat as THREE.Vector3).clone()) : null;
       this.group.add(b.horse.mesh);
     }
-    const m = b.horse.mesh; m.visible = true;
+    return b.horse;
+  }
+
+  private horse(b: Body, dt: number, mounted: boolean): void {
+    const horse = this.horseRig(b), m = horse.mesh;
+    m.visible = true;
     let speed = 0;
     if (mounted) {
       // called over first if it stands apart, then it carries the body: it is where the body is
@@ -307,7 +327,7 @@ export class Crowd {
     const cycle = gait <= 1 ? w + (t - w) * gait : t + (g - t) * (gait - 1);
     const P = b.horsePose; P.pace = (gait <= 1 ? 0.26 + 0.29 * gait : 0.55 + 0.45 * (gait - 1)) * Math.min(1, speed / 0.55);
     P.gait += (speed * dt / cycle) * Math.PI * 2; P.time += dt; P.state = speed > 0.1 ? 'wander' : 'idle';
-    b.horse.pose(P);
+    horse.pose(P);
     const y = this.ground(b.hx, b.hz, b.pos.y + 1);
     m.position.set(b.hx, y, b.hz);
     groundNormal(b.hx, b.hz, _n);
