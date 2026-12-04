@@ -125,13 +125,17 @@ export class World {
     const o = this.o.set(x, yTop + pr, z);
     const sh = this.physics.sphereCast(o, World.DOWN, pr, depth, Layer.World);
     if (!sh) return false;
-    let y = o.y - sh.dist - pr, h = sh.collider, tag = sh.tag;
-    out.nx = sh.normal.x; out.ny = sh.normal.y; out.nz = sh.normal.z;
-    // the centre ray gives the true height and the face normal (a sphere on an edge reports a fake one)
+    const y = o.y - sh.dist - pr, walk = this.walkable(sh.collider, sh.tag);
+    out.y = y; out.walkable = walk; out.nx = sh.normal.x; out.ny = sh.normal.y; out.nz = sh.normal.z;
+    // the centre ray gives the true height and the face normal (a sphere on an edge reports a fake
+    // one), unless what the sphere rests on is a roof, rock or prop standing proud of it: then that is
+    // what the body would stand on
     const rh = this.physics.raycast(this.o.set(x, yTop + pr, z), World.DOWN, depth + pr * 2 + 0.05, Layer.World);
-    if (rh && Math.abs(rh.point.y - y) < 0.2) { y = rh.point.y; h = rh.collider; tag = rh.tag; out.nx = rh.normal.x; out.ny = rh.normal.y; out.nz = rh.normal.z; }
+    if (rh && y - rh.point.y < 0.2 && rh.point.y - y < 0.2) {
+      const rw = this.walkable(rh.collider, rh.tag);
+      if (rw && (walk || y - rh.point.y < 0.05)) { out.y = rh.point.y; out.walkable = true; out.nx = rh.normal.x; out.ny = rh.normal.y; out.nz = rh.normal.z; }
+    }
     if (out.ny < 0) { out.nx = -out.nx; out.ny = -out.ny; out.nz = -out.nz; }
-    out.y = y; out.walkable = this.walkable(h, tag);
     return true;
   }
   /** How far a creature body (a capsule of radius r from y0 to y1 above the feet) moves along unit (dx, dz) before it touches the world. */
@@ -139,6 +143,16 @@ export class World {
     const hh = Math.max(0, (y1 - y0) / 2 - r);
     const hit = this.physics.capsuleCast(x, y + (y0 + y1) / 2, z, hh, r, dx, 0, dz, dist, Layer.World);
     return hit ? hit.dist : dist;
+  }
+  /** True when a creature body (spheres of radius r from y0 to y1 above the feet) overlaps nothing in the world. */
+  clear(x: number, y: number, z: number, r: number, y0: number, y1: number): boolean {
+    let hit = false;
+    const n = Math.max(1, Math.ceil((y1 - y0 - 2 * r) / r) + 1);
+    for (let i = 0; i < n && !hit; i++) {
+      const cy = y + y0 + r + (n > 1 ? (i / (n - 1)) * Math.max(0, y1 - y0 - 2 * r) : 0);
+      this.physics.overlapSphere(this.o.set(x, cy, z), r, Layer.World, () => { hit = true; });
+    }
+    return !hit;
   }
   loc(id: string): Vec3 | undefined { return locPos(id); }
   surfaceOf(tag: unknown): Surface { return tag === 'wood' || tag === 'stone' || tag === 'metal' || tag === 'leaf' ? tag : 'ground'; }

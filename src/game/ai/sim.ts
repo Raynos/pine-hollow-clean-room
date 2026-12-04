@@ -17,6 +17,8 @@ export type * from './types';
 
 const v3 = (x = 0, y = 0, z = 0): Vec3 => ({ x, y, z });
 const BIG = 1e9;
+/** knee height for a body this tall: 0.45 m for a wolf, scaling with the square root of height */
+const stepFor = (h: number): number => clamp(SIM.stepWolf * Math.sqrt(h / 0.95), SIM.stepMin, SIM.stepMax);
 /** walkers climb nothing steeper than this (cos of 40 degrees) */
 const SLOPE_COS = Math.cos((40 * Math.PI) / 180);
 /** feet follow the ground as it is walked up to this rise per metre (tan 50 degrees), easing beyond */
@@ -363,17 +365,17 @@ export class EnemySim {
     m.holdR = holdRadius(rng());
     // the body: a knee-high step scaled to the creature (0.45 m for a wolf), a sweep radius that keeps
     // the capsule clear of a 40 degree slope under its own step
-    m.stepH = clamp(SIM.stepWolf * Math.sqrt(m.h / 0.95), SIM.stepMin, SIM.stepMax);
+    m.stepH = stepFor(m.h);
     m.rb = Math.min(m.r, m.stepH * 3.2);
     m.lodAcc = rng() * SIM.lodStep; m.senseT = rng() / SIM.senseHz; m.detourSide = rng() < 0.5 ? -1 : 1;
     let fy = this.world.floorY(pos.x, pos.y, pos.z) ?? pos.y;
     if (!m.flies && this.world.ground) {
       // stand on walkable ground: the probe, else the nearest walkable spot a few metres round
       const gh = this.gh;
-      for (let k = 0; k < 9; k++) {
-        const a = k * 2.4, d = k === 0 ? 0 : 0.8 + k * 0.4;
+      for (let k = 0; k < 14; k++) {
+        const a = k * 2.4, d = k === 0 ? 0 : 0.6 + k * 0.35;
         const x = pos.x + Math.sin(a) * d, z = pos.z + Math.cos(a) * d;
-        if (this.world.ground(x, pos.y + 1.5, z, 5, m.r, gh) && gh.walkable) {
+        if (this.world.ground(x, pos.y + 1.5, z, 5, m.r, gh) && gh.walkable && (!this.world.clear || this.world.clear(x, gh.y, z, m.rb, m.stepH, Math.max(m.h, m.stepH + 2 * m.rb + 0.05)))) {
           pos = this.sp2; this.sp2.x = x; this.sp2.y = gh.y; this.sp2.z = z; fy = gh.y;
           m.groundNormal.x = gh.nx; m.groundNormal.y = gh.ny; m.groundNormal.z = gh.nz;
           break;
@@ -551,14 +553,14 @@ export class EnemySim {
     const rng = this.rng;
     let m: Mob;
     if (g.camp) {
-      if (!this.scatter(c, g.radius, this.flyer(s.def))) return false;
+      if (!this.scatter(c, g.radius, s.def)) return false;
       const [lo, hi] = g.camp.level;
       const level = lo + Math.floor(rng() * (hi - lo + 1));
       m = this.spawn(s.def, this.sp, level, { rare: rng() < g.camp.rareChance, camp: g.camp.id }) as Mob;
       m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
       m.leashR = Math.max(m.def.leash, g.radius + 15);
     } else if (g.elite) {
-      if (!this.scatter(c, g.radius, this.flyer(s.def))) return false;
+      if (!this.scatter(c, g.radius, s.def)) return false;
       m = this.spawn(s.def, this.sp, g.elite.level, { elite: g.elite.id }) as Mob;
       m.leashC.x = c.x; m.leashC.y = c.y; m.leashC.z = c.z;
       m.leashR = Math.max(m.def.leash, 30);
@@ -572,14 +574,14 @@ export class EnemySim {
     return true;
   }
 
-  private flyer(def: string): boolean { return !!this.defs[def]?.flies; }
 
   /**
    * A spawn point inside a disc → this.sp: on walkable ground (never a roof, rock or prop), out of
    * deep water and safe ground, in view of the camp centre, and at least respawnMinDist from the hunter.
    */
-  private scatter(c: Vec3, radius: number, flies: boolean): boolean {
-    const rng = this.rng, gh = this.gh, w = this.world;
+  private scatter(c: Vec3, radius: number, defId: string): boolean {
+    const rng = this.rng, gh = this.gh, w = this.world, def = this.defs[defId];
+    const flies = !!def.flies, step = stepFor(def.height), br = Math.min(def.radius, step * 3.2), top = Math.max(def.height, step + 2 * br + 0.05);
     const far2 = SIM.respawnMinDist * SIM.respawnMinDist;
     for (let k = 0; k < 14; k++) {
       const a = rng() * TAU, rr = k === 13 ? 0 : Math.sqrt(rng()) * radius * 0.85;
@@ -591,6 +593,7 @@ export class EnemySim {
       if (w.waterY(x, z) - fy > SIM.deepWater) continue;
       if (this.alive) { const dx = x - this.px, dy = fy - this.py, dz = z - this.pz; if (dx * dx + dy * dy + dz * dz < far2) continue; }
       if (safeAt(this.zones(), x, fy, z, 2)) continue;
+      if (!flies && w.clear && !w.clear(x, fy, z, br, step, top)) continue;
       // nothing spawns inside a trunk, a wall or on a ledge the camp cannot see
       if (rr > 1 && !w.los(c.x, c.y + 1.6, c.z, x, fy + 1.2, z)) continue;
       this.sp.x = x; this.sp.y = fy; this.sp.z = z;
@@ -1981,6 +1984,8 @@ export class EnemySim {
     // never onto a roof, a rock top or a prop; a body caught on one may only step down off it
     if (!gh.walkable && (m.onWalk || gh.y > base - 0.05)) return false;
     if (gh.ny < SLOPE_COS && gh.y > base + 0.02) return false;
+    // stepping down: the body must clear the edge it drops past (it may not slide down through a deck or a bank)
+    if (gh.y < base - 0.1 && w.clear && !w.clear(x, gh.y, z, m.rb * 0.95, m.stepH, Math.max(m.h, m.stepH + 2 * m.rb + 0.05))) return false;
     if (m.boss) {
       // a boss keeps to its arena: it never takes the stair down out of it or steps past its rim (unless that brings it back)
       const hd = hypot(x - m.home.x, z - m.home.z);

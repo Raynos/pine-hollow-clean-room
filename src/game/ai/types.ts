@@ -18,6 +18,8 @@ export interface WorldQuery {
   ground?(x: number, yTop: number, z: number, depth: number, r: number, out: GroundHit): boolean;
   /** How far a creature body (capsule of radius r spanning y0..y1 above the feet) can move along unit (dx, dz), up to dist. Optional. */
   sweep?(x: number, y: number, z: number, r: number, y0: number, y1: number, dx: number, dz: number, dist: number): number;
+  /** True when a creature body (radius r, y0..y1 above the feet at x, y, z) overlaps nothing. Optional. */
+  clear?(x: number, y: number, z: number, r: number, y0: number, y1: number): boolean;
 }
 
 export interface GroundHit { y: number; nx: number; ny: number; nz: number; walkable: boolean }
