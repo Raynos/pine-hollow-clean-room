@@ -23,7 +23,6 @@ import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
 import type { WeaponId, Archetype } from './game/types';
 import { Game } from './game/game';
 import { EnemySim } from './game/ai/sim';
-import { armsLength } from './game/ai/tuning';
 import type { Enemy } from './game/ai/types';
 import { Creatures } from './world/creatures';
 import { hitDamage, weaponDamage } from './game/combat';
@@ -107,6 +106,7 @@ async function boot(): Promise<void> {
   const fx = new Fx();
   gfx.scene.add(fx.group);
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, (t) => world.surfaceOf(t));
+  arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
   const game = new Game({});
   game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
@@ -443,8 +443,9 @@ async function boot(): Promise<void> {
     probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     const wdt = hold ? 0 : fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
     sim.update(wdt, probe);
-    // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
-    for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const min = armsLength(e.def.radius * e.scale / (e.def.scale ?? 1));   /* src/game/ai/tuning.ts: the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
+    // nothing stands inside the player: grounded enemies are held at arm's length, drawn body and all,
+    // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
+    if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
     game.update(sdt, feet, locPos);
     director.view = rig; director.update(sdt, feet);
     const ride = director.ride;

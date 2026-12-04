@@ -1,6 +1,6 @@
 // A strike that travels (a wolf's lunge, a boar's charge) hurts a hunter who stands still, and a
 // sidestep out of its line dodges it. The game holds every body at arm's length from the hunter
-// (src/game/ai/tuning.ts armsLength, applied in src/main.ts after each sim update); these runs do the
+// (src/game/ai/tuning.ts armsLength, EnemySim.hold called by src/main.ts after each update); these runs do the
 // same, so a lunge that only connected inside the hunter's capsule would never land here either.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +24,6 @@ function flat() {
 async function duel(def, kind, { secs = 90, dodge = false, lead = 0.12, fps = 60 } = {}) {
   const { EnemySim } = await load('/src/game/ai/sim.ts');
   const { EventBus } = await load('/src/game/events.ts');
-  const { armsLength } = await load('/src/game/ai/tuning.ts');
   let s = 11; const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const bus = new EventBus();
   const sim = new EnemySim(flat(), { rng, bus, camps: [], safe: [], elites: {}, bosses: {} });
@@ -47,9 +46,7 @@ async function duel(def, kind, { secs = 90, dodge = false, lead = 0.12, fps = 60
     sim.update(dt, player);
     if (!['windup', 'attack'].includes(e.state)) live = false;
     // the game's hold (src/main.ts): every grounded body back to arm's length
-    const min = armsLength(e.def.radius * e.scale / (e.def.scale ?? 1));
-    const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, d = Math.hypot(dx, dz);
-    if (d < min && d > 1e-2) sim.shove(e, player.pos.x + (dx / d) * min, player.pos.z + (dz / d) * min);
+    sim.hold(player.pos.x, player.pos.y, player.pos.z);
     // keep the fight near the middle of the flat
     if (Math.hypot(player.pos.x, player.pos.z) > 30 && dodgeT < 0) { player.pos.x = 0; player.pos.z = 0; }
   }

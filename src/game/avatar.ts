@@ -48,7 +48,7 @@ export class Avatar {
     this.ground = o.ground ?? ((_x, _z, y, n) => { n?.set(0, 1, 0); return y; });
     this.group.add(P.root);
     const cm = charMaterial({ double: true, fx: o.fx });
-    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest')); if (this.worn) this.group.add(this.cloak.mesh);
+    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest'), P.skel.at('hips')); if (this.worn) this.group.add(this.cloak.mesh);
     if (o.scale) P.root.scale.set(o.scale[0], o.scale[1], o.scale[0]);
     this.gear = new THREE.SkinnedMesh(buildGear(P, this.carry), P.mat); this.gear.bind(P.mesh.skeleton, P.mesh.bindMatrix);
     this.gear.castShadow = true; this.gear.receiveShadow = true; P.root.add(this.gear);
@@ -87,6 +87,33 @@ export class Avatar {
     this.carry = { loadout: [...loadout], drawn, charms: charms.filter((c): c is string => !!c).map((c) => ITEMS[c]?.icon ?? 'charm') };
     this.gear.geometry.dispose(); this.gear.geometry = buildGear(this.person, this.carry);
     this.cloak.tight = loadout.some((w) => w && holdOf(w) !== 'pistol') ? 1 : 0;
+    this.tip = this.drawnTip();
+  }
+
+  /**
+   * Where the drawn gun's muzzle is in the world (false with none in the right hand, or a bow): the
+   * tip of the barrel as the gear mesh draws it, carried by the hand. The third-person tracer starts
+   * here (src/game/arsenal.ts).
+   */
+  muzzle(out: THREE.Vector3): boolean {
+    if (!this.tip) return false;
+    out.copy(this.tip).applyMatrix4(this.person.bone.handR.matrixWorld); return true;
+  }
+  private tip: THREE.Vector3 | null = null;
+  /** the drawn gun's barrel tip in the right hand's own frame: the gun runs down the fingers (-y) at rest (chars/gear.ts) */
+  private drawnTip(): THREE.Vector3 | null {
+    const h = holdOf(this.carry.drawn); if (h !== 'rifle' && h !== 'pistol') return null;
+    const g = this.gear.geometry, pos = g.getAttribute('position'), si = g.getAttribute('skinIndex'), sw = g.getAttribute('skinWeight');
+    const sk = this.gear.skeleton, hi = sk.bones.indexOf(this.person.bone.handR), inv = sk.boneInverses[hi];
+    if (!pos || !si || !sw || hi < 0) return null;
+    const pts: THREE.Vector3[] = []; let lo = Infinity;
+    for (let i = 0; i < pos.count; i++) {
+      if (si.getX(i) !== hi || sw.getX(i) < 0.99) continue;
+      const p = v3(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(inv); pts.push(p); lo = Math.min(lo, p.y);
+    }
+    // the bore: the middle of the ring of points at the very end of the barrel
+    const end = pts.filter((p) => p.y < lo + 0.012); if (!end.length) return null;
+    const c = v3(); for (const p of end) c.add(p); return c.divideScalar(end.length);
   }
 
   update(dt: number, feet: THREE.Vector3, camYaw: number, p: AvatarPose, aiming: boolean): void {
@@ -115,7 +142,7 @@ export class Avatar {
     }
     const w = shared.uWind.value, ws = w.z * 4 + w.w * 3;
     const floor = this.ground(feet.x, feet.z, feet.y);
-    if (this.worn) this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor);
+    if (this.worn) this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor, b.hips.matrixWorld);
     // contact shadows: under each foot, fading as it lifts
     const cp = this.cpos.array as Float32Array, cc = this.ccol.array as Float32Array, n = _n, fx = _f, sx = _s;
     for (let i = 0; i < 2; i++) {

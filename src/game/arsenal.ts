@@ -68,6 +68,14 @@ export class Arsenal {
   private rlS = 0; private cyS = 0; private sprintK = 0; private airY = 0; private roundT = 0; private drawSfx = false;
   private readonly shots: Shot[] = [];
   private readonly muzzleWorld = new THREE.Vector3();
+  /**
+   * Over the shoulder: the drawn gun's muzzle on the hunter (src/game/avatar.ts muzzle), set by main.
+   * The shot is still worked out from the hands point; what is drawn (the tracer, the flash, a bolt's
+   * first metres) leaves this muzzle, so it does not start 0.6 m off the barrel (lane K's note).
+   */
+  drawnMuzzle: ((out: THREE.Vector3) => boolean) | null = null;
+  /** where the drawn shot starts: the muzzle on screen (FP: the view model's, TP: the hunter's gun) */
+  private readonly drawnFrom = new THREE.Vector3();
   /** metres along the shot from the muzzle that the crosshair already saw clear (the muzzle sits lower than the lens) */
   private clearTo = 0;
   private readonly aimFrom = new THREE.Vector3(); private readonly aimAt = new THREE.Vector3(); private readonly launchD = new THREE.Vector3();
@@ -226,6 +234,9 @@ export class Arsenal {
     this.cooldown = 60 / def.rpm; this.cycleT = 0; this.cycleDur = Math.min(0.9, 60 / def.rpm);
     this.sinceShot = 0;
     if (this.thirdPerson) this.handsPoint(this.muzzleWorld); else this.muzzlePoint(vm, this.muzzleWorld);
+    this.drawnFrom.copy(this.muzzleWorld);
+    // (a gun more than 1.5 m off the hands point is mid-swap or mid-vault: keep the hands point)
+    if (this.thirdPerson && this.drawnMuzzle?.(_m) && _m.distanceTo(this.muzzleWorld) < 1.5) this.drawnFrom.copy(_m);
     // the crosshair ray: from the camera (past the hunter in third person) along the view
     rayStart(this.gfx.camera.position, rig.forward, eye, this.aimFrom);
     const pellets = def.pellets ?? 1;
@@ -254,9 +265,9 @@ export class Arsenal {
     if (def.sfx.cycle && !def.reloadPerRound && def.cls !== 'pistol' && def.cls !== 'auto') audio.play(def.sfx.cycle as SfxId, { volume: 0.6, delay: 0.22 });
     if (def.reloadPerRound && def.sfx.cycle) audio.play(def.sfx.cycle as SfxId, { volume: 0.65, delay: def.cls === 'rifle' ? 0.24 : 0.12 });
     if (def.cls !== 'bow' && def.cls !== 'crossbow' && def.cls !== 'elven') {
-      // muzzle flash in the weapon layer + light in the world
-      _p.copy(vm.muzzle); vm.root.localToWorld(_p);
-      this.fx.muzzle(_p, NEG_Z, 0.6 + heavy * 0.7, hot, true, def.cls === 'dwarven' ? 2 : 1);
+      // muzzle flash in the weapon layer (over the shoulder: in the world at the hunter's muzzle) + light in the world
+      if (this.thirdPerson) this.fx.muzzle(this.drawnFrom, _p.copy(this.aimAt).sub(this.drawnFrom).normalize(), 0.6 + heavy * 0.7, hot, false, def.cls === 'dwarven' ? 2 : 1);
+      else { _p.copy(vm.muzzle); vm.root.localToWorld(_p); this.fx.muzzle(_p, NEG_Z, 0.6 + heavy * 0.7, hot, true, def.cls === 'dwarven' ? 2 : 1); }
       this.fx.light(_m.copy(eye).addScaledVector(rig.forward, 1.2), def.cls === 'dwarven' ? 0xff7a30 : 0xffc890, 30 + heavy * 60, 0.07, 18);
       if (def.cls === 'pistol' || def.cls === 'auto') { _p.set(0.04, 0.05, -0.03); vm.root.localToWorld(_p); this.fx.casing(_p, _m.set(0.9 + Math.random() * 0.5, 0.9 + Math.random() * 0.5, 0.15)); }
     }
@@ -299,7 +310,7 @@ export class Arsenal {
       audio.play(s === 'wood' ? 'bullet_hit_wood' : s === 'stone' ? 'bullet_hit_stone' : s === 'metal' ? 'bullet_hit_metal' : 'bullet_hit_dirt', { pos: _p, volume: 0.8 });
       this.onWorldHit?.(_p, s);
     } else _p.copy(eye).addScaledVector(d, dist);
-    this.fx.tracerLine(this.muzzleWorld, _p, hot[0] * 2.2, hot[1] * 2.2, hot[2] * 2.2, 0.02, 520, 16);
+    this.fx.tracerLine(this.drawnFrom, _p, hot[0] * 2.2, hot[1] * 2.2, hot[2] * 2.2, 0.02, 520, 16);
   }
 
   private launch(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, velMult: number): void {
@@ -307,7 +318,7 @@ export class Arsenal {
     if (s.mesh) { this.gfx.scene.remove(s.mesh); s.mesh = null; }
     s.alive = true; s.def = def; s.age = 0; s.mult = mult; s.pierce = def.pierce ?? 0; s.last = null; s.stuck = 0; s.clear = this.clearTo; s.nearE = null;
     s.pos.copy(eye); s.vel.copy(d).multiplyScalar(def.velocity * velMult);
-    s.visOff.set(0, 0, 0);
+    s.visOff.copy(this.drawnFrom).sub(eye);   // drawn from the muzzle on screen, onto its flight within 0.18 s
     s.glow = def.cls === 'elven' || def.cls === 'dwarven';
     if (def.cls === 'dwarven') {
       s.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 3, 0.8) }));

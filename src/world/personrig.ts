@@ -12,7 +12,7 @@
 // Looks are at the top, in one place, to tune.
 import * as THREE from 'three';
 import { MAT, MeshB, clamp, lerp, mul, rgb, sm, v3, w1, wmix, type RGB, type V3 } from '../chars/build';
-import { cloakRest } from '../chars/cloth';
+import { Cloak, cloakColor, cloakHips } from '../chars/cloth';
 import { FACE0 } from '../chars/head';
 import type { CharFx } from '../chars/material';
 import type { HandAim } from '../chars/motion';
@@ -106,18 +106,25 @@ function propGeometry(P: Person, kind: Prop): THREE.BufferGeometry {
   return B.geometry();
 }
 
-/** A still cloak for the far body: the hang of the cloth cloak (chars/cloth.ts cloakRest) with folds, bound to the chest and hips, both faces. */
+/**
+ * A still cloak for the far body: the cloth cloak's own sheet in its still hang (chars/cloth.ts
+ * Cloak.hangSheet: the same rest, smoothing, folds and colour), skinned to the chest and hips as the
+ * cloth settles to them (cloakHips), both faces. The near body's cloth eases into that same hang
+ * across the detail band, so the hand-over at DETAIL.near + band does not pop (lane K's note).
+ * Every column of the drawn grid (the folds run across it), every other row.
+ */
 function capeGeometry(P: Person, color: RGB): THREE.BufferGeometry {
-  const B = new MeshB(), chest = P.skel.i('chest'), hips = P.skel.i('hips'), C = 13, R = 9, out: number[][] = [], inn: number[][] = [], q = v3();
-  for (let j = 0; j < R; j++) {
-    const v = j / (R - 1), ro: number[] = [], ri: number[] = [];
-    const w = wmix([chest, 1 - sm(0.12, 0.55, v)], [hips, sm(0.12, 0.55, v)]);
+  const B = new MeshB(), chest = P.skel.i('chest'), hips = P.skel.i('hips'), out: number[][] = [], inn: number[][] = [], q = v3();
+  const S = Cloak.hangSheet(P.skel.at('chest'), P.skel.at('hips')), C = S.cols, rows: number[] = [];
+  for (let j = 0; j < S.rows; j += 2) rows.push(j);
+  if (rows[rows.length - 1] !== S.rows - 1) rows.push(S.rows - 1);
+  const R = rows.length;
+  for (const j of rows) {
+    const v = j / (S.rows - 1), ro: number[] = [], ri: number[] = [];
+    const w = wmix([chest, 1 - cloakHips(v)], [hips, cloakHips(v)]);
     for (let i = 0; i < C; i++) {
-      const u = i / (C - 1); cloakRest(u, v, q);
-      const fold = Math.sin(u * Math.PI * 9 + 0.4) * 0.05 * v ** 0.75 * (0.35 + 0.65 * Math.sin(u * Math.PI));
-      const nx = q.x, nz = q.z + 0.004, nl = Math.hypot(nx, nz) || 1;
-      q.x += (nx / nl) * fold; q.z += (nz / nl) * fold;
-      const sh = (0.62 + 6 * Math.max(-0.04, fold)) * (1 - 0.2 * sm(0.8, 1, v)), col = mul(color, sh);
+      const u = i / (C - 1), o = (j * C + i) * 3; q.set(S.pos[o], S.pos[o + 1], S.pos[o + 2]);
+      const nx = q.x, nz = q.z + 0.004, nl = Math.hypot(nx, nz) || 1, col = cloakColor(color, u, v);
       // fx, fy: how far down the sheet, and that it is a cloak (its hem tears and its weave takes the amber, chars/material.ts)
       ro.push(B.v(q, w, { c: col, m: MAT.cloth, ao: lerp(0.7, 1, sm(0, 0.2, v)), fx: v, fy: -2 }));
       ri.push(B.v(v3(q.x - (nx / nl) * 0.008, q.y, q.z - (nz / nl) * 0.008), w, { c: mul(col, 0.55), m: MAT.cloth, ao: 0.5, fx: v, fy: -2 }));
@@ -183,7 +190,7 @@ class PersonRig implements RigInst {
   private readonly feet = v3(); private readonly gp = v3(); private readonly gn = v3(0, 1, 0);
   private readonly ap: AvatarPose = { speed: 0, moveYaw: 0, grounded: true, crouch: false, swimming: false, vy: 0, stride: 0 };
   private dying = 0; private readonly fallQ = new THREE.Quaternion(); private fallSide = 0;
-  private hitF = 0; private hitS = 0;
+  private hitF = 0; private hitS = 0; private fallBack = false;
   private readonly post = (b: Record<string, THREE.Bone>, root: THREE.Object3D): void => this.lay(b, root);
 
   constructor(tint: number, boss: boolean, o: RigFor) {
@@ -232,10 +239,14 @@ class PersonRig implements RigInst {
     if (!b) b = this.body(!wantNear);
     if (b !== this.cur) {
       if (this.cur) this.cur.av.group.visible = false;
-      if (b) { b.av.group.visible = true; b.av.anim.reset(); this.fresh = true; }
+      // the cloth comes back in its still hang, where the far body's cape left it
+      if (b) { b.av.group.visible = true; b.av.anim.reset(); this.fresh = true; if (b.near) b.av.cloak.reset(); }
       this.cur = b;
     }
     if (!b) return;
+    // across the detail band the cloth eases into its still hang, which is the far body's still cape:
+    // the hand-over at DETAIL.near + band shows no pop (a falling body keeps its cloth free)
+    if (b.near) b.av.cloak.settle = p.dying > 0 ? 0 : sm(DETAIL.near, DETAIL.near + DETAIL.band, camD);
     // ---- far bodies move on fewer frames
     this.acc += dt; this.time += dt;
     const every = p.dying > 0 || camD < DETAIL.mid ? 1 : camD < DETAIL.far ? 2 : 4;
@@ -465,7 +476,45 @@ class PersonRig implements RigInst {
       _q.setFromEuler(_e.set(-0.3 * ext, 0, 0)); b.footR.quaternion.slerp(_q, Math.min(1, k * 2));
       b.kneeR.quaternion.copy(b.shinR.quaternion).slerp(_q2.identity(), 0.5);
     }
-    if (this.key === 'fall') this.fall(b, root);
+    if (this.key === 'fall') { if (this.fallBack) this.fallOver(b, root); else this.fall(b, root); }
+  }
+
+  /**
+   * Killed by a shot from in front: it goes away from the shot, over backwards. The knees give, the
+   * arms fly up and it topples back about its heels onto its back, lying on the slope of the ground,
+   * twisted a little to the side the shot came across.
+   */
+  private fallOver(b: Record<string, THREE.Bone>, root: THREE.Object3D): void {
+    const d = this.dying, kn = ease(d / 0.16), fl = Math.pow(k01(d, 0.06, 0.4), 1.9), land = k01(d, 0.4, 0.48), bounce = Math.sin(land * Math.PI) * 0.08 * (1 - land);
+    const side = this.fallSide, th = (Math.PI / 2 - 0.1) * fl - bounce;
+    const hp = lerp(0.12, 0.28, fl) * kn;   // a little bent at the hips, more as it lands
+    b.hips.quaternion.slerp(_q.setFromEuler(_e.set(hp, side * 0.2 * fl, side * 0.25 * fl, 'YXZ')), kn);
+    for (const n of ['L', 'R']) {
+      const s = n === 'L' ? 1 : -1;
+      // the knees give first, then the legs go out along the ground
+      const thighA = lerp(-0.42, -0.2, fl) - (n === 'L' ? 0.06 : -0.04) * fl, shinW = lerp(0.75, 0.3, fl);
+      b['thigh' + n].quaternion.slerp(_q.setFromEuler(_e.set(thighA - hp, 0, s * lerp(0.04, 0.14, fl))), kn);
+      b['shin' + n].quaternion.slerp(_q.setFromEuler(_e.set(shinW, 0, 0)), kn);
+      b['knee' + n].quaternion.copy(b['shin' + n].quaternion).slerp(_q2.identity(), 0.5);
+      b['foot' + n].quaternion.slerp(_q.setFromEuler(_e.set(lerp(-0.2, 0.5, fl), 0, s * 0.15)), kn);
+      // the arms fly up and out as it goes, and lie loose above the shoulders
+      const ux = lerp(lerp(-0.3, -2.3, fl), -2.0, land), uz = s * lerp(0.2, 0.75, fl);
+      b['upper' + n].quaternion.slerp(_q.setFromEuler(_e.set(ux, 0, uz, 'YXZ')), kn);
+      b['fore' + n].quaternion.slerp(_q.setFromEuler(_e.set(lerp(-0.2, -0.65, fl), 0, 0)), kn);
+      b['elbow' + n].quaternion.copy(b['fore' + n].quaternion).slerp(_q2.identity(), 0.5);
+      b['hand' + n].quaternion.slerp(_q.setFromEuler(_e.set(0.2, 0, s * 0.3)), kn);
+    }
+    b.spine.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.12, 0.02, fl), 0, 0)), kn); b.chest.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.1, 0, fl), 0, 0)), kn);
+    b.neck.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.35, 0.05, fl), side * 0.35 * fl, 0, 'YXZ')), kn);
+    b.head.quaternion.slerp(_q.setFromEuler(_e.set(lerp(0.25, -0.1, fl), side * 0.45 * fl, 0, 'YXZ')), kn);
+    // the whole body topples back about the heels, then lies on the slope under it
+    const sc = root.scale.z, pz = -0.12 * sc;
+    _q.setFromAxisAngle(_v.set(1, 0, 0), -th);
+    _w.set(0, 0, pz).applyQuaternion(_q);   // the heel after the turn; move the root so it stays put
+    _v.set(0, -_w.y, pz - _w.z).applyQuaternion(root.quaternion);
+    root.position.add(_v);
+    root.quaternion.multiply(_q);
+    _q.setFromUnitVectors(_v.set(0, 1, 0), this.gn); root.quaternion.premultiply(_q2.identity().slerp(_q, kn));
   }
 
   /** Killed: down onto the knees, then forward onto the face, lying on the slope of the ground. */
@@ -509,7 +558,8 @@ class PersonRig implements RigInst {
   /** the dying share, and the knock of a hit while it is fresh */
   private prime(p: Pose, e: PoseBody): void {
     if (p.state === 'stagger' || p.dying > 0) { if (p.t < 0.05 || this.dying === 0) this.knock(e); }
-    if (p.dying > 0 && this.dying === 0) { this.fallSide = this.hitS; }
+    // it falls away from the shot: over backwards when shot from in front, on its face from behind
+    if (p.dying > 0 && this.dying === 0) { this.fallSide = this.hitS; this.fallBack = this.hitF < -0.3; }
     this.dying = p.dying > 0 ? p.dying : p.state === 'dead' ? 1 : 0;
   }
 }

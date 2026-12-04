@@ -379,6 +379,9 @@ export const ELITES: Record<string, EliteDef> = {
   el_longshot: {
     id: 'el_longshot', base: 'ar_gunner', name: 'Rook Halloran', title: 'The Ashcloak Long Shot', level: 6,
     hpMult: 6, dmgMult: 1.5, scale: 1.08, loc: 'cragfoot', loot: 'lt_el_longshot', respawn: 720,
+    // the foot of the crag is 37 m from the poachers' camp (main quest 3, level 4) and is itself a stop of
+    // main quest 4 (level 5): he comes down to it once Vane's lookout has fallen (tests/firstwoods.test.mjs)
+    after: 'mq4_lookout',
     lore: 'Vane\'s best rifle. He keeps a tally of rangers on his stock and has never had to carve a second notch.',
   },
   el_margit: {
