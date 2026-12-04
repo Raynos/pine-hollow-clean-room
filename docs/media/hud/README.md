@@ -23,6 +23,10 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 - [The hunting board](#the-hunting-board)
 - [Level up](#level-up)
 - [A new main quest](#a-new-main-quest)
+- [The workbench](#the-workbench)
+- [The stash](#the-stash)
+- [The hunter sheet](#the-hunter-sheet)
+- [The hunters' chat](#the-hunters-chat)
 - [Down in Brakkenhold](#down-in-brakkenhold)
 
 ## Exploring: the HUD at rest
@@ -31,7 +35,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The hunter on the Birch Run with the HUD at rest: level badge, health and experience bars at the top left, the tracked quest under them, the minimap with the area name and its level band at the top right, three panel buttons under it; on touch the move stick, the jump, crouch and swap buttons and the four-slot weapon bar.
+- **What:** The hunter on the Birch Run with the HUD at rest: the minimap with the area name and its level band and three panel buttons at the top, the tracked quest beside or under it, the four-slot weapon bar at the bottom; on touch the move stick, the tonic, jump, crouch and swap buttons. A patch of Hollow Sage by the path puts up its "Pick the sage" prompt.
 - **Where:** The South Track (3, 196), main quest "Smoke over Barrow", level 4.
 - **Why:** Phone first: every control sits under a thumb and nothing covers the middle of the screen (src/ui/hud.ts; layouts in src/ui/hud.css).
 
@@ -41,8 +45,8 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** First person behind Holt's Lever Rifle with the sights raised on a Hollowed Wolf running in across the meadow: the crosshair closes, the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: in portrait the rifle's body covers the middle of the frame and the wolves behind the sights; in landscape one shows at the left of the sights.
-- **Where:** Elk Meadow (-60, 40). Staged: the wolf spawned.
+- **What:** First person behind Holt's Lever Rifle with the sights raised on a Hollowed Wolf across the meadow: the crosshair closes on it, the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: in portrait the rifle's body covers the middle of the frame.
+- **Where:** Elk Meadow (-48, 33), looking west over the hunters' camp. Staged: the wolf spawned.
 - **Why:** Drawing a weapon puts the camera in the hunter's eyes; third person is for walking (src/game/rig.ts, src/ui/hud.ts).
 
 ## In a fight
@@ -51,8 +55,8 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Three Hollowed Wolves coming in: their names, levels and health bars float over them, damage numbers and experience pop where the shots land, the loot and silver lines run down the left.
-- **Where:** Elk Meadow (-60, 40). Staged: the pack spawned, the hunter cannot die.
+- **What:** Hollowed Wolves coming in past a hunters' tent: their names, levels and health bars float over them, the sights on the lead wolf, the magazine down to seven.
+- **Where:** Elk Meadow (-48, 33). Staged: the pack spawned, the hunter cannot die.
 - **Why:** Feedback without opening a panel (the enemyHit, xp and loot lines in src/ui/hud.ts).
 
 ## Taking a hit
@@ -61,8 +65,8 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Bristle Boar gores the hunter from the right: a red arc on the ring round the hunter points to where the blow came from.
-- **Where:** Elk Meadow (-67, 45). Staged: the boar spawned and the blow dealt by script.
+- **What:** A Bristle Boar gores the hunter: a red arc on the ring round the hunter points to where the blow came from, and health drops to 116 of 136.
+- **Where:** Elk Meadow (-48, 33). Staged: the boar spawned and the blow dealt by script.
 - **Why:** The hunter must always know where a hit came from (dmgFrom in src/ui/hud.ts).
 
 ## A legend: Old Whitemuzzle
@@ -71,8 +75,8 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Old Whitemuzzle with two of her pack: a legend gets the big bar across the top with her name and "Legend of the Forest", and a gold name plate over her.
-- **Where:** Staged in Elk Meadow (-60, 40); she lives at Greyjaw Den. Spawned and set on the hunter.
+- **What:** Old Whitemuzzle with her pack: a legend gets the big bar across the top with her name and "Legend of the Forest", her title "Alpha of the Wolfden" in the middle, and a gold name plate over her. Weak: she is small behind the hunter.
+- **Where:** Staged in Elk Meadow (-48, 33); she lives at Greyjaw Den. Spawned and set on the hunter.
 - **Why:** Ten named legends hold the side places, one per haunt (ELITES in src/game/data/enemies.ts).
 
 ## The boss bar: Garrick Vane
@@ -91,7 +95,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Maren Holt, the Warden, on the lodge porch: her line in the dialogue box at the bottom with a TAP hint; the rest of the HUD steps away while she talks.
+- **What:** Maren Holt, the Warden, at the lodge door: her line in the dialogue box at the bottom with a TAP hint; the camera swings round to her and the rest of the HUD steps away while she talks.
 - **Where:** Hollow Lodge (-58, 116), at "Smoke over Barrow".
 - **Why:** Every quest is handed over face to face (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts).
 
@@ -101,7 +105,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** At the foot of the Whisper Lift: the use prompt "Ride the lift up to Silverbough" with its key, and on touch the use button.
+- **What:** At the foot of the Whisper Lift: the use prompt "Ride the lift up to Silverbough"; Lisse, the lift's tender, stands at the left in landscape.
 - **Where:** The Whisper Lift base (62, -48).
 - **Why:** One button for everything you can use; the prompt names the act (director.focus in src/game/director.ts).
 
@@ -121,7 +125,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The bag: the 40-slot inventory with tonics and a crystal, the hunter's 75 silver, health, tonics and charm count beside it, and the Items and Loadout tabs. The panel tabs run along the bottom in portrait, down the side in landscape and along the top on desktop.
+- **What:** The bag: the 40-slot inventory holding tonics, an Amber Root Sample and a Resin Draught, the hunter's 75 silver, health, tonics and charm count beside it, and the Items, Loadout and Hunter tabs. The panel tabs run along the bottom in portrait, down the side in landscape and along the top on desktop.
 - **Where:** The bag button under the minimap, or I on a keyboard.
 - **Why:** One panel frame for bag, journal, map and settings, tabbed (src/ui/panels.ts).
 
@@ -131,7 +135,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The journal: the main story quest with its step and level, the three lore sets (journal pages, rune-stones, songleaves, 0 of 8 each) and the completed count; on desktop the quest's text, step 1 of 8, its giver and its rewards beside the list.
+- **What:** The journal: the main story quest with its level, the lore sets (Hesketh's Journal, the Brakken Rune-Stones, the Silverbough Songleaves, Notes Left Indoors; 0 of 27 in all), the hunter's notebook of caches and puzzles, the lodge's Trophies and Deeds; beside the list the quest's text, step 1 of 8, its giver Maren Holt and its rewards (1,000 XP, 120 silver, the Barrow Service Pistol, two Resin Draughts).
 - **Where:** The journal button under the minimap, or J.
 - **Why:** Quests are tracked and read here (src/ui/panels.ts).
 
@@ -141,7 +145,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The forest floor map: the Heartpine at the centre, the Stillwater, the named woods, people and the quest marker on Hollow Lodge with the hunter's arrow, a legend and zoom buttons, and tabs for the Mines, Canopy and Heartwood maps.
+- **What:** The forest floor map, fogged where the hunter has not walked: Hollow Lodge with the quest marker and the hunter's arrow, the Stillwater, the South Track, the Heartpine and the Turning Stones to the north; a legend that now names benches, puzzles and hidden caches, zoom buttons, and tabs for the Mines, Canopy and Heartwood maps.
 - **Where:** The map button, or M.
 - **Why:** Four realms stacked in one place need four maps (MapPane in src/ui/panels.ts).
 
@@ -151,7 +155,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Settings: look sensitivity for touch, mouse and gamepad, invert look, the quality choice (Auto, Low, Medium, High), the four volume sliders, and a Journey box with level, time and quests done.
+- **What:** Settings: look sensitivity for touch, mouse and gamepad, invert look, click-to-toggle or hold for the sights, aim help, the fight view (through the sights or over the shoulder) and the minimap's turn; beside them the controls for touch in landscape and the keys on desktop. Weak: the quality choice and volume sliders sit below the fold in every view.
 - **Where:** The settings button, or Esc.
 - **Why:** Phones differ: the quality and sensitivity are the player's (src/ui/panels.ts).
 
@@ -161,9 +165,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Bess Carrow, Lodge Quartermaster: Buy and Sell tabs, tonics, a pistol and two charms with prices in silver (red where the hunter's 75 silver is short), the Marshal's Six marked owned.
+- **What:** Bess Carrow, Lodge Quartermaster: Buy, Sell and Buy back tabs; tonics, herbs, resin, a recipe page, three charms, the Barrow Service Pistol and two "today only" goods (Raw Amber, an Antler Tine), with prices in silver and the Buy button greyed where the hunter's 75 silver is short; the Marshal's Six marked owned.
 - **Where:** Hollow Lodge; talk to Bess Carrow.
-- **Why:** Silver from hunting buys ammunition, tonics and charms (NPCS in src/game/data/npcs.ts).
+- **Why:** Silver from hunting buys tonics, materials, recipes and charms; stock grows with the hunter's level and rare goods change each day (NPCS in src/game/data/npcs.ts; the shop in src/game/hobby/shop.ts).
 
 ## The hunting board
 
@@ -171,9 +175,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Aldo Fenn's hunting board: the bounties Thin the Pack and Bristle Season and the elite bounty on Old Whitemuzzle, each with its target count, experience, silver and an Accept button.
+- **What:** Aldo Fenn's hunting board: three of today's contracts (find a hidden cache, cull seven Bristle Boars, gather Weeping Pine), already in progress, and under them the bounties Thin the Pack, Bristle Season and the elite bounty on Old Whitemuzzle with Accept buttons. Weak: in portrait and landscape only the contracts fit; the bounties show on desktop.
 - **Where:** Hollow Lodge, the board by the porch.
-- **Why:** Repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts).
+- **Why:** Daily contracts and repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts).
 
 ## Level up
 
@@ -194,6 +198,46 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 - **What:** The new main quest "Smoke over Barrow" announced across the screen, and the tracker updated under the health bar.
 - **Where:** Hollow Lodge, after "The Tanner's Trail".
 - **Why:** The main story is nine quests long (QUESTS in src/game/data/quests.ts).
+
+## The workbench
+
+<a href="the-workbench-p.jpg"><img src="the-workbench-p.jpg" height="180" alt="The workbench, portrait 402x874"></a> <a href="the-workbench-l.jpg"><img src="the-workbench-l.jpg" height="180" alt="The workbench, landscape 874x402"></a> <a href="the-workbench-d.jpg"><img src="the-workbench-d.jpg" height="180" alt="The workbench, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Lodge Workbench: recipes (Pine Tonic, Resin Draught, Amber-Tipped Loads; the Sage Sachet locked until its page is bought) with what each needs against what the bag holds, and under them weapon work, the next upgrade of each gun for resin, ore and silver.
+- **Where:** The bench on the Hollow Lodge porch; walk up to it and use it.
+- **Why:** Gathered herbs, resin, ore and crystal turn into tonics, loads and better guns (BENCHES, RECIPES and UPGRADES in src/game/hobby/data.ts; the panel in src/ui/hobbyui.ts).
+
+## The stash
+
+<a href="the-stash-p.jpg"><img src="the-stash-p.jpg" height="180" alt="The stash, portrait 402x874"></a> <a href="the-stash-l.jpg"><img src="the-stash-l.jpg" height="180" alt="The stash, landscape 874x402"></a> <a href="the-stash-d.jpg"><img src="the-stash-d.jpg" height="180" alt="The stash, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Lodge Stash: Store and Take tabs, each bag item with a Store button (All for a stack), a key item marked "stays in the bag"; the chest holds 24 and the bag 40.
+- **Where:** The chest at Hollow Lodge.
+- **Why:** A home to keep things in, so the bag stays light (src/game/home/; the panel in src/ui/homeui.ts).
+
+## The hunter sheet
+
+<a href="the-hunter-p.jpg"><img src="the-hunter-p.jpg" height="180" alt="The hunter sheet, portrait 402x874"></a> <a href="the-hunter-l.jpg"><img src="the-hunter-l.jpg" height="180" alt="The hunter sheet, landscape 874x402"></a> <a href="the-hunter-d.jpg"><img src="the-hunter-d.jpg" height="180" alt="The hunter sheet, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Hunter sheet in the bag: level, experience to the next level, health, whether the hunter is rested and silver; damage per shot for every gun, body and weak spot; the load in the gun and charms worn; and the tallies of kills, falls, time, distance walked and ridden, trophies and deeds.
+- **Where:** The bag, Hunter tab.
+- **Why:** The numbers combat reads, in one place (the Hunter sheet in src/ui/homeui.ts).
+
+## The hunters' chat
+
+<a href="hunters-chat-p.jpg"><img src="hunters-chat-p.jpg" height="180" alt="The hunters' chat, portrait 402x874"></a> <a href="hunters-chat-l.jpg"><img src="hunters-chat-l.jpg" height="180" alt="The hunters' chat, landscape 874x402"></a> <a href="hunters-chat-d.jpg"><img src="hunters-chat-d.jpg" height="180" alt="The hunters' chat, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Hunters' Horn at the left: Tamsin Reed, another hunter in the woods, calls wolves at Weir Bank, with Mark it and Thanks replies; the hunter at Hollow Lodge with Maren Holt, Bess Carrow and Aldo Fenn round the porch.
+- **Where:** Hollow Lodge. Staged: the call made by script; in play the other hunters call what they see.
+- **Why:** The forest has other hunters in it, simulated, who talk (the chat in src/game/life/chat.ts and chatui.ts; the hunters in src/game/life/hunters.ts).
 
 ## Down in Brakkenhold
 
