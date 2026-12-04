@@ -418,19 +418,78 @@ export function buildFlyer(base: RGB, skin: Skin, owl: boolean): SkinRig {
   const R = new RigBuilder(); R.color = base; const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5];
   const k = owl ? 1.5 : 0.6, span = owl ? 1.5 : 0.75;
   R.bone('root', null, 0, 0, 0); R.bone('head', 'root', 0, 0.06 * k, 0.26 * k);
-  R.blob('root', V(0, 0, -0.34 * k), V(0, 0.03 * k, 0.26 * k), [[0, 0.03 * k], [0.35, 0.15 * k], [0.75, 0.17 * k], [1, 0.1 * k]], { seg: 8, sy: 0.85 });
-  R.blob('head', V(0, 0.06 * k, 0.2 * k), V(0, 0.07 * k, 0.48 * k), [[0, 0.1 * k], [0.5, owl ? 0.15 * k : 0.11 * k], [0.9, 0.08 * k], [1, 0.02 * k]], { seg: 8, c: dark });
-  for (const sx of [-1, 1]) {
-    R.blob('head', V(sx * 0.07 * k, 0.1 * k, 0.4 * k), V(sx * 0.075 * k, 0.1 * k, 0.455 * k), [[0, 0.028 * k], [1, 0.02 * k]], { g: 1, seg: 6, c: [0.1, 0.05, 0.02] });
-    R.panel([[V(sx * 0.05 * k, 0.16 * k, 0.26 * k), 'head'], [V(sx * 0.11 * k, 0.16 * k, 0.3 * k), 'head'], [V(sx * 0.1 * k, (owl ? 0.3 : 0.36) * k, 0.24 * k), 'head']], dark);
-    const n = sx < 0 ? 'l' : 'r';
-    R.bone('w' + n + '0', 'root', sx * 0.1 * k, 0.05 * k, 0.08 * k); R.bone('w' + n + '1', 'w' + n + '0', sx * span * 0.5, 0.07 * k, 0.1 * k);
-    const a = V(sx * 0.1 * k, 0.05 * k, 0.14 * k), a2 = V(sx * 0.1 * k, 0.04 * k, -0.2 * k), m = V(sx * span * 0.5, 0.07 * k, 0.16 * k), m2 = V(sx * span * 0.5, 0.05 * k, -0.24 * k), t = V(sx * span, 0.05 * k, 0.02 * k), t2 = V(sx * span * 0.92, 0.04 * k, -0.22 * k);
-    R.panel([[a, 'w' + n + '0'], [a2, 'w' + n + '0'], [m, 'w' + n + '1'], [m2, 'w' + n + '1']], base);
-    R.panel([[m, 'w' + n + '1'], [m2, 'w' + n + '1'], [t, 'w' + n + '1'], [t2, 'w' + n + '1']], dark, owl ? 0.05 : 0);
-    R.limb(['w' + n + '0', 'w' + n + '1'], t.clone(), [0.03 * k, 0.022 * k, 0.006], { seg: 4, c: dark });
+  if (owl) {
+    // An owl, not a ball between two blades: a barrel of a body, pale and barred beneath; a round head with a face of
+    // two pale discs, a dark brow, ear tufts and a hooked beak; wings of separate feathers, the primaries spread like
+    // fingers and barred; a fanned tail; feathered legs tucked under with the talons showing.
+    const mixc = (x: RGB, y: RGB, t: number): RGB => [x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t];
+    const pale = mixc(base, [0.5, 0.46, 0.38], 0.7), mid = mixc(base, dark, 0.35), bar = mixc(mid, pale, 0.45), horn: RGB = [0.03, 0.026, 0.022], UP = V(0, 1, 0);
+    const bi = (n: string): number => R.bones.indexOf(R.by[n]);
+    const ringAt = (bone: string, z: number, y: number, rx: number, ry: number): Ring => ({ p: V(0, y, z), r: 1, sx: rx, sy: ry, b0: bi(bone), b1: bi(bone), w1: 0 });
+    for (const sx of [-1, 1]) { const n = sx < 0 ? 'l' : 'r'; R.bone('w' + n + '0', 'root', sx * 0.1 * k, 0.05 * k, 0.08 * k); R.bone('w' + n + '1', 'w' + n + '0', sx * span * 0.5, 0.07 * k, 0.1 * k); }
+    // body: tail root to breast; the underside pale, barred ring by ring
+    R.rings([[-0.36, 0.0, 0.035, 0.03], [-0.3, 0.0, 0.085, 0.07], [-0.22, -0.004, 0.125, 0.11], [-0.12, -0.008, 0.155, 0.14], [-0.02, -0.01, 0.172, 0.158], [0.08, -0.008, 0.176, 0.165], [0.17, 0.0, 0.165, 0.158], [0.24, 0.016, 0.14, 0.138], [0.29, 0.03, 0.105, 0.105]]
+      .map(([z, y, rx, ry]) => ringAt('root', z * k, y * k, rx * k, ry * k)), 14, { shade: (up, i) => up > 0.1 ? mixc(base, dark, 0.25 + 0.2 * (i % 2)) : mixc(pale, mid, i % 2 ? 0.75 : 0.1) });
+    // head: wide and round, flat across the face
+    R.rings([[0.2, 0.05, 0.1, 0.1], [0.26, 0.07, 0.165, 0.158], [0.33, 0.085, 0.19, 0.178], [0.4, 0.09, 0.185, 0.172], [0.455, 0.088, 0.15, 0.146], [0.478, 0.086, 0.1, 0.1]]
+      .map(([z, y, rx, ry]) => ringAt('head', z * k, y * k, rx * k, ry * k)), 14, { shade: (up, i) => up > 0.0 ? mixc(base, dark, 0.2 + 0.15 * (i % 2)) : mixc(pale, base, 0.4) });
+    for (const sx of [-1, 1]) {
+      const n = sx < 0 ? 'l' : 'r', ex = sx * 0.078 * k, ey = 0.094 * k;
+      // the face: a dark rim, a pale dished disc, a lit eye with a black pupil
+      R.blob('head', V(ex, ey, 0.452 * k), V(ex, ey, 0.474 * k), [[0, 0.098 * k], [1, 0.09 * k]], { seg: 14, c: dark });
+      R.blob('head', V(ex, ey, 0.468 * k), V(ex * 0.96, ey, 0.482 * k), [[0, 0.086 * k], [0.6, 0.07 * k], [1, 0.034 * k]], { seg: 14, c: pale });
+      R.blob('head', V(ex * 0.96, ey, 0.474 * k), V(ex * 0.96, ey, 0.492 * k), [[0, 0.034 * k], [0.6, 0.03 * k], [1, 0.014 * k]], { seg: 10, g: 1, c: [0.1, 0.05, 0.02] });
+      R.blob('head', V(ex * 0.96, ey, 0.488 * k), V(ex * 0.96, ey, 0.496 * k), [[0, 0.013 * k], [1, 0.006 * k]], { seg: 8, c: [0.004, 0.004, 0.004] });
+      // the brow: a dark stroke from the beak up and out to the ear tuft
+      R.panel([[V(0, 0.118 * k, 0.492 * k), 'head'], [V(0, 0.15 * k, 0.488 * k), 'head'], [V(sx * 0.15 * k, 0.168 * k, 0.455 * k), 'head'], [V(sx * 0.15 * k, 0.2 * k, 0.44 * k), 'head']], dark, 0, V(0, 0.5, 0.86));
+      // ear tufts: two feathers each, up and out
+      for (const [dx, dz, h] of [[0, 0, 1], [0.03, -0.03, 0.78]]) R.panel([[V(sx * (0.085 + dx) * k, 0.2 * k, (0.4 + dz) * k), 'head'], [V(sx * (0.145 + dx) * k, 0.185 * k, (0.37 + dz) * k), 'head'], [V(sx * (0.165 + dx) * k, (0.2 + 0.16 * h) * k, (0.33 + dz) * k), 'head']], mixc(base, dark, 0.5 + dx * 8), 0, V(sx * 0.3, 0.6, 0.74).normalize());
+      // wings: a feathered arm, coverts over the feather roots, secondaries, then primaries spread like fingers
+      const S0 = V(sx * 0.1 * k, 0.05 * k, 0.1 * k), W0 = V(sx * span * 0.5, 0.07 * k, 0.14 * k), T0 = V(sx * span * 0.97, 0.05 * k, 0.02 * k);
+      R.limb(['w' + n + '0', 'w' + n + '1'], T0.clone(), [0.05 * k, 0.034 * k, 0.012 * k], { seg: 6, c: mid });
+      const feather = (root: THREE.Vector3, dir: THREE.Vector3, len: number, w: number, bone: string, cols: RGB[], taper: number): void => {
+        const side = dir.clone().cross(UP).normalize(); if (side.y < 0) side.negate();
+        const sd = sx > 0 ? side : side;   // the front face is the upper one on both wings: side = dir x up
+        for (let i = 0; i < cols.length; i++) {
+          const t0 = i / cols.length, t1 = (i + 1) / cols.length, w0 = w * (1 - (1 - taper) * t0 * t0), w1 = w * (1 - (1 - taper) * t1 * t1);
+          const p0 = root.clone().addScaledVector(dir, len * t0), p1 = root.clone().addScaledVector(dir, len * t1);
+          R.panel([[p0.clone().addScaledVector(sd, -w0 / 2), bone], [p0.clone().addScaledVector(sd, w0 / 2), bone], [p1.clone().addScaledVector(sd, -w1 / 2), bone], [p1.clone().addScaledVector(sd, w1 / 2), bone]], cols[i], 0, UP);
+        }
+      };
+      const NSEC = 8, NPRI = 9, step = (W0.x - S0.x) / NSEC;
+      for (let i = 0; i < NSEC; i++) { const t = (i + 0.5) / NSEC, root = S0.clone().lerp(W0, t); root.y -= 0.004 + i * 0.0012; root.z -= 0.02 * k;
+        feather(root, V(sx * 0.06, -0.02, -1).normalize(), (0.4 - 0.05 * t) * k, Math.abs(step) * 1.3, 'w' + n + '0', [mid, i % 2 ? base : mid, bar, mixc(base, dark, 0.6)], 0.8); }
+      for (let i = 0; i < NPRI; i++) { const t = i / (NPRI - 1), root = W0.clone().lerp(T0, t * 0.92), ph = 0.12 + 1.2 * t * t; root.y -= 0.016 + i * 0.0012;
+        feather(root, V(sx * Math.sin(ph), -0.03, -Math.cos(ph)).normalize(), (0.44 + 0.1 * Math.sin(t * 2.6)) * k, 0.085 * k, 'w' + n + '1', i % 2 ? [mid, bar, mixc(base, dark, 0.5), bar, dark] : [mid, mid, bar, mixc(base, dark, 0.5), dark], 0.45); }
+      for (let i = 0; i < 12; i++) { const t = (i + 0.5) / 12, on1 = t > 0.5, root = on1 ? W0.clone().lerp(T0, (t - 0.5) * 2 * 0.9) : S0.clone().lerp(W0, t * 2); root.y += 0.012 * k; root.z += 0.012 * k;
+        feather(root, V(sx * (on1 ? 0.3 : 0.05), -0.04, -1).normalize(), (on1 ? 0.15 : 0.2) * k, 0.1 * k, 'w' + n + (on1 ? '1' : '0'), [i % 2 ? base : mixc(base, pale, 0.35), mixc(base, dark, 0.3)], 0.7); }
+      // a leg tucked under: feathered to the foot, three talons forward and one back
+      const hip = V(sx * 0.07 * k, -0.11 * k, -0.04 * k), foot = V(sx * 0.075 * k, -0.2 * k, -0.15 * k);
+      R.blob('root', hip, foot, [[0, 0.05 * k], [0.5, 0.042 * k], [1, 0.024 * k]], { seg: 8, c: pale });
+      for (const [tx, tz] of [[-0.03, -0.06], [0, -0.075], [0.03, -0.06], [0, 0.04]]) { const e = foot.clone().add(V(tx * k, -0.035 * k, tz * k)); R.blob('root', foot, e, [[0, 0.011 * k], [0.7, 0.008 * k], [1, 0.002 * k]], { seg: 5, c: horn }); }
+    }
+    // the beak: short and hooked, between the discs
+    R.blob('head', V(0, 0.088 * k, 0.474 * k), V(0, 0.058 * k, 0.512 * k), [[0, 0.026 * k], [0.5, 0.019 * k], [1, 0.004 * k]], { seg: 7, sy: 1.2, c: horn });
+    // the tail: a fan of barred feathers
+    for (let i = 0; i < 7; i++) { const a = (i - 3) * 0.17, root = V(Math.sin(a) * 0.06 * k, 0.004 - Math.abs(i - 3) * 0.002, -0.3 * k), dir = V(Math.sin(a), -0.03, -Math.cos(a)).normalize(), side = dir.clone().cross(UP).normalize();
+      const cols: RGB[] = [mid, bar, mixc(base, dark, 0.5), bar, dark], len = 0.34 * k, w = 0.09 * k;
+      for (let j = 0; j < cols.length; j++) { const t0 = j / cols.length, t1 = (j + 1) / cols.length, p0 = root.clone().addScaledVector(dir, len * t0), p1 = root.clone().addScaledVector(dir, len * t1);
+        R.panel([[p0.clone().addScaledVector(side, -w / 2), 'root'], [p0.clone().addScaledVector(side, w / 2), 'root'], [p1.clone().addScaledVector(side, -w / 2), 'root'], [p1.clone().addScaledVector(side, w / 2), 'root']], cols[j], 0, UP); } }
+  } else {
+    R.blob('root', V(0, 0, -0.34 * k), V(0, 0.03 * k, 0.26 * k), [[0, 0.03 * k], [0.35, 0.15 * k], [0.75, 0.17 * k], [1, 0.1 * k]], { seg: 8, sy: 0.85 });
+    R.blob('head', V(0, 0.06 * k, 0.2 * k), V(0, 0.07 * k, 0.48 * k), [[0, 0.1 * k], [0.5, owl ? 0.15 * k : 0.11 * k], [0.9, 0.08 * k], [1, 0.02 * k]], { seg: 8, c: dark });
+    for (const sx of [-1, 1]) {
+      R.blob('head', V(sx * 0.07 * k, 0.1 * k, 0.4 * k), V(sx * 0.075 * k, 0.1 * k, 0.455 * k), [[0, 0.028 * k], [1, 0.02 * k]], { g: 1, seg: 6, c: [0.1, 0.05, 0.02] });
+      R.panel([[V(sx * 0.05 * k, 0.16 * k, 0.26 * k), 'head'], [V(sx * 0.11 * k, 0.16 * k, 0.3 * k), 'head'], [V(sx * 0.1 * k, (owl ? 0.3 : 0.36) * k, 0.24 * k), 'head']], dark);
+      const n = sx < 0 ? 'l' : 'r';
+      R.bone('w' + n + '0', 'root', sx * 0.1 * k, 0.05 * k, 0.08 * k); R.bone('w' + n + '1', 'w' + n + '0', sx * span * 0.5, 0.07 * k, 0.1 * k);
+      const a = V(sx * 0.1 * k, 0.05 * k, 0.14 * k), a2 = V(sx * 0.1 * k, 0.04 * k, -0.2 * k), m = V(sx * span * 0.5, 0.07 * k, 0.16 * k), m2 = V(sx * span * 0.5, 0.05 * k, -0.24 * k), t = V(sx * span, 0.05 * k, 0.02 * k), t2 = V(sx * span * 0.92, 0.04 * k, -0.22 * k);
+      R.panel([[a, 'w' + n + '0'], [a2, 'w' + n + '0'], [m, 'w' + n + '1'], [m2, 'w' + n + '1']], base);
+      R.panel([[m, 'w' + n + '1'], [m2, 'w' + n + '1'], [t, 'w' + n + '1'], [t2, 'w' + n + '1']], dark, owl ? 0.05 : 0);
+      R.limb(['w' + n + '0', 'w' + n + '1'], t.clone(), [0.03 * k, 0.022 * k, 0.006], { seg: 4, c: dark });
+    }
+    R.panel([[V(-0.06 * k, 0, -0.3 * k), 'root'], [V(0.06 * k, 0, -0.3 * k), 'root'], [V(-0.14 * k, -0.02, -0.58 * k), 'root'], [V(0.14 * k, -0.02, -0.58 * k), 'root']], dark);
   }
-  R.panel([[V(-0.06 * k, 0, -0.3 * k), 'root'], [V(0.06 * k, 0, -0.3 * k), 'root'], [V(-0.14 * k, -0.02, -0.58 * k), 'root'], [V(0.14 * k, -0.02, -0.58 * k), 'root']], dark);
   const { mat, u } = skinMaterial(skin); const mesh = R.build(mat); const B = R.by;
   return {
     mesh, u, height: 0.4 * k, radius: span * 0.7, head: B.head, kind: 'flyer',
