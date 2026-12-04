@@ -392,19 +392,25 @@ export class Kit {
     const w = Math.max(e1.length(), pts[2].distanceTo(pts[3])), h = e2.length(); const uvs = [[0, 0], [w * k, 0], [w * k, h * k], [0, h * k]];
     const emit = (flip: boolean) => { const b = a.pos.length / 3; pts.forEach((q, i) => { a.pos.push(q.x, q.y, q.z); a.nor.push(flip ? -n.x : n.x, flip ? -n.y : n.y, flip ? -n.z : n.z); a.uv.push(uvs[i][0], uvs[i][1]); }); if (flip) a.idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else a.idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
     emit(false); if (twoSided) emit(true);
-    // lane R4-A: a cloth, an awning, a hide on a frame: the lens keeps off it as off a thin box round it
-    if (!this.noLens && !NO_LENS.has(mat) && n.lengthSq() > 0.5) {
-      const c = pts[0].clone().add(pts[1]).add(pts[2]).add(pts[3]).multiplyScalar(0.25);
-      const u = e1.lengthSq() > 1e-8 ? e1.clone().normalize() : pts[2].clone().sub(pts[3]).normalize(), v = n.clone().cross(u).normalize();
-      let hu = 0, hv = 0; for (const q of pts) { const d = q.clone().sub(c); hu = Math.max(hu, Math.abs(d.dot(u))); hv = Math.max(hv, Math.abs(d.dot(v))); }
-      if (hu * hv < 6) this.lensBoxes.push({ m: new THREE.Matrix4().makeBasis(u, v, n).setPosition(c), hx: hu, hy: hv, hz: 0.01 });
-    }
+    this.lensSheet(mat, pts, n);
     return this;
+  }
+  /** lane R4-A: a cloth, an awning, a hide on a frame (a quad or a triangle): the lens keeps off it as off
+   *  a thin box round it. A sheet over 6 m² is a wall or a floor, left to the colliders. */
+  private lensSheet(mat: MatId, pts: THREE.Vector3[], n: THREE.Vector3): void {
+    if (this.noLens || NO_LENS.has(mat) || n.lengthSq() < 0.5) return;
+    const c = new THREE.Vector3(); for (const q of pts) c.add(q); c.multiplyScalar(1 / pts.length);
+    let e = pts[1].clone().sub(pts[0]); if (e.lengthSq() < 1e-8) e = pts[2].clone().sub(pts[1]);
+    if (e.lengthSq() < 1e-8) return;
+    const u = e.normalize(), v = n.clone().cross(u).normalize();
+    let hu = 0, hv = 0; for (const q of pts) { const d = q.clone().sub(c); hu = Math.max(hu, Math.abs(d.dot(u))); hv = Math.max(hv, Math.abs(d.dot(v))); }
+    if (hu * hv < 1.5) this.lensBoxes.push({ m: new THREE.Matrix4().makeBasis(u, v, n).setPosition(c), hx: hu, hy: hv, hz: 0.01 });
   }
   tri(mat: MatId, p: number[][], twoSided = true): this {
     const a = this.a(mat); const k = 1 / SPECS[mat].uv; const pts = p.map((q) => this.world(q[0], q[1], q[2]));
     const n = pts[1].clone().sub(pts[0]).cross(pts[2].clone().sub(pts[0])).normalize();
     for (const flip of twoSided ? [false, true] : [false]) { const b = a.pos.length / 3; pts.forEach((q, i) => { a.pos.push(q.x, q.y, q.z); a.nor.push(flip ? -n.x : n.x, flip ? -n.y : n.y, flip ? -n.z : n.z); a.uv.push(p[i][0] * k, p[i][1] * k); }); if (flip) a.idx.push(b, b + 2, b + 1); else a.idx.push(b, b + 1, b + 2); }
+    this.lensSheet(mat, pts, n);
     return this;
   }
   /** Gable roof over a w (x) by d (z) footprint centred at (cx, cz); ridge runs along z. Thick, with overhang. */

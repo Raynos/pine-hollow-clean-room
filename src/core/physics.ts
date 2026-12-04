@@ -310,6 +310,14 @@ export class Physics {
     return (this.fadeRadii.get(handle) ?? Infinity) <= radius;
   }
 
+  /** Lane R4-A: is this collider a slender box (a post or a beam: its two smaller half sizes under `max`)?
+   *  Such a piece covers little of a picture, however a ray through a coarse grid happens to meet it. */
+  isSlender(handle: number, max: number): boolean {
+    const c = this.world.getCollider(handle); if (!c || c.shapeType() !== RAPIER.ShapeType.Cuboid) return false;
+    const e = c.halfExtents(); if (!e) return false; const s = [e.x, e.y, e.z].sort((a, b) => a - b);
+    return s[1] < max;
+  }
+
   /** Calls `cb(tag, handle)` for every collider in `mask` overlapping the sphere. */
   overlapSphere(center: THREE.Vector3, radius: number, mask: number,
     cb: (tag: unknown, handle: number) => void): void {

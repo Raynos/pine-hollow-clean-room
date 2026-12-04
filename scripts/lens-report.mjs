@@ -11,7 +11,7 @@ for (const r of runs) {
   fs.rmSync(f);
 }
 fs.writeFileSync(out, JSON.stringify(j, null, 1));
-const keys = ['frames', 'maxJump', 'jumps', 'close', 'short', 'minArm', 'minBody', 'front', 'turn', 'solid', 'by', 'in25', 'in60', 'maxNear60'];
+const keys = ['frames', 'maxJump', 'jumps', 'maxArmStep', 'pops', 'close', 'short', 'minArm', 'minBody', 'front', 'turn', 'solid', 'by', 'in25', 'in60', 'maxNear60'];
 for (const r of ['porch', 'trees', 'walk']) {
   const x = j[r]; if (!x) continue;
   if (x.error) { console.log(r, 'ERROR', x.error); continue; }

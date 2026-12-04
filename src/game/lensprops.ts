@@ -83,6 +83,43 @@ export class LensProps {
     for (const i of c) { const p = this.list[i]; if (Math.max(p.hx, p.hy, p.hz) >= minHalf && LensProps.dist(p, x, y, z) < pad) return true; }
     return false;
   }
+
+  private stamp = new Uint32Array(0); private pass = 0;
+  /** The nearest distance along a ray (unit `d`) from (ox, oy, oz) at which it enters a piece at least
+   *  `minHalf` across (half its largest size), up to `maxT`; Infinity if none. For the talk shot's
+   *  measure of how much of the picture an awning or a beam covers. */
+  ray(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxT: number, minHalf: number): number {
+    if (this.stamp.length < this.list.length) this.stamp = new Uint32Array(this.list.length + 1024);
+    const pass = ++this.pass; let best = Infinity;
+    const steps = Math.ceil(maxT / (CELL * 0.5));
+    let lastKey = NaN;
+    for (let k = 0; k <= steps; k++) {
+      const t = Math.min(maxT, k * CELL * 0.5);
+      const ck = key(Math.floor((ox + dx * t) / CELL), Math.floor((oz + dz * t) / CELL));
+      if (ck === lastKey) continue; lastKey = ck;
+      const c = this.grid.get(ck); if (!c) continue;
+      for (const i of c) {
+        if (this.stamp[i] === pass) continue; this.stamp[i] = pass;
+        const p = this.list[i]; if (Math.max(p.hx, p.hy, p.hz) < minHalf) continue;
+        const h = slab(p, ox, oy, oz, dx, dy, dz); if (h < best && h <= maxT) best = h;
+      }
+    }
+    return best;
+  }
+}
+
+/** Where a ray enters a piece's box (0 if it starts inside), or Infinity. */
+function slab(p: Prop, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number): number {
+  const r = p.r, qx = ox - p.cx, qy = oy - p.cy, qz = oz - p.cz;
+  let lo = -Infinity, hi = Infinity;
+  for (let a = 0; a < 3; a++) {
+    const o = qx * r[a * 3] + qy * r[a * 3 + 1] + qz * r[a * 3 + 2], v = dx * r[a * 3] + dy * r[a * 3 + 1] + dz * r[a * 3 + 2];
+    const h = a === 0 ? p.hx : a === 1 ? p.hy : p.hz;
+    if (Math.abs(v) < 1e-9) { if (Math.abs(o) > h) return Infinity; continue; }
+    let t0 = (-h - o) / v, t1 = (h - o) / v; if (t0 > t1) { const s = t0; t0 = t1; t1 = s; }
+    if (t0 > lo) lo = t0; if (t1 < hi) hi = t1; if (lo > hi) return Infinity;
+  }
+  return hi < 0 ? Infinity : Math.max(0, lo);
 }
 
 /** Every site's pieces (src/world/kit.ts adds them as it finishes a site). */

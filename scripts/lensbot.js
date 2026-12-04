@@ -54,7 +54,10 @@
   function step(dt, intent, o = {}) {
     const p = P(), pl = p.player, body = pl.body, ph = p.world.physics, rig = p.rig, cam = p.gfx.camera, st = p.stage;
     const pos = body.position;
-    pl.frozen = false; pl.update(dt, intent); ph.step(dt);
+    pl.frozen = false; pl.update(dt, intent);
+    // hinged doors give way as in the game (src/main.ts): walked into, they open
+    if (S.hinges) { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; S.hinges.updateHinges(dt, pos.x, pos.y, pos.z, body.radius, wx, wz, body.blockedBy); }
+    ph.step(dt);
     const v = pl.velocity, speed = Math.hypot(v.x, v.z);
     if (speed > 0.3) S.moveYaw = Math.atan2(-v.x, -v.z);
     // indoors as the game has it (src/main.ts): a shorter arm, no crane, first person in a narrow room
@@ -90,6 +93,9 @@
     if (rig.fp < 0.5 && body3 < 0.9) res.close++;
     const arm = Math.hypot(c.x - rig.why.px, c.y - rig.why.py, c.z - rig.why.pz);
     if (rig.fp < 0.5 && arm < 1.5) res.short++;
+    // the arm's own jumps (as scripts/cambot.js counts them): its length changing by over 0.3 m in a frame
+    if (S.lastArm !== null && S.lastArm !== undefined) { const da = Math.abs(arm - S.lastArm); if (da > res.maxArmStep) res.maxArmStep = +da.toFixed(3); if (da > 0.3) res.pops++; }
+    S.lastArm = arm;
     if (rig.fp < 0.5 && arm < res.minArm) res.minArm = +arm.toFixed(2);
     if (body3 < res.minBody) res.minBody = +body3.toFixed(3);
     let fr = 0;
@@ -105,10 +111,10 @@
       if (n25 > 0.01) res.in25++;
       if (n6 > 0.2) res.in60++;
       if (n6 > res.maxNear60) res.maxNear60 = +n6.toFixed(3);
-      if ((n25 > 0.01 || n6 > 0.2 || solid) && res.bad.length < 16) res.bad.push({ x: +f.x.toFixed(2), y: +f.y.toFixed(2), z: +f.z.toFixed(2), yaw: +rig.yaw.toFixed(2), pitch: +rig.pitch.toFixed(2), n25: +n25.toFixed(3), n60: +n6.toFixed(3), solid, cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)] });
+      if ((n25 > 0.01 || n6 > 0.2 || solid) && res.bad.length < 80) res.bad.push({ x: +f.x.toFixed(2), y: +f.y.toFixed(2), z: +f.z.toFixed(2), yaw: +rig.yaw.toFixed(2), pitch: +rig.pitch.toFixed(2), n25: +n25.toFixed(3), n60: +n6.toFixed(3), solid, cam: [+c.x.toFixed(2), +c.y.toFixed(2), +c.z.toFixed(2)], dist: +rig.why.dist.toFixed(2), target: +rig.why.target.toFixed(2), free: +rig.why.free.toFixed(2), aside: +rig.why.aside.toFixed(2), crane: +rig.why.crane.toFixed(2), way: rig.clearWay, slide: +(rig.slide ?? 0).toFixed(2) });
     }
   }
-  const fresh = (name) => ({ name, frames: 0, maxJump: 0, jumps: 0, close: 0, short: 0, minArm: 9, minBody: 9, front: 0, turn: 0, solid: 0, by: 0, in25: 0, in60: 0, maxNear60: 0, what: {}, bad: [] });
+  const fresh = (name) => ({ name, frames: 0, maxJump: 0, jumps: 0, pops: 0, maxArmStep: 0, close: 0, short: 0, minArm: 9, minBody: 9, front: 0, turn: 0, solid: 0, by: 0, in25: 0, in60: 0, maxNear60: 0, what: {}, bad: [] });
   const done = (res) => { res.turn = +res.turn.toFixed(2); return res; };
 
   /** stand on a floor at (x, z): the highest floor under `y` (a porch deck, not the ground below it) */
@@ -119,7 +125,7 @@
     // a ramp under the step slabs is missed by the ray from above: stand on what the body itself finds
     if (y !== undefined && y > fy + 0.2) { let on = false; ph.overlapSphere(new T.Vector3(x, y - 0.05, z), 0.3, 1 | 16, (_t, hd) => { if (ph.labels.get(hd) !== 'terrain') on = true; }); if (on) fy = y; }
     p.player.teleport(x, fy + 0.05, z);
-    S.last = null; S.moveYaw = undefined;
+    S.last = null; S.lastArm = null; S.moveYaw = undefined;
   }
   S.standAt = standAt;
   const still = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
@@ -140,7 +146,7 @@
       await yieldNow();
       standAt(x, z, y); rig.yaw = -0.6; rig.pitch = pitch; rig.snap(p.player.body.position);
       for (let i = 0; i < 20; i++) step(dt, { ...still, yaw: rig.yaw });
-      S.last = null;
+      S.last = null; S.lastArm = null;
       for (let a = 0; a < Math.PI * 2; a += 0.5 * dt) {
         rig.yaw += 0.5 * dt;
         const info = step(dt, { ...still, yaw: rig.yaw }, { look: 0.5 * dt });
@@ -159,7 +165,7 @@
       await yieldNow();
       standAt(x, 0); const yaw = -Math.PI / 2; rig.yaw = yaw; rig.pitch = 0.06; rig.snap(p.player.body.position);
       for (let i = 0; i < 10; i++) step(dt, { ...still, yaw });
-      S.last = null;
+      S.last = null; S.lastArm = null;
       const z0 = p.player.body.position.z;
       let f = 0;
       for (let t = 0; t < 6 && Math.abs(p.player.body.position.z - z0) < 14; t += dt) {
@@ -217,7 +223,8 @@
         let blocked = false; ph.overlapSphere(O3.set(x, h.point.y + 0.9, z), 0.3, 1, () => { blocked = true; }); if (blocked) continue;
         V.set(it.pos.x - x, 0, it.pos.z - z).normalize();
         if (ph.raycast(O3.set(x, h.point.y + 1.5, z), V, 2.0, 1)) continue;
-        pl.teleport(x, h.point.y + 0.05, z); S.last = null;
+        pl.teleport(x, h.point.y + 0.05, z); S.last = null; S.lastArm = null;
+        if (it.realm) p.director.area.realm = it.realm;   // the frozen loop runs no director: show the realm's people
         const face = Math.atan2(-(it.pos.x - x), -(it.pos.z - z));
         rig.yaw = face; rig.pitch = 0.06; rig.snap(body.position);
         for (let f = 0; f < 120; f++) step(dt, { ...still, yaw: face }, { talk: { ref: it.ref, pos: it.pos } });
@@ -294,7 +301,7 @@
   /** Load what the bot needs from the game's modules (the room test, the plans) and build the walk's loops. */
   S.init = async () => {
     const plan = await import('/src/world/plan.ts'), L = await import('/src/world/layout.ts');
-    S.roomAt = plan.roomAt;
+    S.roomAt = plan.roomAt; S.hinges = await import('/src/world/hinges.ts');
     const lo = L.poi('lodge'), ly = plan.SITE_YAW.lodge, c = Math.cos(ly), s = Math.sin(ly), gy = L.groundHeight(lo.x, lo.z);
     // the lodge's kit frame (src/world/sites.ts lodge): local +x toward the trail, the porch at x 1.75..4.9
     const W = (lx, lz, up = 0) => [lo.x + lx * c + lz * s, lo.z - lx * s + lz * c, gy + up];

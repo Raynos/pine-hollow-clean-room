@@ -22,11 +22,14 @@ const CROWN_MIN = 1.8;
  *  lens to her chest (`chest` under the pivot, `lineN` points) must not pass through a prop over `hides`
  *  half-size (a hide on a stall's frame hid her whole). Running (over `run` m/s) the view never turns by itself: a turn of the
  *  view turns her run, and the review saw the view swing round in front of her. */
-const CLEAR = { step: 0.1, floor: 1.2, sides: [0.25, 0.5, 0.75], costIn: 1, costOut: 3, costSide: 0.8, keep: 0.6, rate: 7, run: 1.2, bark: 0.3, look: 0.21, chest: 0.45, lineN: 10, hides: 0.2 } as const;
+const CLEAR = { step: 0.1, floor: 1.2, sides: [0.25, 0.5, 0.75], costIn: 1, costOut: 3, costSide: 0.8, keep: 0.6, rate: 7, run: 1.2, bark: 0.3, look: 0.21, chest: 0.45, lineN: 10, hides: 0.2, cut: 0.15 } as const;
 /** lane W: how far short of a crown's edge the lens is kept, metres. Half the lens's ball (lanes N to U)
  *  left the lens in the boughs on 79 frames of the camera bot's run, 72 of them at a gallop, and more
  *  once trunks no longer held the arm in among the trees; a margin past the ball buys the easing time. */
 const CROWN_PAD = 0.36;
+/** Lane R4-A: the talk shot's look: the pitches tried (level first), the cover of the frame by scenery that
+ *  is free (a fifth: the brief's bar) and what each share over it costs, and what a steeper look costs. */
+const TALK = { pitches: [-0.05, -0.2, -0.34], coverFree: 0.12, coverCost: 14, pitchCost: 2, propHalf: 0.15, topK: 12, slender: 0.15 } as const;
 /** lane U: the fastest the keep-the-hunter-in-view tilt turns the view, radians a second */
 const TILT_RATE = 2.5;
 /** lane U: how far the pivot may duck out of something solid (metres tried, the floor over the feet) and how fast */
@@ -95,6 +98,8 @@ export class CameraRig {
   /** lane R4-A: the way keepClear took last frame (0 none, 1 in, 2 out, 3 across), the slide it wants and has */
   private clearWay = 0; private slideWant = 0; private slide = 0;
   private readonly okP = new THREE.Vector3(); private readonly okD = new THREE.Vector3(); private readonly okD2 = new THREE.Vector3(); private clearYawLast = 0;
+  /** lane R4-A: where the walk takes the pivot in CLEAR.look seconds (keepClear looks there too) */
+  private readonly clearMove = new THREE.Vector3(); private readonly clearFeet = new THREE.Vector3(); private stuckIn = false;
   private okHit = false; private okEx = -1;
   private readonly okCb = (_t: unknown, h: number): void => {
     if (this.okHit || h === this.okEx || !this.physics.isThin(h, POST.radius)) return;
@@ -167,11 +172,12 @@ export class CameraRig {
    * they do not count); and how much arm is left. The talk shot (src/game/stage.ts) turns to the best.
    */
   talkYaw(feet: THREE.Vector3, speaker: { x: number; y: number; z: number }, prefer: number, exclude: number, want: number, portrait = false): number {
-    const pitch = -0.05, lift = portrait ? 0.2 : 0.11, side = (portrait ? 0.34 : 0.62) / want;
-    const halfW = Math.atan(Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect), edge = Math.tan(halfW) * 0.8;
+    const lift = portrait ? 0.2 : 0.11, side = (portrait ? 0.34 : 0.62) / want;
+    const tanV = Math.tan(this.camera.fov * Math.PI / 360), tanH = tanV * this.camera.aspect;
+    const halfW = Math.atan(tanH), edge = Math.tan(halfW) * 0.8;
     this.pivot.set(feet.x, feet.y + 1.62, feet.z);
-    let best = prefer, bestS = -Infinity;
-    for (let k = -16; k <= 16; k++) {
+    const cand: { yaw: number; pitch: number; s: number; far: number; lx: number; ly: number; lz: number }[] = [];
+    for (const pitch of TALK.pitches) for (let k = -16; k <= 16; k++) {
       const yaw = prefer + k * 0.1;
       const room = this.reach(this.armDir(this.probe, yaw, pitch, 0, side, lift), want, exclude);
       this.at3.copy(this.pivot).addScaledVector(this.probe, room);   // the lens
@@ -195,12 +201,52 @@ export class CameraRig {
         if (this.physics.sphereCastWhere(this.at3,this.from,0.03,limit,Layer.World,exclude,this.solid) >= limit)
           seen += height > 1.5 ? 1.3 : 1;
       }
+      // Lane R4-A: the face is in the picture up and down (a steep look under a roof can drop it off the
+      // top), and a steeper look than level costs a little
+      const fy = (speaker.y + 1.62 - this.at3.y) / Math.max(0.3, ahead), up = (fy - Math.tan(pitch)) / (1 + fy * Math.tan(pitch));
       const s = seen * 0.95 + (Math.abs(sx) < edge ? 5 : -9) + clear * 3
         + (sx > 0.04 && sx < edge*0.75 ? 0.6 : 0) + (sx-hsx > 0.25 ? 0.4 : 0)
-        + Math.min(room,want)*0.4 - Math.abs(k)*0.047;
-      if (s > bestS) { bestS = s; best = yaw; }
+        + Math.min(room,want)*0.4 - Math.abs(k)*0.047
+        + (Math.abs(up) < tanV * 0.8 ? 0 : -6) - Math.abs(pitch - TALK.pitches[0]) * TALK.pitchCost;
+      cand.push({ yaw, pitch, s, far: Math.hypot(dx, dz) - 0.5, lx: this.at3.x, ly: this.at3.y, lz: this.at3.z });
     }
-    return best;
+    // Lane R4-A: what of the picture the scenery nearer than the speaker fills, above her knees (a porch
+    // roof, an awning, a beam, a wall beside the lens): rays through a grid across the frame from the lens.
+    // The review's phone talk had the porch roof over 60 % of the screen. Asked of the best few only (it
+    // is the dearest test).
+    cand.sort((a, b) => b.s - a.s);
+    let best = cand[0], bestS = -Infinity;
+    for (let n = 0; n < Math.min(TALK.topK, cand.length); n++) {
+      const c = cand[n]; if (c.s - TALK.coverCost < bestS) break;   // no cover can lift it past the best
+      this.at3.set(c.lx, c.ly, c.lz);
+      const cover = this.talkCover(this.at3, c.yaw, c.pitch, tanH, tanV, c.far, Math.min(feet.y, speaker.y) + 0.45, exclude);
+      const s = c.s - Math.max(0, cover - TALK.coverFree) * TALK.coverCost;
+      if (s > bestS) { bestS = s; best = c; }
+    }
+    this.talkPitch = best.pitch;
+    return best.yaw;
+  }
+  /** Lane R4-A: the pitch the last talkYaw chose with its yaw (src/game/stage.ts eases to both). */
+  talkPitch: number = TALK.pitches[0];
+
+  /** Lane R4-A: the share of a view from `lens` (yaw, pitch) whose rays meet something solid nearer than
+   *  `far` and higher than `floorY` (not the floor it stands on), on a 6 by 5 grid across the frame. */
+  private talkCover(lens: THREE.Vector3, yaw: number, pitch: number, tanH: number, tanV: number, far: number, floorY: number, exclude: number): number {
+    if (far < 0.3) return 0;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const fx = -sy * cp, fy = sp, fz = -cy * cp, rx = cy, rz = -sy, ux = sy * sp, uy = cp, uz = cy * sp;
+    let n = 0, hit = 0;
+    for (const a of [-0.83, -0.5, -0.17, 0.17, 0.5, 0.83]) for (const b of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      const dx = fx + rx * a * tanH + ux * b * tanV, dy = fy + uy * b * tanV, dz = fz + rz * a * tanH + uz * b * tanV, l = Math.hypot(dx, dy, dz);
+      this.okD.set(dx / l, dy / l, dz / l); n++;
+      const len = far / Math.max(0.2, (dx * fx + dy * fy + dz * fz) / l);
+      const h = this.physics.raycast(lens, this.okD, len, Layer.World, exclude);
+      if (h && h.point.y > floorY && !this.physics.isThin(h.collider, POST.radius) && !this.physics.isSlender(h.collider, TALK.slender)) { hit++; continue; }
+      // an awning, a cloth roof, a beam: drawn with no collider, listed in the lens props
+      const d = this.okD, t = this.props.ray(lens.x, lens.y, lens.z, d.x, d.y, d.z, h ? h.dist : len, TALK.propHalf);
+      if (t < Infinity && lens.y + d.y * t > floorY) hit++;
+    }
+    return hit / n;
   }
 
   /** where the last thinHold first met a thin thing on its arm (Infinity: none) */
@@ -251,7 +297,8 @@ export class CameraRig {
     const P = this.pivot, d = this.dir, R = this.right;
     // the view turning: where the arm will point in a moment; a prop met there is eased in for now
     if (ahead) {
-      const a = (L: number): boolean => this.lensOk(P.x + ahead.x * L, P.y + ahead.y * L, P.z + ahead.z * L, exclude);
+      const m = this.clearMove;
+      const a = (L: number): boolean => this.lensOk(P.x + m.x + ahead.x * L, P.y + m.y + ahead.y * L, P.z + m.z + ahead.z * L, exclude);
       if (!a(want)) for (let L = want - CLEAR.step; L >= CLEAR.floor; L -= CLEAR.step) if (a(L)) { want = L; break; }
     }
     const ok = (L: number, s = 0): boolean => this.lensOk(P.x + d.x * L + R.x * s, P.y + d.y * L, P.z + d.z * L + R.z * s, exclude) && this.seesHer(L, s);
@@ -408,10 +455,23 @@ export class CameraRig {
     if (third) {
       const turn = clamp(wrapAngle(yaw - this.clearYawLast) / Math.max(dt, 1e-3), -6, 6) * CLEAR.look;
       this.clearYawLast = yaw;
-      target = this.keepClear(target, free, i.exclude, Math.abs(turn) > 0.02 ? this.armDir(this.okD2, yaw + turn, pitch, this.crane, side, lift) : null);
+      this.clearMove.set(i.feet.x - this.clearFeet.x, 0, i.feet.z - this.clearFeet.z).multiplyScalar(CLEAR.look / Math.max(dt, 1e-3));
+      if (this.clearMove.lengthSq() > 4) this.clearMove.set(0, 0, 0);   // a teleport, not a walk
+      this.clearFeet.copy(i.feet);
+      const moving = this.clearMove.lengthSq() > 1e-4;
+      target = this.keepClear(target, free, i.exclude, Math.abs(turn) > 0.02 || moving ? this.armDir(this.okD2, yaw + turn, pitch, this.crane, side, lift) : null);
     } else { this.clearWay = 0; this.slideWant = 0; }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
+    const was = this.dist;
     this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
+    // lane R4-A: a lens already in a post or a prop's clearance comes out of it within a few frames, in or
+    // out, by steps no longer than CLEAR.cut (the arm's wait before it goes out is for flickers, not this)
+    this.stuckIn = false;
+    if (third && !this.lensOk(this.pivot.x + this.dir.x * was + this.right.x * this.slide, this.pivot.y + this.dir.y * was, this.pivot.z + this.dir.z * was + this.right.z * this.slide, i.exclude)) {
+      this.stuckIn = true;
+      if (target < was) this.dist = Math.min(this.dist, Math.max(target, was - CLEAR.cut));
+      else if (target > was) { this.dist = Math.max(this.dist, Math.min(target, free, was + CLEAR.cut)); this.arm.hold = 0; }
+    }
     w.target = target; w.dist = this.dist; w.crane = this.crane; w.px = this.pivot.x; w.py = this.pivot.y; w.pz = this.pivot.z;
     this.tp.copy(this.pivot).addScaledVector(this.dir, this.dist);
     // a wall at the lens's elbow fills that side of the picture: the lens steps away as far as the other side has room
@@ -424,7 +484,7 @@ export class CameraRig {
       else if (l < R && r > l) asideWant = Math.min(R - l, r - SKIN) * 0.5;
     }
     this.aside = damp(this.aside, asideWant, 6, dt); w.aside = this.aside;
-    this.slide = damp(this.slide, this.slideWant, CLEAR.rate, dt); if (Math.abs(this.slide) < 0.002 && this.slideWant === 0) this.slide = 0;
+    this.slide = damp(this.slide, this.slideWant, this.stuckIn ? CLEAR.rate * 3 : CLEAR.rate, dt); if (Math.abs(this.slide) < 0.002 && this.slideWant === 0) this.slide = 0;
     const across = this.aside + this.slide;
     if (Math.abs(across) > 0.002) {
       this.probe.copy(this.right).multiplyScalar(Math.sign(across));
