@@ -431,4 +431,16 @@ the build keeps going.
 - Staffing revised (see Lanes). The two Fable subagents already
   running (the spike, the hunter) finish their task and are not
   replaced; the main session does all later Fable work itself.
-- The main session is on lane A row 5, lamps baked into a map.
+- The night log board (updated as pieces land):
+  https://claude.ai/artifact/L6szJFAgNkvdvpiUusrF4F
+- First person (`a308bf7`): jointed gloved hands
+  (`src/game/hands.ts`) on every weapon; the Lodge Rifle built
+  (bolt cycle, case, clip reload, ring sight) and in the weapon
+  table at level 1; the weapon layer lit by the world's sun and
+  shade. Owed to stage 2, lane D: put the rifle in the starting
+  kit, move the bow to a level 3 reward, its own sounds (lane G).
+  Owed to the main session: the lever rifle's aimed view, portrait
+  aimed view, the pistol's hands under the desktop HUD bar.
+- Lane A rows 4 to 7 wait on the spike's answer. Meanwhile the main
+  session takes renderer-independent graphics: the first-person
+  view (done), then creatures (wolf and boar first).
