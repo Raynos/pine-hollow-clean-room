@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { GPU, gpuPatch, gpuRender, initGpu, makeGpuRenderer } from './gpu'; // SPIKE: the ?gpu path
-import { bindShared } from './gpu-sites';
+import { bindShared, gpuEnv } from './gpu-sites';
 
 /** Direction from the world toward the sun: low morning sun in the north-east. */
 export const SUN_DIR = new THREE.Vector3(0.46, 0.56, -0.79).normalize();
@@ -356,7 +356,11 @@ export class Gfx {
   readonly viewLight: THREE.DirectionalLight;
 
   /** SPIKE: WebGPURenderer must be initialised before anything asks it to draw. */
-  async init(): Promise<void> { if (GPU) await initGpu(this.renderer as never, this as never, SUN_DIR as never); }
+  async init(): Promise<void> {
+    if (!GPU) return;
+    await initGpu(this.renderer as never, this as never, SUN_DIR as never);
+    if (!new URLSearchParams(location.search).has('noenv')) ENV = gpuEnv(this.renderer as never) as unknown as THREE.Texture;
+  }
   get backendName(): string { return GPU ? (window as unknown as { __gpu: { backend: string } }).__gpu.backend : 'WebGLRenderer'; }
   maxAnisotropy(): number { const r = this.renderer as unknown as { capabilities?: { getMaxAnisotropy(): number }; getMaxAnisotropy?(): number }; return r.capabilities?.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : r.getMaxAnisotropy?.() ?? 4; }
 

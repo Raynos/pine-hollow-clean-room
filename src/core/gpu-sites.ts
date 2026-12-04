@@ -4,9 +4,9 @@
 //   - the room's own grade (AgX with its look, split tone, vignette, damage, fade) and screen-space sun shafts
 import * as G from 'three/webgpu';
 import {
-  Fn, Loop, attribute, cameraViewMatrix, clamp, dot, faceDirection, float, fract, fwidth, instanceIndex, length, log2, mat3, materialColor, materialReference, max, min, mix,
-  normalViewGeometry, normalize, positionGeometry, positionLocal, positionView, positionWorld, pow, renderGroup, screenCoordinate, screenUV, select, sin, smoothstep, texture,
-  uniform, vec2, vec3, vec4,
+  Fn, Loop, attribute, cameraPosition, cameraViewMatrix, clamp, cos, dot, faceDirection, float, fract, fwidth, instanceIndex, instancedBufferAttribute, length, log2, mat3, materialColor,
+  materialReference, max, min, mix, mod, normalViewGeometry, normalize, positionGeometry, positionLocal, positionView, positionWorld, pow, renderGroup, screenCoordinate, screenDPR,
+  screenUV, select, sin, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { SunShadowNode } from 'three/addons/lights/SunShadowNode.js';
@@ -88,6 +88,55 @@ class PhSunShadowNode extends (SunShadowNode as N) {
 export class PhSunLightNode extends SunLightNode {
   static get type(): string { return 'PhSunLightNode'; }
   setupShadowNode(): N { return new PhSunShadowNode((this as N).light); }
+}
+
+// ---- Points are one pixel on WebGPU: the motes (atmos.ts) become an instanced Sprite reading the same buffers.
+// The bridge cannot do this from inside a material: the object itself changes, so the scene is searched once.
+export function twinPoints(scene: G.Scene): number {
+  const found: N[] = [];
+  scene.traverse((o: N) => { if (o.isPoints && o.material.isShaderMaterial && String(o.material.vertexShader).includes('gl_PointSize')) found.push(o); });
+  for (const p of found) {
+    const u = p.material.uniforms, g = p.geometry;
+    const ip = instancedBufferAttribute(new G.InstancedBufferAttribute(g.attributes.position.array, 3));
+    const s = instancedBufferAttribute(new G.InstancedBufferAttribute(g.attributes.aSeed.array, 1));
+    const m: N = new G.PointsNodeMaterial({ transparent: true, depthWrite: false, blending: G.AdditiveBlending, sizeAttenuation: false });
+    m.fog = false;
+    const t = timeU, box = vec3(26, 14, 26);
+    const drift = vec3(sin(t.mul(0.21).add(s.mul(40))), -0.25, cos(t.mul(0.17).add(s.mul(31)))).mul(0.35);
+    const p0 = ip.mul(box).add(drift.mul(t).mul(0.35)).add(vec3(sin(t.mul(0.6).add(s.mul(90))), cos(t.mul(0.5).add(s.mul(70))), 0).mul(0.25));
+    const wp = mod(p0.sub(cameraPosition), box).sub(box.mul(0.5)).add(cameraPosition);
+    const d = cameraViewMatrix.mul(vec4(wp, 1)).z.negate();
+    const fwd = max(dot(normalize(wp.sub(cameraPosition)), vec3(SUN.x, SUN.y, SUN.z)), 0);
+    const tw = sin(t.mul(s.mul(2).add(1)).add(s.mul(50))).mul(0.5).add(0.5);
+    const vA = fwd.mul(fwd).mul(fwd).mul(0.9).add(0.12).mul(tw).mul(float(1).sub(smoothstep(6, 13, d))).mul(smoothstep(0.4, 1.6, d));
+    const px = uniform(1).onRenderUpdate(() => u.uPx.value), amt = uniform(1).onRenderUpdate(() => u.uAmt.value);
+    m.positionNode = wp;
+    m.sizeNode = px.mul(s.mul(1.6).add(0.9)).div(max(d, 0.5)).div(screenDPR);
+    const a = float(1).sub(smoothstep(0.05, 0.5, length(uv().sub(0.5))));
+    const c = u.uColor.value as G.Color;
+    m.colorNode = vec4(vec3(c.r, c.g, c.b).mul(a).mul(varying(vA)).mul(amt).mul(1.6), 1);
+    const twin: N = new G.Sprite(m);
+    twin.count = g.attributes.position.count; twin.frustumCulled = false; twin.renderOrder = p.renderOrder;
+    p.parent.add(twin); p.visible = false;
+  }
+  return found.length;
+}
+
+// ---- the environment map (gfx.ts makeEnv): three's node PMREMGenerator and the sky-and-treeline sphere as nodes
+export function gpuEnv(r: G.WebGPURenderer): G.Texture {
+  const pm = new G.PMREMGenerator(r), sc = new G.Scene();
+  const mat = new G.MeshBasicNodeMaterial({ side: G.BackSide });
+  mat.colorNode = Fn(() => {
+    const d = normalize(positionGeometry), up = d.y;
+    const sky = mix(vec3(0.5, 0.58, 0.62), vec3(0.2, 0.36, 0.66), smoothstep(0.0, 0.9, up));
+    const ground = mix(vec3(0.08, 0.066, 0.045), vec3(0.03, 0.05, 0.028), smoothstep(-0.25, 0.0, up));
+    const c = mix(ground, sky, smoothstep(0.1, 0.42, up.add(sin(d.x.mul(14)).mul(sin(d.z.mul(11))).mul(0.1))));
+    const sun = max(dot(d, normalize(vec3(0.5, 0.42, -0.6))), 0);
+    return vec4(c.add(vec3(1.0, 0.78, 0.5).mul(pow(sun, 70).mul(7).add(pow(sun, 6).mul(0.5)))), 1);
+  })();
+  sc.add(new G.Mesh(new G.SphereGeometry(10, 32, 16), mat));
+  const t = pm.fromScene(sc, 0.02).texture; pm.dispose(); mat.dispose();
+  return t;
 }
 
 // ---- the room's final pass (gfx.ts mFinal) and its shafts (mRays), as nodes

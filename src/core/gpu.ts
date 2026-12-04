@@ -16,7 +16,7 @@ import { SunLight } from 'three/addons/lights/SunLight.js';
 import { SunLightNode } from 'three/addons/lights/SunLightNode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 
-import { PhSunLightNode, SITE_RULES, alphaOpts, grade, gradeU, shafts, syncShared } from './gpu-sites';
+import { PhSunLightNode, SITE_RULES, alphaOpts, grade, gradeU, shafts, syncShared, twinPoints } from './gpu-sites';
 
 const q = new URLSearchParams(location.search);
 export const GPU = q.has('gpu');
@@ -235,12 +235,14 @@ export async function initGpu(r: G.WebGPURenderer, f: Frame, sunDir: G.Vector3):
 }
 
 const _s = new G.Vector3(), _d = new G.Vector3();
+let twinned = false;
 
 export function gpuRender(r: G.WebGPURenderer, f: Frame): void {
   r.info.reset();
   fogU.color.value.copy(f.fog.color); fogU.scatter.value = f.fog.near; fogU.density.value = f.fog.far;
   exposureU.value = f.exposure;
   if (SITES2) {
+    if (!twinned) { twinned = true; const n = twinPoints(f.scene); gpuLog.notes.push('points twinned as instanced sprites: ' + n); }
     syncShared();
     const u = gradeU, x = f.fx;
     u.exposure.value = f.exposure; u.bloom.value = 0.085 * x.bloom; u.vignette.value = x.vignette; u.sat.value = x.saturation; u.damage.value = x.damage; u.fade.value = x.fade; u.tint.value.copy(x.tint);
