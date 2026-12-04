@@ -1456,10 +1456,10 @@ function rideProps(k: Kit, G: Glow): void {
     last = acc;
     const dx = q[0] - o[0], dz = q[2] - o[2], l = Math.hypot(dx, dz) || 1, sx = -dz / l, sz = dx / l, yaw = Math.atan2(dx, dz);
     const H = p[1] - 0.3 - g;
-    k.beam('dark', p[0] - sx * 1.4, p[1] - 0.32, p[2] - sz * 1.4, p[0] + sx * 1.4, p[1] - 0.32, p[2] + sz * 1.4, 0.26, 0.3);
+    k.beam('old', p[0] - sx * 1.4, p[1] - 0.32, p[2] - sz * 1.4, p[0] + sx * 1.4, p[1] - 0.32, p[2] + sz * 1.4, 0.26, 0.3);
     const spread = 1.3 + H * 0.07;
-    for (const e of [-1, 1]) { const gx = p[0] + sx * e * spread, gz = p[2] + sz * e * spread; const gy = heightUnder(F, gx, p[1] - 0.4, gz, 90) ?? g; k.log('dark', p[0] + sx * e * 1.2, p[1] - 0.3, p[2] + sz * e * 1.2, gx, gy - 0.3, gz, 0.16, { seg: 6, solid: true }); }
-    for (let y = 3.5; y < H - 0.5; y += 6) { const s0 = 1.2 + (spread - 1.2) * (y / H), s1 = 1.2 + (spread - 1.2) * (Math.min(H, y + 6) / H); k.beam('dark', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s0, p[1] - 0.3 - y, p[2] + sz * s0, 0.12, 0.16); if (y + 6 < H) k.beam('dark', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s1, p[1] - 0.3 - y - 6, p[2] + sz * s1, 0.08, 0.1); }
+    for (const e of [-1, 1]) { const gx = p[0] + sx * e * spread, gz = p[2] + sz * e * spread; const gy = heightUnder(F, gx, p[1] - 0.4, gz, 90) ?? g; k.log('old', p[0] + sx * e * 1.2, p[1] - 0.3, p[2] + sz * e * 1.2, gx, gy - 0.3, gz, 0.19, { seg: 7, solid: true }); }
+    for (let y = 3.5; y < H - 0.5; y += 6) { const s0 = 1.2 + (spread - 1.2) * (y / H), s1 = 1.2 + (spread - 1.2) * (Math.min(H, y + 6) / H); k.beam('old', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s0, p[1] - 0.3 - y, p[2] + sz * s0, 0.12, 0.16); if (y + 6 < H) k.beam('old', p[0] - sx * s0, p[1] - 0.3 - y, p[2] - sz * s0, p[0] + sx * s1, p[1] - 0.3 - y - 6, p[2] + sz * s1, 0.08, 0.1); }
     void yaw;
     if ((i % 5) === 0 && H > 6) lantern(k, p[0] + sx * 1.5, p[1] - 0.8, p[2] + sz * 1.5, { size: 0.22, intensity: 10, dist: 14 });
   }
