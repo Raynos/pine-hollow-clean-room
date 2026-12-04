@@ -22,7 +22,7 @@ export interface BeastSpec {
   ears: { at: [number, number, number]; h: number; w: number; out: number; /** a round, furred ear, not a pointed one */ round?: boolean };
   eye: [number, number, number]; eyeR: number;
   /** tuft length, metres: on the body, round the neck, along the spine, on the tail */
-  fur: { body: number; ruff: number; ridge: number; tail: number; /** how much longer the coat hangs under the belly: 0.6 is 60% longer */ belly?: number };
+  fur: { body: number; ruff: number; ridge: number; tail: number; /** how much longer the coat hangs under the belly: 0.6 is 60% longer */ belly?: number; /** how wide a lock is for its length (default 0.11: narrow, a sleek coat; 0.24 is a shaggy one) */ lock?: number; /** the coat below the knee and hock, as a share of the body's (default 0.42) */ shank?: number };
   /** the coat: how dark the back runs, the pale underside, how far it reaches, how pale the legs are */
   coat: { back: number; pale: RGB; under: number; legs: number; mask: number };
   fangs?: boolean; tusks?: number;
@@ -63,7 +63,7 @@ export const WOLF: BeastSpec = {
   tail: { at: [0.69, -0.55], len: 0.5, r: 0.074, droop: 1.05 },
   ears: { at: [0.052, 0.885, 0.745], h: 0.105, w: 0.07, out: 0.25 },
   eye: [0.052, 0.846, 0.838], eyeR: 0.0125,
-  fur: { body: 0.1, ruff: 0.15, ridge: 0.1, tail: 0.2, belly: 0.5 },
+  fur: { body: 0.1, ruff: 0.15, ridge: 0.1, tail: 0.2, belly: 0.5, lock: 0.17, shank: 0.62 },
   coat: { back: 0.34, pale: [0.52, 0.51, 0.48], under: 0.62, legs: 0.5, mask: 0.6 },   // (a grey wolf: pale legs, belly and muzzle under a darker back)
   fangs: true, tailUp: 0.9, headLow: 0.1,
 };
@@ -75,13 +75,13 @@ export const BOAR: BeastSpec = {
   skull: [[0.54, 0.48, 0.08, 0.1], [0.6, 0.48, 0.116, 0.148], [0.68, 0.468, 0.104, 0.13], [0.78, 0.438, 0.078, 0.096], [0.89, 0.4, 0.054, 0.066], [0.985, 0.376, 0.045, 0.051], [1.022, 0.37, 0.046, 0.05], [1.03, 0.37, 0.03, 0.034]],
   jaw: [[0.64, 0.375, 0.078, 0.048], [0.8, 0.347, 0.054, 0.034], [0.97, 0.33, 0.036, 0.021]],
   bones: { hips: [0.52, -0.38], spine: [0.52, -0.05], chest: [0.52, 0.22], neck: [0.5, 0.42], head: [0.48, 0.58], jaw: [0.4, 0.66] },
-  front: { x: 0.128, top: [0.46, 0.25], mid: [0.3, 0.215], low: [0.15, 0.24], foot: [0.045, 0.245], r: [0.09, 0.052, 0.034, 0.032], deep: 1.45 },
-  rear: { x: 0.138, top: [0.5, -0.4], mid: [0.32, -0.3], low: [0.17, -0.46], foot: [0.045, -0.435], r: [0.125, 0.062, 0.034, 0.03], deep: 1.6 },
+  front: { x: 0.128, top: [0.46, 0.25], mid: [0.3, 0.215], low: [0.15, 0.24], foot: [0.045, 0.245], r: [0.098, 0.064, 0.044, 0.038], deep: 1.45 },
+  rear: { x: 0.138, top: [0.5, -0.4], mid: [0.32, -0.3], low: [0.17, -0.46], foot: [0.045, -0.435], r: [0.132, 0.074, 0.044, 0.038], deep: 1.6 },
   foot: [0.034, 0.07, 0.05], hoof: true,
   tail: { at: [0.63, -0.55], len: 0.24, r: 0.016, droop: 1.25, tuft: 0.07 },
   ears: { at: [0.086, 0.615, 0.62], h: 0.095, w: 0.075, out: 0.5 },
   eye: [0.088, 0.508, 0.715], eyeR: 0.0105,
-  fur: { body: 0.062, ruff: 0.08, ridge: 0.15, tail: 0 },
+  fur: { body: 0.075, ruff: 0.1, ridge: 0.16, tail: 0, belly: 0.35, lock: 0.24, shank: 0.75 },
   coat: { back: 0.5, pale: [0.3, 0.25, 0.2], under: 0.35, legs: -0.55, mask: 0.2 },
   tusks: 0.085, tailUp: 1.6, headLow: 0.12,
 };
@@ -130,13 +130,13 @@ export const BEAR: BeastSpec = {
   skull: [[0.74, 0.885, 0.11, 0.13], [0.83, 0.91, 0.2, 0.19], [0.94, 0.905, 0.2, 0.182], [1.04, 0.868, 0.152, 0.136], [1.11, 0.826, 0.102, 0.098], [1.19, 0.808, 0.09, 0.084], [1.25, 0.8, 0.08, 0.074], [1.276, 0.795, 0.042, 0.042]],
   jaw: [[0.98, 0.775, 0.12, 0.06], [1.1, 0.746, 0.076, 0.038], [1.225, 0.736, 0.054, 0.024]],
   bones: { hips: [0.8, -0.55], spine: [0.78, -0.1], chest: [0.8, 0.38], neck: [0.84, 0.6], head: [0.87, 0.82], jaw: [0.76, 0.98] },
-  front: { x: 0.235, top: [0.72, 0.42], mid: [0.46, 0.38], low: [0.2, 0.4], foot: [0.06, 0.41], r: [0.19, 0.142, 0.112, 0.104], deep: 1.3 },
-  rear: { x: 0.235, top: [0.78, -0.55], mid: [0.48, -0.42], low: [0.22, -0.58], foot: [0.06, -0.55], r: [0.228, 0.156, 0.114, 0.104], deep: 1.45 },
+  front: { x: 0.235, top: [0.72, 0.42], mid: [0.46, 0.38], low: [0.2, 0.4], foot: [0.06, 0.41], r: [0.2, 0.165, 0.138, 0.124], deep: 1.3 },
+  rear: { x: 0.235, top: [0.78, -0.55], mid: [0.48, -0.42], low: [0.22, -0.58], foot: [0.06, -0.55], r: [0.24, 0.178, 0.14, 0.124], deep: 1.45 },
   foot: [0.115, 0.27, 0.085], claws: 0.055,
   tail: { at: [0.9, -0.78], len: 0.1, r: 0.035, droop: 1.3 },
   ears: { at: [0.15, 1.06, 0.86], h: 0.1, w: 0.12, out: 0.45, round: true },
   eye: [0.116, 0.935, 1.02], eyeR: 0.014,
-  fur: { body: 0.12, ruff: 0.17, ridge: 0.2, tail: 0.05, belly: 0.5 },   // (a hump of long hair over the shoulders, a coat that hangs under the belly)
+  fur: { body: 0.13, ruff: 0.18, ridge: 0.2, tail: 0.05, belly: 0.5, lock: 0.26, shank: 0.8 },   // (a hump of long hair over the shoulders, a coat that hangs under the belly)
   coat: { back: 0.72, pale: [0.5, 0.4, 0.27], under: 0.25, legs: -0.3, mask: 0.75 },
   fangs: true, tailUp: 0.3, headLow: 0.18,
 };
@@ -394,7 +394,7 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
       _f.set(C(a) * (s1[2] - s0[2]), s1[1] - s0[1] + S(a) * (s1[3] - s0[3]), -0.04).normalize();   // back along the skin
       _n.set(C(a) / st[2], S(a) / st[3], 0).normalize(); _n.addScaledVector(_f, -_n.dot(_f)).normalize();
       _f.y -= down * (1 - Math.max(0, up)); _f.normalize();
-      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.007 + L * 0.11, bone(zz), s.lichen ? mul(s.lichen, 0.6 + 0.7 * rnd()) : coat(up));
+      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.007 + L * (s.fur.lock ?? 0.11), bone(zz), s.lichen ? mul(s.lichen, 0.6 + 0.7 * rnd()) : coat(up));
     }
   };
   const F = s.fur;
@@ -422,7 +422,7 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
       let hw = (wide / cols) * (0.8 + 0.6 * rnd()), th = th0;
       for (const cr of cracks) { const c0 = cr(zf - len * 0.5), gap = 0.05; if (Math.abs(th - c0) < hw + gap) { if (hw > 0.14) hw = Math.max(0.12, Math.abs(th - c0) - gap); if (Math.abs(th - c0) < hw + gap) th = c0 + Math.sign(th - c0 || 1) * (hw + gap); } }
       const lift = (0.009 + 0.01 * rnd()) * u, skew = (rnd() - 0.5) * 0.1, tone = 0.7 + 0.6 * rnd();
-      const c: RGB = [0.4 * tone, 0.355 * tone, 0.3 * tone];
+      const c: RGB = [0.3 * tone, 0.255 * tone, 0.2 * tone];   // (at 0.4 the plates were pale cards lying on a dark coat)
       const a = P(zf, th - hw, 0.004 * u), b = P(zf, th + hw, 0.004 * u), m = P(zr + len * 0.2, th + skew, lift * 1.1);
       const d = P(zr + (rnd() - 0.2) * pitch * 0.3, th - hw * 0.9 + skew, lift), e = P(zr + (rnd() - 0.2) * pitch * 0.3, th + hw * 0.9 + skew, lift), tip = P(zr - pitch * 0.18, th + skew, lift * 0.9);
       const bf = tb(zf), br = tb(zr);
@@ -449,8 +449,8 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     const A = i === 0 ? L.top : L.mid, Bq = i === 0 ? L.mid : L.low;
     const y = t < 0 ? L.top[0] - t * L.r[0] * 2.2 : A[0] + (Bq[0] - A[0]) * f, z = t < 0 ? L.top[1] : A[1] + (Bq[1] - A[1]) * f, x = sx * L.x * (t < 0 ? 1 + 0.7 * t : 1);
     _n.set(C(a) / flat, t < 0 ? -t * 1.6 : 0, S(a) / deep).normalize(); _f.set(0, -1, -0.28).normalize();
-    const len = t < 1 ? F.body * (0.95 - 0.4 * Math.max(0, t)) : F.body * (0.42 - 0.2 * (t - 1));
-    tuft(V(x + C(a) * r * flat, y, z + S(a) * r * deep), _n, _f, len * (0.75 + 0.5 * rnd()), 0.006 + len * 0.1, n + i, t < 0.3 ? coat(0.1) : legC(Math.max(0, t) / 3), 0.1);
+    const len = t < 1 ? F.body * (0.95 - (0.95 - (F.shank ?? 0.42) - 0.13) * Math.max(0, t)) : F.body * ((F.shank ?? 0.42) - 0.2 * (t - 1));
+    tuft(V(x + C(a) * r * flat, y, z + S(a) * r * deep), _n, _f, len * (0.75 + 0.5 * rnd()), 0.006 + len * (F.lock ?? 0.1), n + i, t < 0.3 ? coat(0.1) : legC(Math.max(0, t) / 3), 0.1);
   }
   const belly = (up: number): number => 1 + (F.belly ?? 0) * sm(-up, 0.1, 0.8);
   cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 44, big, (up, z) => plated && up > 0.12 && z > pz0 - span * 0.02 && z < pz1 ? 0 : (F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98)) * belly(up), (z) => trunkW(z), 0.45);
