@@ -13,35 +13,36 @@ const ic = (id: string): string => `<i class="ic">${icon(id)}</i>`;
 
 /** The text of a hint. `touch` picks gestures over keys; `toggle` is the desktop click-to-switch mode. */
 export function hintText(id: HintId, touch: boolean, toggle: boolean, fire: FireKind = 'draw'): string {
+  // lane R: six words or fewer; the keys and icons say the rest
   if (touch) {
     switch (id) {
-      case 'move': return 'Drag on the left of the screen to walk; push to the rim to run';
-      case 'mount': return `${ic('mount')} Tap the horseshoe to call, ride or dismount`;
-      case 'draw': return `${ic('draw')} Tap the draw button to take your weapon in hand`;
-      case 'fire': return fire === 'draw' || fire === 'charge' ? `${ic('fire')} Hold fire to draw, let go to loose` : fire === 'auto' ? `${ic('fire')} Hold fire to keep shooting` : `${ic('fire')} Tap fire to shoot; drag it to aim`;
-      case 'aim': return `${ic('aim')} Tap aim to raise your sights; tap again to lower`;
-      case 'reload': return `${ic('reload')} Tap reload to fill the magazine`;
-      case 'interact': return `${ic('use')} Tap the prompt to use what is in front of you`;
-      case 'map': return 'Tap the minimap to open the map';
-      case 'bow': return `${ic('fire')} The bow is yours: hold fire to draw, let go to loose. A full draw on the amber hits hardest`;
-      case 'dodge': return `${ic('dodge')} Tap dodge to sidestep the way you are moving; a lunge passes through you`;
+      case 'move': return 'Drag the left side to walk';
+      case 'mount': return `${ic('mount')} Tap to call or ride`;
+      case 'draw': return `${ic('draw')} Tap to draw`;
+      case 'fire': return fire === 'draw' || fire === 'charge' ? `${ic('fire')} Hold to draw, release to loose` : fire === 'auto' ? `${ic('fire')} Hold to keep shooting` : `${ic('fire')} Tap to shoot`;
+      case 'aim': return `${ic('aim')} Tap to aim`;
+      case 'reload': return `${ic('reload')} Tap to reload`;
+      case 'interact': return `${ic('use')} Tap the prompt to use`;
+      case 'map': return 'Tap the minimap for the map';
+      case 'bow': return `${ic('fire')} A full draw hits hardest`;
+      case 'dodge': return `${ic('dodge')} Tap to sidestep`;
     }
   }
   switch (id) {
-    case 'move': return `${k('W')}${k('A')}${k('S')}${k('D')} to walk &middot; ${k('Shift')} to run &middot; ${k('Space')} to jump`;
-    case 'mount': return `${k('H')} to call, ride or dismount · ${k('G')} to cycle riding speed`;
-    case 'draw': return `${k('1')} to draw your weapon &middot; ${k('Q')} to put it away`;
+    case 'move': return `${k('W')}${k('A')}${k('S')}${k('D')} walk &middot; ${k('Shift')} run &middot; ${k('Space')} jump`;
+    case 'mount': return `${k('H')} ride &middot; ${k('G')} pace`;
+    case 'draw': return `${k('1')} draw &middot; ${k('Q')} put away`;
     case 'fire': {
       if (fire === 'semi') return `${k('Click')} to fire`;
-      if (fire === 'auto') return toggle ? `${k('Click')} to open fire, ${k('Click')} again to stop` : `Hold ${k('Click')} to keep firing`;
-      return toggle ? `${k('Click')} to draw, ${k('Click')} again to loose` : `Hold ${k('Click')} to draw, let go to loose`;
+      if (fire === 'auto') return toggle ? `${k('Click')} to fire, again to stop` : `Hold ${k('Click')} to fire`;
+      return toggle ? `${k('Click')} to draw, again to loose` : `Hold ${k('Click')}, let go to loose`;
     }
-    case 'aim': return toggle ? `${k('Right click')} or a two-finger click to raise your sights; again to lower` : `Hold ${k('Right click')} to aim down the sights`;
+    case 'aim': return toggle ? `${k('Right click')} to aim` : `Hold ${k('Right click')} to aim`;
     case 'reload': return `${k('R')} to reload`;
-    case 'interact': return `${k('E')} to use what is in front of you`;
-    case 'map': return `${k('M')} opens the map &middot; ${k('J')} the journal &middot; ${k('I')} the bag`;
-    case 'bow': return toggle ? `The bow is yours: ${k('Click')} to draw, ${k('Click')} again to loose. A full draw on the amber hits hardest` : `The bow is yours: hold ${k('Click')} to draw, let go to loose. A full draw on the amber hits hardest`;
-    case 'dodge': return `${k('X')} to dodge the way you are moving (back with no key held); a lunge passes through you`;
+    case 'interact': return `${k('E')} to use`;
+    case 'map': return `${k('M')} map &middot; ${k('J')} journal &middot; ${k('I')} bag`;
+    case 'bow': return 'A full draw hits hardest';
+    case 'dodge': return `${k('X')} to dodge`;
   }
 }
 

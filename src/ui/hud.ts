@@ -82,7 +82,7 @@ export class Hud {
   }
   private readonly caption: HTMLElement; private captionT = 0; private readonly vit: HTMLElement;
   // vitals shown only when they matter: health in a fight or when hurt, experience when it moves
-  private combatT = 0; private xpT = 0; private xpSeen = -1; private playT = 0; private moved = 0; private armedT = 0; private lastX = 0; private lastZ = 0;
+  private hurtT = 0; private combatT = 0; private xpT = 0; private xpSeen = -1; private playT = 0; private moved = 0; private armedT = 0; private lastX = 0; private lastZ = 0;
   // one toast at a time, the rest wait their turn
   private readonly toasts: { text: string; cls: string; n: number }[] = []; private toastT = 0; private toastCur: { text: string; cls: string; n: number } | null = null;
 
@@ -204,8 +204,8 @@ export class Hud {
       const h = this.hit; h.className = 'ph-hit' + (info.killed ? ' kill' : info.part === 'weak' ? ' crit weak' : ' body');   // the crosshair hit marker: body, weak point, kill (hud.css .ph-hit) void h.offsetWidth; h.classList.add('go');
     });
     bus.on('xp', ({ amount, pos }) => { if (pos && amount > 0) this.number({ x: pos.x, y: pos.y + 1.4, z: pos.z }, `+${Math.round(amount)} XP`, 'xp', 1.5); });
-    bus.on('playerHurt', ({ from }) => { this.combatT = 8; if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
-    bus.on('discover', () => this.hints.want('map'));
+    bus.on('playerHurt', ({ from }) => { this.combatT = 8; this.hurtT = 10; if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
+    bus.on('discover', () => { if (this.playT > 3) this.hints.want('map'); });   // lane R: walking first
     // Safe ground (lane D's bus event 'safe', payload a boolean; also read { safe } / { on }). Until the
     // bus carries it this listener simply never fires.
     (bus as unknown as { on(k: string, f: (p: unknown) => void): void }).on('safe', (p) => {
@@ -219,7 +219,7 @@ export class Hud {
     bus.on('questStarted', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, q.kind === 'main' ? 'Main quest' : q.kind === 'hunt' ? 'Hunt accepted' : 'Quest accepted'); });
     bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, 'Quest complete'); });
     bus.on('zoneEntered', ({ zone }) => { const z = ZONES[zone]; this.announce(z.name, `Levels ${z.levels[0]} – ${z.levels[1]}`); });
-    bus.on('discover', ({ name }) => this.line(`Discovered: ${name}`, 'good'));
+    bus.on('discover', ({ name }) => { if (this.playT > 3) this.line(`Discovered: ${name}`, 'good'); });   // lane R: the first frame has the place title
     bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
     bus.on('bossPhase', ({ boss, say }) => { if (say) this.say([{ who: BOSSES[boss]?.name ?? '', text: say }], false); });
     bus.on('weaponUnlocked', ({ weapon }) => { this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity); if (weapon === 'bow' && g.playTime > 1) this.hints.want('bow'); });
@@ -294,10 +294,10 @@ export class Hud {
     if (this.set('xp', Math.round(xpK * 300))) this.xpFill.style.transform = `scaleX(${Math.min(1, xpK).toFixed(3)})`;
     if (this.set('lvl', p.level)) this.lvl.textContent = String(p.level);
     // health shows in a fight or when hurt and fades at rest; experience shows when it moves
-    this.playT += dt; this.combatT = Math.max(0, this.combatT - dt); this.xpT = Math.max(0, this.xpT - dt);
+    this.playT += dt; this.combatT = Math.max(0, this.combatT - dt); this.hurtT = Math.max(0, this.hurtT - dt); this.xpT = Math.max(0, this.xpT - dt);
     if (arsenal.sinceShot < 0.3) this.combatT = Math.max(this.combatT, 6);
     if ((this.frame & 7) === 0) for (const e of sim.enemies) if (e.aggro && e.state !== 'dying' && e.state !== 'dead' && Math.abs(e.pos.x - pos.x) + Math.abs(e.pos.z - pos.z) < 60) { this.combatT = Math.max(this.combatT, 5); break; }
-    const xpKey = p.level * 1e7 + p.xp; if (xpKey !== this.xpSeen) { if (this.xpSeen >= 0) this.xpT = 4.5; this.xpSeen = xpKey; }
+    const xpKey = p.level * 1e7 + p.xp; if (xpKey !== this.xpSeen) { if (this.xpSeen >= 0 && this.playT > 3) this.xpT = 4.5; this.xpSeen = xpKey; }
     const hpOn = this.combatT > 0 || p.hp < p.maxHp - 0.5 || p.dead, xpOn = this.xpT > 0;
     if (this.set('vit', (hpOn ? 1 : 0) + (xpOn ? 2 : 0))) { this.vit.classList.toggle('hp-off', !hpOn); this.vit.classList.toggle('xp-off', !xpOn); }
 
@@ -444,7 +444,7 @@ export class Hud {
 
     // ---- prompt
     const pk = this.talking || p.dead ? '' : this.prompt ?? '';
-    if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; if (pk) this.hints.want('interact'); }
+    if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; }
     // the prompt's glyph fits the device: a key cap on desktop, the hand on touch
     if (this.set('pglyph', this.layout)) { const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = this.layout === 'desktop' ? 'E' : icon('use'); kb.classList.toggle('touch', this.layout !== 'desktop'); }
 
@@ -473,7 +473,8 @@ export class Hud {
     if (armed) { const def = WEAPONS[arsenal.current!]; const mag = arsenal.ammo[arsenal.current!] ?? def.mag; if (def.mag > 1 && mag <= Math.ceil(def.mag * 0.34)) H.want('reload'); }
     if (arsenal.reloading) H.done('reload');
     if (this.playT > 150) H.want('map');
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode);
+    // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || !!pk || this.lineI < this.lines.length || this.hurtT > 0);
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;
