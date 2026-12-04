@@ -238,6 +238,30 @@ played once, not positioned, in the forest space, at default volumes.
 
 ![world](sheet-world.png)
 
+## riding
+
+| sound              | peak |  pre | LUFS-M | LUFS-I | len s | cent | lo mi hi |
+|--------------------|-----:|-----:|-------:|-------:|------:|-----:|---------:|
+| hoof_walk_ground   |-15.2 | -4.8 |  -31.4 |  -31.4 |  0.93 |  0.1k|96  4  0 |
+| hoof_walk_wood     |-15.4 | -8.5 |  -31.1 |  -34.0 |  0.84 |  0.2k|91  9  0 |
+| hoof_walk_stone    |-12.5 | -2.0 |  -31.1 |  -31.1 |  0.59 |  3.3k|35 50 15 |
+| hoof_walk_water    |-17.4 |-13.0 |  -31.2 |  -33.0 |  0.65 |  2.7k|15 70 15 |
+| hoof_trot_ground   |-12.3 | -1.9 |  -28.1 |  -28.1 |  0.96 |  0.1k|95  5  0 |
+| hoof_trot_wood     |-13.3 | -5.9 |  -28.1 |  -28.1 |  0.86 |  0.2k|92  8  0 |
+| hoof_trot_stone    | -8.7 |  2.0 |  -28.0 |  -28.0 |  0.62 |  2.7k|38 47 15 |
+| hoof_trot_water    |-14.3 |-12.1 |  -27.9 |  -31.0 |  0.66 |  4.0k|16 59 26 |
+| hoof_gallop_ground | -8.2 |  0.6 |  -24.5 |  -24.5 |  0.96 |  0.1k|97  3  0 |
+| hoof_gallop_wood   | -8.5 | -1.1 |  -24.3 |  -24.3 |  0.81 |  0.2k|96  4  0 |
+| hoof_gallop_stone  | -6.2 |  4.5 |  -24.5 |  -24.5 |  0.76 |  1.6k|68 25  7 |
+| hoof_gallop_water  |-10.6 | -9.5 |  -24.0 |  -28.5 |  0.69 |  6.4k|13 42 44 |
+| horse_whinny       |-11.2 |-15.6 |  -17.5 |  -20.3 |  2.99 |  0.9k| 0 100  0 |
+| horse_snort        | -6.8 | -9.0 |  -23.9 |  -26.5 |  0.66 |  2.1k|10 78 12 |
+| horse_breath       |-15.1 |-19.6 |  -30.1 |  -32.4 |  1.19 |  0.5k|48 51  1 |
+| mount_whistle      |-21.4 |-26.0 |  -22.0 |  -24.0 |  2.06 |  2.2k| 0 100  0 |
+| tack_creak         | -9.5 |-13.2 |  -29.9 |  -31.6 |  0.46 |  1.1k| 6 92  2 |
+
+![riding](sheet-riding.png)
+
 ## ui
 
 | sound              | peak |  pre | LUFS-M | LUFS-I | len s | cent | lo mi hi |

@@ -85,7 +85,9 @@ Not positioned (they are the player's own confirmation):
 | `heartbeat`   | one lub-dub; `watch` repeats it under 35% health    |
 | `dodge`       | a dodge: whoosh, cloth, a foot scuff                |
 
-There is no dodge in the game yet; `dodge` is ready for it.
+`dodge` waits for a bus event: none is in `GameEvents`
+(`src/game/types.ts`) yet. When the fight lane adds one (`dodge`),
+subscribe to it in `src/audio/combat.ts` and play `dodge`.
 
 Positioned (pass `pos`):
 
@@ -140,6 +142,37 @@ in `src/game/viewmodels.ts` (bolt cycle and 1.9 s reload).
 
 `shotgun_fire` and `shotgun_pump` exist for a shotgun the game does
 not have yet.
+
+## Riding
+
+`src/audio/riding.ts` and `sfx-riding.ts`. Each hoof strike found by
+`src/game/mounthooves.ts` calls `hoofFall(tag, speed, pos, rear)`: one
+sound per strike, at the hoof, `hoof_<gait>_<ground>`:
+
+| part   | values                                                    |
+|--------|-----------------------------------------------------------|
+| gait   | walk, trot, gallop (from speed and the mount's speeds)    |
+| ground | ground, wood, stone (and metal), water (by water height)  |
+
+Strikes that land within 40 ms of each other (a trot's diagonal pair,
+the middle beat of a gallop) are played as one heavier fall, so a trot
+is two beats and a gallop three. Every fall is varied in pitch (about
+8%) and level (about 2 dB); hind hooves land a little heavier at speed,
+and a gallop strike carries a low drop of the body.
+
+`riding.update(dt, mount)` (in `main.ts`, once a frame) reads the mount:
+
+| when                          | sound                                  |
+|-------------------------------|----------------------------------------|
+| the hunter calls              | `mount_whistle`, then `horse_whinny`   |
+|                               | from the horse 0.6 to 0.9 s later      |
+| the horse arrives             | `horse_snort`                          |
+| mounting, dismounting         | `tack_creak` (twice when mounting)     |
+| a hard turn while ridden      | `tack_creak`, at most every 1.2 s      |
+| standing                      | `horse_breath` or `horse_snort` every  |
+|                               | 3.5 to 6 s; after a gallop, harder and |
+|                               | every 1.3 to 1.9 s until it recovers   |
+| the rider is thrown           | `horse_whinny`, higher (spooked)       |
 
 ## Music
 

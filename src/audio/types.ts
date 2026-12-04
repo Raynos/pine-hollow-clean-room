@@ -83,6 +83,12 @@ export const SFX_GROUPS = {
     'door_stone', 'chest_open', 'gate_rumble', 'lever_pull', 'horn_elven', 'bell_dwarven',
     'waterfall_whoomph', 'rope_creak', 'anvil',
   ],
+  riding: [
+    'hoof_walk_ground', 'hoof_walk_wood', 'hoof_walk_stone', 'hoof_walk_water',
+    'hoof_trot_ground', 'hoof_trot_wood', 'hoof_trot_stone', 'hoof_trot_water',
+    'hoof_gallop_ground', 'hoof_gallop_wood', 'hoof_gallop_stone', 'hoof_gallop_water',
+    'horse_whinny', 'horse_snort', 'horse_breath', 'mount_whistle', 'tack_creak',
+  ],
   ui: [
     'ui_tap', 'ui_open', 'ui_close', 'ui_error', 'quest_accept', 'quest_step', 'quest_complete',
     'level_up', 'loot_common', 'loot_rare', 'loot_legendary', 'xp_tick', 'discover',

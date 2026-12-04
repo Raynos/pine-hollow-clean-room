@@ -1,4 +1,5 @@
 import type { Mount } from './mount';
+import { audio } from '../audio/audio';
 import type { FireMode } from './types';
 import type { Arsenal } from './arsenal';
 import type { TriggerLatch } from './trigger';
@@ -17,6 +18,7 @@ export class MountCombat {
     if (exitReason(amount >= 0.15 * maxHp, false, false) === 'thrown') {
       this.clear();
       this.current().throwRider();
+      audio.play('horse_whinny', { pos: this.current().position, pitch: 1.12 }); // spooked
     }
   }
 

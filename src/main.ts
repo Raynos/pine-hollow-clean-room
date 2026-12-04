@@ -10,6 +10,7 @@ import { CameraRig } from './game/rig';
 import { Avatar } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { audio } from './audio/audio';
+import { riding, setHoofWater } from './audio/riding';
 import { Fx } from './fx/fx';
 import { Arsenal } from './game/arsenal';
 import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
@@ -101,6 +102,7 @@ async function boot(): Promise<void> {
   arsenal.warm();
   const stable = new Stable(world, player, gfx.scene, game, q.has('all'));
   let mount = stable.current;
+  setHoofWater((x, y, z) => mount.def.realm === 'forest' && world.waterY(x, z) > y + 0.05);
   const mountedCombat = new MountCombat(() => mount);
   bus.on('playerHurt', ({ amount }) => mountedCombat.hurt(amount, game.player.maxHp));
   const sim = new EnemySim(world);
@@ -230,7 +232,7 @@ async function boot(): Promise<void> {
   const mountAction = () => {
     if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
     const message = stable.action(rig.yaw);
-    if (mount.state === 'mounting') { input.clearAim(); audio.play('rope_creak', { volume: 0.32 }); }
+    if (mount.state === 'mounting') input.clearAim(); // the tack creaks in src/audio/riding.ts
     if (message) hud.line(message, '');
   };
   hud.setMountOwned(game.mounts.size > 0);
@@ -332,8 +334,7 @@ async function boot(): Promise<void> {
     stride += speed * dt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
     const ev = player.events;
-    const hoofstep = mount.hoofstep;
-    if (hoofstep) audio.play(hoofstep, { pos: mount.position, pitch: 0.78, volume: 0.6 });
+    riding.update(dt, mount); // hoof falls (struck in mounthooves.ts), whistle, tack, breath
     if (ev.footstep && !mount.aboard) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }

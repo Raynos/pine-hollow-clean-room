@@ -117,6 +117,33 @@ test('measured "after": no sound is silent, NaN, or over -1 dBFS at the master',
   for (const r of rows.values()) assert.ok(r.peak <= -1, `${r.name} peaks at ${r.peak.toFixed(2)} dBFS`);
 });
 
+test('riding: gaits by speed, a hoof id for every gait and ground, paired strikes heard as one', async () => {
+  const { SFX_IDS } = await types();
+  const { gaitOf, hoofGround, hoofFall, RidingAudio } = await load('/src/audio/riding.ts');
+  const { audio } = await load('/src/audio/audio.ts');
+  const { HORSE_SPEED } = await load('/src/game/mountlogic.ts');
+  assert.equal(gaitOf(HORSE_SPEED.walk, HORSE_SPEED), 'walk');
+  assert.equal(gaitOf(HORSE_SPEED.trot, HORSE_SPEED), 'trot');
+  assert.equal(gaitOf(HORSE_SPEED.gallop, HORSE_SPEED), 'gallop');
+  for (const g of ['walk', 'trot', 'gallop']) for (const s of ['ground', 'wood', 'stone', 'water']) assert.ok(SFX_IDS.includes(`hoof_${g}_${s}`));
+  assert.equal(hoofGround('wood'), 'wood'); assert.equal(hoofGround('metal'), 'stone'); assert.equal(hoofGround(undefined), 'ground');
+  // four hooves of a trot: two diagonal pairs, each landing in the same frame -> two strikes heard
+  const heard = [];
+  const real = audio.play;
+  audio.play = (id, o) => heard.push({ id, o });
+  try {
+    const r = new RidingAudio();
+    const view = { state: 'ridden', inRealm: true, speed: HORSE_SPEED.trot, lean: 0, position: { x: 0, y: 0, z: 0 }, speeds: HORSE_SPEED };
+    for (let frame = 0; frame < 40; frame++) {
+      if (frame === 0 || frame === 15) { hoofFall('stone', HORSE_SPEED.trot, { x: 0.3, y: 0, z: 0.6 }, false); hoofFall('stone', HORSE_SPEED.trot, { x: -0.3, y: 0, z: -0.6 }, true); }
+      r.update(1 / 60, view);
+    }
+  } finally { audio.play = real; }
+  const hooves = heard.filter((h) => h.id.startsWith('hoof_'));
+  assert.equal(hooves.length, 2, `heard ${hooves.map((h) => h.id)}`);
+  for (const h of hooves) { assert.equal(h.id, 'hoof_trot_stone'); assert.ok(h.o.pos && h.o.volume > 0 && h.o.volume <= 1); }
+});
+
 // the mix, as measured (scripts/audio-measure.mjs after; levels set by scripts/audio-mix.mjs)
 function measured(t) {
   const file = new URL('../docs/media/v2/audio/after/measure.json', import.meta.url);
