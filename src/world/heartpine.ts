@@ -233,15 +233,18 @@ export class Heartpine {
         {
           vec3 fine = texture2D( map, vMapUv * 6.0 ).rgb;
           float lum = dot( diffuseColor.rgb, vec3( 0.333 ) );
-          diffuseColor.rgb *= 0.5 + fine * 1.1;   // (1.9 burned the ridges out to cream wherever the sun met them)
+          diffuseColor.rgb *= 0.5 + fine * 1.5;   // (1.9 burned the ridges out to cream wherever the sun met them)
           diffuseColor.rgb *= vec3( 0.72, 0.53, 0.41 );                // (the texture is olive: an old pine is red-brown)
           // moss creeping up the north side and the roots
-          float moss = smoothstep( 0.35, 0.75, hpNoise( vMapUv * vec2( 3.0, 1.2 ) ) + ( 0.6 - lum ) ) * smoothstep( 34.0, 2.0, vPhWorld.y - ${gy.toFixed(1)} );
+          // (by the bark's own shade, as the glow is; and it likes what faces the sky)
+          float hpUp = clamp( inverseTransformDirection( normalize( vNormal ), viewMatrix ).y, 0.0, 1.0 );
+          float moss = smoothstep( 0.5, 0.85, hpNoise( vMapUv * vec2( 3.0, 1.2 ) ) * 0.8 + hpNoise( vMapUv * vec2( 17.0, 6.0 ) ) * 0.25 + ( 0.16 - lum / max( vColor.r, 0.3 ) ) + hpUp * 0.45 ) * smoothstep( 22.0, 1.0, vPhWorld.y - ${gy.toFixed(1)} );
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.12, 0.19, 0.055 ) * ( 0.6 + fine.g ), moss * 0.7 );
           // mana: slow amber light breathing in the deepest furrows
-          float furrow = smoothstep( 0.2, 0.05, lum ) * smoothstep( 0.35, 0.7, hpNoise( vMapUv * vec2( 5.0, 0.9 ) + vec2( 0.0, - uTime * 0.012 ) ) );
+          float furrow = smoothstep( 0.09, 0.03, lum / max( vColor.r, 0.3 ) ) *   // (by the bark's own shade: the roots are painted darker, and all of a root glowed)
+             smoothstep( 0.35, 0.7, hpNoise( vMapUv * vec2( 5.0, 0.9 ) + vec2( 0.0, - uTime * 0.012 ) ) );
           float pulse = 0.6 + 0.4 * sin( uTime * 0.5 + vPhWorld.y * 0.05 );
-          hpGlow = vec3( 1.0, 0.62, 0.2 ) * furrow * pulse * 2.4;
+          hpGlow = vec3( 1.0, 0.5, 0.12 ) * furrow * pulse * 1.1;
         }`,
       fragmentEnd: `outgoingLight += hpGlow;`,
     });
