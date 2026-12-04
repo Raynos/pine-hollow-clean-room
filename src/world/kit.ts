@@ -1,10 +1,52 @@
 // Construction kit: sites (lodge, mills, camps, towers, bridges) are written as a few dozen calls
 // against a Kit, which merges everything into one mesh per material and registers colliders.
 import * as THREE from 'three';
-import { pbr, patchMaterial, shared } from '../core/gfx';
+import { pbr, patchMaterial, shared, texPair } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { addHinge } from './hinges';
 import { groundHeight } from './layout';
+
+/** A roof of split shakes: courses that follow the pitch whichever way the roof faces, each shake its own grey,
+ *  dark gaps between them, the butt of each course throwing a line of shade, moss where water sits. Drawn in
+ *  the material from the world position, so every roof has it and no roof needs new geometry. */
+function shakes(): THREE.MeshStandardMaterial {
+  const p = texPair('roof_slate');
+  const m = new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.nra, roughness: 1, metalness: 0, color: 0xd0c6b6 });
+  return patchMaterial(m, {
+    nra: true, canopy: true, key: 'shakes',
+    fragmentPars: /* glsl */ `
+      float shH( vec2 p ) { p = fract( p * vec2( 0.1031, 0.1030 ) ); p += dot( p, p.yx + 33.33 ); return fract( ( p.x + p.y ) * p.y ); }
+      float shN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
+        return mix( mix( shH( i ), shH( i + vec2( 1, 0 ) ), f.x ), mix( shH( i + vec2( 0, 1 ) ), shH( i + vec2( 1, 1 ) ), f.x ), f.y ); }`,
+    fragmentNormal: /* glsl */ `
+      {
+        vec3 shW = inverseTransformDirection( normal, viewMatrix );
+        float shP = length( shW.xz );
+        if ( shW.y > 0.15 && shP > 0.18 ) {
+          vec2 shD = shW.xz / shP;
+          float along = dot( vPhWorld.xz, vec2( - shD.y, shD.x ) );
+          float row = vPhWorld.y / ( 0.26 * shP );
+          float ri = floor( row ), rf = fract( row );                     // rf 0 at a course's butt (its low edge), 1 under the next
+          float col = along / 0.19 + shH( vec2( ri, 3.7 ) ) * 9.0;
+          float ci = floor( col ), cf = fract( col );
+          float id = shH( vec2( ci, ri ) );
+          float wide = 0.035 + 0.05 * shH( vec2( ri, ci + 9.1 ) );
+          float gap = 1.0 - smoothstep( 0.0, wide, min( cf, 1.0 - cf ) );
+          float lip = smoothstep( 0.82, 1.0, rf );                         // shade thrown by the course above
+          float butt = 1.0 - smoothstep( 0.0, 0.07 + 0.06 * id, rf );      // the pale worn end grain
+          float moss = smoothstep( 0.6, 0.82, shN( vPhWorld.xz * 0.55 + 4.0 ) * 0.6 + shN( vPhWorld.xz * 2.3 ) * 0.4 + 0.22 * lip + 0.1 * gap );
+          vec3 wood = diffuseColor.rgb * mix( vec3( 0.5, 0.47, 0.44 ), vec3( 1.3, 1.22, 1.08 ), id * id ) * ( 1.0 - 0.8 * gap ) * ( 1.0 - 0.7 * lip ) * ( 1.0 + 0.3 * butt );
+          vec3 green = vec3( 0.07, 0.09, 0.035 ) * ( 0.6 + 0.8 * shN( vPhWorld.xz * 7.0 ) );
+          diffuseColor.rgb = mix( wood, green, moss * 0.8 );
+          roughnessFactor = mix( roughnessFactor, 1.0, moss );
+          // each shake lies a little off the plane; the lip turns down
+          vec3 tU = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );
+          vec3 tA = normalize( mat3( viewMatrix ) * vec3( - shD.y, 0.0, shD.x ) );
+          normal = normalize( normal + tA * ( id - 0.5 ) * 0.22 * ( 1.0 - moss ) + tU * ( lip * 0.5 - butt * 0.2 ) );
+        }
+      }`,
+  });
+}
 
 export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
@@ -37,7 +79,7 @@ const SPECS: Record<MatId, MatSpec> = {
   char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
   blocks: { make: () => pbr('stone_blocks', { color: 0xb9b4ac }), uv: 3.2, tag: 'stone' },
   floor: { make: () => pbr('stone_floor', { color: 0xb0aca4 }), uv: 3.0, tag: 'stone' },
-  roof: { make: () => pbr('roof_slate', { color: 0x9c958c }), uv: 2.4, tag: 'stone' },
+  roof: { make: shakes, uv: 2.4, tag: 'stone' },
   rust: { make: () => pbr('metal_rust', { metalness: 0.6 }), uv: 2.0, tag: 'metal' },
   plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },
   bronze: { make: () => pbr('metal_plate', { metalness: 1, color: 0xb9853e, roughness: 0.75 }), uv: 2.0, tag: 'metal' },
