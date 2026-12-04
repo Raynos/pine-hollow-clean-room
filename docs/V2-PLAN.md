@@ -523,4 +523,28 @@ the build keeps going.
   Silverbough's plaza, the Heartchamber, the crown, the Heartpine):
   `now-<view>.jpg` and `target-<view>.jpg`. Only the lodge's
   room has had a loop. These are stages 4 and 5.
+- Merged: lane G round 2 (`205eb17`: riding, doors and the
+  body in sound; footsteps by surface) and lane F (`1beb3b8`:
+  lodge hunters, heralded happenings, the Hunters' horn, townsfolk
+  on rounds, finds). 126 tests pass.
+  Running: lane H (the story by bot), lane P (the frame budget:
+  a forest view is about 4.5 M triangles on desktop and the phone
+  tier is unmeasured; it must get under a budget with no visible
+  change), lane N (paths for townsfolk and hunters, the snag bot
+  through the mines, canopy and Heartwood, hunters hit by shots).
+- Found from lane F's report (`22617a6`): no glow or smoke
+  particle had ever been drawn (a mask in the particle atlas wiped
+  two of its four cells). Flames, muzzle flash, hit sparks, dust
+  and dissolve embers draw now and were resized by eye
+  (`5c9979c`, `932ccc9`).
+- The target loop, third rounds: wild beasts carry built bark
+  plates with amber cracks and a coat of curved locks
+  (`a5d6cbb`); the horse has a real saddle, stirrup irons, an
+  arched neck (`a503179`); the hunter a longer torn mantle and
+  deeper colours (`1926ec8`).
+- Owed from lane F's list, to the main session: dress the finds
+  (`life:find:*`), the happening's column and the scars; work,
+  flinch and cover poses for townsfolk; the chat panel's place on
+  the desktop HUD. The quest marker draws over the hunter's back in
+  the first frame of a new game.
 
