@@ -144,7 +144,7 @@ export class CameraRig {
     const halfW = Math.atan(Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect), edge = Math.tan(halfW) * 0.8;
     this.pivot.set(feet.x, feet.y + 1.62, feet.z);
     let best = prefer, bestS = -Infinity;
-    for (let k = -10; k <= 10; k++) {
+    for (let k = -16; k <= 16; k++) {
       const yaw = prefer + k * 0.1;
       const room = this.reach(this.armDir(this.probe, yaw, pitch, 0, side, lift), want, exclude);
       this.at3.copy(this.pivot).addScaledVector(this.probe, room);   // the lens
@@ -157,13 +157,20 @@ export class CameraRig {
       // shoulders and quiver are 0.3 m, the speaker's half 0.25 m), nearer is a share of a point lost
       const L = Math.hypot(dx, dz), t = L > 1e-3 ? Math.min(1, Math.max(0, (hx * dx + hz * dz) / (L * L))) : 0;
       const off = t > 0.02 && t < 0.98 ? Math.hypot(hx - dx * t, hz - dz * t) : 9, clear = Math.min(1, Math.max(0, (off - 0.25) / 0.45));
+      // A counter can hide both shoulders while the centre ray sees past
+      // its edge. Compare the body outline and favour a clear speaking face.
       let seen = 0;
-      for (const hy of [0.5, 1.15, 1.62]) {
-        this.from.set(speaker.x, speaker.y + hy, speaker.z).sub(this.at3); const len = this.from.length(); this.from.multiplyScalar(1 / len);
-        if (this.physics.sphereCastWhere(this.at3, this.from, 0.05, len - 0.3, Layer.World, exclude, this.solid) >= len - 0.3) seen++;
+      for (const height of [0.26, 0.58, 0.94, 1.29, 1.62]) for (const lateral of [-0.18,0,0.18]) {
+        this.from.set(speaker.x + rx*lateral, speaker.y + height, speaker.z + rz*lateral).sub(this.at3);
+        const length = this.from.length(), limit = length-0.05;
+        if (limit <= 0) continue;
+        this.from.multiplyScalar(1/length);
+        if (this.physics.sphereCastWhere(this.at3,this.from,0.03,limit,Layer.World,exclude,this.solid) >= limit)
+          seen += height > 1.5 ? 1.3 : 1;
       }
-      const s = seen * 1.2 + (Math.abs(sx) < edge ? 2 : 0) + clear * 2.5 + (sx > 0.04 && sx < edge * 0.75 ? 0.6 : 0) + (sx - hsx > 0.25 ? 0.4 : 0)
-        + Math.min(room, want) * 0.35 - Math.abs(k) * 0.06;
+      const s = seen * 0.95 + (Math.abs(sx) < edge ? 5 : -9) + clear * 3
+        + (sx > 0.04 && sx < edge*0.75 ? 0.6 : 0) + (sx-hsx > 0.25 ? 0.4 : 0)
+        + Math.min(room,want)*0.4 - Math.abs(k)*0.047;
       if (s > bestS) { bestS = s; best = yaw; }
     }
     return best;

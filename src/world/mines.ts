@@ -1035,7 +1035,7 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   k.anchor('npc:smith', -20, 47.2, Y);
   k.anchor('bench:forge', -23.2, 46.2, Y);   // lane V: the hunter's bench, by the quench barrel (src/game/hobby)
   // the forge's hands: one at the far anvil, one at the bellows, one by the coal
-  k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -15.6, 65.2, Y);
+  k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -19.1, 65.2, Y);
   for (const [x, z, nx, nz] of [[-51.8, 50, 1, 0], [-51.8, 62, 1, 0], [-8.2, 40, -1, 0], [-8.2, 62, -1, 0], [-40, 34.2, 0, 1], [-20, 34.2, 0, 1]]) sconce(k, x, Y + 4.5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[-30, 44], [-30, 60]]) hangLamp(k, x, Y + 9, z, Y + 24, { i: 22, d: 28, size: 0.38 });
   // the hall's walls and what the work leaves by them
