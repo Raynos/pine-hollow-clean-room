@@ -6,7 +6,7 @@
 #                 frame: simulation, world streaming, three's scene walk and GL command submission; not
 #                 GPU time) over ~5 s. Headless numbers on a busy machine are rough.
 # Prints one table, writes the raw rows as JSON, and exits 1 when a forest camera is over its tier's budget.
-# Usage: PH_PORT=<port> scripts/perf.sh [-b] [-o rows.json] [-t desktop|phone] [camera ...]
+# Usage: PH_PORT=<port> [PERF_Q=&more=query] scripts/perf.sh [-b] [-o rows.json] [-t desktop|phone] [camera ...]
 #   -b  also print the per-object breakdown (main and shadow pass) of each camera
 #   -n  do not fail over budget
 set -uo pipefail
@@ -33,7 +33,7 @@ for tier in $TIERS; do
     [ "$god" = 1 ] && setup="$GOD$setup"
     if [ ${#WANT[@]} -gt 0 ] && ! want "$name" "${WANT[@]}"; then continue; fi
     agent-browser open "about:blank" >/dev/null 2>&1
-    agent-browser open "http://localhost:${PH_PORT}/?${query}${TQ}" >/dev/null
+    agent-browser open "http://localhost:${PH_PORT}/?${query}${TQ}${PERF_Q:-}" >/dev/null
     agent-browser wait 9000 >/dev/null
     [ -n "$setup" ] && agent-browser eval "$setup" >/dev/null 2>&1
     agent-browser wait 2500 >/dev/null

@@ -17,7 +17,9 @@ node -e '
 const fs = require("fs"); const [init, out] = process.argv.slice(1);
 const hook = `;(() => { const H = window.__media; if (!H) return;
   let c = {}; try { c = JSON.parse(decodeURIComponent(location.hash.slice(1)) || "{}"); } catch (e) {}
-  H.pre = (f) => { const p = window.__ph; if (!p) return; if (c.god) { const P = p.game.player; P.hp = P.maxHp; }
+  // god: the hunter keeps full health, and the red hurt flash stays off (when a blow lands is not repeatable)
+  H.pre = (f) => { const p = window.__ph; if (!p) return; if (c.god) { const P = p.game.player; P.hp = P.maxHp;
+      if (!H.noHurt) { H.noHurt = true; Object.defineProperty(p.gfx.fx, "damage", { get: () => 0, set: () => {} }); } }
     if (c.setup && !H.didSetup && f >= 2) { H.didSetup = true; (0, eval)(c.setup); } };
   H.post = (f) => { if (f >= (c.freeze || 600)) { H.freeze(); window.__shotDone = f; } };
 })();`;
