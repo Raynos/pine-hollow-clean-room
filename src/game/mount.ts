@@ -4,7 +4,9 @@ import { buildMount } from '../world/beasts';
 import { FOOTPRINTS } from '../world/kit';
 import type { World } from '../world/world';
 import type { MoveIntent, PlayerController } from './controller';
-import { DEEP, HORSE_SPEED, QUICK_EXIT, rideStep, transition, type MountState } from './mountlogic';
+import type { MountDef } from './data/mounts';
+import { realmAt } from './director';
+import { DEEP, QUICK_EXIT, rideStep, transition, type MountState } from './mountlogic';
 import type { Pose } from '../world/rigs';
 
 const down = new THREE.Vector3(0, -1, 0);
@@ -12,21 +14,24 @@ const tau = Math.PI * 2;
 
 export class Mount {
   state: MountState = 'stabled';
-  readonly animal = buildMount('horse');
+  readonly animal: ReturnType<typeof buildMount>;
   readonly position = new THREE.Vector3();
   readonly riderFeet = new THREE.Vector3();
-  readonly speeds = HORSE_SPEED;
+  get speeds() { return this.def.speeds; }
   yaw = 0;
   speed = 0;
   lean = 0;
   private readonly origin = new THREE.Vector3();
-  private readonly spine = this.animal.mesh.skeleton.getBoneByName('spine')!;
-  private readonly seat = this.spine.worldToLocal(this.animal.mesh.userData.seat.clone());
+  private readonly spine: THREE.Bone;
+  private readonly seat: THREE.Vector3;
   private readonly pose: Pose = { gait: 0, pace: 0, state: 'idle', t: 0, dur: 1,
     atk: '', time: 0, hit: 0, phase: 0, aggro: false, dying: 0 };
   private readonly riding: MoveIntent = { x: 0, y: 1, yaw: 0, crouch: false,
     aiming: false, sprint: false, jump: false, mountSpeed: 0 };
-  constructor(private readonly world: World, private readonly player: PlayerController) {
+  constructor(private readonly world: World, private readonly player: PlayerController, readonly def: MountDef) {
+    this.animal = buildMount(def.rig);
+    this.spine = this.animal.mesh.skeleton.getBoneByName('spine')!;
+    this.seat = this.spine.worldToLocal(this.animal.mesh.userData.seat.clone());
     this.animal.mesh.visible = false;
   }
 
@@ -39,7 +44,8 @@ export class Mount {
     const hit = this.world.physics.raycast(this.origin.set(x, y + reach, z), down, reach * 2, Layer.World | Layer.Prop);
     if (!hit || hit.normal.y < 0.65) return null;
     const floor = hit.point.y;
-    if (this.world.waterY(x, z) - floor >= DEEP) return null;
+    if (realmAt(x, floor + 1, z) !== this.def.realm) return null;
+    if (this.def.realm === 'forest' && this.world.waterY(x, z) - floor >= DEEP) return null;
     for (const f of FOOTPRINTS) {
       const dx = x - f.x, dz = z - f.z;
       if (Math.abs(f.y - floor) > 10 || Math.abs(dx) + Math.abs(dz) > 2 * (f.hw + f.hd + 1)) continue;
@@ -123,7 +129,7 @@ export class Mount {
     this.yaw = Math.atan2(start.x - beside.x, start.z - beside.z);
     this.state = transition(this.state, 'call');
     this.timer = this.speed = 0;
-    return 'You whistle for your mount';
+    return 'You whistle for the ' + this.def.name.toLowerCase();
   }
 
   throwRider() {
@@ -193,7 +199,7 @@ export class Mount {
     const target = intent.yaw - Math.atan2(intent.x, intent.y);
     const grade = (normal.x * Math.sin(this.yaw) + normal.z * Math.cos(this.yaw)) / Math.max(0.2, normal.y);
     const step = rideStep(this.speed, this.yaw, target, mag, intent.sprint || this.cruise === 3, grade,
-      this.world.waterY(p.x, p.z) - p.y, true, dt, this.speeds);
+      this.def.realm === 'forest' ? this.world.waterY(p.x, p.z) - p.y : 0, true, dt, this.speeds);
     this.yaw = step.yaw;
     const reach = 0.65 + step.speed * dt;
     const clear = this.ground(p.x - Math.sin(this.yaw)*reach, p.y,

@@ -18,6 +18,7 @@ export interface SaveData {
   /** Happenings.toJSON() (cooldowns) */
   happenings: unknown;
   collected: string[];
+  mounts?: string[];
   /** elite/boss id -> epoch ms when it is back */
   defeated: Record<string, number>;
   safeLoc: string;
@@ -54,6 +55,7 @@ export function parseSave(raw: unknown): SaveData | null {
     playTime: Math.max(0, finite(raw.playTime, 0)),
     player: raw.player, quests: raw.quests, happenings: raw.happenings,
     collected, defeated,
+    mounts: Array.isArray(raw.mounts) ? raw.mounts.filter((x): x is string => typeof x === 'string') : [],
     safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
     settings,
     charts: isObj(raw.charts) ? Object.fromEntries(Object.entries(raw.charts).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},

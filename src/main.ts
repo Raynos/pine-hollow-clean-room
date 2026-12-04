@@ -37,7 +37,7 @@ import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
 import { MountCombat } from './game/mountcombat';
-import { Mount } from './game/mount';
+import { Stable } from './game/stable';
 import { TriggerLatch } from './game/trigger';
 import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } from './ui/atlas';
 import { allLocs } from './world/locs';
@@ -62,8 +62,6 @@ async function boot(): Promise<void> {
   input.onAnyInput = () => audio.unlock();
   const player = new PlayerController(physics, waterLevel);
   const rig = new CameraRig(gfx.camera, physics);
-  const mount = new Mount(world, player);
-  gfx.scene.add(mount.animal.mesh);
   const avatar = new Avatar();
   gfx.scene.add(avatar.group);
 
@@ -90,7 +88,9 @@ async function boot(): Promise<void> {
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
   arsenal.warm();
-  const mountedCombat = new MountCombat(mount);
+  const stable = new Stable(world, player, gfx.scene, game, q.has('all'));
+  let mount = stable.current;
+  const mountedCombat = new MountCombat(() => mount);
   bus.on('playerHurt', ({ amount }) => mountedCombat.hurt(amount, game.player.maxHp));
   const sim = new EnemySim(world);
   const creatures = new Creatures(sim, fx);
@@ -218,10 +218,10 @@ async function boot(): Promise<void> {
   hud.onMenu = (m) => panels.toggle(m);
   const mountAction = () => {
     if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
-    const message = mount.action(rig.yaw);
+    const message = stable.action(rig.yaw);
     if (message) hud.line(message, '');
   };
-  hud.setMountOwned(q.has('all'));
+  hud.setMountOwned(game.mounts.size > 0);
   hud.onUse = () => {
     if (hud.talking || panels.open || going) return;
     if (mount.nearby) { mountAction(); return; }
@@ -258,7 +258,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, mount, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -295,7 +295,10 @@ async function boot(): Promise<void> {
     if (input.pressed('skill1')) hud.useTonic();
     if (!hud.talking) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
-    if (input.pressed('mount') && q.has('all')) mountAction();
+    const ownedBefore = game.mounts.size;
+    mount = stable.update(!attract && !ending && !game.player.dead);
+    if (game.mounts.size !== ownedBefore) hud.setMountOwned(true);
+    if (input.pressed('mount')) mountAction();
     if (input.pressed('gait') && mount.state === 'ridden') mount.cruise = (mount.cruise+1)%4;
     if (input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;

@@ -38,6 +38,22 @@ test('uphill and wading slow a mount, unsafe ground stops it', async () => {
   assert.equal(step(0,0,false).speed, 0);
 });
 
+test('ownership survives a save and old journeys start with an empty stable', async () => {
+  const { Game } = await load('/src/game/game.ts');
+  const { parseSave } = await load('/src/game/save.ts');
+  const game = new Game({ persist: false });
+  game.mounts.add('horse');
+  const snapshot = game.snapshot();
+  game.newGame(false);
+  assert.equal(game.mounts.size, 0);
+  game.restore(parseSave(snapshot));
+  assert.deepEqual([...game.mounts], ['horse']);
+  delete snapshot.mounts;
+  game.restore(parseSave(snapshot));
+  assert.equal(game.mounts.size, 0);
+  game.dispose();
+});
+
 test('stagger throws and weapon intent requests a quick exit', async () => {
   const { exitReason, QUICK_EXIT } = await rules();
   assert.equal(QUICK_EXIT, 0.4);

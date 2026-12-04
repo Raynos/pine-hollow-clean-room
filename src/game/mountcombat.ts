@@ -9,13 +9,13 @@ export class MountCombat {
   private fire = false;
   private aim = false;
 
-  constructor(private readonly mount: Mount) {}
+  constructor(private readonly current: () => Mount) {}
 
   hurt(amount: number, maxHp: number) {
     // The public hurt event carries damage after armour, but no stagger flag.
     if (exitReason(amount >= 0.15 * maxHp, false, false) === 'thrown') {
       this.clear();
-      this.mount.throwRider();
+      this.current().throwRider();
     }
   }
 
@@ -23,7 +23,7 @@ export class MountCombat {
 
   trigger(arsenal: Arsenal, latch: TriggerLatch, fp: number, down: boolean,
     pressed: boolean, aim: boolean, toggle: boolean, blocked: boolean) {
-    const mount = this.mount;
+    const mount = this.current();
     if (blocked) { this.clear(); return { fire: false, aim: false }; }
     if (mount.aboard) {
       latch.cancel(); arsenal.cancelDraw();
