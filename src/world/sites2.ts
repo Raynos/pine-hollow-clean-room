@@ -9,6 +9,7 @@ import { crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './si
 import { SITE_YAW, building } from './plan';
 import { glazed, lining, logShell, stoneWall } from './shell';
 import { furnish } from './rooms';
+import { spot } from './placement';
 
 let seed = 4242; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 export interface Spinner { group: THREE.Object3D; axis: 'x' | 'y' | 'z'; speed: number; id: string }
@@ -19,7 +20,7 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   const LV = 5.2, S = 5.2; // half-width of a landing
   // corner posts, mid posts and bracing
   for (const [x, z] of [[-S, -S], [S, -S], [-S, S], [S, S]]) k.log('logs', x, -1.5, z, x * 0.96, LV * 4 + 1.2, z * 0.96, 0.34, { seg: 9, r2: 0.26, solid: true });
-  for (const [x, z] of [[0, -S], [0, S], [-S, 0], [S, 0]]) k.log('char', x, -1, z, x, LV * 4, z, 0.2, { seg: 7, solid: true });
+  for (const [x, z] of [[0, -S], [0, S], [-S, 0], [S, 0]]) k.log('char', x, Math.min(-1, k.seat(x, z, 0.2) - 0.4), z, x, LV * 4, z, 0.2, { seg: 7, solid: true });
   for (let i = 0; i < 4; i++) {
     const y0 = i * LV + 0.2, y1 = (i + 1) * LV - 0.3;
     for (const s of [-1, 1]) { k.beam('char', -S, y0, s * S, 0, y1, s * S, 0.16, 0.2); k.beam('char', S, y0, s * S, 0, y1, s * S, 0.16, 0.2); k.beam('char', s * S, y0, -S, s * S, y1, 0, 0.16, 0.2); k.beam('char', s * S, y0, S, s * S, y1, 0, 0.16, 0.2); }
@@ -84,9 +85,9 @@ function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
   k.box('dark', 0.6, 0.55, 0, 1.4, 0.9, 6.5); k.box('planks', 0.6, 1.03, 0, 1.6, 0.08, 7);
   k.log('plate', 0.55, 1.0, 0, 0.62, 1.0, 0, 1.05, { seg: 24 }); k.log('rust', 0.4, 1.0, 0, 0.8, 1.0, 0, 0.16, { seg: 8 });
   for (const sx of [-1.9, -0.9]) k.beam('rust', sx, 0.2, -8, sx, 0.2, 8, 0.07, 0.1);
-  k.box('dark', -1.4, 0.42, -2, 1.5, 0.3, 3.4); k.log('bark', -1.4, 0.95, -5, -1.4, 0.95, 1.6, 0.42, { seg: 10, solid: true });
+  k.box('dark', -1.4, 0.345, -2, 1.5, 0.45, 3.4); // (down to the shed floor) k.log('bark', -1.4, 0.95, -5, -1.4, 0.95, 1.6, 0.42, { seg: 10, solid: true });
   // engine house beside the shed, its stack up through the roof (src/world/plan.ts 'engine')
-  { const e = building('engine'); logShell(k, e, { door: 'engine', windows: { s: [0] } }); const top = e.storeys[0].y + e.storeys[0].h; k.log('rust', e.lx + 0.6, top + 0.4, e.lz + 0.8, e.lx + 0.6, 6.8, e.lz + 0.8, 0.24, { seg: 9 }); k.smoke(e.lx + 0.6, 7.1, e.lz + 0.8, 1.2); furnish(k, 'engine'); }
+  { const e = building('engine'); logShell(k, e, { door: 'engine', windows: { s: [0] } }); const top = e.storeys[0].y + e.storeys[0].h; k.log('rust', e.lx + 0.75, top + 0.4, e.lz + 0.8, e.lx + 0.75, 6.8, e.lz + 0.8, 0.24, { seg: 9 }); k.smoke(e.lx + 0.75, 7.1, e.lz + 0.8, 1.2); furnish(k, 'engine'); }
   // yard: log decks, lumber stacks, a wagon, the foreman's cabin
   for (let d = 0; d < 2; d++) for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) { const z = 14 + d * 8 + (rnd() - 0.5) * 0.5; const x = -6 + i * 0.95 + row * 0.47 + d * 9; k.log('bark', x, 0.45 + row * 0.82, z - 3.2, x + (rnd() - 0.5) * 0.2, 0.45 + row * 0.82, z + 3.2, 0.44, { seg: 9 }); }
   k.collider(-4, 1.2, 14, 5, 2.4, 6.6); k.collider(5, 1.2, 22, 5, 2.4, 6.6);
@@ -193,9 +194,12 @@ function ashcloakCamp(physics: Physics, lamps: Lamps): THREE.Group {
 /** Standing stones that hum: a ring of leaning monoliths with moon-lit runes, and a cracked altar. */
 function listeningStones(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('stones'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 0.3);
+  // the trail in (from the west) passes through the gap between stones 5 and 6; the fallen stone lay
+  // across it, so it is stone 7 that has fallen, and the ring is turned a touch to centre the gap
+  const RING = 0.08;
   for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * 6.283 + 0.2; const r = 9.2 + (i % 2) * 0.5; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 4.2 + rnd() * 2.4, w = 1.3 + rnd() * 0.6; const lean = (rnd() - 0.5) * 0.24;
-    const fallen = i === 6;
+    const a = (i / 9) * 6.283 + 0.2 + RING; const r = 9.2 + (i % 2) * 0.5; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 4.2 + rnd() * 2.4, w = 1.3 + rnd() * 0.6; const lean = (rnd() - 0.5) * 0.24;
+    const fallen = i === 7;
     if (fallen) { k.box('rock', x, 0.5, z, 1.4, 1.0, 5.2, { yaw: a + 1.2, roll: 0.1 }); continue; }
     k.box('rock', x, h / 2 - 0.5, z, w, h, 0.85, { yaw: a, pitch: lean, roll: lean * 0.6 });
     k.box('rock', x + Math.sin(a) * 0.05, h - 0.35, z + Math.cos(a) * 0.05, w * 0.78, 0.9, 0.7, { yaw: a + 0.2, pitch: lean, solid: false });
@@ -204,7 +208,7 @@ function listeningStones(physics: Physics, lamps: Lamps): THREE.Group {
     if (i % 3 === 0) k.lamp(x - Math.sin(a) * 1.2, 2.2, z - Math.cos(a) * 1.2, 0x7fe8ff, 7, 12, 0.08);
   }
   // lintels across two pairs
-  k.box('rock', Math.sin(0.55) * 9.4, 5.6, Math.cos(0.55) * 9.4, 6.4, 0.8, 1.0, { yaw: 0.55 + Math.PI / 2, roll: 0.03, solid: false });
+  k.box('rock', Math.sin(0.55 + RING) * 9.4, 5.6, Math.cos(0.55 + RING) * 9.4, 6.4, 0.8, 1.0, { yaw: 0.55 + RING + Math.PI / 2, roll: 0.03, solid: false });
   k.log('rock', 0, -0.2, 0, 0, 0.9, 0, 1.5, { seg: 9, r2: 1.3, solid: true }); k.box('moon', 0, 0.92, 0, 1.2, 0.03, 0.08, { yaw: 0.4, solid: false }); k.box('moon', 0, 0.92, 0, 0.08, 0.03, 0.9, { yaw: 0.4, solid: false });
   k.lamp(0, 1.6, 0, 0x7fe8ff, 12, 16, 0.1);
   lamps.add(k.lamps, k.fires, k.smokes);
@@ -219,7 +223,11 @@ function blind(physics: Physics, lamps: Lamps, x: number, z: number, yaw: number
   k.logWall(-1.3, -1.3, 1.3, -1.3, 3.45, 1.0, 0.09, [], 'bark'); k.logWall(-1.3, -1.3, -1.3, 1.3, 3.45, 1.0, 0.09, [], 'bark'); k.logWall(1.3, -1.3, 1.3, 1.3, 3.45, 1.0, 0.09, [], 'bark');
   k.box('mosswood', 0, 5.7, 0, 3.6, 0.1, 3.6, { roll: 0.14, solid: false });
   k.stairs('old', 0, 0, 4.4, 0, 3.4, 1.5, 0.8, { rail: true });
-  k.campfire(3.6, 0, 2.6, 0.8); bench(k, 3.6, 0, 4.6, 0, 1.6); hideRack(k, -3.4, 0, 2, 0.8); crate(k, 2.4, 0, -2.2, 0.7, 0.4);
+  // the hunters' fire: on the flattest free ground a few metres off the stair (src/world/placement.ts)
+  { const c = Math.cos(yaw), sn = Math.sin(yaw), q = spot(x + 3.6 * c + 3.6 * sn, z - 3.6 * sn + 3.6 * c, { r: 2.4, max: 4, step: 0.5, pad: 0.3, avoid: [{ x, z, r: 2.4 }, { x: x + 4.4 * sn, z: z + 4.4 * c, r: 1.4 }] });
+    const dx = q ? q.x - x : 3.6 * c + 3.6 * sn, dz = q ? q.z - z : -3.6 * sn + 3.6 * c, fx = dx * c - dz * sn, fz = dx * sn + dz * c;
+    k.campfire(fx, k.seat(fx, fz, 0.8), fz, 0.8); bench(k, fx, 0, fz + 2.0, 0, 1.6); }
+  hideRack(k, -3.4, 0, 2, 0.8); crate(k, 2.4, 0, -2.2, 0.7, 0.4);
   if (lit) k.lantern(1.1, 5.2, 1.1, { intensity: 8, dist: 11 });
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'blind');

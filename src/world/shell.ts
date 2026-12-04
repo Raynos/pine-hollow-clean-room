@@ -77,6 +77,11 @@ export function logShell(k: Kit, b: BuildingDef, o: ShellOpts = {}): number {
   k.logWall(cx - hx, cz - hz, cx - hx, cz + hz, fy, h, r, ops.w, wallMat);
   k.logWall(cx - hx, cz - hz, cx + hx, cz - hz, fy + lift, h - lift, r, ops.n, wallMat);
   k.logWall(cx - hx, cz + hz, cx + hx, cz + hz, fy + lift, h - lift, r, ops.s, wallMat);
+  // a squared sill under each n/s wall fills the half log of air below its first course
+  for (const sd of [-1, 1]) {
+    const wl: Wall = sd < 0 ? 'n' : 's', spans: [number, number][] = wl === dw ? [[-hx, b.door.at - 0.62], [b.door.at + 0.62, hx]] : [[-hx, hx]];
+    for (const [a0, a1] of spans) if (a1 - a0 > 0.05) k.box('dark', cx + (a0 + a1) / 2, fy + lift / 2 - 0.02, cz + sd * hz, a1 - a0, lift + 0.04, r * 1.7);
+  }
   // skirting boards along the inside of the walls, where the round bottom course meets the floor
   for (const wl of ['e', 'w', 'n', 's'] as Wall[]) {
     const ew = wl === 'e' || wl === 'w', sd = wl === 'e' || wl === 's' ? 1 : -1, half = (ew ? b.d : b.w) / 2 - r;

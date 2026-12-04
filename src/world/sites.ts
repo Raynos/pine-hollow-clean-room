@@ -10,15 +10,21 @@ import type { Lamps } from './lamps';
 
 let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
+// Props: y = 0 means "on the terrain": the prop seats on the lowest ground under it (Kit.seat), so it
+// never hangs off a slope; any other y is a deck or a floor and is taken as given.
+const onGround = (k: Kit, x: number, y: number, z: number, r: number): number => (y === 0 ? k.seat(x, z, r) : y);
 export function crate(k: Kit, x: number, y: number, z: number, s: number, yaw = 0): void {
+  y = onGround(k, x, y, z, s * 0.6);
   k.box('old', x, y + s / 2, z, s, s, s, { yaw });
   for (const e of [-1, 1]) { k.box('dark', x, y + s / 2 + e * (s / 2 - 0.04), z, s + 0.04, 0.07, s + 0.04, { yaw, solid: false }); }
 }
 export function barrel(k: Kit, x: number, y: number, z: number, s = 1): void {
+  y = onGround(k, x, y, z, 0.33 * s);
   k.log('planks', x, y, z, x, y + 0.9 * s, z, 0.33 * s, { seg: 10, solid: true });
   for (const h of [0.14, 0.45, 0.76]) k.log('rust', x, y + h * s, z, x, y + (h + 0.05) * s, z, 0.345 * s, { seg: 10 });
 }
 export function woodpile(k: Kit, x: number, y: number, z: number, len: number, yaw: number): void {
+  y = onGround(k, x, y, z, len / 2);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (let row = 0; row < 4; row++) for (let i = 0; i < Math.floor(len / 0.3) - row; i++) {
     const o = -len / 2 + 0.15 + i * 0.3 + row * 0.15; const r = 0.13 + rnd() * 0.03;
@@ -27,11 +33,14 @@ export function woodpile(k: Kit, x: number, y: number, z: number, len: number, y
   k.collider(x, y + 0.5, z, len, 1, 0.9, 'wood', yaw);
 }
 export function bench(k: Kit, x: number, y: number, z: number, yaw: number, len = 1.8): void {
+  y = onGround(k, x, y, z, len / 2);
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  k.log('bark', x - c * len / 2, y + 0.32, z + s * len / 2, x + c * len / 2, y + 0.32, z - s * len / 2, 0.2, { seg: 8, solid: true });
+  k.log('bark', x - c * len / 2, y + 0.32, z + s * len / 2, x + c * len / 2, y + 0.32, z - s * len / 2, 0.2, { seg: 8 });
+  k.collider(x, y + 0.26, z, len, 0.52, 0.4, 'wood', yaw); // ground to seat top: nothing to slip under
   for (const e of [-0.6, 0.6]) k.log('bark', x + c * e * len / 2 - s * 0.25, y + 0.1, z - s * e * len / 2 - c * 0.25, x + c * e * len / 2 + s * 0.25, y + 0.1, z - s * e * len / 2 + c * 0.25, 0.12, { seg: 6 });
 }
 export function stall(k: Kit, x: number, y: number, z: number, yaw: number, cloth: MatId = 'canvas'): void {
+  y = onGround(k, x, y, z, 1.6);
   const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number): [number, number, number] => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
   for (const [px, pz, ph] of [[-1.4, -0.9, 2.5], [1.4, -0.9, 2.5], [-1.4, 0.9, 2.1], [1.4, 0.9, 2.1]]) { const a = P(px, 0, pz), b = P(px, ph, pz); k.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.06, { seg: 6, solid: true }); }
   k.quad(cloth, [P(-1.7, 2.02, 1.3), P(1.7, 2.02, 1.3), P(1.7, 2.62, -1.2), P(-1.7, 2.62, -1.2)], true);
@@ -42,6 +51,7 @@ export function stall(k: Kit, x: number, y: number, z: number, yaw: number, clot
   const l = P(-1.3, 2.0, 1.1); k.lantern(l[0], l[1], l[2], { intensity: 6, dist: 9 });
 }
 export function lampPost(k: Kit, x: number, y: number, z: number, yaw = 0, h = 2.6): void {
+  y = onGround(k, x, y, z, 0.3);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   k.log('old', x, y - 0.2, z, x, y + h, z, 0.075, { seg: 6, solid: true });
   k.beam('old', x, y + h - 0.12, z, x + s * 0.55, y + h - 0.02, z + c * 0.55, 0.06);
@@ -49,6 +59,7 @@ export function lampPost(k: Kit, x: number, y: number, z: number, yaw = 0, h = 2
   k.lantern(x + s * 0.5, y + h - 0.42, z + c * 0.5);
 }
 export function signpost(k: Kit, x: number, y: number, z: number, arms: number[]): void {
+  y = onGround(k, x, y, z, 0.2);
   k.log('old', x, y - 0.2, z, x, y + 2.4, z, 0.07, { seg: 6, solid: true });
   arms.forEach((a, i) => { const hh = y + 2.15 - i * 0.3; k.box('planks', x + Math.sin(a) * 0.45, hh, z + Math.cos(a) * 0.45, 0.04, 0.2, 0.95, { yaw: a, solid: false }); });
 }
@@ -85,13 +96,13 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   k.campfire(11.5, 0, 1.5, 1.2);
   bench(k, 11.5, 0, 4.3, 0, 2.2); bench(k, 14.2, 0, 1.2, Math.PI / 2, 2.2); bench(k, 11.2, 0, -1.4, 0.2, 2.2);
   // hunting board
-  for (const s of [-1, 1]) k.log('old', 8.2, -0.2, 7.2 + s * 1.3, 8.2, 2.7, 7.2 + s * 1.3, 0.09, { seg: 6, solid: true });
+  for (const s of [-1, 1]) k.log('old', 8.2, k.seat(8.2, 7.2 + s * 1.3, 0.1) - 0.2, 7.2 + s * 1.3, 8.2, 2.7, 7.2 + s * 1.3, 0.09, { seg: 6, solid: true });
   k.box('planks', 8.2, 1.6, 7.2, 0.1, 1.5, 2.5); k.box('roof', 8.2, 2.75, 7.2, 0.9, 0.08, 3.1, { solid: false });
   for (let i = 0; i < 7; i++) k.box('pale', 8.27, 1.2 + (i % 3) * 0.42 + rnd() * 0.1, 6.25 + (i % 4) * 0.62 + rnd() * 0.08, 0.02, 0.32, 0.26, { roll: 0, pitch: (rnd() - 0.5) * 0.2, solid: false });
   k.lantern(8.45, 2.5, 7.2, { intensity: 6, dist: 8 });
   stall(k, 9.5, 0, -7.5, -0.5); stall(k, 17.6, 0, 1.5, -1.57, 'hide'); // (the hide stall stood on the trail in)
   woodpile(k, -9.2, 0, 4, 4, Math.PI / 2); woodpile(k, -9.2, 0, -2, 3, Math.PI / 2);
-  k.log('bark', -9, 0.25, 8, -9, 0.6, 8, 0.38, { seg: 10, solid: true }); k.box('rust', -9, 0.75, 8, 0.05, 0.4, 0.3, { roll: 0.4, solid: false });
+  { const b = k.seat(-9, 8, 0.38); k.log('bark', -9, b - 0.05, 8, -9, b + 0.6, 8, 0.38, { seg: 10, solid: true }); k.box('rust', -9, b + 0.75, 8, 0.05, 0.4, 0.3, { roll: 0.4, solid: false }); } // chopping block
   lampPost(k, 7.5, 0, 3.4, 1.2); lampPost(k, 16.5, 0, 6, -2.2); lampPost(k, 17.5, 0, -3, -1.2);
   crate(k, 12.6, 0, -8.6, 0.8, 0.3); crate(k, 13.5, 0, -8.9, 0.6, 1.1); barrel(k, 7.4, 0, -9.2); barrel(k, 8.2, 0, -9.5, 0.9);
   // paddock rails behind
@@ -122,6 +133,7 @@ function dock(physics: Physics, lamps: Lamps): THREE.Group {
 }
 
 export function hideRack(k: Kit, x: number, y: number, z: number, yaw: number): void {
+  y = onGround(k, x, y, z, 1.0);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (const e of [-1, 1]) k.log('old', x + c * e * 1.1, y - 0.1, z - s * e * 1.1, x + c * e * 1.1, y + 1.9, z - s * e * 1.1, 0.05, { seg: 5, solid: true });
   k.log('old', x - c * 1.2, y + 1.8, z + s * 1.2, x + c * 1.2, y + 1.8, z - s * 1.2, 0.04, { seg: 5 });

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { pbr, patchMaterial } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { addHinge } from './hinges';
+import { groundHeight } from './layout';
 
 export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
@@ -92,6 +93,15 @@ export class Kit {
   }
   /** site-local point to world */
   world(lx: number, ly: number, lz: number, out = new THREE.Vector3()): THREE.Vector3 { return out.set(lx, ly, lz).applyMatrix4(this.base); }
+  /** The terrain's height under a site-local point, in the site frame. */
+  ground(lx: number, lz: number): number { const w = this.world(lx, 0, lz); return groundHeight(w.x, w.z) - this.y; }
+  /** Where a thing of radius r standing at (lx, lz) seats on the terrain: the lowest ground under it,
+   *  so no edge of it hangs in the air (the uphill edge sinks by the slope across it). Site frame. */
+  seat(lx: number, lz: number, r: number): number {
+    let lo = this.ground(lx, lz);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; lo = Math.min(lo, this.ground(lx + Math.sin(a) * r, lz + Math.cos(a) * r)); }
+    return lo;
+  }
   /** Name a standing spot for the director (npc:<id>, board:hunt, target instance ids). ly undefined = on the terrain. */
   anchor(id: string, lx: number, lz: number, ly?: number): this { const w = this.world(lx, ly ?? 0, lz); ANCHORS[id] = { x: w.x, y: w.y, z: w.z, ground: ly === undefined }; return this; }
 
@@ -238,6 +248,7 @@ export class Kit {
   smoke(x: number, y: number, z: number, size = 1): this { const w = this.world(x, y, z); this.smokes.push({ x: w.x, y: w.y, z: w.z, size }); return this; }
   /** A-frame canvas tent, ridge along local z. */
   tent(x: number, y: number, z: number, w: number, d: number, h: number, yaw = 0, mat: MatId = 'canvas'): this {
+    if (y === 0) y = this.seat(x, z, Math.min(w, d) / 2); // on the terrain: seat on the lowest ground under it
     const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
     { const wc = this.world(x, y, z); FOOTPRINTS.push({ kind: 'tent', x: wc.x, y: wc.y, z: wc.z, yaw: this.yaw + yaw, hw: w / 2, hd: d / 2 }); }
     this.quad(mat, [P(-w / 2, 0, -d / 2), P(-w / 2, 0, d / 2), P(0, h, d / 2), P(0, h, -d / 2)], true); this.quad(mat, [P(w / 2, 0, d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2), P(0, h, d / 2)], true);

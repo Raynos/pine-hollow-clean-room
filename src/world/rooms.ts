@@ -220,7 +220,7 @@ export const ROOMS: Record<string, Placed[]> = {
   ],
   // plain: a bench, a table with a lamp, a crate (and the boiler it was built round)
   engine: [
-    { piece: 'boiler', u: 0.6, v: 0, o: { len: 2.0, top: 3.1 } },
+    { piece: 'boiler', u: 0.75, v: 0, o: { len: 2.0, top: 3.1 } },
     { piece: 'bench', u: -0.55, v: -1.5, yaw: N, o: { len: 1.1 } },
     { piece: 'table', u: -0.6, v: 1.45, yaw: S, o: { w: 0.9, d: 0.6 } }, { piece: 'lamp', u: -0.6, v: 1.45 },
     { piece: 'crate', u: 0.85, v: 1.5, o: { s: 0.55 } },

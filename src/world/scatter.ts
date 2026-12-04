@@ -178,6 +178,8 @@ export class Scatter {
       // a log lies along its local x: neither end, nor its middle, may reach a road
       const hx = Math.cos(yaw) * part.size.x * sc * 0.5, hz = -Math.sin(yaw) * part.size.x * sc * 0.5;
       if (Math.min(at(hf.pathDist, px + hx, pz + hz), at(hf.pathDist, px - hx, pz - hz), at(hf.pathDist, px + hx * 0.5, pz + hz * 0.5), at(hf.pathDist, px - hx * 0.5, pz - hz * 0.5)) < 0.8) continue;
+      // ...nor reach into a clearing (a camp, a settlement) or a building (src/world/placement.ts rules)
+      if (Math.max(inClear(px + hx, pz + hz), inClear(px - hx, pz - hz)) > 0.5 || keepOut(px + hx, pz + hz, 1) || keepOut(px - hx, pz - hz, 1)) continue;
       push(part, px, pz, yaw, sc, part.size.y * sc * 0.22, 1);
     }
     for (let i = 0; i < 2600; i++) {

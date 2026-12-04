@@ -24,13 +24,14 @@
     const L = await import('/src/world/layout.ts');
     const { DOORS } = await import('/src/world/doors.ts');
     const { realmAt } = await import('/src/game/director.ts');
-    S.L = L; S.realmAt = realmAt;
-    const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, water: 40, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true }, opts));
+    S.L = L; S.realmAt = realmAt; S.H = await import('/src/world/hinges.ts');
+    const plan = await import('/src/world/plan.ts');
+    const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, water: 40, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true, houses: true }, opts));
     S.routes = []; S.done = 0; S.events = []; S.stats = []; S.climbs = [];
     const B = o.bound, inB = (x, z) => Math.abs(x) <= B && Math.abs(z) <= B;
     // (a) every road and track, both directions, at a run
     const roadPts = [];
-    if (o.roads) for (const path of L.PATHS) {
+    for (const path of L.PATHS) {
       let s = L.resample(path.pts, 1.0, path.closed).map((q) => [q[0], q[1]]);
       if (path.closed) s.push(s[0].slice());
       // the longest run of samples inside the playable square
@@ -39,8 +40,24 @@
       if (cur.length > best.length) best = cur;
       if (best.length < 4) continue;
       for (const q of best) roadPts.push(q);
+      if (!o.roads) continue;
       S.routes.push({ kind: 'road', id: path.id + '>', pts: best, mode: 'run', dt: o.roadDt });
       S.routes.push({ kind: 'road', id: path.id + '<', pts: best.slice().reverse(), mode: 'run', dt: o.roadDt });
+    }
+    // (e) into every building and out again: from the nearest road to 3 m out of its door, in through
+    // the (hinged, shut) door to 1.6 m inside, and back out; at 60 Hz and at 30 Hz
+    if (o.houses) for (const f of plan.footprints()) {
+      const d = plan.doorOf(f), ax = d.x + d.nx * 3, az = d.z + d.nz * 3, ix = d.x - d.nx * 1.6, iz = d.z - d.nz * 1.6;
+      let bi = 0, bd = 1e9;
+      for (let i = 0; i < roadPts.length; i++) { const q = Math.hypot(roadPts[i][0] - ax, roadPts[i][1] - az); if (q < bd) { bd = q; bi = i; } }
+      const line = (pts, x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0); for (let k = 0; k < l; k += 0.5) pts.push([x0 + (x1 - x0) * k / l, z0 + (z1 - z0) * k / l]); return pts; };
+      const pin = []; if (roadPts.length) line(pin, roadPts[bi][0], roadPts[bi][1], ax, az);
+      line(pin, ax, az, ix, iz); pin.push([ix, iz]);
+      const pout = line([], ix, iz, ax, az); pout.push([ax, az]);
+      for (const [mode, dt] of [['run', 1 / 60], ['walk', 1 / 30]]) {
+        S.routes.push({ kind: 'house', id: 'house:' + f.b.id + ':in@' + Math.round(1 / dt), pts: pin, mode, dt, fromRoad: +bd.toFixed(1) });
+        S.routes.push({ kind: 'house', id: 'house:' + f.b.id + ':out@' + Math.round(1 / dt), pts: pout, mode, dt, inside: f.floors[0] });
+      }
     }
     // (b) seeded random 60 m straight lines on the forest floor that keep out of deep water
     const rnd = mulberry(o.seed);
@@ -147,10 +164,10 @@
     // arclength
     const acc = new Float64Array(n); for (let i = 1; i < n; i++) acc[i] = acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     const total = acc[n - 1];
-    const startAt = (i) => { const [x, z] = pts[i]; const fy = p.world.floorY(x, L.groundHeight(x, z) + 1.5, z); pl.teleport(x, (fy ?? L.groundHeight(x, z)) + 0.05, z); };
+    const startAt = (i) => { const [x, z] = pts[i]; const fy = p.world.floorY(x, r.inside != null ? r.inside + 0.2 : L.groundHeight(x, z) + 1.5, z); pl.teleport(x, (fy ?? L.groundHeight(x, z)) + 0.05, z); };
     let si = 0;
     // a line or a visit can start inside something: move the start on until the body is clear
-    const clear = (i) => { const [x, z] = pts[i]; const gy = L.groundHeight(x, z); let hit = false; O ??= v3(); ph.overlapSphere(O.set(x, gy + 1.0, z), 0.45, 1 | 16, (tag, h) => { const lb = ph.labels.get(h); if (lb !== 'terrain') hit = true; }); return !hit; };
+    const clear = (i) => { const [x, z] = pts[i]; const gy = r.inside ?? L.groundHeight(x, z); let hit = false; O ??= v3(); ph.overlapSphere(O.set(x, gy + 1.0, z), 0.45, 1 | 16, (tag, h) => { const lb = ph.labels.get(h); if (lb !== 'terrain') hit = true; }); return !hit; };
     // a prompt within reach of the road is reached where the road is
     if (r.goal && Math.hypot(r.goal.x - pts[0][0], r.goal.z - pts[0][1]) < r.goal.reach) return { id: r.id, kind: r.kind, mode: r.mode, len: 0, slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: 'reached', at: [pts[0][0], pts[0][1]] };
     while (si < n - 2 && !clear(si)) si++;
@@ -165,6 +182,7 @@
     const res = { id: r.id, kind: r.kind, mode: r.mode, len: +(total - acc[si]).toFixed(1), slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: null };
     const maxT = (total / 1.2) + 20;
     let dirx = 0, dirz = 0;
+    for (const d of S.H.HINGES) S.H.setHinge(d, 0);
     while (t < maxT) {
       const pos = body.position;
       // nearest route sample ahead of where we are (search a window forward)
@@ -187,6 +205,7 @@
       pl.frozen = false;
       pl.update(dt, intent);
       ph.step(dt);
+      { const l = Math.hypot(dirx, dirz) || 1; S.H.updateHinges(dt, pos.x, pos.y, pos.z, body.radius, dirx / l, dirz / l, body.blockedBy); }
       t += dt;
       const hs = Math.hypot(pos.x - x0, pos.z - z0) / dt, wish = pl.wishSpeed;
       // a climb over a log or low wall is a way past, not a snag: counted, not judged
@@ -255,6 +274,7 @@
       roads: { routes: S.stats.filter((s) => s.kind === 'road').length, events: S.events.filter((e) => e.rk === 'road').length },
       lines: { routes: lines.length, clean: lines.filter((s) => s.end === 'end' && !s.slow && !s.slide && !s.pop).length, stopped: lines.filter((s) => s.end === 'stuck').length },
       water: (() => { const w = S.stats.filter((s) => s.kind === 'water'); return { routes: w.length, crossed: w.filter((s) => s.end === 'end').length, stopped: w.filter((s) => s.end === 'stuck').map((s) => s.id), bobs: w.reduce((n, s) => n + (s.bob || 0), 0) }; })(),
+      houses: (() => { const h = S.stats.filter((s) => s.kind === 'house'); return { routes: h.length, clean: h.filter((s) => s.end === 'end' && !s.stuck && !s.slow && !s.pop).length, out: h.map((s) => s.id + ' ' + s.end + (s.slow ? ' slow' + s.slow : '') + (s.pop ? ' pop' + s.pop : '') + (s.stuck ? ' stuck' : '')) }; })(),
       visits: { routes: visits.length, reached: visits.filter((s) => s.end === 'reached').length, stopped: visits.filter((s) => s.end !== 'reached').map((s) => s.id) },
       routes: S.routes.map((r) => ({ id: r.id, kind: r.kind, a: r.pts[0].map((v) => +v.toFixed(1)), b: r.pts[r.pts.length - 1].map((v) => +v.toFixed(1)), pts: r.kind === 'road' && r.id.endsWith('>') ? r.pts.filter((_, i) => i % 4 === 0).map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]) : undefined })),
       stats: S.stats,

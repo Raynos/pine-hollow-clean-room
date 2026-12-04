@@ -33,13 +33,13 @@ export const PATHS: PathDef[] = [
   { id: 'camp1', kind: 'trail', w: 1.0, pts: [[4, 182], [30, 196], [52, 203], [72, 198]] },
   { id: 'cabin', kind: 'trail', w: 1.0, pts: [[3, 110], [28, 104], [48, 96], [62, 92]] },
   { id: 'sawmill', kind: 'trail', w: 1.8, pts: [[-160, 4], [-166, 18], [-174, 32]] },
-  { id: 'mill', kind: 'trail', w: 1.4, pts: [[125, 4], [130, 12], [133, 22]] },
+  { id: 'mill', kind: 'trail', w: 1.4, pts: [[125, 4], [130, 12], [127.8, 21], [126.3, 28.6], [129.5, 31.6], [132, 31.7]] }, // round to the door (it ran into the back wall)
   // (falls and cragfoot go round the Brakkenhold crag and the Ashcloak palisade, past its gate, not through them)
   { id: 'falls', kind: 'trail', w: 1.0, pts: [[142, 2], [138, -40], [137, -80], [143.5, -100], [144, -116], [141, -132], [142, -148]] },
   { id: 'cragfoot', kind: 'trail', w: 1.2, pts: [[-125, -2], [-120, -36], [-101, -48], [-93, -64], [-97, -84], [-104, -98]] },
   // Spiral ramp up the crag to the lookout.
   { id: 'crag', kind: 'trail', w: 1.5, pts: cragSpiral() },
-  { id: 'maw', kind: 'trail', w: 1.0, pts: [[-3, -150], [-22, -164], [-44, -176]] },
+  { id: 'maw', kind: 'trail', w: 1.0, pts: [[-3, -150], [-22, -164], [-42.6, -175.2]] }, // (ended on the pit's rim)
   { id: 'greywood', kind: 'trail', w: 1.0, pts: [[5, -190], [40, -200], [78, -206], [104, -196]] },
   { id: 'gate', kind: 'trail', w: 1.4, pts: [[98, -2], [104, -38], [112, -76], [118, -104]] },
 ];
@@ -76,7 +76,7 @@ export const POIS: Poi[] = [
   { id: 'cabin', name: "Ranger's Cabin", x: 66, z: 90, r: 10, flatten: true, clear: true },
   { id: 'mill', name: 'Alder Watermill', x: 134, z: 26, r: 13, flatten: true, clear: true },
   { id: 'sawmill', name: 'Barrow Sawmill', x: -178, z: 40, r: 24, flatten: true, clear: true },
-  { id: 'poachers', name: 'Ashcloak Camp', x: -112, z: -62, r: 13, flatten: true, clear: true },
+  { id: 'poachers', name: 'Ashcloak Camp', x: -112, z: -62, r: 16, flatten: true, clear: true }, // (r 13 left its palisade, at 14.5, among the trees)
   { id: 'lookout', name: 'Cinder Lookout', x: CRAG.x, z: CRAG.z, r: 13, clear: true },
   { id: 'falls', name: 'Mossfall', x: 150, z: -150, r: 10, clear: true },
   { id: 'gate', name: 'Brakkenhold Gate', x: 121, z: -110, r: 14, flatten: true, clear: true },

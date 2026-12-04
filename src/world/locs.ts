@@ -1,6 +1,8 @@
 // Named places. Game data refers to these ids; everything spatial resolves through `loc()`.
 import type { Loc, Realm, Vec3 } from '../game/types';
 import { CRAG, GIANTS, groundHeight, poi } from './layout';
+import { footprints } from './plan';
+import { spot } from './placement';
 
 const LOCS = new Map<string, Loc>();
 function add(id: string, realm: Realm, x: number, y: number, z: number, yaw = 0): void { LOCS.set(id, { id, realm, pos: { x, y, z }, yaw }); }
@@ -25,6 +27,14 @@ function build(): void {
   g('blind', 124, 152); g('track_e', 222, -3); g('track_w', -224, 4); g('track_n', -3, -222);
   g('greywood_w', -112, -208); g('greywood_n', 34, -226); g('greywood_e', 62, -166); g('river_bend', 164, -46); g('old_bridge', -150, 197);
   g('cragfoot', -104, -98); g('rootdoor', 0, 30, Math.PI);
+  // the wolf packs that hold the ranger's cabin and the mill den in open ground beside them, never on
+  // them: the flattest free spot far enough out that the pack's radius (src/game/data/enemies.ts) stays
+  // clear of the walls (src/world/placement.ts)
+  for (const [id, b, radius] of [['cabin_yard', 'cabin', 12], ['mill_yard', 'mill', 14]] as const) {
+    const f = footprints().find((q) => q.b.id === b)!, reach = Math.hypot(f.hw, f.hd) + radius + 0.5;
+    const s = spot(f.x, f.z, { r: 3, min: reach, max: reach + 10, step: 1.5, clearing: true, pad: 1 });
+    g(id, s ? s.x : f.x, s ? s.z : f.z);
+  }
   const top = groundHeight(CRAG.x, CRAG.z);
   add('lookout_l1', 'forest', CRAG.x, top + 5.2, CRAG.z); add('lookout_l2', 'forest', CRAG.x, top + 10.4, CRAG.z);
   add('lookout_l3', 'forest', CRAG.x, top + 15.6, CRAG.z); add('lookout_top', 'forest', CRAG.x, top + 20.8, CRAG.z);

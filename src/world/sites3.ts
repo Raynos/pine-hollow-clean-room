@@ -74,7 +74,7 @@ function gate(physics: Physics, lamps: Lamps): THREE.Object3D[] {
     k.beam('rust', s * 0.55, 0.2, 5.4, s * 0.55, 0.06, 16, 0.07, 0.1);
   }
   for (let i = 0; i < 9; i++) k.box('dark', 0, 0.04, 6 + i * 1.2, 1.7, 0.08, 0.2, { yaw: (rnd() - 0.5) * 0.1, solid: false });
-  k.box('rust', 2.4, 0.5, 13.2, 1.3, 0.9, 2.1, { roll: 0.5, yaw: 0.4 }); k.log('plate', 2.0, 0.3, 12.6, 2.1, 0.3, 12.5, 0.27, { seg: 10 }); crate(k, -3.2, 0, 11, 0.8, 0.3);
+  k.box('rust', 4.6, 0.5, 12.6, 1.3, 0.9, 2.1, { roll: 0.5, yaw: 0.4 }); k.log('plate', 4.2, 0.3, 12.0, 4.3, 0.3, 11.9, 0.27, { seg: 10 }); // (the cart lay on the trail in) crate(k, -3.2, 0, 11, 0.8, 0.3);
   k.anchor('gate_lock#1', -4.9, 2.4);
   const o = W(k, 0, 0.6, 1.2);
   addDoor({ id: 'gate_outside', x: o.x, y: o.y, z: o.z, yaw: yaw + Math.PI, r: 3.2, label: 'Enter Brakkenhold', to: 'gate_inside', lock: 'gate_lock', lockedLabel: 'The gate is sealed' });
