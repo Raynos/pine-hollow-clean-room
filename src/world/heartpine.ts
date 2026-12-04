@@ -165,6 +165,25 @@ export class Heartpine {
         card(leaf, c, dir, side, { cell, len: s, width: s * 0.9, bend: 0.22, segs: 2, nrm, tint, ao0: 0.42 * shade, ao1: shade, wind: 0.5 });
       }
     };
+    // A rim tree's foliage, seen from the Crown at twenty metres: a mass of boughs, each a card five to seven
+    // metres long, packed in a ball and darker toward its heart. (One card per bough of a cloud twenty metres
+    // across read from the arena as a fan of flat sheets.)
+    const M = mulberry32(7741);
+    const mass = (c: THREE.Vector3, size: number, shade: number, n: number) => {
+      const o = new THREE.Vector3(), q = new THREE.Vector3();
+      for (let k = 0; k < n * 5; k++) rnd();   // (the dice the cloud it replaces would have thrown: every limb after this one stays where it was)
+      for (let k = 0; k < n * 5; k++) {
+        const az = M() * 6.283, el = (M() - 0.4) * 1.6, rr = size * 0.42 * Math.cbrt(M());
+        o.set(Math.sin(az) * Math.cos(el), Math.sin(el) * 0.62, Math.cos(az) * Math.cos(el)).multiplyScalar(rr); q.copy(c).add(o);
+        dir.set(o.x, 0, o.z); if (dir.lengthSq() < 0.01) dir.set(Math.sin(az), 0, Math.cos(az)); dir.normalize(); dir.y = -0.22 + (M() - 0.5) * 0.3; dir.normalize();
+        side.crossVectors(UP, dir).normalize(); side.applyAxisAngle(dir, (M() - 0.5) * 0.7);
+        nrm.copy(UP).multiplyScalar(0.75).addScaledVector(dir, 0.55).normalize();
+        const s2 = size * 0.34 * (0.75 + M() * 0.5), deep = rr / (size * 0.42), sh = shade * lerp(0.5, 1.0, deep) * lerp(0.72, 1.0, Math.max(0, Math.min(1, 0.5 + o.y / (size * 0.3))));
+        if (HEART_CLEAR.length && cleared(q, dir, s2, MANA.x, gy, MANA.z)) continue;
+        if (inCup(q.x, q.y, q.z) || inCup(q.x + dir.x * s2, q.y + dir.y * s2, q.z + dir.z * s2)) continue;
+        card(leaf, q, dir, side, { cell: CELL.spruce, len: s2, width: s2 * 0.8, bend: 0.25, segs: 2, nrm, tint, ao0: 0.45 * sh, ao1: sh, wind: 0.5 });
+      }
+    };
     const limbs = 22;
     for (let i = 0; i < limbs; i++) {
       const t = (i + rnd() * 0.6) / limbs;
@@ -247,7 +266,7 @@ export class Heartpine {
       for (let k = 2; k <= 7; k++) {
         const u = k / 7;
         const size = lerp(15, 21, u) * (0.8 + rnd() * 0.4) * (rim && k <= 4 ? 0.5 : 1);   // (a rim limb's low foliage is its boughs, below)
-        cloud(lp[k].clone().add(new THREE.Vector3(0, 1.5, 0)), size, shade, k === 7 ? 9 : 6);
+        (rim ? mass : cloud)(lp[k].clone().add(new THREE.Vector3(0, 1.5, 0)), size, shade, k === 7 ? 9 : 6);
         // secondary branchlets
         for (const sgn of [-1, 1]) {
           if (rnd() < 0.25) continue;
@@ -255,8 +274,8 @@ export class Heartpine {
           const p0 = lp[k].clone();
           const p1 = p0.clone().addScaledVector(tang, sgn * sl * 0.8).addScaledVector(radial, sl * 0.45).add(new THREE.Vector3(0, sl * 0.2, 0));
           tube(bark, [p0, p0.clone().lerp(p1, 0.5).add(new THREE.Vector3(0, sl * 0.06, 0)), p1], [lr[k] * 0.55, lr[k] * 0.32, 0.18], { segs: 6, uRep: 1, vScale: 1 / 5, color: (_j, _y, c) => { c[0] = 0.8; c[1] = 0.79; c[2] = 0.76; } });
-          cloud(p1, size * 0.85, shade * 0.95, 5);
-          cloud(p0.clone().lerp(p1, 0.55), size * 0.7, shade * 0.85, 3);
+          (rim ? mass : cloud)(p1, size * 0.85, shade * 0.95, 5);
+          (rim ? mass : cloud)(p0.clone().lerp(p1, 0.55), size * 0.7, shade * 0.85, 3);
         }
       }
     }
