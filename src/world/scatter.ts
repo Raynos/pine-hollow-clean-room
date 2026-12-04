@@ -272,10 +272,12 @@ export class Scatter {
       const gt = tex('tex/grass.webp', true, false);
       const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.42, 0.455, 0.31) });
       gm.alphaToCoverage = true;
-      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass3', vertexMain: PLANT_WIND,
+      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass4', vertexMain: PLANT_WIND,
         // dark where the blades crowd at the root, pale at the tips; one tuft in a few is dry
         fragmentColor: `{ float gv = fract( vMapUv.y * 2.0 ); float gh = fract( sin( dot( floor( vPhWorld.xz * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-          diffuseColor.rgb *= mix( vec3( 0.6, 0.66, 0.44 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.04, 0.8, gv ) ); }`,
+          diffuseColor.rgb *= mix( vec3( 0.6, 0.66, 0.44 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.04, 0.8, gv ) );
+          // (lit from straight above it out-shone the ground it grows from: greyer, and darker)
+          float gl = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( vec3( gl ) * vec3( 0.98, 1.0, 0.8 ), diffuseColor.rgb, 0.5 ) * 0.8; }`,
         fragmentNormal: `normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );` });
       const list = lists.get('grass') ?? [];
       const k = this.addKind(g, gm, phone ? 30 : 46, Math.min(list.length / 7, phone ? 3200 : 9000), false);
