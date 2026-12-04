@@ -67,7 +67,10 @@ export class Water {
           float az = atan( R.z, R.x );
           float tl = 0.36 + 0.34 * wN( vec2( az * 5.0, 1.7 ) ) + 0.1 * wN( vec2( az * 23.0, 4.1 ) );
           vec3 trees = mix( vec3( 0.009, 0.017, 0.014 ), vec3( 0.045, 0.07, 0.035 ), smoothstep( 0.0, tl, R.y ) );   // lit crowns over dark trunks
-          vec3 refl = mix( trees, sky, smoothstep( tl - 0.02, tl + 0.05, R.y ) );
+          // (a hard line between crowns and a full bright sky lay on the river as white blobs: the sky comes through
+          // gaps in the boughs, dimmer, and the line is soft)
+          float gap = smoothstep( 0.3, 0.75, wN( vec2( az * 9.0, R.y * 13.0 ) ) );
+          vec3 refl = mix( trees, sky * 0.62, smoothstep( tl - 0.1, tl + 0.26, R.y ) * mix( 0.3, 1.0, gap ) );
           // the fall, mirrored: a bright column on the water toward it
           vec2 toF = uFall.xy - vPhWorld.xz; float dF = length( toF );
           float fcol = smoothstep( 0.965, 0.998, dot( normalize( R.xz + 1e-4 ), toF / max( dF, 0.01 ) ) ) * smoothstep( 0.02, 0.16, R.y ) * smoothstep( 0.95, 0.35, R.y ) * smoothstep( 70.0, 12.0, dF );
