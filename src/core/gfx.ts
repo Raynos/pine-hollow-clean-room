@@ -175,7 +175,9 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
     if (o.fragmentNormal && !o.nra) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
     if (o.nearFade) {
-      const far = typeof o.nearFade === 'number' ? o.nearFade : 3.0, near = far * 0.2;
+      // gone inside 45% of the range: a bough a stride from the lens was still a fifth there, and a fifth of a card that
+      // fills the screen is a screen of dots
+      const far = typeof o.nearFade === 'number' ? o.nearFade : 3.0, near = far * 0.45;
       fs = fs.replace('#include <common>', '#include <common>\nuniform vec4 uSight;').replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
 { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
   float phNd = length( vViewPosition ); if ( phNd < ${far.toFixed(2)} && phIg > smoothstep( ${near.toFixed(2)}, ${far.toFixed(2)}, phNd ) ) discard;
