@@ -103,6 +103,13 @@ export interface TouchLookTuning {
 }
 
 export interface Sensitivity { mouse: number; touch: number; gamepad: number; invertY: boolean }
+/**
+ * Desktop mouse / trackpad: 'toggle' (default) makes right click a switch for the sights and lets the
+ * game treat held actions (a draw, a charge, automatic fire) as click-to-start, click-to-stop;
+ * 'hold' is the classic hold-the-button. Touch and gamepads always hold.
+ */
+export type HoldMode = 'toggle' | 'hold';
+const HOLD_KEY = 'ph.hold';
 
 export const STICK = {
   radius: 56,
@@ -168,6 +175,11 @@ export class Input {
   private readonly releasedE = new Uint8Array(BUTTONS.length);
   private readonly keys = new Set<string>();
   private lastMenuPulse = -1e9;
+  private _holdMode: HoldMode = 'toggle';
+  // the sights' switch (toggle mode) and which mouse button is acting as the secondary one
+  private aimLatched = false; private secButton = -1;
+  // Control is crouch when tapped alone, and turns a click into a right click when held
+  private ctrlDown = false; private ctrlUsed = false;
 
   private readonly moveOut = { x: 0, y: 0 };
   private readonly lookOut = { x: 0, y: 0 };
@@ -201,6 +213,7 @@ export class Input {
     this.canvas = canvas;
     this._isTouch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     this.sensitivity = this.makeSensitivity();
+    try { if (localStorage.getItem(HOLD_KEY) === 'hold') this._holdMode = 'hold'; } catch { /* storage unavailable */ }
     this.fx = new OneEuro(this.touchLook.filterMinCutoff, this.touchLook.filterBeta);
     this.fy = new OneEuro(this.touchLook.filterMinCutoff, this.touchLook.filterBeta);
     canvas.style.touchAction = 'none';
@@ -212,6 +225,19 @@ export class Input {
   /** True once any touch was seen (or a coarse primary pointer on load). */
   get isTouch(): boolean { return this._isTouch; }
   get pointerLocked(): boolean { return this._locked; }
+  /** A gamepad is connected (its triggers always hold). */
+  get padActive(): boolean { return this.padCount > 0; }
+  /** Mouse / trackpad: toggle (default) or hold for the sights and held actions. Persisted. */
+  get holdMode(): HoldMode { return this._holdMode; }
+  set holdMode(m: HoldMode) {
+    if (m === this._holdMode) return;
+    this._holdMode = m; this.clearAim();
+    try { localStorage.setItem(HOLD_KEY, m); } catch { /* private mode */ }
+  }
+  /** True when a click should start and the next click stop a held action (desktop mouse / trackpad). */
+  get toggles(): boolean { return this._holdMode === 'toggle' && !this._isTouch && this.padCount === 0; }
+  /** Lower the sights the mouse raised (holstering, death, a menu). */
+  clearAim(): void { this.aimLatched = false; this.setSrc(IDX.aim, SRC_MOUSE, false); }
 
   /** Movement intent, -1..1 each, y = forward. Neutral in uiMode. (Shared object.) */
   get move(): { x: number; y: number } {
@@ -229,6 +255,7 @@ export class Input {
       if (this._locked) this.exitPointerLock();
       this.endStick(); this.endLook();
       for (let i = 0; i < BUTTONS.length; i++) this.setSrc(i, SRC_MOUSE, false);
+      this.aimLatched = false; this.secButton = -1;
       this.lookX = this.lookY = 0;
     } else if (this.lockWanted && !this._isTouch) {
       this.requestPointerLock(); // succeeds when called from a user gesture (e.g. "Resume")
@@ -340,6 +367,7 @@ export class Input {
     for (let i = 0; i < BUTTONS.length; i++) {
       if (this.src[i] !== 0) { this.src[i] = 0; this.releasedE[i] = 1; }
     }
+    this.aimLatched = false; this.secButton = -1; this.ctrlDown = false;
     this.endStick();
     this.endLook();
     this.padSprint = false;
@@ -615,6 +643,8 @@ export class Input {
     c.addEventListener('touchstart', (e) => { if (e.target === c) e.preventDefault(); }, optNP);
     c.addEventListener('gesturestart', (e) => e.preventDefault(), optNP);
     c.addEventListener('contextmenu', (e) => e.preventDefault(), opt);
+    // a right click (two-finger click, ctrl+click) while playing never opens a menu, wherever it lands
+    document.addEventListener('contextmenu', (e) => { if (this._locked || (this.ctrlDown && !this._uiMode)) e.preventDefault(); }, optCap);
 
     // --- audio-unlock gesture (pointerup/touchend/keydown/mousedown are activation events)
     const any = () => this.fireAny();
@@ -632,12 +662,20 @@ export class Input {
         this.requestPointerLock();
         return;
       }
-      if (e.button === 0) this.setSrc(IDX.fire, SRC_MOUSE, true);
-      else if (e.button === 2) this.setSrc(IDX.aim, SRC_MOUSE, true);
+      // the secondary click: the right button, a two-finger trackpad click, or ctrl + click (macOS)
+      if (e.ctrlKey) this.ctrlUsed = true;
+      if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {
+        e.preventDefault();
+        this.secButton = e.button;
+        if (this._holdMode === 'toggle') { this.aimLatched = !this.aimLatched; this.setSrc(IDX.aim, SRC_MOUSE, this.aimLatched); }
+        else this.setSrc(IDX.aim, SRC_MOUSE, true);
+      } else if (e.button === 0) this.setSrc(IDX.fire, SRC_MOUSE, true);
     }, opt);
     window.addEventListener('mouseup', (e) => {
-      if (e.button === 0) this.setSrc(IDX.fire, SRC_MOUSE, false);
-      else if (e.button === 2) this.setSrc(IDX.aim, SRC_MOUSE, false);
+      if (e.button === this.secButton) {
+        this.secButton = -1;
+        if (this._holdMode !== 'toggle') this.setSrc(IDX.aim, SRC_MOUSE, false);
+      } else if (e.button === 0) this.setSrc(IDX.fire, SRC_MOUSE, false);
     }, opt);
     document.addEventListener('mousemove', (e) => {
       if (!this._locked || this._uiMode) return;
@@ -667,7 +705,7 @@ export class Input {
       this._locked = locked;
       if (!locked) {
         this.setSrc(IDX.fire, SRC_MOUSE, false);
-        this.setSrc(IDX.aim, SRC_MOUSE, false);
+        this.clearAim(); this.secButton = -1;
         // Browser-initiated unlock (Esc, tab switch) while playing → open the menu.
         if (!this.expectUnlock && !this._uiMode && performance.now() - this.lastMenuPulse > 250) this.pulse('menu');
         this.expectUnlock = false;
@@ -682,6 +720,8 @@ export class Input {
       if (!b && !MOVE_KEYS[code]) return;
       e.preventDefault();
       if (e.repeat) return;
+      // Control crouches when tapped alone (on release); held for a ctrl+click it is a right click instead
+      if (code === 'ControlLeft' || code === 'ControlRight') { this.ctrlDown = true; this.ctrlUsed = false; return; }
       this.keys.add(code);
       if (b === 'menu') {
         const now = performance.now();
@@ -695,6 +735,10 @@ export class Input {
       const b = KEY_MAP[code];
       if (!b && !MOVE_KEYS[code]) return;
       if (!isTextTarget(e.target)) e.preventDefault(); // Alt-up would focus the menu bar on Windows
+      if (code === 'ControlLeft' || code === 'ControlRight') {
+        if (this.ctrlDown && !this.ctrlUsed && !this._uiMode) this.pulse('crouch');
+        this.ctrlDown = false; return;
+      }
       this.keys.delete(code);
       if (b) {
         let held = false;

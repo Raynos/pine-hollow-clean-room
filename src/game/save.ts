@@ -22,6 +22,8 @@ export interface SaveData {
   defeated: Record<string, number>;
   safeLoc: string;
   settings: Settings;
+  /** per-layer map data kept by the UI (the fog of discovery, src/ui/atlas.ts); opaque strings */
+  charts?: Record<string, string>;
 }
 
 /** Whatever owns the game state (Game). */
@@ -54,6 +56,7 @@ export function parseSave(raw: unknown): SaveData | null {
     collected, defeated,
     safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
     settings,
+    charts: isObj(raw.charts) ? Object.fromEntries(Object.entries(raw.charts).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},
   };
 }
 

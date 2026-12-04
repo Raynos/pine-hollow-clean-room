@@ -65,6 +65,10 @@ let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return see
 
 /** Standing spots named by the sites, applied to the director at boot. */
 export const ANCHORS: Record<string, { x: number; y: number; z: number; ground: boolean }> = {};
+/** Read-only record of every roof and tent built, in world space, for the maps (src/ui/mapview.ts):
+ *  centre, yaw (three.js, about +y), half extents across (hw) and along the ridge (hd). */
+export interface Footprint { kind: 'roof' | 'tent' | 'lean'; x: number; y: number; z: number; yaw: number; hw: number; hd: number; /** a lean-to's roll (which way it falls) */ tilt?: number }
+export const FOOTPRINTS: Footprint[] = [];
 
 export class Kit {
   readonly lamps: Lamp[] = [];
@@ -107,6 +111,7 @@ export class Kit {
     for (let f = 0; f < 6; f++) for (let i = 0; i < 4; i++) { const j = f * 4 + i; uv.setXY(j, uv.getX(j) * dims[f][0] * k + ou, uv.getY(j) * dims[f][1] * k + ov); }
     const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ')), _s.set(1, 1, 1));
     this.push(mat, g, local);
+    if (mat === 'roof' && sx * sz > 4) { const c = this.world(x, y, z); FOOTPRINTS.push({ kind: 'lean', x: c.x, y: c.y, z: c.z, yaw: this.yaw + (o.yaw ?? 0), hw: sx / 2, hd: sz / 2, tilt: o.roll ?? 0 }); }
     if (o.solid !== false && SPECS[mat].shadow !== false) this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag: SPECS[mat].tag });
     return this;
   }
@@ -167,6 +172,7 @@ export class Kit {
   /** Gable roof over a w (x) by d (z) footprint centred at (cx, cz); ridge runs along z. Thick, with overhang. */
   gable(cx: number, y: number, cz: number, w: number, d: number, rise: number, o: { over?: number; mat?: MatId; gableMat?: MatId; thick?: number; solid?: boolean } = {}): this {
     const ov = o.over ?? 0.5, mat = o.mat ?? 'roof', t = o.thick ?? 0.14; const hw = w / 2 + ov, hd = d / 2 + ov;
+    { const c = this.world(cx, y, cz); FOOTPRINTS.push({ kind: 'roof', x: c.x, y: c.y, z: c.z, yaw: this.yaw, hw, hd }); }
     const slope = Math.atan2(rise, w / 2), run = hw / Math.cos(slope), tan = rise / (w / 2);
     for (const s of [-1, 1]) this.box(mat, cx + s * hw / 2, y + rise - (hw / 2) * tan + t * 0.5, cz, run, t, hd * 2, { roll: -s * slope, solid: o.solid ?? true });
     this.log('dark', cx, y + rise + t + 0.03, cz - hd - 0.05, cx, y + rise + t + 0.03, cz + hd + 0.05, 0.1, { seg: 6 });
@@ -228,6 +234,7 @@ export class Kit {
   /** A-frame canvas tent, ridge along local z. */
   tent(x: number, y: number, z: number, w: number, d: number, h: number, yaw = 0, mat: MatId = 'canvas'): this {
     const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
+    { const wc = this.world(x, y, z); FOOTPRINTS.push({ kind: 'tent', x: wc.x, y: wc.y, z: wc.z, yaw: this.yaw + yaw, hw: w / 2, hd: d / 2 }); }
     this.quad(mat, [P(-w / 2, 0, -d / 2), P(-w / 2, 0, d / 2), P(0, h, d / 2), P(0, h, -d / 2)], true); this.quad(mat, [P(w / 2, 0, d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2), P(0, h, d / 2)], true);
     this.tri(mat, [P(-w / 2, 0, -d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2)]);
     const a = P(0, 0, -d / 2 - 0.05), b = P(0, h + 0.15, -d / 2 - 0.05), a2 = P(0, 0, d / 2 + 0.05), b2 = P(0, h + 0.15, d / 2 + 0.05);

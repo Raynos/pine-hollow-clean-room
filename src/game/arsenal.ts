@@ -80,6 +80,8 @@ export class Arsenal {
     const i = this.current ? this.owned.indexOf(this.current) : -1;
     this.equip(this.owned[(i + dir + this.owned.length) % this.owned.length]);
   }
+  /** Ease a draw or charge off without loosing it (a toggled draw cancelled by Esc or a menu). */
+  cancelDraw(): void { this.draw = 0; this.drawSfx = false; }
   toggleHolster(last: WeaponId | null): void { this.equip(this.current ? null : last ?? this.owned[0] ?? null); }
   get armed(): boolean { return this.current !== null; }
   get ammoNow(): number { return this.shown ? this.ammo[this.shown] ?? 0 : 0; }

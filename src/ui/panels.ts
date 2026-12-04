@@ -15,7 +15,9 @@ import { POIS, WORLD_HALF } from '../world/layout';
 import { audio, type SfxId, type Volumes } from '../audio/audio';
 import { icon } from './icons';
 import { GLYPH, itemIcon } from './itemicons';
-import { baseMap } from './mapview';
+import { forestSheet, SHEET_HALF, drawDiamond, drawFog, drawLinkIcon, drawPlayer, drawRoute, drawSheet, INK } from './mapview';
+import { LAYERS, LINKS, NAV, layerMetres as layerMetresOf, layerVersion, layerXY, realmOf, registerMapLayer, seenAt, type MapBounds } from './atlas';
+import { cluster, placeLabels, type Box, type Mark } from './mapmarks';
 
 export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt';
 type Layout = 'portrait' | 'landscape' | 'desktop';
@@ -32,17 +34,9 @@ export interface PanelDeps {
 }
 
 // ------------------------------------------------------------------------------------------------
-// Map layers. The forest floor is painted by mapview.ts; the other realms register theirs later.
-export interface MapBounds { minX: number; minZ: number; maxX: number; maxZ: number }
-/** `project` turns a world point into the layer's own x/z (for a map that is not a plan view, e.g. a cut-away elevation). */
-interface MapLayer { canvas: () => HTMLCanvasElement; bounds: MapBounds; project?: (x: number, y: number, z: number) => [number, number] }
-const LAYERS = new Map<Realm, MapLayer>();
-LAYERS.set('forest', { canvas: baseMap, bounds: { minX: -WORLD_HALF, minZ: -WORLD_HALF, maxX: WORLD_HALF, maxZ: WORLD_HALF } });
-let layerVersion = 0;
-/** Add (or replace) the painted map for a realm. `bounds` are world x/z covered by the canvas (north = -z up). */
-export function registerMapLayer(realm: Realm, canvas: () => HTMLCanvasElement, bounds: MapBounds, project?: MapLayer['project']): void {
-  LAYERS.set(realm, { canvas, bounds, project }); layerVersion++;
-}
+// Map layers live in atlas.ts (shared with the minimap); the forest floor is painted by mapview.ts.
+export { registerMapLayer, realmOf, type MapBounds } from './atlas';
+registerMapLayer('forest', forestSheet, { minX: -SHEET_HALF, minZ: -SHEET_HALF, maxX: SHEET_HALF, maxZ: SHEET_HALF });
 
 const REALMS: { id: Realm; name: string; short: string; blurb: string }[] = [
   { id: 'forest', name: 'Forest Floor', short: 'Forest', blurb: '' },
@@ -60,13 +54,6 @@ const REGION_LABELS: Record<Realm, { text: string; x: number; z: number }[]> = {
   canopy: [{ text: ZONES.silverbough.name, x: 0, z: 40 }],
   heartwood: [{ text: ZONES.hush.name, x: 0, z: 0 }],
 };
-/** Which realm a world position belongs to (y below the moss = mines, decks = canopy, inside the trunk = heartwood). */
-export function realmOf(p: Vec3): Realm {
-  if (Math.hypot(p.x, p.z) < 19 && p.y > -10) return 'heartwood';
-  if (p.y < -14) return 'mines';
-  if (p.y > 100) return 'canopy';
-  return 'forest';
-}
 
 // ------------------------------------------------------------------------------------------------
 // Formatting helpers
@@ -411,7 +398,11 @@ export class Panels {
     const play = Math.round(g.playTime / 60);
     return `<div class="pp-set pp-scroll" data-sk="set">`
       + `<div class="pp-card"><h4 class="pp-h">Controls</h4>${slider('s:touch', 'Touch look', s.touch, 0.2, 3, 0.05)}${slider('s:mouse', 'Mouse look', s.mouse, 0.2, 3, 0.05)}${slider('s:gamepad', 'Gamepad look', s.gamepad, 0.2, 3, 0.05)}`
-      + `<div class="pp-srow tg"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div></div>`
+      + `<div class="pp-srow tg"><label>Invert vertical look</label><button type="button" class="pp-tog${s.invertY ? ' on' : ''}" data-act="invert" aria-pressed="${s.invertY}"><i></i></button></div>`
+      + `<div class="pp-srow col"><label>Sights and held actions (mouse, trackpad)</label>${this.seg('holdmode', this.d.input.holdMode, [['toggle', 'Click to toggle'], ['hold', 'Hold the button']])}</div>`
+      + `<p class="pp-hint">Toggle suits a trackpad: right click (or a two-finger click, or ctrl + click) raises the sights and lowers them again; a click starts a bow's draw or a carbine's fire and the next click looses or stops. Hold is the classic mouse way. Touch and gamepads always hold.</p>`
+      + `<div class="pp-srow col"><label>Minimap</label>${this.seg('minirot', g.settings.minimapRotate ? 'turn' : 'north', [['north', 'North up'], ['turn', 'Turn with view']])}</div></div>`
+      + `<div class="pp-card"><h4 class="pp-h">${this.d.layout() === 'desktop' ? 'Keys' : 'Touch'}</h4>${this.controlsHtml()}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Graphics</h4><div class="pp-srow col"><label>Quality</label>${this.seg('quality', q, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="pp-hint">Auto matches your device. A new quality takes effect the next time the forest loads.</p></div>`
       + `<div class="pp-card"><h4 class="pp-h">Sound</h4>${slider('v:master', 'Master', v.master, 0, 1, 0.01)}${slider('v:music', 'Music', v.music, 0, 1, 0.01)}${slider('v:sfx', 'Effects', v.sfx, 0, 1, 0.01)}${slider('v:ambience', 'Ambience', v.ambience, 0, 1, 0.01)}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Journey</h4><dl class="pp-kv"><dt>Level</dt><dd>${g.player.level}</dd><dt>Time in the forest</dt><dd>${play >= 60 ? `${Math.floor(play / 60)} h ${play % 60} min` : `${play} min`}</dd><dt>Quests completed</dt><dd>${this.completedCount()}</dd></dl>`
@@ -419,6 +410,22 @@ export class Panels {
         ? `<div class="pp-confirm"><p>Begin again from the South Track? Your ranger, bags and journal will be <b>erased</b>. This cannot be undone.</p><div class="pp-acts"><button type="button" class="pp-btn" data-act="cancelnew">Keep playing</button><button type="button" class="pp-btn warn" data-act="confirmnew">Erase and begin</button></div></div>`
         : `<div class="pp-acts"><button type="button" class="pp-btn" data-act="newgame">New game</button></div>`)
       + `</div></div>`;
+  }
+
+  /** The Controls page: every key (desktop) or gesture (touch), replacing the old on-screen key list. */
+  private controlsHtml(): string {
+    const tog = this.d.input.holdMode === 'toggle';
+    const rows: [string, string][] = this.d.layout() === 'desktop' ? [
+      ['W A S D', 'Walk'], ['Shift', 'Run'], ['Space', 'Jump'], ['C|tap Ctrl', 'Crouch'], ['Alt', 'Dodge'],
+      ['Click', tog ? 'Fire; a draw or automatic fire starts and stops by click' : 'Fire (hold to draw)'],
+      [tog ? 'Right click|two-finger click|Ctrl + click' : 'Hold right click', tog ? 'Raise or lower the sights' : 'Aim down the sights'],
+      ['R', 'Reload'], ['1 – 4|wheel', 'Weapons'], ['Q', 'Put the weapon away'], ['Z', 'Drink a tonic'], ['E', 'Talk, use, travel'],
+      ['M', 'Map'], ['J', 'Journal'], ['I|B', 'Bag'], ['Esc', 'Close, cancel a draw, settings'],
+    ] : [
+      ['Drag left', 'Walk; push to the rim to run'], ['Drag right', 'Look'], ['Fire', 'Hold to draw or keep firing; drag it to aim'],
+      ['Aim', 'Raise or lower the sights'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
+    ];
+    return `<dl class="pp-keys">${rows.map(([k, v]) => `<dt>${k.split('|').map((x) => `<kbd>${esc(x)}</kbd>`).join(' ')}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`;
   }
 
   private slFmt(key: string, v: number): string { return key.startsWith('s:') ? `${v.toFixed(2)}×` : `${Math.round(v * 100)}`; }
@@ -571,6 +578,8 @@ export class Panels {
       case 'fit': this.map.fit(); return;
       case 'invert': { const s = this.d.input.sensitivity; s.invertY = !s.invertY; this.d.input.saveSettings(); break; }
       case 'quality': g.setSetting('quality', arg); break;
+      case 'holdmode': this.d.input.holdMode = arg === 'hold' ? 'hold' : 'toggle'; break;
+      case 'minirot': g.setSetting('minimapRotate', arg === 'turn'); break;
       case 'newgame': this.confirmNew = true; break;
       case 'cancelnew': this.confirmNew = false; break;
       case 'confirmnew': g.newGame(); location.reload(); return;
@@ -612,7 +621,7 @@ class MapPane {
       + `<div class="pp-realms">${REALMS.map((r) => `<button type="button" data-act="realm" data-arg="${r.id}"><span>${r.short}</span></button>`).join('')}</div>`
       + `<div class="pp-mapctl"><button type="button" data-act="zoomin" aria-label="Zoom in">${GLYPH.plus}</button><button type="button" data-act="zoomout" aria-label="Zoom out">${GLYPH.minus}</button><button type="button" data-act="fit" aria-label="Whole map">${GLYPH.fit}</button><button type="button" data-act="locate" aria-label="Find me">${GLYPH.locate}</button></div>`
       + `<div class="pp-compass">${GLYPH.compass}<b>N</b></div>`
-      + `<div class="pp-legend"><span><i class="lg-you"></i>You</span><span><i class="lg-quest"></i>Quest</span><span><i class="lg-npc"></i>Person</span><span><i class="lg-shop"></i>Merchant</span><span><i class="lg-poi"></i>Landmark</span></div>`
+      + `<div class="pp-legend"><span><i class="lg-you"></i>You</span><span><i class="lg-quest"></i>Quest</span><span><i class="lg-npc"></i>Person</span><span><i class="lg-shop"></i>Merchant</span><span><i class="lg-poi"></i>Landmark</span><span><i class="lg-link"></i>Door or ride</span><span><i class="lg-route"></i>Route</span></div>`
       + `<div class="pp-scale"><i></i><span></span></div>`;
     this.cv = host.querySelector('canvas')!; this.ctx = this.cv.getContext('2d')!;
     this.chips = host.querySelector('.pp-realms')!; this.unch = host.querySelector('.pp-uncharted')!;
@@ -674,7 +683,7 @@ class MapPane {
     const charted = LAYERS.has(this.realm);
     this.unch.classList.toggle('on', !charted);
     if (!charted) { const r = REALMS.find((x) => x.id === this.realm)!; this.unch.querySelector('h3')!.textContent = r.name; this.unch.querySelector('p')!.textContent = r.blurb; }
-    if (this.ver !== layerVersion) { this.ver = layerVersion; this.clamp(); }
+    if (this.ver !== layerVersion()) { this.ver = layerVersion(); this.clamp(); }
     this.dirty = true;
   }
 
@@ -725,100 +734,134 @@ class MapPane {
     if (this.dirty || this.acc >= 1 / 30) { this.acc = 0; this.dirty = false; this.draw(); }
   }
 
+  /** Screen boxes of the map's own buttons and panels (names keep clear of them), in canvas css px. */
+  private chrome(): Box[] {
+    const host = this.cv.parentElement; if (!host) return [];
+    const cr = this.cv.getBoundingClientRect(); const out: Box[] = [];
+    for (const el of host.querySelectorAll<HTMLElement>('.pp-realms button, .pp-mapctl, .pp-legend, .pp-compass, .pp-scale')) {
+      const r = el.getBoundingClientRect(); if (!r.width) continue;
+      out.push({ x: r.left - cr.left + r.width / 2, y: r.top - cr.top + r.height / 2, w: r.width + 8, h: r.height + 8 });
+    }
+    return out;
+  }
+
   private draw(): void {
     const { ctx, w, h, s } = this; if (!w || !h) return;
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.fillStyle = '#0b0e0c'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#0d0b07'; ctx.fillRect(0, 0, w, h);
     const L = LAYERS.get(this.realm); if (!L) return;
-    const b = L.bounds;
+    const realm = this.realm, b = L.bounds;
     const X = (x: number): number => w / 2 + (x - this.cx) * s, Y = (z: number): number => h / 2 + (z - this.cz) * s;
-    const MP = (p: Vec3): [number, number] => { const q = L.project?.(p.x, p.y, p.z); return q ? [X(q[0]), Y(q[1])] : [X(p.x), Y(p.z)]; };
+    const MP = (p: Vec3): [number, number] => { const q = layerXY(realm, p.x, p.y, p.z); return [X(q[0]), Y(q[1])]; };
     const x0 = X(b.minX), y0 = Y(b.minZ), bw = (b.maxX - b.minX) * s, bh = (b.maxZ - b.minZ) * s;
-    // sheet + painted terrain
-    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 30; ctx.fillStyle = '#121611'; ctx.fillRect(x0, y0, bw, bh); ctx.restore();
+    // the sheet on the table, its shadow and a deckle of dark border
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = 34; ctx.shadowOffsetY = 6; ctx.fillStyle = '#2a2316'; ctx.fillRect(x0 - 10, y0 - 10, bw + 20, bh + 20); ctx.restore();
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(L.canvas(), x0, y0, bw, bh);
-    ctx.fillStyle = 'rgba(46,36,18,0.22)'; ctx.fillRect(x0, y0, bw, bh);
-    // grid every 50 m, heavier every 250
-    ctx.lineWidth = 1; ctx.beginPath(); ctx.strokeStyle = 'rgba(241,226,180,0.07)';
-    for (let gx = Math.ceil(b.minX / 50) * 50; gx <= b.maxX; gx += 50) { const x = Math.round(X(gx)) + 0.5; ctx.moveTo(x, y0); ctx.lineTo(x, y0 + bh); }
-    for (let gz = Math.ceil(b.minZ / 50) * 50; gz <= b.maxZ; gz += 50) { const y = Math.round(Y(gz)) + 0.5; ctx.moveTo(x0, y); ctx.lineTo(x0 + bw, y); }
-    ctx.stroke();
-    // edge vignette on the sheet
-    const vg = ctx.createRadialGradient(X((b.minX + b.maxX) / 2), Y((b.minZ + b.maxZ) / 2), Math.min(bw, bh) * 0.35, X((b.minX + b.maxX) / 2), Y((b.minZ + b.maxZ) / 2), Math.max(bw, bh) * 0.75);
-    vg.addColorStop(0, 'rgba(10,12,10,0)'); vg.addColorStop(1, 'rgba(10,12,10,0.55)'); ctx.fillStyle = vg; ctx.fillRect(x0, y0, bw, bh);
-    // double rule frame
-    ctx.strokeStyle = 'rgba(227,194,122,0.6)'; ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(bw) - 1, Math.round(bh) - 1);
-    ctx.strokeStyle = 'rgba(227,194,122,0.18)'; ctx.strokeRect(Math.round(x0) - 4.5, Math.round(y0) - 4.5, Math.round(bw) + 9, Math.round(bh) + 9);
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, bw, bh); ctx.clip();
+    drawSheet(ctx, L, X, Y);
+    // survey grid every 50 m (plan sheets), heavier every 250
+    if (!L.project) {
+      ctx.lineWidth = 1; ctx.beginPath(); ctx.strokeStyle = 'rgba(40,26,10,0.16)';
+      for (let gx = Math.ceil(b.minX / 50) * 50; gx <= b.maxX; gx += 50) { const x = Math.round(X(gx)) + 0.5; ctx.moveTo(x, y0); ctx.lineTo(x, y0 + bh); }
+      for (let gz = Math.ceil(b.minZ / 50) * 50; gz <= b.maxZ; gz += 50) { const y = Math.round(Y(gz)) + 0.5; ctx.moveTo(x0, y); ctx.lineTo(x0 + bw, y); }
+      ctx.stroke();
+    }
+    drawFog(ctx, realm, X, Y);
+    // region names, engraved across the sheet
     const ls = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
-    // region names
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const big = Math.max(12, Math.min(26, 12 * Math.sqrt(s) + 2));
-    ctx.font = `500 ${big.toFixed(1)}px ${SERIF}`; if ('letterSpacing' in ls) ls.letterSpacing = `${(big * 0.26).toFixed(1)}px`;
-    ctx.fillStyle = 'rgba(244,234,206,0.3)';
-    for (const r of REGION_LABELS[this.realm]) ctx.fillText(r.text.toUpperCase(), X(r.x), Y(r.z));
+    const big = Math.max(12, Math.min(28, 12 * Math.sqrt(s) + 3));
+    ctx.font = `italic 500 ${big.toFixed(1)}px ${SERIF}`; if ('letterSpacing' in ls) ls.letterSpacing = `${(big * 0.3).toFixed(1)}px`;
+    for (const r of REGION_LABELS[realm]) { ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(30,22,10,0.35)'; ctx.strokeText(r.text.toUpperCase(), X(r.x), Y(r.z)); ctx.fillStyle = 'rgba(250,236,200,0.5)'; ctx.fillText(r.text.toUpperCase(), X(r.x), Y(r.z)); }
     if ('letterSpacing' in ls) ls.letterSpacing = '0px';
-    // landmarks: diamond + label, greedy collision
-    const boxes: number[] = [];
-    const free = (x: number, y: number, bw2: number, bh2: number): boolean => {
-      for (let i = 0; i < boxes.length; i += 4) if (x < boxes[i] + boxes[i + 2] && x + bw2 > boxes[i] && y < boxes[i + 1] + boxes[i + 3] && y + bh2 > boxes[i + 1]) return false;
-      boxes.push(x, y, bw2, bh2); return true;
-    };
-    const fs = Math.max(11, Math.min(15, 10 + s * 1.6));
-    ctx.font = `600 ${fs.toFixed(1)}px ${SERIF}`; ctx.lineJoin = 'round';
-    if (this.realm === 'forest') for (const p of this.pois) {
-      const x = X(p.x), y = Y(p.z); if (x < -80 || x > w + 80 || y < -30 || y > h + 30) continue;
-      const tw = ctx.measureText(p.name).width;
-      const lx = x, ly = y + 6 + fs * 0.7;
-      const showLabel = free(lx - tw / 2 - 3, ly - fs * 0.6, tw + 6, fs * 1.2);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
-      const r = p.home ? 4.6 : 3.4;
-      ctx.fillStyle = p.home ? '#e3c27a' : 'rgba(20,22,18,0.9)'; ctx.strokeStyle = p.home ? '#2a2414' : '#e3c27a'; ctx.lineWidth = 1.4;
-      ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.restore();
-      if (!showLabel) continue;
-      ctx.strokeStyle = 'rgba(8,10,8,0.82)'; ctx.lineWidth = 3.2; ctx.strokeText(p.name, lx, ly);
-      ctx.fillStyle = p.home ? '#f3d999' : '#f1ecdf'; ctx.fillText(p.name, lx, ly);
+    // the route to the tracked quest
+    if (NAV.route && NAV.realm === realm) drawRoute(ctx, NAV.route.pts, X, Y, 3.2, this.t);
+    ctx.restore();
+    // frame: an inked rule, a gold rule and corner marks
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(20,14,6,0.9)'; ctx.strokeRect(Math.round(x0) + 0.5, Math.round(y0) + 0.5, Math.round(bw) - 1, Math.round(bh) - 1);
+    ctx.strokeStyle = 'rgba(227,194,122,0.75)'; ctx.strokeRect(Math.round(x0) - 3.5, Math.round(y0) - 3.5, Math.round(bw) + 7, Math.round(bh) + 7);
+    ctx.strokeStyle = 'rgba(227,194,122,0.3)'; ctx.strokeRect(Math.round(x0) - 7.5, Math.round(y0) - 7.5, Math.round(bw) + 15, Math.round(bh) + 15);
+    for (const [cx, cy] of [[x0, y0], [x0 + bw, y0], [x0, y0 + bh], [x0 + bw, y0 + bh]]) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillStyle = INK.gold; ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore(); }
+
+    // ---- marks: gathered when they would overlap, then named where there is room
+    type M = Mark & { draw: (x: number, y: number, n: number) => void };
+    const marks: M[] = []; const names: { id: string; text: string; x: number; y: number; r: number; pri: number; font: string; fill: string }[] = [];
+    const onSheet = (x: number, y: number, m = 20): boolean => x > -m && x < w + m && y > -m && y < h + m;
+    const fs = Math.max(11.5, Math.min(15.5, 10.5 + s * 1.6));
+    // landmarks found so far
+    if (realm === 'forest') for (const p of this.pois) {
+      const x = X(p.x), y = Y(p.z); if (!onSheet(x, y, 80)) continue;
+      const r = p.home ? 5 : 3.8;
+      marks.push({ id: 'poi:' + p.name, x, y, r: r + 2, pri: 40 - p.rank * 0.5, draw: (x2, y2) => {
+        ctx.save(); ctx.translate(x2, y2); ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = p.home ? INK.gold : 'rgba(22,18,10,0.92)'; ctx.strokeStyle = p.home ? '#2a2414' : INK.gold; ctx.lineWidth = 1.5;
+        ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeRect(-r, -r, r * 2, r * 2); ctx.restore();
+      } });
+      names.push({ id: 'poi:' + p.name, text: p.name, x, y, r: r + 2, pri: 40 - p.rank * 0.5, font: `600 ${fs.toFixed(1)}px ${SERIF}`, fill: p.home ? '#f6dc9c' : '#f6efdc' });
+    }
+    // doors and rides, with where they lead
+    const iz = Math.max(6, Math.min(9.5, 5 + s * 1.3));
+    for (const l of LINKS) {
+      if (l.realm !== realm || !seenAt(realm, l.x, l.y, l.z)) continue;
+      const [x, y] = MP(l); if (!onSheet(x, y)) continue;
+      const id = 'link:' + l.id;
+      marks.push({ id, x, y, r: iz + 1, pri: 20, draw: (x2, y2) => drawLinkIcon(ctx, l.kind, x2, y2, iz, !!l.arrive) });
+      if (s >= 1.1 && l.to) names.push({ id, text: (l.arrive ? 'from ' : 'to ') + l.to, x, y, r: iz + 1, pri: 12, font: `italic 500 ${(fs - 1.5).toFixed(1)}px ${SERIF}`, fill: '#e8d3a0' });
     }
     // people
-    const showNames = s >= 2.2;
-    ctx.font = `500 10.5px ${SANS}`;
     for (const m of this.d.markers()) {
-      if (m.kind !== 'npc' || realmOf(m.pos) !== this.realm) continue;
-      const [x, y] = MP(m.pos); if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue;
-      const shop = !!NPCS[m.id]?.vendor;
-      ctx.beginPath(); ctx.arc(x, y, shop ? 4.6 : 3.6, 0, 6.283);
-      ctx.fillStyle = shop ? '#2a2414' : '#bfe59a'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = shop ? '#e3c27a' : '#1b2616'; ctx.stroke();
-      if (shop) { ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.283); ctx.fillStyle = '#e3c27a'; ctx.fill(); }
-      if (m.mark) { ctx.font = `700 14px ${SERIF}`; ctx.fillStyle = '#ffb648'; ctx.strokeStyle = 'rgba(8,10,8,0.85)'; ctx.lineWidth = 3; ctx.strokeText(m.mark, x, y - 11); ctx.fillText(m.mark, x, y - 11); ctx.font = `500 10.5px ${SANS}`; }
-      const ty = y + 13; const nw = showNames ? ctx.measureText(m.name).width : 0;
-      if (showNames && free(x - nw / 2 - 2, ty - 7, nw + 4, 14)) { ctx.strokeStyle = 'rgba(8,10,8,0.8)'; ctx.lineWidth = 3; ctx.strokeText(m.name, x, ty); ctx.fillStyle = shop ? '#ead8a8' : '#d6ecc0'; ctx.fillText(m.name, x, ty); }
+      if (m.kind !== 'npc' || realmOf(m.pos) !== realm) continue;
+      const [x, y] = MP(m.pos); if (!onSheet(x, y)) continue;
+      const shop = !!NPCS[m.id]?.vendor, id = 'npc:' + m.id, r = shop ? 4.8 : 3.8;
+      marks.push({ id, x, y, r: r + 1.5, pri: m.mark ? 30 : shop ? 18 : 10, draw: (x2, y2) => {
+        ctx.beginPath(); ctx.arc(x2, y2, r, 0, 6.283);
+        ctx.fillStyle = shop ? '#2a2414' : '#bfe59a'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = shop ? INK.gold : '#1b2616'; ctx.stroke();
+        if (shop) { ctx.beginPath(); ctx.arc(x2, y2, 1.7, 0, 6.283); ctx.fillStyle = INK.gold; ctx.fill(); }
+        if (m.mark) { ctx.font = `700 15px ${SERIF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#ffb648'; ctx.strokeStyle = 'rgba(8,10,8,0.85)'; ctx.lineWidth = 3; ctx.strokeText(m.mark, x2, y2 - 12); ctx.fillText(m.mark, x2, y2 - 12); }
+      } });
+      if (s >= 2.2) names.push({ id, text: m.name, x, y, r: r + 1.5, pri: 8, font: `500 11px ${SANS}`, fill: shop ? '#ead8a8' : '#d6ecc0' });
     }
-    // quest target
+    // gather by overlap (a group shows its lead with a count)
+    const groups = cluster(marks, 1.15);
+    const blocked: Box[] = this.chrome();
+    for (const g of groups) blocked.push({ x: g.x, y: g.y, w: g.r * 1.7, h: g.r * 1.7 });
+    for (const g of groups) {
+      (g.lead as M).draw(g.x, g.y, g.n);
+      if (g.n > 1) {
+        const bx = g.x + g.r * 0.9, by = g.y - g.r * 0.9, t = String(g.n);
+        ctx.font = `700 9.5px ${SANS}`; const tw = Math.max(13, ctx.measureText(t).width + 7);
+        ctx.fillStyle = '#e3c27a'; ctx.strokeStyle = '#17130b'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(bx - tw / 2, by - 6.5, tw, 13, 6.5); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#17130b'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, bx, by + 0.5);
+        blocked.push({ x: bx, y: by, w: tw, h: 13 });
+      }
+    }
+    // names: only for marks that lead their group, never over each other or the buttons
+    const leads = new Set(groups.map((g) => g.lead.id));
+    const items = names.filter((n) => leads.has(n.id)).map((n) => { ctx.font = n.font; return { ...n, w: ctx.measureText(n.text).width + 6, h: parseFloat(/([\d.]+)px/.exec(n.font)?.[1] ?? '12') * 1.3 }; });
+    const placed = placeLabels(items, blocked, { w, h, pad: 6 });
+    ctx.lineJoin = 'round'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const it of items) {
+      const bx = placed.get(it.id); if (!bx) continue;
+      ctx.font = it.font; ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(16,12,6,0.88)'; ctx.strokeText(it.text, bx.x, bx.y); ctx.fillStyle = it.fill; ctx.fillText(it.text, bx.x, bx.y);
+    }
+    // the quest target, pinned to the edge when it is off screen
     const qm = this.d.questMarker();
-    if (qm && realmOf(qm) === this.realm) {
+    if (qm && realmOf(qm) === realm) {
       let [x, y] = MP(qm); const px = 30, top = 76, bot = 84; const off = x < px || x > w - px || y < top || y > h - bot;
-      x = Math.max(px, Math.min(w - px, x)); y = Math.max(top, Math.min(h - bot, y));
+      x = Math.max(px, Math.min(w - px, x)); y = Math.max(top, Math.min(bot > h ? h : h - bot, y));
       const k = (this.t * 0.8) % 1;
-      ctx.beginPath(); ctx.arc(x, y, 7 + k * 16, 0, 6.283); ctx.strokeStyle = `rgba(227,194,122,${(0.7 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4);
-      ctx.shadowColor = 'rgba(227,194,122,0.8)'; ctx.shadowBlur = 10; ctx.fillStyle = off ? 'rgba(227,194,122,0.7)' : '#e3c27a'; ctx.fillRect(-6, -6, 12, 12);
-      ctx.shadowBlur = 0; ctx.strokeStyle = '#1a1710'; ctx.lineWidth = 1.5; ctx.strokeRect(-6, -6, 12, 12); ctx.fillStyle = '#1a1710'; ctx.fillRect(-2, -2, 4, 4); ctx.restore();
+      ctx.beginPath(); ctx.arc(x, y, 8 + k * 18, 0, 6.283); ctx.strokeStyle = `rgba(255,214,120,${(0.8 * (1 - k)).toFixed(3)})`; ctx.lineWidth = 1.6; ctx.stroke();
+      drawDiamond(ctx, x, y, 6.5, off ? 0.75 : 1);
     }
-    // the player
+    // the hunter
     const pp = this.d.playerPos();
-    if (realmOf(pp) === this.realm) {
-      const [x, y] = MP(pp);
-      ctx.save(); ctx.translate(x, y); ctx.rotate(-this.d.playerYaw());
-      const cone = ctx.createRadialGradient(0, 0, 0, 0, 0, 46); cone.addColorStop(0, 'rgba(255,244,214,0.38)'); cone.addColorStop(1, 'rgba(255,244,214,0)');
-      ctx.fillStyle = cone; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 46, -Math.PI / 2 - 0.5, -Math.PI / 2 + 0.5); ctx.closePath(); ctx.fill();
-      ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 6;
-      ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(7, 7.5); ctx.lineTo(0, 3.6); ctx.lineTo(-7, 7.5); ctx.closePath();
-      ctx.fillStyle = '#fffaf0'; ctx.fill(); ctx.shadowBlur = 0; ctx.lineWidth = 1.6; ctx.strokeStyle = '#a8843c'; ctx.stroke();
-      ctx.restore();
-    }
-    // scale bar (DOM, only when it changes)
-    const target = 90 / s; const pow = 10 ** Math.floor(Math.log10(target)); const n = target / pow;
-    const m = (n >= 5 ? 5 : n >= 2 ? 2 : 1) * pow; const key = `${m}|${Math.round(m * s)}`;
-    if (key !== this.scaleKey) { this.scaleKey = key; this.scaleEl.style.width = `${Math.round(m * s)}px`; this.scaleTx.textContent = `${m} m`; }
+    if (realmOf(pp) === realm) { const [x, y] = MP(pp); drawPlayer(ctx, x, y, L.project ? 0 : -this.d.playerYaw(), 1.12, !L.project); }
+    // scale bar (DOM, only when it changes); an elevation is drawn smaller than the world
+    const per = layerMetresOf(realm);
+    const target = (90 / s) * per; const pow = 10 ** Math.floor(Math.log10(target)); const n = target / pow;
+    const m = (n >= 5 ? 5 : n >= 2 ? 2 : 1) * pow; const key = `${m}|${Math.round((m / per) * s)}`;
+    if (key !== this.scaleKey) { this.scaleKey = key; this.scaleEl.style.width = `${Math.round((m / per) * s)}px`; this.scaleTx.textContent = `${m} m`; }
   }
 }
