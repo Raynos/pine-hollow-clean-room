@@ -502,3 +502,25 @@ the build keeps going.
 - Cost to watch: the spruce rebuild added about 0.7 M triangles to
   a forest view on desktop (3.0 M to 3.7 M at the lodge). The phone
   tier has not been measured since; do it before stage 6.
+- Merged: lane D stage 2, the fight (`85e48cf`; 99 tests pass):
+  the Lodge Rifle in the starting kit and the bow at level 3, shots
+  on the crosshair, hit feedback with hit-stop, aim help, tells and
+  con colours, the dodge (X), bosses that keep their wounds.
+  Running: lane H (the story by bot from a new save to the King;
+  the wolf lunge that never lands; every boss at 3 to 5 minutes),
+  lane F, lane G round 2.
+- Found while restyling the tells (`0897aed`): circle and line
+  tells and bullet tracers had never been drawn (zero alpha under
+  additive blending). They are drawn now.
+- The target loop, second rounds: wear on first-person steel,
+  walnut, leather and cloth; the hunter's wool, torn hem and worn
+  leather; moss, small litter, yard ferns and shorter grass; shake
+  roofs with moss; lamplight under a roof and dressed tables and
+  hearths. Bark relief had never run (normal-stage patch code was
+  dropped on textured materials); it runs now.
+- Round 2 targets exist for nine more views (the lodge's room,
+  Brakkenhold's gate and forge, Glimmerdeep, Mossfall,
+  Silverbough's plaza, the Heartchamber, the crown, the Heartpine):
+  `now-<view>.jpg` and `target-<view>.jpg`. Only the lodge's
+  room has had a loop. These are stages 4 and 5.
+
