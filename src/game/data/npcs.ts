@@ -195,6 +195,64 @@ export const NPCS: Record<string, NpcDef> = {
       'The engine down there was built to dig. Nobody told it to stop.',
     ],
   },
+  // ---------------------------------------------------------------- The Great Forge's hands
+  striker: {
+    id: 'striker', name: 'Runa Coalhand', title: 'Striker', people: 'dwarf', loc: 'forge', look: 'dwarf_smith',
+    barks: [
+      'Dorrik calls the blow, I land it. Twenty years and I have not hit his thumb.',
+      'Cold iron rings wrong. You can hear a bad heat before you see it.',
+      'Mind the runs. Slag does not care whose boots those are.',
+    ],
+  },
+  bellowshand: {
+    id: 'bellowshand', name: 'Skeld Longbreath', title: 'Bellows-Hand', people: 'dwarf', loc: 'forge', look: 'dwarf_miner',
+    barks: [
+      'The great bellows takes two of us, or one of me.',
+      'A furnace is a beast. Feed it air and it forgives you most things.',
+      'When the chain sticks, do not pull harder. Pull straighter.',
+    ],
+  },
+  prentice: {
+    id: 'prentice', name: 'Ivo Clinker', title: 'Apprentice', people: 'dwarf', loc: 'forge', look: 'dwarf_miner',
+    barks: [
+      'I sort the charcoal. Big to the furnace, small to the hearth, dust to me.',
+      'Dorrik says I can strike when my beard reaches my belt. I measure it most days.',
+      'Is it true the trees up there are taller than the vault?',
+    ],
+  },
+  // ---------------------------------------------------------------- Silverbough's plaza
+  weaver: {
+    id: 'weaver', name: 'Ielle Dawnthread', title: 'Silk Weaver', people: 'elf', loc: 'plaza', look: 'elf_keeper',
+    barks: [
+      'Spider silk, combed and twisted. It holds a bridge and it holds a dress.',
+      'The Broodmothers spin faster than we can gather. That used to be a blessing.',
+      'You climbed the whole lift in those boots? The boards will remember you.',
+    ],
+  },
+  herbalist: {
+    id: 'herbalist', name: 'Maevis Underbough', title: 'Herbalist', people: 'elf', loc: 'plaza', look: 'elf_keeper',
+    barks: [
+      'Moss from the north side of the bough, never the south. The south side dreams.',
+      'Your tonics are resin and hope. I could show you better, if you had a century.',
+      'The amber is not a poison. A poison wants you dead. This wants you kept.',
+    ],
+  },
+  songkeeper: {
+    id: 'songkeeper', name: 'Thaenor Lowvoice', title: 'Songkeeper', people: 'elf', loc: 'plaza', look: 'elf_speaker',
+    barks: [
+      'Each songleaf holds one voice. Some of them I knew.',
+      'Listen at the Stones before you speak at them. They answer the quiet first.',
+      'We sang the Heartpine up from a seed. It was a long song.',
+    ],
+  },
+  sentinel: {
+    id: 'sentinel', name: 'Caerwen Farsight', title: 'Plaza Sentinel', people: 'elf', loc: 'plaza', look: 'elf_archer',
+    barks: [
+      'From here I can count the lamps of your lodge. There are fewer each season.',
+      'The Dawnward Bridge is sound. What crosses it at night is another matter.',
+      'Keep to the lit boards after dusk.',
+    ],
+  },
 };
 
 /** Short names used as `who` in dialogue lines. */

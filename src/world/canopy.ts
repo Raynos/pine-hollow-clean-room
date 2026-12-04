@@ -758,6 +758,9 @@ function plazaAndClimb(k: Kit, P: Plan): void {
   // pavilions on the horns, lamp posts round the rim, banners at the bridgeheads
   pavilion(k, ...xz(polar(0, 0, 0.6, 18.6, y)), 2.8, 3.1, 6, 0.4, false);
   pavilion(k, ...xz(polar(0, 0, -0.86, 17.2, y)), 2.6, 3.0, 6, -0.2, true);
+  // the plaza's people: one at each pavilion, one by the bench, a sentinel out on the rim
+  { const A = (id: string, a: number, r: number): void => { const q = polar(0, 0, a, r, y); k.anchor('npc:' + id, q[0], q[2], y); };
+    A('weaver', 0.67, 18.9); A('herbalist', -0.93, 17.5); A('songkeeper', 0.12, rB + 1.5); A('sentinel', lerp(PLAZA.a0, PLAZA.a1, 0.82), PLAZA.R(lerp(PLAZA.a0, PLAZA.a1, 0.82)) - 1.6); }
   for (let i = 0; i < 9; i++) {
     const a = lerp(PLAZA.a0 + 0.12, PLAZA.a1 - 0.1, (i + 0.5) / 9);
     if (P.plazaGaps.some((g) => Math.abs(a - g.a) * PLAZA.R(a) < g.hw + 1.4)) continue;

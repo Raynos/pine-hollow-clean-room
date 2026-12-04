@@ -360,6 +360,7 @@ MEDIA_SHOTS.push(
   Z('the-gate-hall', 'Brakkenhold: the Gate Hall', { near: 'gatehall', dir: [1, -0.7], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('cobbleworth-station', 'Brakkenhold: Cobbleworth Station', { near: 'cartstation', dir: [1, 0.1], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('the-great-forge', 'Brakkenhold: the Great Forge', { near: 'forge', dir: [-0.4, 1], d: 9 }, { realm: 'mines', secs: 2 }),
+  Z('the-forge-hands', 'Brakkenhold: the forge hands at their work', { near: 'forge', dir: [1, 0.5], d: 10 }, { realm: 'mines', secs: 2 }),
   Z('glimmerdeep', 'Brakkenhold: Glimmerdeep, the crystal cavern', { near: 'glimmer', dir: [-1, -0.7], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('the-undertarn', 'Brakkenhold: the Undertarn', { near: 'undertarn', dir: [-1, 0.7], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('the-crawl-nest', 'Brakkenhold: the Crawl Nest', { near: 'crawlnest', dir: [-0.2, -1], d: 9 }, { realm: 'mines', secs: 2 }),
@@ -368,6 +369,8 @@ MEDIA_SHOTS.push(
   // ---------------------------------------------------------------- Silverbough (levels 10-12), in the crowns
   Z('whisper-landing', 'Silverbough: Whisper Landing, the top of the lift', { near: 'lifttop', dir: [1, -0.85], d: 9 }, { realm: 'canopy', secs: 2 }),
   Z('silverbough-plaza', 'Silverbough Plaza', { near: 'plaza', dir: [0.7, -0.7], d: 8 }, { realm: 'canopy', secs: 2 }),
+  Z('plaza-people', 'Silverbough Plaza: its people', { near: 'plaza', dir: [-0.7, 0.7], d: 8 }, { realm: 'canopy', secs: 2 }),
+  Z('plaza-people-b', 'Silverbough Plaza: the pavilions', { near: 'plaza', dir: [-1, -0.4], d: 9 }, { realm: 'canopy', secs: 2 }),
   Z('the-leaf-archive', 'Silverbough: the Leaf Archive', { near: 'archive', dir: [0, 1], d: 5 }, { realm: 'canopy', secs: 2 }),
   Z('the-moonwell', 'Silverbough: the Moonwell', { near: 'moonwell', dir: [0.85, 1], d: 5 }, { realm: 'canopy', secs: 2 }),
   Z('the-aerie', 'Silverbough: the Aerie', { near: 'aerie', dir: [1, 0], d: 5 }, { realm: 'canopy', secs: 2 }),

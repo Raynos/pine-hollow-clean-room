@@ -1286,6 +1286,7 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   for (const dx of [-1.1, 0.1, 1.2]) glow.fires.push({ x: FX + dx, y: Y + 1.5, z: FZ - 0.4, size: 2.4 });
   glow.smokes.push({ x: FX, y: Y + 5.8, z: FZ - 3.2, size: 1.6 });
   glow.lamp(FX, Y + 3, FZ - 4.5, 0xff6a20, 54, 24, 0.25);
+  glow.lamp(FX, Y + 6.5, FZ - 9, 0xff8a3c, 260, 60, 0.12, true);   // lit, the furnace carries the whole hall
   for (const x of [FX - 10, FX + 10]) glow.lamp(x, Y + 1.6, 43, 0xff6a1c, 9, 9, 0.2);   // the two basins
   // bellows (the quest pulls its chain at forge + (-5, 3))
   const BX = -33.5, BZ = 58.5;
@@ -1343,6 +1344,8 @@ function corridorAndForge(k: Kit, glow: Kit): void {
     sconce(k, px - 1.85, Y + 3.6, 40.4, -1, 0, { i: 20, d: 18 });
   }
   k.anchor('npc:smith', -20, 47.2, Y);
+  // the forge's hands: one at the far anvil, one at the bellows, one by the coal
+  k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -15.6, 65.2, Y);
   for (const [x, z, nx, nz] of [[-51.8, 50, 1, 0], [-51.8, 62, 1, 0], [-8.2, 40, -1, 0], [-8.2, 62, -1, 0], [-40, 34.2, 0, 1], [-20, 34.2, 0, 1]]) sconce(k, x, Y + 4.5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[-30, 44], [-30, 60]]) hangLamp(k, x, Y + 9, z, Y + 24, { i: 22, d: 28, size: 0.38 });
 }
