@@ -295,7 +295,7 @@ async function boot(): Promise<void> {
     markers: () => hud.markers, equip: (w) => arsenal.equip(w),
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
-  const canOpenPanel = () => !game.player.dead && !hud.talking && !going && !attract && !ending;
+  const canOpenPanel = () => !mount.changingSeat && !game.player.dead && !hud.talking && !going && !attract && !ending;
   const canUse = () => canOpenPanel() && !panels.open && !director.ride;
   hud.onMenu = m => { if (canOpenPanel()) panels.toggle(m); };
   life.attachUI(document.getElementById('ui')!, hud.layout !== 'desktop', () => hud.talking || !!panels.open || !!attract);
@@ -434,12 +434,13 @@ async function boot(): Promise<void> {
     input.update();
     const lk = input.consumeLook();
     const lkx = lk.x * (1 - arsenal.friction), lky = lk.y * (1 - arsenal.friction);
-    rig.look(lkx, lky);
-    if (input.pressed('holster')) arsenal.toggleHolster(lastWeapon);
-    if (input.pressed('weaponNext')) arsenal.cycleWeapon(1);
-    if (input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
-    for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
-    if (input.pressed('skill1')) hud.useTonic();
+    const changingSeat = mount.changingSeat;
+    if (!changingSeat) rig.look(lkx, lky);
+    if (!changingSeat && input.pressed('holster')) arsenal.toggleHolster(lastWeapon);
+    if (!changingSeat && input.pressed('weaponNext')) arsenal.cycleWeapon(1);
+    if (!changingSeat && input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
+    for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (!changingSeat && w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
+    if (!changingSeat && input.pressed('skill1')) hud.useTonic();
     if (canOpenPanel()) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
     const hold = !!panels.open && !attract && !ending, sdt = hold ? 0 : dt;
@@ -448,7 +449,7 @@ async function boot(): Promise<void> {
     if (game.mounts.size !== ownedBefore) hud.setMountOwned(true);
     if (input.pressed('mount')) mountAction();
     if (input.pressed('gait') && mount.state === 'ridden') mount.cruise = (mount.cruise+1)%4;
-    if (input.pressed('crouch')) crouch = !crouch;
+    if (!changingSeat && input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
@@ -485,7 +486,7 @@ async function boot(): Promise<void> {
       input.toggles && !dbg.fire, wdef?.mode ?? 'semi', input.uiMode || game.player.dead || !!going || !!director.ride || attract || ending);
     const fire = trigger.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
-    fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
+    fi.aim = trigger.aim; fi.reload = !changingSeat && (input.pressed('reload') || dbg.reload); dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.thirdPerson = game.settings.fightView === 'tp' || q.has('tp'); arsenal.aimHelp = game.settings.aimHelp !== false;
     if (!hold) arsenal.update(sdt, fi);
@@ -493,7 +494,8 @@ async function boot(): Promise<void> {
     if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     if (!mount.aboard && mountedCombat.pending) rig.fp = 1;
-    rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
+    if (mount.changingSeat) { rig.wantFP = false; rig.wantADS = false; }
+    rig.update(dt, { feet, mounted: mount.aboard && (mount.state !== 'mounting' || rig.fp < 0.002), crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
     if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard && mount.seatK > 0.45   // lane R: on foot to the flank, then astride

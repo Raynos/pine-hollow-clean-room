@@ -13,7 +13,7 @@ import type { Pose } from '../world/rigs';
 const down = new THREE.Vector3(0, -1, 0);
 const tau = Math.PI * 2;
 /** lane R: mounting and dismounting (s); the share of it spent stepping to the flank; how far out the flank is (m) */
-export const MOUNT_T = 0.75, DISMOUNT_T = 0.6, STEP = 0.4, FLANK = 0.62;
+export const MOUNT_T = 0.45, DISMOUNT_T = 0.45, STEP = 0.4, FLANK = 0.62;
 
 export class Mount {
   inRealm = true;
@@ -58,6 +58,8 @@ export class Mount {
       return 'footstep_water';
     return tag === 'wood' ? 'footstep_wood' : tag === 'stone' || tag === 'metal' ? 'footstep_stone' : 'footstep_ground';
   }
+
+  get changingSeat() { return this.state === 'mounting' || this.state === 'dismounting'; }
 
   get aboard() {
     return this.state === 'ridden' || this.state === 'mounting' || this.state === 'dismounting';
@@ -124,7 +126,7 @@ export class Mount {
         this.world.physics.overlapSphere(this.origin.set(px, floor+h, pz), 0.38,
           Layer.World | Layer.Prop, () => { blocked = true; });
       }
-      if (blocked) return null;
+      if (blocked) { this.groundIssue = 'blocked path'; return null; }
       y = floor;
     }
     return new THREE.Vector3(x, y, z);
@@ -148,8 +150,15 @@ export class Mount {
     if (this.aboard || this.state === 'called') return null;
     const feet = this.player.body.position;
     if (this.nearby) {
+      // The centre alone can stand on a narrow rail while the hooves hang off.
+      const c = Math.cos(this.yaw), s = Math.sin(this.yaw), p = this.position;
+      for (const side of [-0.28,0.28]) for (const fore of [-0.52,0.52]) {
+        if (this.ground(p.x+side*c+fore*s,p.y,p.z-side*s+fore*c,0.55) === null)
+          return 'Cannot mount here: ' + this.groundIssue;
+      }
       const end = this.path(feet, this.position.x, this.position.z);
-      if (!end || Math.abs(end.y - this.position.y) > 0.45) return 'Move closer to the saddle';
+      if (!end) return 'Cannot reach the saddle: ' + (this.groundIssue || 'edge of the trail');
+      if (Math.abs(end.y-this.position.y)>0.45) return 'Move level with the saddle';
       this.shore.copy(feet);
       this.timer = 0; this.duration = MOUNT_T;
       this.state = transition(this.state, 'board');
@@ -242,9 +251,12 @@ export class Mount {
     if (this.state === 'mounting' || this.state === 'dismounting') {
       this.timer = Math.min(this.duration, this.timer + dt);
       this.player.frozen = true; this.player.update(dt, intent); this.player.frozen = false;
-      if (this.timer >= this.duration) {
-        const p = this.state === 'mounting' ? this.position : this.shore;
-        this.player.teleport(p.x, p.y + 0.015, p.z);
+      const t = THREE.MathUtils.smoothstep(this.seatK,0,1);
+      // Move the gameplay body and camera anchor continuously under the rider.
+      this.player.teleport(THREE.MathUtils.lerp(this.shore.x,this.position.x,t),
+        THREE.MathUtils.lerp(this.shore.y,this.position.y,t)+0.015,
+        THREE.MathUtils.lerp(this.shore.z,this.position.z,t));
+      if (this.duration-this.timer < 1e-8) {
         this.state = transition(this.state, 'finish');
         if (this.thrown) this.stumble = 0.35;
         if (this.thrown || this.clearLanding) this.bolt();
