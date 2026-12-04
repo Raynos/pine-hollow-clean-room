@@ -298,6 +298,7 @@ async function boot(): Promise<void> {
   const panels = new Panels({
     root: document.getElementById('ui')!, input, game, layout: () => hud.layout, playerPos: () => player.body.position, playerYaw: () => rig.yaw,
     markers: () => hud.markers, equip: (w) => arsenal.equip(w),
+    onClose: () => { if(attract && titleEl){titleEl.style.display='';document.getElementById('ui')!.style.display='none';} },
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
   const canOpenPanel = () => !mount.changingSeat && !game.player.dead && !hud.talking && !going && !attract && !ending;
@@ -336,11 +337,22 @@ async function boot(): Promise<void> {
     const has = game.hasSave();
     titleEl.querySelector<HTMLElement>('[data-go="continue"]')!.classList.toggle('show', has);
     const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) nw.classList.add('main');
+    const buttons=Array.from(titleEl.querySelectorAll<HTMLButtonElement>('[data-go]'));
+    const choices=(confirm:boolean):void=>{
+      for(const b of buttons){
+        const choice=b.dataset.go;
+        b.classList.toggle('show',confirm ? choice==='cancel'||choice==='overwrite' : choice==='settings'||choice==='new'||choice==='continue'&&has);
+      }
+    };
+    choices(false);
     // The painted title stays up until the render passes have warmed.
     titleEl.addEventListener('click', (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
       audio.unlock(); audio.play('ui_open');
-      if (go === 'new' && has) { game.newGame(); location.search = '?go'; return; }
+      if(go==='settings'){ titleEl.style.display='none';document.getElementById('ui')!.style.display='';panels.show('gear','title');return; }
+      if(go==='cancel'){ choices(false);return; }
+      if(go==='new' && has){ choices(true);return; }
+      if (go === 'overwrite' && has) { game.newGame(); location.search = '?go'; return; }
       game.quiet = false;
       if (has) resumeTravel();
       if (!has) game.saveNow();   // the first save: from here a reload continues this journey

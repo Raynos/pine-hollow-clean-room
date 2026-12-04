@@ -11,7 +11,7 @@ import { weaponDamage, reloadTime } from '../game/combat';
 import { bus } from '../game/events';
 import { COLLECTIBLES, COLLECTIBLE_SETS, ELITES, BOSSES, ENEMIES, HUNT_BOARD, ITEMS, NPCS, QUESTS, WEAPONS, WEAPON_ORDER, ZONES } from '../game/data';
 import { CHARM_SLOTS, INVENTORY_SLOTS } from '../game/player';
-import { POIS } from '../world/layout';
+import { PATHS, POIS } from '../world/layout';
 import { audio, type SfxId, type Volumes } from '../audio/audio';
 import { icon } from './icons';
 import { GLYPH, itemIcon } from './itemicons';
@@ -69,6 +69,7 @@ const CLS_NAME: Record<WeaponClass, string> = { bow: 'Longbow', crossbow: 'Cross
 const MODE_NAME: Record<FireMode, string> = { draw: 'Draw and loose', semi: 'Semi-automatic', auto: 'Fully automatic', charge: 'Charge and fire' };
 const QKIND: Record<QuestDef['kind'], string> = { main: 'Main quest', side: 'Side quest', hunt: 'Hunt', happening: 'Event' };
 const ROMAN = ['I', 'II', 'III', 'IV'];
+const ROAD_NAMES:Record<string,string>={south:'South Track',north:'North Track',east:'East Road',west:'West Road',ring:'Heartpine Ring'};
 const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
 
@@ -150,7 +151,7 @@ export class Panels {
       this.frame.classList.remove('in'); void this.frame.offsetWidth; this.frame.classList.add('in');
     } else if (was !== id) sfx('ui_tap');
     this.el.dataset.l = this.d.layout(); this.el.dataset.p = id;
-    this.el.classList.toggle('notabs', id === 'vendor' || id === 'hunt');
+    this.el.classList.toggle('notabs', id === 'vendor' || id === 'hunt' || id==='gear' && arg==='title');
     for (const k in this.sec) this.sec[k as PanelId].classList.toggle('on', k === id);
     for (const b of this.tabs.children) (b as HTMLElement).classList.toggle('on', (b as HTMLElement).dataset.arg === id);
     this.render();
@@ -776,6 +777,19 @@ class MapPane {
       for (let gx = Math.ceil(b.minX / 50) * 50; gx <= b.maxX; gx += 50) { const x = Math.round(X(gx)) + 0.5; ctx.moveTo(x, y0); ctx.lineTo(x, y0 + bh); }
       for (let gz = Math.ceil(b.minZ / 50) * 50; gz <= b.maxZ; gz += 50) { const y = Math.round(Y(gz)) + 0.5; ctx.moveTo(x0, y); ctx.lineTo(x0 + bw, y); }
       ctx.stroke();
+    }
+    if(realm==='forest' && s>=2.3){
+      ctx.save();ctx.font='12px '+SERIF;ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillStyle=INK.cream;ctx.strokeStyle=INK.dark;ctx.lineWidth=3;
+      for(const road of PATHS){
+        if(road.kind!=='track')continue;
+        const name=ROAD_NAMES[road.id];if(!name)continue;
+        const i=Math.floor(road.pts.length/2),a=road.pts[i-1],b=road.pts[i];
+        const x=X((a[0]+b[0])/2),y=Y((a[1]+b[1])/2);
+        let angle=Math.atan2(b[1]-a[1],b[0]-a[0]);if(Math.abs(angle)>Math.PI/2)angle+=Math.PI;
+        ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.strokeText(name,0,0);ctx.fillText(name,0,0);ctx.restore();
+      }
+      ctx.restore();
     }
     drawFog(ctx, realm, X, Y);
     // region names, engraved across the sheet
