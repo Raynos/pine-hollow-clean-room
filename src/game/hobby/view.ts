@@ -30,6 +30,8 @@ const SHOW = 60;
 const the = (name: string): string => (/'s /.test(name) ? name : 'the ' + name);
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const REALMS: Realm[] = ['forest', 'mines', 'canopy', 'heartwood'];
+/** how far a chest's lid is thrown back (radians about its hinge) */
+const LID_OPEN = 1.85;
 
 export interface HobbyDeps {
   game: Game; bus: EventBus; scene: THREE.Object3D; physics: Physics;
@@ -70,6 +72,12 @@ export class HobbyView {
   private near: Spot | null = null;
   private harvesting: { spot: Spot; t: number; x: number; z: number } | null = null;
   private readonly lit = new Map<string, THREE.Object3D>();
+  /** a chest's lid by spot id: `t` runs 0 (shut) to 1 (open) */
+  private readonly lids = new Map<string, { o: THREE.Object3D; t: number; want: number }>();
+  /** stones still grinding round to the yaw they were turned to */
+  private readonly turning = new Map<THREE.Object3D, number>();
+  /** the chest of a puzzle just solved, coming up out of the ground */
+  private rise: { o: THREE.Object3D; y: number; t: number } | null = null;
   private readonly plates = new Map<string, Marker>();
   private realm: Realm = 'forest';
   private readonly probe: SiteProbe;
@@ -117,16 +125,26 @@ export class HobbyView {
     if (this.d.lamps) bakePlaced(g, this.d.lamps());   // set in place by its group: without this it has no lamp light, and is black underground
     return g;
   }
-  private add(s: Spot): void { if (s.obj) s.obj.userData = { hobby: s.id, kind: s.kind }; this.spots.push(s); }
+  private add(s: Spot): void {
+    if (s.obj) s.obj.userData = { hobby: s.id, kind: s.kind };
+    const lid = (s.kind === 'cache' || s.kind === 'chest') && s.obj?.getObjectByName('lid');
+    if (lid) this.lids.set(s.id, { o: lid, t: 0, want: 0 });
+    this.spots.push(s);
+  }
 
   /** Bring the world in line with the saved state (after a load): open chests, turned stones, lit lamps. */
-  refresh(): void {
+  refresh(snap = true): void {
     const h = this.d.game.hobby;
+    for (const [id, l] of this.lids) {
+      const s = this.spots.find((q) => q.id === id)!;
+      l.want = (s.kind === 'cache' ? h.caches.has(id) : h.puzzle(s.puzzle!.def.id).opened) ? 1 : 0;
+      if (snap) { l.t = l.want; l.o.rotation.x = -LID_OPEN * l.t; }
+    }
     for (const p of this.puzzles) {
       const st = h.puzzle(p.def.id);
       p.pieces.forEach((s, i) => {
         const sp = this.spots.find((q) => q.id === s.id);
-        if (p.def.kind === 'turn' && sp?.obj) sp.obj.rotation.y = this.faceYaw(p, i, st.s[i]);
+        if (p.def.kind === 'turn' && sp?.obj) { const yaw = this.faceYaw(p, i, st.s[i]); if (snap) { sp.obj.rotation.y = yaw; this.turning.delete(sp.obj); } else this.turning.set(sp.obj, yaw); }
         const m = this.lit.get(s.id); if (m) m.visible = p.def.kind === 'order' && st.s[1 + i] === 1;
       });
     }
@@ -145,6 +163,7 @@ export class HobbyView {
     this.realm = realm;
     this.layOut(realm);
     if (!this.harvesting) { this.feetX = feet.x; this.feetZ = feet.z; }
+    this.move(dt);
     if (this.harvesting) {
       const hv = this.harvesting;
       if (Math.hypot(feet.x - hv.x, feet.z - hv.z) > HARVEST_DRIFT) this.stop('You moved: gathering stopped.');
@@ -213,10 +232,12 @@ export class HobbyView {
         return true;
       case 'piece': {
         const pz = s.puzzle!, def = pz.def, r = h.pressPiece(def.id, s.piece!, p), st = h.puzzle(def.id);
-        this.refresh();
+        this.refresh(false);
         if (r === 'reset') { sfx('ui_error'); this.line(def.prop === 'lantern' ? 'A gust puts every lantern out.' : 'The pipes hiss, and every valve spins shut.', 'warn'); }
         else if (r === 'solved') {
           this.d.bus.emit('puzzleSolved', { id: def.id, piece: s.piece!, pos: { x: s.x, y: s.y, z: s.z } });
+          { const c = this.spots?.find((q) => q.id === pz.chest?.id); if (c?.obj) {   // (a test drives use() on a bare view: no spots, no lids)
+            this.rise = { o: c.obj, y: pz.chest.y, t: 0 }; c.obj.position.y = pz.chest.y - 1.15; } }
           sfx('gate_rumble');
           this.line(`${pieceLabel(def, st, s.piece!)}. ${def.name} solved. The chest unlocks.`, 'good');
         }
@@ -226,6 +247,26 @@ export class HobbyView {
       }
     }
     return false;
+  }
+  /** What moves: a lid thrown back on its hinge (it overshoots and settles), a stone grinding round the short
+   *  way at a stone's pace, a solved puzzle's chest coming up out of the ground. */
+  private move(dt: number): void {
+    for (const l of this.lids.values()) {
+      if (l.t === l.want) continue;
+      l.t = l.want > l.t ? Math.min(l.want, l.t + dt / 0.75) : Math.max(l.want, l.t - dt / 0.4);
+      const u = l.t, back = 1 + 2.4 * (u - 1) ** 3 + 1.4 * (u - 1) ** 2;   // (ease out, a little past open, and back)
+      l.o.rotation.x = -LID_OPEN * (l.want ? back : u);
+    }
+    for (const [o, yaw] of this.turning) {
+      let d = (yaw - o.rotation.y) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2;
+      const step = Math.min(1.7, Math.abs(d) * 5 + 0.12) * dt;
+      if (Math.abs(d) <= step) { o.rotation.y = yaw; this.turning.delete(o); } else o.rotation.y += Math.sign(d) * step;
+    }
+    if (this.rise) {
+      const r = this.rise; r.t = Math.min(1, r.t + dt / 1.6);
+      r.o.position.y = r.y - 1.15 * (1 - r.t) ** 2 + 0.012 * Math.sin(r.t * 70) * (1 - r.t);
+      if (r.t >= 1) { r.o.position.y = r.y; this.rise = null; }
+    }
   }
   /** where the feet were at the last update (a harvest's drift is measured from there) */
   private feetX = 0; private feetZ = 0;
@@ -241,6 +282,7 @@ export class HobbyView {
     if (!got.length) { this.line('Make room in your bags to claim the contents.', 'warn'); return; }
     const kind = s.cache ? 'cache' : 'chest';
     this.d.bus.emit('treasureOpened', { id: s.cache?.def.id ?? s.puzzle!.def.id, kind, pos: { x: s.x, y: s.y, z: s.z } });
+    { const l = this.lids?.get(s.id); if (l) l.want = 1; }
     this.tell(head, got);
     sfx('chest_open');
     this.marks();

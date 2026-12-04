@@ -17,6 +17,7 @@ const NPC_NEAR = 14;
 /** Quest props, built around the origin (y = 0 is the floor). Exported for the hobbies (src/game/hobby/view.ts). */
 export function prop(name: string): THREE.Group {
   const k = new Kit(0, 0, 0, 0);
+  let lid: THREE.Group | null = null;
   switch (name) {
     case 'root': {
       // The glowing root: a knee of the Heartpine's root heaved out of the bank, as thick as a thigh, its bark
@@ -51,11 +52,27 @@ export function prop(name: string): THREE.Group {
     case 'strongbox': case 'cache': case 'vault': {
       // an oak chest with a barrel lid, bound in iron: three straps, a lock plate with its hasp, a ring at each end
       const s = name === 'vault' ? 1.5 : 1;
-      k.box('old', 0, 0.25 * s, 0, 0.9 * s, 0.5 * s, 0.56 * s); k.log('old', -0.45 * s, 0.5 * s, 0, 0.45 * s, 0.5 * s, 0, 0.28 * s, { seg: 14 });
-      for (const x of [-0.33, 0, 0.33]) { k.log('rust', (x - 0.035) * s, 0.5 * s, 0, (x + 0.035) * s, 0.5 * s, 0, 0.292 * s, { seg: 14 }); k.box('rust', x * s, 0.25 * s, 0, 0.07 * s, 0.5 * s, 0.585 * s, { solid: false }); }
-      for (const e of [-1, 1]) { k.log('rust', e * 0.452 * s, 0.5 * s, 0, e * 0.462 * s, 0.5 * s, 0, 0.285 * s, { seg: 14 }); k.box('rust', e * 0.46 * s, 0.25 * s, 0, 0.02 * s, 0.5 * s, 0.57 * s, { solid: false }); k.log('rust', e * 0.47 * s, 0.36 * s, -0.07 * s, e * 0.5 * s, 0.26 * s, 0, 0.012 * s, { seg: 4 }); k.log('rust', e * 0.47 * s, 0.36 * s, 0.07 * s, e * 0.5 * s, 0.26 * s, 0, 0.012 * s, { seg: 4 }); }
+      k.box('old', 0, 0.25 * s, 0, 0.9 * s, 0.5 * s, 0.56 * s);
+      for (const x of [-0.33, 0, 0.33]) k.box('rust', x * s, 0.25 * s, 0, 0.07 * s, 0.5 * s, 0.585 * s, { solid: false });
+      // The lid is its own piece on a hinge along the back edge (the hobby view swings it open: `lid` by name).
+      // A half barrel, hollow underneath; its coordinates are from the hinge. Under it: the dark of the box and
+      // what it holds, which nobody sees until it opens.
+      { const L = new Kit(0, 0, 0, 0), R = 0.28 * s, NS = 9;
+        const q = (x: number, t: number, r: number): number[] => [x * s, Math.sin(t) * r, R + Math.cos(t) * r];
+        for (let i = 0; i < NS; i++) {
+          const t0 = (i / NS) * Math.PI, t1 = ((i + 1) / NS) * Math.PI;
+          L.quad('old', [q(-0.45, t0, R), q(0.45, t0, R), q(0.45, t1, R), q(-0.45, t1, R)], true);
+          for (const e of [-1, 1]) L.tri('old', [[e * 0.45 * s, 0, R], q(e * 0.45, t0, R), q(e * 0.45, t1, R)]);
+          for (const [x, w] of [[-0.447, 0.016], [-0.33, 0.035], [0, 0.035], [0.33, 0.035], [0.447, 0.016]]) L.quad('rust', [q(x - w, t0, R * 1.04), q(x + w, t0, R * 1.04), q(x + w, t1, R * 1.04), q(x - w, t1, R * 1.04)], true);
+        }
+        L.box('rust', 0, -0.02 * s, 2 * R + 0.02 * s, 0.05 * s, 0.12 * s, 0.014 * s, { solid: false });   // the hasp hangs from the lid
+        lid = L.finish(null, 'lid'); lid.position.set(0, 0.5 * s, -R); }
+      k.box('black', 0, 0.5 * s, 0, 0.82 * s, 0.012, 0.48 * s, { solid: false });
+      k.stone('bronze', 0, 0.5 * s, 0, 0.66 * s, 0.2 * s, 0.36 * s, 0.7); k.stone('bronze', 0.16 * s, 0.53 * s, 0.03 * s, 0.3 * s, 0.16 * s, 0.24 * s, 2.1);
+      for (const [x, y, z] of [[-0.14, 0.6, 0.05], [0.2, 0.61, -0.04], [0.02, 0.6, -0.1], [-0.24, 0.575, -0.06], [0.1, 0.61, 0.08], [0.27, 0.585, 0.07], [-0.05, 0.605, 0.0]]) k.box('glow', x * s, y * s, z * s, 0.022, 0.012, 0.022, { solid: false, yaw: x * 9 });
+      for (const e of [-1, 1]) { k.box('rust', e * 0.46 * s, 0.25 * s, 0, 0.02 * s, 0.5 * s, 0.57 * s, { solid: false }); k.log('rust', e * 0.47 * s, 0.36 * s, -0.07 * s, e * 0.5 * s, 0.26 * s, 0, 0.012 * s, { seg: 4 }); k.log('rust', e * 0.47 * s, 0.36 * s, 0.07 * s, e * 0.5 * s, 0.26 * s, 0, 0.012 * s, { seg: 4 }); }
       for (const [x, y] of [[-0.42, 0.04], [0.42, 0.04], [-0.42, 0.46], [0.42, 0.46], [-0.17, 0.04], [0.17, 0.04]]) k.log('rust', x * s, y * s, 0.28 * s, x * s, y * s, 0.298 * s, 0.022 * s, { seg: 6 });
-      k.box('rust', 0, 0.4 * s, 0.288 * s, 0.15 * s, 0.17 * s, 0.018 * s, { solid: false }); k.box('rust', 0, 0.5 * s, 0.3 * s, 0.05 * s, 0.12 * s, 0.014 * s, { solid: false }); k.box('ember', 0, 0.39 * s, 0.299 * s, 0.022 * s, 0.045 * s, 0.006, { solid: false });
+      k.box('rust', 0, 0.4 * s, 0.288 * s, 0.15 * s, 0.17 * s, 0.018 * s, { solid: false }); k.box('ember', 0, 0.39 * s, 0.299 * s, 0.022 * s, 0.045 * s, 0.006, { solid: false });
       break; }
     case 'lock': case 'seal': k.log('stone', 0, 1.4, -0.15, 0, 1.4, 0.15, 1.3, { seg: 16 }); k.log('bronze', 0, 1.4, 0.12, 0, 1.4, 0.2, 0.9, { seg: 16 }); k.log('stone', 0, 1.4, 0.14, 0, 1.4, 0.23, 0.7, { seg: 12 }); k.box(name === 'seal' ? 'moon' : 'ember', 0, 1.4, 0.24, 0.08, 0.7, 0.02); k.box(name === 'seal' ? 'moon' : 'ember', 0, 1.4, 0.24, 0.5, 0.08, 0.02); break;
     case 'valve': k.log('rust', 0, 0, 0, 0, 1.1, 0, 0.09, { seg: 7 }); k.log('rust', 0, 1.1, -0.05, 0, 1.1, 0.05, 0.36, { seg: 12 }); k.log('bronze', 0, 1.1, -0.08, 0, 1.1, 0.1, 0.08, { seg: 7 }); k.box('ember', 0, 0.5, 0.1, 0.1, 0.1, 0.03); break;
@@ -97,7 +114,9 @@ export function prop(name: string): THREE.Group {
       k.log('pale', 0, 1.002, -0.27, 0, 1.002, -0.2, 0.006, { seg: 4 }); k.log('moon', 0, 1.003, -0.2, 0, 1.003, 0.2, 0.006, { seg: 4, r2: 0.002 }); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.log('moon', 0, 1.004, -0.13 + i * 0.08, s * 0.06, 1.022, -0.08 + i * 0.08, 0.0025, { seg: 3 }); break;
     default: break;
   }
-  return k.finish(null, 'prop:' + name);
+  const g = k.finish(null, 'prop:' + name);
+  if (lid) g.add(lid);
+  return g;
 }
 
 function vehicle(kind: string, deep = false): THREE.Group {
