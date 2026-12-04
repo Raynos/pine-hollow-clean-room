@@ -270,7 +270,7 @@ export class Scatter {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
       const gt = tex('tex/grass.webp', true, false);
-      const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.44, 0.5, 0.33) });
+      const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.42, 0.455, 0.31) });
       gm.alphaToCoverage = true;
       patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass3', vertexMain: PLANT_WIND,
         // dark where the blades crowd at the root, pale at the tips; one tuft in a few is dry

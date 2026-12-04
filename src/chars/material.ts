@@ -40,7 +40,8 @@ const FX_END = /* glsl */ `
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + edge * 9.0 );
-        outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;
+        // (on a person a flat flash blanks the face and the clothes: the figure brightens and its rim flares)
+        { float fr = 1.0 - abs( dot( normalize( normal ), normalize( vViewPosition ) ) ); outgoingLight = outgoingLight * ( 1.0 + uFlash * 1.5 ) + vec3( 1.0, 0.8, 0.55 ) * uFlash * ( 0.008 + 0.11 * fr * fr ); }
       }`;
 
 export function charMaterial(o: { double?: boolean; canopy?: boolean; fx?: CharFx } = {}): { mat: THREE.MeshStandardMaterial; u: CharU } {
