@@ -85,7 +85,9 @@ export const POST = {
  *  trunks are no longer asked (the arm passes them; they fade). The far look sees a crown or a wall coming in time to ease in at HOLD.vIn
  *  (a view turned at 2.4 rad/s swings a mounted lens through a crown's edge at 12 m/s). */
 export const AHEAD = {
-  horizons: [{ turn: 0.18, move: 0.3, far: 2.5 }, { turn: 0.45, move: 0.6, far: 5 }],
+  // The near sweep covers narrow hut corners that fall between the two longer arcs.
+  horizons: [{ turn: 0.07, move: 0.10, far: 1 }, { turn: 0.21, move: 0.30, far: 2.5 }, { turn: 0.45, move: 0.6, far: 5 }],
+  wallMargin: 0.32,
 } as const;
 export const HOLD = { wait: 0.6, in: 12, out: 2.4, inHard: 22, vIn: 8.5, vOut: 2.6 } as const;
 export interface ArmState { dist: number; hold: number }

@@ -7,7 +7,9 @@
 #   e.g. PH_PORT=5600 scripts/cam.sh out/cam-before.json
 #        PH_PORT=5600 scripts/cam.sh out/cam.json '{"realms":[],"maxRoads":6}'   (a quick run)
 set -euo pipefail
-OUT="$1"; OPTS="${2:-{\}}"
+OUT="$1"
+OPTS="${2-}"
+if [ -z "$OPTS" ]; then OPTS='{}'; fi
 : "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
 export AGENT_BROWSER_SESSION="${PH_SESSION:-pine-hollow-$PH_PORT}"
 # a long route runs in one call: give it time

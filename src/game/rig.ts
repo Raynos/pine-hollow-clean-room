@@ -307,7 +307,7 @@ export class CameraRig {
         this.from.copy(this.pivot); this.from.x += mx; this.from.y += my; this.from.z += mz;
         if (Math.abs(turn) < 0.02 && this.from.distanceToSquared(this.pivot) < 1e-4) break;
         const d = this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift);
-        const room = this.physics.sphereCastWhere(this.from, d, LENS, want, Layer.World, i.exclude, this.solid);
+        const room = this.physics.sphereCastWhere(this.from, d, LENS + AHEAD.wallMargin, want, Layer.World, i.exclude, this.solid);
         let ahead = room < want ? Math.max(ARM.min * 0.5, room - SKIN) : want;
         if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, CROWN_PAD); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
         if (ahead < w.ahead) { w.ahead = ahead; target = Math.min(target, ahead); }
