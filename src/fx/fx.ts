@@ -283,7 +283,11 @@ export class Fx {
   }
   private flameAcc = 0;
   /** single glow / smoke sprite for bespoke effects */
-  glow(pos: THREE.Vector3, size0: number, size1: number, life: number, col: [number, number, number], vy = 0): void { this.add.spawn(pos.x, pos.y, pos.z, 0, vy, 0, life, size0, size1, col[0], col[1], col[2], 1, 0, 0, 0, 0, 0); }
+  glow(pos: THREE.Vector3, size0: number, size1: number, life: number, col: [number, number, number], vy = 0): void {
+    // a big glow brighter than about 1.4 burns out to a flat disc: keep the hue, hold the peak (small ones may run hotter)
+    const cap = Math.max(size0, size1) > 0.25 ? 1.4 : 2.4, k = Math.min(1, cap / Math.max(col[0], col[1], col[2], 1e-3));
+    this.add.spawn(pos.x, pos.y, pos.z, 0, vy, 0, life, size0, size1, col[0] * k, col[1] * k, col[2] * k, 1, 0, 0, 0, 0, 0);
+  }
   smoke(pos: THREE.Vector3, size: number, life: number, col: [number, number, number], alpha = 0.25, vy = 0.5): void { this.alpha.spawn(pos.x, pos.y, pos.z, sr() * 0.3, vy, sr() * 0.3, life, size * 0.4, size, col[0], col[1], col[2], alpha, 1, -0.1, 1, 0, sr() * 0.5); }
   /** ejected casing (view layer) */
   casing(pos: THREE.Vector3, vel: THREE.Vector3): void { this.vAlpha.spawn(pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, 0.5, 0.012, 0.012, 0.85, 0.66, 0.3, 1, 3, 3.2, 0.2, 0, 24); }
