@@ -94,3 +94,50 @@ test('culling draws every instance in view and every shadow that can reach it, a
   // in the sun's pass the batch itself draws nothing for the main camera: its copies cast
   mesh.onBeforeShadow(null, null, other); assert.equal(mesh.count, N * N);
 });
+
+// ---- lane T (docs/PERF.md, round 2)
+
+// the builders paint textures on canvases and load images: give them ones that draw nothing (as tests/realmworld.mjs)
+function stubDom() {
+  const ctx = (cv) => {
+    const img = (w = cv.width, h = cv.height) => ({ data: new Uint8ClampedArray(Math.max(1, w * h * 4)), width: w, height: h });
+    const grad = { addColorStop() {} }, fn = new Proxy(function () {}, { apply: () => grad, get: () => undefined });
+    const special = { getImageData: (_x, _y, w, h) => img(w, h), createImageData: (w, h) => img(w, h), measureText: () => ({ width: 8 }), canvas: cv };
+    return new Proxy({}, { get: (t, k) => (k in special ? special[k] : k in t ? t[k] : fn), set: (t, k, v) => { t[k] = v; return true; } });
+  };
+  const el = () => { const cv = { addEventListener() {}, removeEventListener() {}, style: {}, setAttribute() {}, width: 1, height: 1, toDataURL: () => '' }; cv.getContext = () => ctx(cv); return cv; };
+  if (!globalThis.document?.createElement?.().getContext?.()) globalThis.document = { createElementNS: el, createElement: el };
+  globalThis.self ??= globalThis; globalThis.window ??= globalThis;
+  globalThis.Image ??= class { constructor() { this.width = 1; this.height = 1; } addEventListener() {} set src(_v) {} };
+}
+const quiet = async (f) => { const w = console.warn, i = console.info; console.warn = () => {}; console.info = () => {}; try { return await f(); } finally { console.warn = w; console.info = i; } };
+
+test('the canopy town draws one batch per material, every triangle kept, in chunks', async () => {
+  stubDom();
+  await quiet(async () => {
+    const { Physics } = await load('/src/core/physics.ts'), { Lamps } = await load('/src/world/lamps.ts');
+    const { batchStatic } = await load('/src/world/batch.ts');
+    const ph = await Physics.create(), lamps = new Lamps(3);
+    const sum = (root, f) => { let n = 0; root.traverse((o) => { n += f(o); }); return n; };
+    const meshTris = (o) => (o.isMesh && !o.isBatchedMesh ? tris(o.geometry) : 0);
+    const check = (roots, name, opts, maxParts) => {
+      const before = roots.reduce((n, r) => n + sum(r, meshTris), 0);
+      const mats = new Set(); roots.forEach((r) => r.traverse((o) => { if (o.isMesh) mats.add(o.material); }));
+      const g = batchStatic(roots, name, opts);
+      const left = roots.reduce((n, r) => n + sum(r, meshTris), 0);
+      let parts = 0, batches = 0, got = 0;
+      g.traverse((o) => {
+        if (!o.isBatchedMesh) return;
+        batches++; parts += o.userData.parts; got += o.geometry.index.count / 3;   // the parts fill the buffer exactly
+      });
+      assert.equal(got + left, before, `${name}: ${got} batched + ${left} left of ${before} triangles`);
+      assert.ok(batches <= mats.size, `${name}: ${batches} batches for ${mats.size} materials`);
+      assert.ok(parts <= maxParts, `${name}: ${parts} parts, budget ${maxParts}`);
+      return { batches, parts, left };
+    };
+    const C = await load('/src/world/canopy.ts');
+    const town = check([C.buildCanopy(ph, lamps)], 'canopy:batch', { chunk: { cell: 24, min: 3000 } }, 450);
+    assert.equal(town.left, 0, 'the whole town is batched');
+    assert.ok(town.parts > 150, `the town is cut into ${town.parts} parts`);
+  });
+});

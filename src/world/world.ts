@@ -10,6 +10,7 @@ import { giantShell } from './treegen';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
 import { installCulling } from './lod';   // lane P
+import { batchStatic } from './batch';   // lane T
 import { Heartpine, HEART, trunkShell } from './heartpine';
 import { buildHeartwood } from './heartwood';
 import { Atmos } from './atmos';
@@ -26,6 +27,9 @@ import { buildCanopy } from './canopy';
 import { buildMines } from './mines';
 import { DECKS } from './kit';
 import type { GroundHit } from '../game/ai/types';
+
+/** lane T: the canopy town's big meshes are cut into chunks this many metres a side, each culled on its own */
+const CANOPY_CHUNK = { cell: 24, min: 3000 };
 
 export type Surface = 'ground' | 'wood' | 'stone' | 'metal' | 'water' | 'leaf';
 
@@ -66,7 +70,7 @@ export class World {
     this.physics.label = 'mines';
     this.gfx.scene.add(await buildMines(this.physics, this.lamps)); await lap('mines');
     this.physics.label = 'canopy';
-    this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); await lap('canopy');
+    { const c = buildCanopy(this.physics, this.lamps); this.gfx.scene.add(c, batchStatic([c], 'canopy:batch', { chunk: CANOPY_CHUNK })); } await lap('canopy');
     await Promise.all(pending); await lap('textures');
     this.forest.finish(this.gfx.renderer); await lap('forest');
     installCulling(this.gfx, [this.forest.group, this.scatter.group]);   // lane P: per-instance view and shadow culling (src/world/lod.ts)

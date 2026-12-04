@@ -57,6 +57,8 @@ let sunShadow: { getCamera(i: number): THREE.Camera } | null = null;
 let forceNext = true;
 /** ?nocull=batch,cast,rig turns parts off, to measure what each saves (docs/PERF.md) */
 const OFF = new Set((typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('nocull') ?? '').split(','));
+/** whether `?nocull=` turns this part off (lane T adds fur, far, sitesmerge, canopymerge, radius, terrain) */
+export const cullOff = (k: string): boolean => OFF.has(k);
 /** instances drawn last frame in the main / shadow pass, of how many; casters left out of the shadow pass */
 export const cullStats = { frames: 0, view: 0, shadow: 0, total: 0, castersOut: 0, casters: 0 };
 
@@ -254,6 +256,16 @@ function cascadeHook(m: THREE.Mesh): void {
     after.call(this, r, o, cam, sc, g, dm, gr);
   };
 }
+/** Lane T, for batches drawn by one call (batch.ts): which sun cascade a shadow draw is for, in the main render's
+ * sun pass (0 or 1); -1 for any other draw, which then draws everything. */
+export function sunCascade(camera: THREE.Camera, shadowCam: THREE.Camera): number {
+  if (camera !== mainCam || !sunShadow || OFF.has('cast')) return -1;
+  return shadowCam === sunShadow.getCamera(0) ? 0 : shadowCam === sunShadow.getCamera(1) ? 1 : -1;
+}
+/** ...and whether the shadow of a sphere can reach that cascade's slice of the view (the test hideCasters makes). */
+export function shadowReaches(s: THREE.Sphere, cascade: number): boolean {
+  return shadowSeen(s.center.x, s.center.y, s.center.z, s.radius + MARGIN, seenC[cascade]);
+}
 function restoreCasters(): void { for (const m of hidden) m.castShadow = true; hidden.length = 0; }
 
 /**
@@ -273,7 +285,7 @@ function scan(scene: THREE.Scene): void {
       m.boundingSphere = s; m.frustumCulled = true;
     }
     const mm = o as THREE.Mesh;
-    if (mm.isMesh && !(mm as THREE.InstancedMesh).isInstancedMesh && mm.frustumCulled && (mm.castShadow || hidden.includes(mm))) {
+    if (mm.isMesh && !(mm as THREE.InstancedMesh).isInstancedMesh && !(mm as THREE.BatchedMesh).isBatchedMesh && mm.frustumCulled && (mm.castShadow || hidden.includes(mm))) {
       if (!mm.geometry.boundingSphere) mm.geometry.computeBoundingSphere();
       list.push(mm);
     }
@@ -298,6 +310,37 @@ export function furShadowLod(mesh: THREE.Mesh, furFrom: number): void {
     g.setDrawRange(0, Math.min(furFrom, keep.count));
   };
   mesh.onAfterShadow = (_r, _o, _c, shadowCam) => { if (sunShadow && shadowCam === sunShadow.getCamera(1)) g.setDrawRange(keep.start, keep.count); };
+}
+/**
+ * Lane T: the triangles of `g` (world-space vertices) grouped by the `cell`-metre grid cell their centre lies in,
+ * one geometry per cell, so a big mesh can be culled a chunk at a time (batch.ts). The triangles and their
+ * vertices are as they were, so the picture is too.
+ */
+export function chunkGeometry(g: THREE.BufferGeometry, cell: number): THREE.BufferGeometry[] {
+  const idx = g.index!.array, P = g.attributes.position;
+  const groups = new Map<string, number[]>();
+  for (let t = 0; t < idx.length; t += 3) {
+    let x = 0, y = 0, z = 0;
+    for (let k = 0; k < 3; k++) { const v = idx[t + k]; x += P.getX(v); y += P.getY(v); z += P.getZ(v); }
+    const key = `${Math.floor(x / 3 / cell)},${Math.floor(y / 3 / cell)},${Math.floor(z / 3 / cell)}`;
+    let l = groups.get(key); if (!l) groups.set(key, (l = [])); l.push(t);
+  }
+  if (groups.size < 2) return [g];
+  const out: THREE.BufferGeometry[] = [];
+  for (const tris of groups.values()) {
+    const map = new Map<number, number>(), ni: number[] = [];
+    for (const t of tris) for (let k = 0; k < 3; k++) { const v = idx[t + k]; let n = map.get(v); if (n === undefined) map.set(v, (n = map.size)); ni.push(n); }
+    const c = new THREE.BufferGeometry();
+    for (const name in g.attributes) {
+      const a = g.attributes[name] as THREE.BufferAttribute, w = a.itemSize, src = a.array as Float32Array;
+      const dst = new (src.constructor as Float32ArrayConstructor)(map.size * w);
+      for (const [o, n] of map) for (let j = 0; j < w; j++) dst[n * w + j] = src[o * w + j];
+      c.setAttribute(name, new THREE.BufferAttribute(dst, w, a.normalized));
+    }
+    c.setIndex(ni); c.computeBoundingSphere(); c.computeBoundingBox();
+    out.push(c);
+  }
+  return out;
 }
 
 /**
