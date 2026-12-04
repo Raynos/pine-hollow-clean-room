@@ -19,7 +19,7 @@ import { Crowd, type CrowdWorld } from './crowd';
 import { Stations, duty, type WorkPose } from './stations';
 import { Town, roundsFor, pathLen, type TownCtx, type TownDef, type Person, type Post } from './town';
 import { WalkGrid, NEED } from './walkgrid';
-import { HUBS, type HubDef } from './hubs';
+import { HUBS, lodgeHunterSpots, type HubDef } from './hubs';
 import { walkProbe } from './walkprobe';
 import type { Physics } from '../../core/physics';
 import type { Interactable } from '../director';
@@ -108,6 +108,7 @@ export class Life {
       // the player sees a hunter's point unless the ground or a wall is in the way
       sees: (x, z) => w.los(this.cam.x, this.cam.y, this.cam.z, x, groundHeight(x, z) + 1.5, z),
     });
+    this.sim.spotsFor('lodge', lodgeHunterSpots());   // lane R4-C: the lodge's hunters at home sit on its benches and stand at its board
     // feet on the terrain with its slope, or on whatever deck or step is there (as the player's avatar)
     const ground: GroundProbe = (x, z, yHint, n) => {
       const g = groundHeight(x, z), f = w.floorY(x, yHint - 0.9, z) ?? g;

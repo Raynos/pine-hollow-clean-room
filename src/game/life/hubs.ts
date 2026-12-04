@@ -190,6 +190,13 @@ const PLAZA: HubDef = {
 
 export const HUBS: Record<string, HubDef> = { lodge: LODGE, market: MARKET, plaza: PLAZA };
 
+/** The lodge's hunters at home between horn calls (./hunters.ts HOME_KEEP): the south bench's two seats, the
+ *  east bench's far end (sat), and the hunt board (on their feet), in world x, z. */
+export function lodgeHunterSpots(): [number, number, boolean][] {
+  const sp: [number, number, boolean][] = [[10.6, -1.3, false], [11.8, -1.55, false], [14.2, 0.4, false], [9.2, 6.6, true], [9.2, 7.9, true]];
+  return sp.map(([x, z, s]) => [...L(x, z), s] as [number, number, boolean]);
+}
+
 /** The hub a person belongs to (by their plan), if any. */
 export function hubOf(id: string): HubDef | undefined { for (const h of Object.values(HUBS)) if (h.plans.some((p) => p.id === id)) return h; return undefined; }
 

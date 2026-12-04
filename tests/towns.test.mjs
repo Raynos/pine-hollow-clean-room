@@ -165,3 +165,36 @@ test('on their loops nobody walks through another person', async () => {
   });
   assert.ok(close >= 0.45, `the nearest two people came within ${close.toFixed(2)} m`);
 });
+
+test('between horn calls two or three lodge hunters are home; the player by the fire sees one go by the road and come back', async () => {
+  const H = await load('/src/game/life/hunters.ts');
+  const { places } = await load('/src/game/life/places.ts');
+  const fire = places().find((q) => q.kind === 'fire' && q.ref === 'lodge');
+  const player = { x: fire.x + 9, z: fire.z + 8 };
+  for (const seed of [1, 2, 3]) {
+    const sim = new H.HunterSim({ seed, start: player });
+    const atFire = () => sim.keepers('lodge').filter((h) => !h.leg.pts && Math.hypot(h.x - fire.x, h.z - fire.z) < 12).length;
+    const tick = (secs, each) => { for (let t = 0; t < secs; t += 1 / 10) { sim.tick(1 / 10, player); each?.(); } };
+    // a quiet spell: two or three at home at every moment after the first minute
+    let lo = 9, hi = 0;
+    tick(60); tick(240, () => { const n = atFire(); lo = Math.min(lo, n); hi = Math.max(hi, n); });
+    assert.ok(lo >= 2 && hi <= 3, `seed ${seed}: ${lo} to ${hi} at the lodge's fire between calls`);
+    // a horn call 220 m off: one of those at the fire goes, by the road
+    const before = new Set(sim.keepers('lodge').map((h) => h.def.id));
+    const went = sim.answer('call', fire.x + 160, fire.z - 150, 3).map((a) => a.id);
+    const k = sim.hunters.find((h) => went.includes(h.def.id) && before.has(h.def.id));
+    assert.ok(k, `seed ${seed}: a lodge keeper answers (${went})`);
+    assert.ok(k.leg.pts && k.leg.pts.length > 2, 'by the road');
+    // off out of the yard while the player watches
+    tick(20);
+    assert.ok(Math.hypot(k.x - fire.x, k.z - fire.z) > 20, `seed ${seed}: ${k.def.id} has left the yard`);
+    // the call ends: home again, to the fire
+    tick(120); sim.release('call');
+    assert.ok(sim.atHome(k), `seed ${seed}: ${k.def.id} heads home`);
+    let back = false; tick(400, () => { if (!k.leg.pts && Math.hypot(k.x - fire.x, k.z - fire.z) < 12) back = true; });
+    assert.ok(back, `seed ${seed}: ${k.def.id} is back at the lodge's fire`);
+    // and the yard is two or three again
+    const n = atFire(); assert.ok(n >= 2 && n <= 3, `seed ${seed}: ${n} at the fire after the call`);
+    assert.equal(sim.pops, 0, 'nobody popped in or out');
+  }
+});

@@ -27,6 +27,11 @@ export const STEP = 0.25;
 export const FAR_SPEED = 3.2;
 
 export type LegKind = 'walk' | 'hunt' | 'rest' | 'answer' | 'down';
+/** lane R4-C: between horn calls a settlement keeps this many of its own hunters at home, at its fire, its
+ *  bench and its board (fewest, most); they answer a call by the road and come home after it. */
+export const HOME_KEEP: Record<string, [number, number]> = { lodge: [2, 3] };
+/** lane R4-C: a player this near a home's fire sees one of its keepers go to a call, and come back */
+export const HOME_SEEN = 60;
 export interface Leg {
   kind: LegKind;
   /** a place id, or 'happening:<id>' */
@@ -56,6 +61,8 @@ export interface Hunter {
   hp: number; maxHp: number;
   /** a spot inside an activity's circle, and the time to move on to the next one */
   sx: number; sz: number; sT: number;
+  /** lane R4-C: at the board on their feet (else sat at a home fire) */
+  stand?: boolean;
   /** the happening this hunter answers, if any */
   answering: string;
   /** seconds to stand and fight where they are (set by ./fight.ts); the day waits */
@@ -90,6 +97,7 @@ export class HunterSim {
   swaps = 0;
   private acc = 0;
   private recallT = 0;
+  private homeT = 0;
   private cutNext = true;
   private readonly places: Place[];
   private readonly route: NonNullable<SchedOpts['route']>;
@@ -114,8 +122,16 @@ export class HunterSim {
     // the opening: three are already on their way into the player's part, out of sight beyond VIEW;
     // the rest are about their day elsewhere, at a camp or a fire outside it
     const order = this.hunters.slice().sort((a, b) => a.rng() - b.rng());
-    let n = 0;
+    // lane R4-C: each home that keeps its hunters starts with its fewest at its fire; they count toward the
+    // player's part when it is near
+    const kept = new Set<Hunter>();
+    for (const [home, [lo]] of Object.entries(HOME_KEEP)) {
+      if (!this.fire(home)) continue;
+      for (const h of order) if (h.def.home === home && [...kept].filter((k) => k.def.home === home).length < lo) { kept.add(h); h.leg.until = 40 + h.rng() * 40; }
+    }
+    let n = [...kept].filter((h) => this.isEngaged(h, start)).length;
     for (const h of order) {
+      if (kept.has(h)) continue;
       if (n < 3) {
         const dest = this.pickNear(h, start);
         if (dest) {
@@ -137,6 +153,9 @@ export class HunterSim {
     }
   }
 
+  /** lane R4-C: the spots round a home's fire its keepers take (see homeSpots). */
+  spotsFor(home: string, spots: [number, number, boolean][]): void { const f = this.fire(home); if (f) this.homeSpots[f.id] = spots; }
+
   /** Per frame: advance the day in fixed steps. */
   tick(dt: number, player: PlayerPoint): void {
     this.acc += Math.min(dt, 1);
@@ -148,6 +167,19 @@ export class HunterSim {
   cuts = 0;
   cut(): void { this.cutNext = true; this.cuts++; }
 
+  /** lane R4-C: where a home's keepers stand or sit round its fire, by place id (a bench's seat, the
+   *  hunt board): [x, z, stand]; stand: on their feet (the board), else sat. Set by ./life.ts. */
+  readonly homeSpots: Record<string, [number, number, boolean][]> = {};
+
+  /** lane R4-C: a hunter at their home's fire between calls (or on the road home to it). */
+  atHome(h: Hunter): boolean {
+    if (!HOME_KEEP[h.def.home] || h.answering || h.leg.kind === 'down') return false;
+    const f = this.fire(h.def.home);
+    return !!f && h.leg.to === f.id && (h.leg.kind === 'rest' || (h.leg.kind === 'walk' && h.leg.then === 'rest'));
+  }
+  /** lane R4-C: this hunter's home's keepers (at home or on their way there). */
+  keepers(home: string): Hunter[] { return this.hunters.filter((h) => h.def.home === home && this.atHome(h)); }
+
   /** Hunters within r metres of a point. */
   within(x: number, z: number, r: number): Hunter[] { return this.hunters.filter((h) => d2(h.x, h.z, x, z) <= r * r); }
 
@@ -158,7 +190,7 @@ export class HunterSim {
     const k = h.leg.kind;
     if (k === 'down') return 'down';
     if (h.speed > 0.2) return h.leg.mounted ? 'ride' : h.speed > SPEED.walk + 0.4 ? 'run' : 'walk';
-    if (k === 'rest') return 'sit';
+    if (k === 'rest') return h.stand ? 'stand' : 'sit';
     if (k === 'hunt' || k === 'answer') return 'hunt';
     return 'stand';
   }
@@ -169,11 +201,18 @@ export class HunterSim {
   answer(id: string, x: number, z: number, n: number, reach = 420): { id: string; eta: number }[] {
     const free = this.hunters.filter((h) => h.leg.kind !== 'down' && !h.answering && d2(h.x, h.z, x, z) < reach * reach);
     free.sort((a, b) => d2(a.x, a.z, x, z) - d2(b.x, b.z, x, z));
+    const go = free.slice(0, n);
+    // lane R4-C: a player by a home's fire sees one of its keepers set off for the call (and, after it, come back)
+    for (const home of Object.keys(HOME_KEEP)) {
+      const f = this.fire(home); if (!f || d2(f.x, f.z, this.p.x, this.p.z) > HOME_SEEN * HOME_SEEN) continue;
+      const k = free.find((h) => h.def.home === home && this.atHome(h));
+      if (k && !go.includes(k) && go.length) go[go.length - 1] = k;
+    }
     const out: { id: string; eta: number }[] = [];
-    for (const h of free.slice(0, n)) {
+    for (const h of go) {
       const r = this.route(h.x, h.z, x, z);
       const speed = h.def.rides && r.len > 120 ? SPEED.gallop : SPEED.run;
-      h.answering = id;
+      h.answering = id; h.stand = false;
       h.leg = this.walkLeg(r, 'happening:' + id, speed, h.def.rides && r.len > 120, x, z, 9, 'answer');
       out.push({ id: h.def.id, eta: r.len / speed });
     }
@@ -218,13 +257,15 @@ export class HunterSim {
     });
   }
 
-  /** The happening is over: those who answered it go and rest at the nearest fire. */
+  /** The happening is over: those who answered it go and rest at the nearest fire (lane R4-C: a home that
+   *  keeps its hunters takes its own back; one over its most then goes about their day, unseen). */
   release(id: string): void {
     for (const h of this.hunters) {
       if (h.answering !== id) continue;
       h.answering = '';
       if (h.leg.kind === 'down') continue;
-      const f = this.nearestFire(h.x, h.z);
+      const home = HOME_KEEP[h.def.home] ? this.fire(h.def.home) : null;
+      const f = home && d2(home.x, home.z, h.x, h.z) < 450 * 450 ? home : this.nearestFire(h.x, h.z);
       if (f) this.walkTo(h, f, this.time, 'rest');
     }
   }
@@ -262,6 +303,7 @@ export class HunterSim {
   private step(dt: number, p: PlayerPoint): void {
     this.time += dt; this.p.x = p.x; this.p.z = p.z;
     for (const h of this.hunters) this.advance(h, dt, p);
+    if ((this.homeT -= dt) <= 0) { this.homeT = 3; this.keepHomes(p); }
     // keep the player's part at two to four: call one in from afar (cutting short a far hunt or rest),
     // or send one on its way (only one the player cannot see, so nobody turns on their heel in view)
     if ((this.recallT -= dt) <= 0) {
@@ -270,18 +312,40 @@ export class HunterSim {
       if (n < WANT[0] + 1) {
         let best: Hunter | null = null, bd = Infinity;
         for (const h of this.hunters) {
-          if (this.isEngaged(h, p) || h.answering || h.leg.kind === 'down') continue;
+          if (this.isEngaged(h, p) || h.answering || h.leg.kind === 'down' || this.atHome(h)) continue;
           const d = d2(h.x, h.z, p.x, p.z); if (d < bd) { bd = d; best = h; }
         }
         if (best) { const dest = this.pickNear(best, p); if (dest) this.walkTo(best, dest, this.time); }
       } else if (n > WANT[1]) {
         // the farthest first, and as many as it takes
-        const out = this.hunters.filter((h) => this.isEngaged(h, p) && !h.answering && h.leg.kind !== 'down' && !this.inView(h, p) && !(h.leg.pts && d2(h.leg.cx, h.leg.cz, p.x, p.z) > (NEAR + 30) ** 2));
+        const out = this.hunters.filter((h) => this.isEngaged(h, p) && !h.answering && h.leg.kind !== 'down' && !this.inView(h, p) && !this.atHome(h) && !(h.leg.pts && d2(h.leg.cx, h.leg.cz, p.x, p.z) > (NEAR + 30) ** 2));
         out.sort((a, b) => d2(b.x, b.z, p.x, p.z) - d2(a.x, a.z, p.x, p.z));
         for (const h of out.slice(0, n - WANT[1])) this.leave(h, p, h.leg.kind);
       }
     }
     this.bodies(p);
+  }
+
+  /** lane R4-C: a home short of its fewest keepers calls one of its own home (the nearest free one, by the
+   *  road); one over its most goes about their day (one the player cannot see). */
+  private keepHomes(p: PlayerPoint): void {
+    for (const [home, [lo, hi]] of Object.entries(HOME_KEEP)) {
+      const f = this.fire(home); if (!f) continue;
+      const k = this.keepers(home);
+      // (not while every body near the fire is taken: one more there would have to show without one)
+      const df = d2(f.x, f.z, p.x, p.z);
+      if (k.length < lo && this.hunters.filter((h) => h.body && d2(h.x, h.z, p.x, p.z) <= df).length < MAX_BODIES) {
+        let best: Hunter | null = null, bd = Infinity;
+        for (const h of this.hunters) {
+          if (h.def.home !== home || h.answering || h.leg.kind === 'down' || this.atHome(h)) continue;
+          const d = d2(h.x, h.z, f.x, f.z); if (d < bd) { bd = d; best = h; }
+        }
+        if (best) this.walkTo(best, f, this.time, 'rest');
+      } else if (k.length > hi) {
+        const h = k.find((q) => !this.inView(q, p) && q.leg.kind === 'rest');
+        if (h) { h.stand = false; h.leg.until = this.time; this.decide(h, p, true); }
+      }
+    }
   }
 
   private inView(h: Hunter, p: PlayerPoint): boolean { return d2(h.x, h.z, p.x, p.z) < VIEW * VIEW && this.sees(h.x, h.z); }
@@ -335,6 +399,14 @@ export class HunterSim {
         // round a fire they keep to a ring, out of the flames; on a hunt anywhere in the camp
         const a = h.rng() * Math.PI * 2, r = L.kind === 'rest' ? L.r * (0.75 + 0.25 * h.rng()) : L.r * Math.sqrt(h.rng());
         h.sx = L.cx + Math.sin(a) * r; h.sz = L.cz + Math.cos(a) * r; h.sT = L.kind === 'rest' ? 20 + h.rng() * 30 : 5 + h.rng() * 9;
+        h.stand = false;
+        // lane R4-C: at a home's fire: a bench's seat or the board, one keeper to a spot
+        const spots = L.kind === 'rest' ? this.homeSpots[L.to] : undefined;
+        if (spots?.length) {
+          const free = spots.filter((q) => !this.hunters.some((o) => o !== h && o.leg.to === L.to && Math.hypot(o.sx - q[0], o.sz - q[1]) < 0.8));
+          const q = free[Math.floor(h.rng() * free.length)];
+          if (q) { h.sx = q[0]; h.sz = q[1]; h.stand = q[2]; }
+        }
       }
     }
     if (this.time >= L.until) this.decide(h, p);
@@ -352,8 +424,12 @@ export class HunterSim {
   }
 
   /** An activity is over: choose the next place. */
-  private decide(h: Hunter, p: PlayerPoint): void {
+  private decide(h: Hunter, p: PlayerPoint, go = false): void {
     const prev = h.leg.kind;
+    // lane R4-C: a keeper stays at home while the home has no more than its fewest
+    const keep = HOME_KEEP[h.def.home];
+    if (!go && keep && this.atHome(h) && h.leg.kind === 'rest' && this.keepers(h.def.home).length <= keep[0]) { h.leg.until = this.time + 40 + h.rng() * 40; return; }
+    h.stand = false;
     if (prev === 'down') { const home = this.fire(h.def.home) ?? this.nearestFire(h.x, h.z); h.hp = h.maxHp * 0.4; if (home) { this.walkTo(h, home, this.time, 'rest'); return; } }
     if (prev === 'answer') { h.answering = ''; }
     let others = 0; for (const o of this.hunters) if (o !== h && this.isEngaged(o, p)) others++;
