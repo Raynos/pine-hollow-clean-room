@@ -252,7 +252,7 @@ export class Heartpine {
     const lm = new THREE.MeshStandardMaterial({ map: boughs, alphaTest: 0.4, side: THREE.DoubleSide, vertexColors: true, roughness: 0.8 });
     lm.alphaToCoverage = true;
     this.leafMat = patchMaterial(lm, {
-      softAlpha: true, key: 'heartleaf',
+      softAlpha: true, nearFade: true, key: 'heartleaf',
       vertexPars: `attribute float aWind;`,
       vertexMain: /* glsl */ `{ float g = sin( uTime * 0.4 + position.x * 0.05 + position.z * 0.04 ); transformed.x += g * aWind * 0.25 * uWind.z; transformed.y += sin( uTime * 1.7 + position.x * 0.3 ) * aWind * 0.12 * uWind.z; }`,
       fragmentNormal: LEAF_LIGHT,

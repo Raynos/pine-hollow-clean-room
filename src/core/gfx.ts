@@ -72,6 +72,8 @@ export const shared = {
   uWind: { value: new THREE.Vector4(1, 0, 0.35, 0) }, // dir.xz, strength, gust
   uWet: { value: 0 },
   uIndoors: { value: 0 }, // 0 under the sky, 1 inside a building (eased): lit windows glow only from outside
+  /** lane R: the hunter's chest (xyz) and how much the third-person view sees her (w, 0..1): foliage on the line from the lens to her thins out (nearFade) */
+  uSight: { value: new THREE.Vector4(0, -1e4, 0, 0) },
 };
 
 export interface PatchOpts {
@@ -83,15 +85,17 @@ export interface PatchOpts {
   vertexPars?: string; vertexMain?: string; fragmentPars?: string; fragmentColor?: string; fragmentNormal?: string; fragmentEnd?: string;
   /** foliage: map texture alpha straight to MSAA coverage so thin needles thin out softly instead of clumping into blobs */
   softAlpha?: boolean;
-  /** foliage thins out (screen-door) within arm's reach of the lens, so a crown the camera backs into never blacks out the view */
-  nearFade?: boolean;
+  /** foliage thins out (screen-door) within arm's reach of the lens, so a crown the camera backs into never blacks out the view;
+   *  a number is how far out the thinning reaches, metres (3 when true). Lane R: it also thins on the line from the lens to the
+   *  hunter (shared.uSight), so leaves between the two never hide her */
+  nearFade?: boolean | number;
   uniforms?: Record<string, THREE.IUniform>;
   key?: string;
 }
 
 /** Extends a built-in three material with Pine Hollow's shared shading features. */
 export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
-  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? 1 : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
+  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? String(o.nearFade) : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, o.uniforms ?? {});
@@ -142,7 +146,18 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     }
     if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
     if (o.fragmentNormal && !o.nra) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
-    if (o.nearFade) fs = fs.replace("#include <alphatest_fragment>", "#include <alphatest_fragment>\n{ float phNd = length( vViewPosition ); if ( phNd < 3.0 ) { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( phIg > smoothstep( 0.6, 3.0, phNd ) ) discard; } }");
+    if (o.nearFade) {
+      const far = typeof o.nearFade === 'number' ? o.nearFade : 3.0, near = far * 0.2;
+      fs = fs.replace('#include <common>', '#include <common>\nuniform vec4 uSight;').replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
+{ float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
+  float phNd = length( vViewPosition ); if ( phNd < ${far.toFixed(2)} && phIg > smoothstep( ${near.toFixed(2)}, ${far.toFixed(2)}, phNd ) ) discard;
+  vec3 phSl = uSight.xyz - cameraPosition; float phSL = dot( phSl, phSl );
+  if ( uSight.w > 0.01 && phSL > 0.25 ) {
+    float phT = clamp( dot( vPhWorld - cameraPosition, phSl ) / phSL, 0.0, 1.0 );
+    float phR = length( vPhWorld - cameraPosition - phSl * phT ), phK = 0.3 + 0.75 * phT;   // the cone from the lens to her whole body
+    if ( phT < 0.94 && phIg < uSight.w * ( 1.0 - smoothstep( 0.55 * phK, phK, phR ) ) * ( 1.0 - smoothstep( 0.82, 0.94, phT ) ) ) discard;
+  } }`);
+    }
     // A cut-out card: a sharp edge one pixel wide near. Minified past its detail, the card's alpha averages to a
     // flat grey that the cut-off would draw as a solid slab (a bough as a paper shape): there it keeps its
     // averaged cover instead, which multisampling turns into see-through needles.

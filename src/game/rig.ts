@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
 import { clamp, damp, noise2, smoothstep } from '../core/noise';
-import { ARM, POST, armPlan, heroAlpha, keepPitch, postHold } from './boom';
+import { ARM, POST, armPlan, easeArm, heroAlpha, keepPitch, type ArmState } from './boom';
 
 /** The lens's ball, and the gap kept between it and what it meets, metres. */
 const LENS = 0.24, SKIN = 0.05;
 /** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
 const CROWN_MIN = 1.3;
+const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; mounted?: boolean; exclude: number }
 
@@ -53,6 +54,15 @@ export class CameraRig {
   /** 0..1: how much of the hunter to draw; 0 when the lens is in the hood or in first person. */
   heroAlpha = 1;
   private crane = 0; private aside = 0;
+  /** lane R: the arm's length and how long it waits before it eases back out (boom.ts easeArm) */
+  private readonly arm: ArmState = { dist: 3.6, hold: 0 };
+  /** lane R: 0 on foot, 1 in the saddle, eased: the boom rises and lengthens as the rider does */
+  private mountK = 0;
+  /** lane R: a short jump of the feet (into the saddle, off it) is eased out of the pivot, not cut */
+  private readonly lag = new THREE.Vector3(); private readonly lastFeet = new THREE.Vector3(); private hasFeet = false;
+  private readonly from = new THREE.Vector3(); private lastYaw = 0; private lastFeetX = 0; private lastFeetZ = 0;
+  /** lane R: scripted shots (a ride, a conversation) scale the arm by this, eased (src/game/stage.ts) */
+  stageScale = 1; private stageK = 1;
   private readonly probe = new THREE.Vector3();
   private readonly cranes = ARM.cranes.map((a) => ({ a, free: 0 }));
   private readonly sides = ARM.sides.flatMap((a) => [{ turn: -1 as const, a, free: 0 }, { turn: 1 as const, a, free: 0 }]);
@@ -85,7 +95,22 @@ export class CameraRig {
   shake(amount: number): void { this.trauma = Math.min(1, this.trauma + amount); }
   punch(fov: number): void { this.fovPunch = Math.max(this.fovPunch, fov); }
   land(impact: number): void { this.landV -= Math.min(impact, 16) * 0.22; }
-  snap(feet: THREE.Vector3): void { this.hasY = false; this.smoothY = feet.y; }
+  snap(feet: THREE.Vector3): void { this.hasY = false; this.smoothY = feet.y; this.lag.set(0, 0, 0); this.hasFeet = false; }
+
+  /** Lane R: the length a trunk or a post leaves the arm: passed while it stays well in front of the lens,
+   *  else the lens stops short of it; every thin thing on the arm is asked, not only the first (a second
+   *  trunk behind the first used to hold the lens inside it). */
+  private thinHold(free: number, exclude: number, clear: number): number {
+    let from = 0;
+    for (let k = 0; k < 5 && from < free; k++) {
+      this.from.copy(this.pivot).addScaledVector(this.dir, from);
+      const at = from + this.physics.sphereCastWhere(this.from, this.dir, LENS + POST.pad, free - from, Layer.World, exclude, this.thin);
+      if (at >= free) return free;
+      if (free - at < clear) return at;
+      from = at + 2 * (POST.radius + LENS + POST.pad);
+    }
+    return free;
+  }
 
   update(dt: number, i: RigInput): void {
     this.t += dt;
@@ -126,9 +151,17 @@ export class CameraRig {
 
     // third-person boom
     const shoulder = i.portrait ? 0.34 : 0.62;
-    const want = (i.portrait ? 4.3 : 3.5) * this.distScale * (i.mounted ? 1.45 : 1) * (1 + clamp(i.speed - 5.5, 0, 3) * 0.05);
+    this.mountK = damp(this.mountK, i.mounted ? 1 : 0, 3.2, dt); const mk = smoothstep(0, 1, this.mountK);
+    this.stageK = damp(this.stageK, this.stageScale, 2.2, dt);
+    const want = (i.portrait ? 4.3 : 3.5) * this.distScale * this.stageK * (1 + 0.45 * mk) * (1 + clamp(i.speed - 5.5, 0, 3) * 0.05);
     const lift = i.portrait ? 0.2 : 0.11, side = shoulder / want;
-    this.pivot.set(i.feet.x, this.smoothY + (i.mounted ? 2.15 : i.crouch ? 1.25 : 1.62) + this.landDip * 0.5, i.feet.z);
+    if (this.hasFeet) {
+      const jx = i.feet.x - this.lastFeet.x, jz = i.feet.z - this.lastFeet.z, j = Math.hypot(jx, jz);
+      if (j > i.speed * dt + 0.35 && j < 6) { this.lag.x -= jx; this.lag.z -= jz; }
+    }
+    this.lastFeet.copy(i.feet); this.hasFeet = true;
+    this.lag.multiplyScalar(Math.exp(-5 * dt)); if (this.lag.lengthSq() < 1e-6) this.lag.set(0, 0, 0);
+    this.pivot.set(i.feet.x + this.lag.x, this.smoothY + (i.crouch && !i.mounted ? 1.25 : 1.62) + (2.15 - 1.62) * mk + this.landDip * 0.5, i.feet.z + this.lag.z);
     // The arm is swept with the lens's own ball against everything solid (rules in boom.ts). Shut in, it
     // cranes up over the hood; with no room up either, the view turns along the wall to a side with room.
     const third = this.fp < 0.5;
@@ -146,14 +179,23 @@ export class CameraRig {
     this.armDir(this.dir, yaw, pitch, this.crane, side, lift);
     const free = this.reach(this.dir, want, i.exclude);
     // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
-    let target = third
-      ? postHold(free, this.physics.sphereCastWhere(this.pivot, this.dir, LENS + POST.pad, free, Layer.World, i.exclude, this.thin), i.portrait ? POST.clearTall : POST.clear)
-      : free;
+    let target = third ? this.thinHold(free, i.exclude, i.portrait ? POST.clearTall : POST.clear) : free;
+    // lane R: where the arm will be a moment from now (the view turning, the hunter moving): a wall coming
+    // is met by easing in ahead of it, so the hard stop below seldom has to cut the arm short
+    if (third) {
+      const turn = clamp(wrapAngle(yaw - this.lastYaw) / Math.max(dt, 1e-3), -6, 6) * 0.18;
+      const mx = (i.feet.x - this.lastFeetX) / Math.max(dt, 1e-3) * 0.18, mz = (i.feet.z - this.lastFeetZ) / Math.max(dt, 1e-3) * 0.18, ml = Math.hypot(mx, mz), mc = ml > 1.5 ? 0 : 1;
+      this.from.copy(this.pivot); this.from.x += mx * mc; this.from.z += mz * mc;
+      if (Math.abs(turn) > 0.02 || this.from.distanceToSquared(this.pivot) > 1e-4) {
+        const ahead = this.physics.sphereCastWhere(this.from, this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift), LENS, want, Layer.World, i.exclude, this.solid);
+        if (ahead < want) target = Math.min(target, Math.max(ARM.min * 0.5, ahead - SKIN));
+      }
+    }
+    this.lastYaw = yaw; this.lastFeetX = i.feet.x; this.lastFeetZ = i.feet.z;
     // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN)
     if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = Math.max(CROWN_MIN, c - SKIN); }
-    // pull in quickly, ease back out slowly; never past what the sweep found clear
-    this.dist = target < this.dist ? damp(this.dist, target, 18, dt) : damp(this.dist, target, 3.5, dt);
-    if (this.dist > free) this.dist = free;
+    // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
+    this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, free, dt);
     this.tp.copy(this.pivot).addScaledVector(this.dir, this.dist);
     // a wall at the lens's elbow fills that side of the picture: the lens steps away as far as the other side has room
     let asideWant = 0;
@@ -175,7 +217,7 @@ export class CameraRig {
     // the hunter fades out when the lens is in the hood
     this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
     // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
-    let viewPitch = pitch - (i.mounted ? 0.14 : 0);
+    let viewPitch = pitch - 0.14 * mk;
     if (this.crane > 0 && fp < 1) {
       const elev = Math.atan2(this.pivot.y - 0.55 - this.tp.y, Math.max(0.2, Math.hypot(this.tp.x - this.pivot.x, this.tp.z - this.pivot.z)));
       viewPitch += (keepPitch(pitch, elev, cam.fov * Math.PI / 360) - pitch) * Math.min(1, this.crane / ARM.cranes[0]) * (1 - fp);

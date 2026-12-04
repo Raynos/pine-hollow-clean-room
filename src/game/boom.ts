@@ -73,6 +73,23 @@ export function postHold(arm: number, at: number, clear: number = POST.clear): n
   return arm - at >= clear ? arm : at;
 }
 
+/**
+ * Lane R: how the arm's length follows where it may go, without pops or pumping. `want` is the soft
+ * length (crowns, trunks: what the lens should stop short of), `hard` the room before a wall (never
+ * passed). In: quick but eased toward a shorter length; out: only once the way has stayed open for
+ * `HOLD.wait` seconds, then slowly, so an obstruction that flickers in and out (boughs swaying past
+ * the arm, a trunk at the edge of the sweep) does not make the view pump.
+ */
+export const HOLD = { wait: 0.6, in: 9, out: 2.4, inHard: 22 } as const;
+export interface ArmState { dist: number; hold: number }
+export function easeArm(s: ArmState, want: number, hard: number, dt: number): number {
+  const goal = Math.min(want, hard);
+  if (goal < s.dist - 0.02) { s.hold = HOLD.wait; s.dist += (goal - s.dist) * (1 - Math.exp(-(hard < s.dist ? HOLD.inHard : HOLD.in) * dt)); }
+  else if ((s.hold -= dt) <= 0) s.dist += (goal - s.dist) * (1 - Math.exp(-HOLD.out * dt));
+  if (s.dist > hard) s.dist = hard;
+  return s.dist;
+}
+
 /** The hunter's opacity by how far the lens is from the body's axis, metres (hidden when the lens is in the hood). */
 export const FADE = { gone: 0.55, whole: 0.9 } as const;
 export function heroAlpha(dist: number): number {
