@@ -15,10 +15,14 @@ bridges; below the ground are Brakkenhold, the dwarves' halls and
 mines, and a lost deep mine under them. At the centre stands the
 Heartpine, one colossal tree with a dungeon inside it, rising from the
 roots to a crown above everything. The hunter levels from 1 to 15
-through a nine-quest main story, eight ranged weapons won along the
-way, ten named legends and six bosses, and ends it by
-beating the Hollow King on the crown. Lifts, carts, a canoe and a
-zipline join the realms. It is phone first (portrait and landscape
+through a nine-quest main story, nine ranged weapons (the Lodge Rifle
+to start, eight won along the way), ten named legends and six bosses,
+and ends it by beating the Hollow King on the crown. Lifts, carts, a
+canoe and a zipline join the realms, and a horse, an elk and a ram can
+be ridden. Between quests there are other hunters in the woods who
+call out what they see, townsfolk at their work, herbs, resin and ore
+to gather, workbenches, hidden caches, puzzles, a stash and a hunter
+sheet at the lodge, and daily contracts on the hunting board. It is phone first (portrait and landscape
 touch HUDs) with a full desktop HUD, third person with first person
 whenever a weapon is drawn, and built in TypeScript with three.js and
 Rapier, no server. The brief is `README.md` and the zone spec is
@@ -42,16 +46,16 @@ caption says so and starts "Weak:".
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
 | [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
 
-| Section   | Files                                        | Size    |
-|-----------|----------------------------------------------|---------|
-| zone/     | 47 stills, 141 takes                         | 15.2 MB |
-| golden/   | 16 stills, 48 takes                          | 4.3 MB  |
-| hud/      | 18 stills, 54 takes                          | 5.0 MB  |
-| combat/   | 27 stills, 81 takes                          | 9.3 MB  |
-| features/ | 20 stills, 60 takes                          | 5.5 MB  |
-| clips/    | 17 videos with posters, silent               | 19 MB   |
-| trailer/  | 4 trailers with sound, 4 posters             | 40 MB   |
-| Total     | 128 stills (384 takes), 17 clips, 4 trailers | 98 MB   |
+| Section   | Files                                        | Size     |
+|-----------|----------------------------------------------|----------|
+| zone/     | 51 stills, 153 takes                         | 16.6 MB  |
+| golden/   | 17 stills, 51 takes                          | 4.7 MB   |
+| hud/      | 22 stills, 66 takes                          | 6.0 MB   |
+| combat/   | 28 stills, 84 takes                          | 9.6 MB   |
+| features/ | 21 stills, 63 takes                          | 5.8 MB   |
+| clips/    | 17 videos with posters, silent               | 19.6 MB  |
+| trailer/  | 4 trailers with sound, 4 posters             | 39.9 MB  |
+| Total     | 139 stills (417 takes), 17 clips, 4 trailers | 102.5 MB |
 
 Every still is shot three times, once per layout with that layout's
 own HUD: portrait, landscape and desktop (golden frames keep the HUD
@@ -64,12 +68,11 @@ Shots that were staged, looked at, and dropped because the frame did
 not show what the caption had to say. Each is a gap, not a hidden
 picture:
 
-- zone: the Heartpine from its own ring deck, Cinder Den, the
-  Listening Stones in the rain, and the Market Hall as a zone still.
-  In this dense forest the camera pulls in on its boom when it meets
-  a trunk, and near boughs or walls filled these frames or the place
-  was too dark to read. The Market Hall is in golden/ and features/
-  instead; the Listening Stones are in combat/ behind Ashmantle.
+- zone: the Heartpine from its own ring deck, Cinder Den and the
+  Listening Stones in the rain. In this dense forest the camera pulls
+  in on its boom when it meets a trunk, and near boughs or walls
+  filled these frames or the place was too dark to read. The
+  Listening Stones are in combat/ behind Ashmantle.
 - golden: Ashcloak Camp and the Listening Stones, for the same
   reason (the camp is in zone/ and combat/).
 - features: rain in the crowns (the shower does not show against the
@@ -77,6 +80,14 @@ picture:
   screen when staged).
 - clips have no sound: the kit records frames on the fixed clock. The
   trailers carry the game's own sound, rendered offline.
+- The newer systems are shot once each, not yet in depth: the elk
+  and the ram (only the lodge horse is shot), gathering a herb or
+  ore node, a hidden cache, a puzzle being solved (the Turning
+  Stones show only as a name and a prompt in zone/elk-meadow), the
+  journal's Trophies and Deeds pages, the forge and archive benches,
+  and no clip of riding or of the hunters' chat.
+- features/a-happening shows the happening in the tracker but not
+  its banner; the banner is in clips/the-howl-at-the-dock.
 - There is no night, dusk or noon, and no melee: see below.
 
 ## Single-view shots
@@ -123,13 +134,19 @@ changes play was used:
 - Staging: the hunter cannot die (except in the death still), natural
   spawns and happenings are off unless a shot asks, and the story is
   stepped through the game's own quest log.
+- Quiet woods: the other hunters' chat and the happenings' herald
+  (src/game/life/) stay quiet unless a shot asks, and every first-use
+  hint (src/ui/hints.ts) is marked seen, as for a hunter who has
+  played before.
+- Facing and mounts: the hunter's facing is held through the avatar's
+  own animator, and the lodge horse is called and mounted through the
+  game's stable (`Stable.resume`).
 
 ## How it was shot
 
-The stills were shot from the production build of commit `8f0c51c`,
-served locally, on 2026-12-01; the clips and trailers from commit
-`132ff9f` on 2026-11-30. The game's code is the same at both: the
-commits between them change only this library and its tools.
+Everything was shot from the production build of commit `035c546`,
+served locally, on 2026-12-04: stills, clips and trailers alike, with
+a pool of three browsers.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
