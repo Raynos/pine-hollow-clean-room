@@ -54,13 +54,14 @@ const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material =>
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
 /** Rope: three laid strands, drawn as a small tiling texture (a rope's u runs round it, its v is metres along it). */
 function ropeMaterial(): THREE.Material {
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, d = g.createImageData(64, 64);
+  // (a data texture, not a canvas: the kit is also built headless, by the tests)
+  const d = new Uint8Array(64 * 64 * 4);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const s = (((x + y) / 64) * 3) % 1, lay = Math.sin(s * Math.PI), fibre = 0.9 + 0.1 * Math.sin((x - y) * 1.9), v = (0.6 + 0.4 * Math.pow(lay, 0.7)) * fibre, i = (y * 64 + x) * 4;
-    d.data[i] = 205 * v; d.data[i + 1] = 180 * v; d.data[i + 2] = 138 * v; d.data[i + 3] = 255;
+    d[i] = 205 * v; d[i + 1] = 180 * v; d[i + 2] = 138 * v; d[i + 3] = 255;
   }
-  g.putImageData(d, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14); t.anisotropy = 4;
+  const t = new THREE.DataTexture(d, 64, 64, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 14);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa08a68, map: t, roughness: 1, metalness: 0 }), { canopy: true, key: 'kitrope' });
 }
 /** Molten metal: a bright melt drifting under a broken, darker crust (in world space, so runs join). */
