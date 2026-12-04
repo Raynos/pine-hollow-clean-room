@@ -61,7 +61,7 @@ async function rig(crowns) {
   const { CameraRig } = await load('/src/game/rig.ts');
   const { CrownField } = await load('/src/world/crowns.ts');
   // open air: nothing solid, nothing thin
-  const physics = { sphereCastWhere: (_o, _d, _r, max) => max, isThin: () => false };
+  const physics = { sphereCastWhere: (_o, _d, _r, max) => max, isThin: () => false, overlapSphere() {}, labels: new Map() };
   const cam = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1000);
   const r = new CameraRig(cam, physics);
   if (crowns) r.crowns = new CrownField(crowns);

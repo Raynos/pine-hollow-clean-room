@@ -12,7 +12,7 @@ import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
 import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, STRIKE_REACH, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
+import { FLINCH, MOTION, SIM, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -102,6 +102,8 @@ class Mob implements Enemy {
   // the drawn body (metres ahead, behind, half its width), the gap it keeps from the hunter's eye,
   // and arm's length head-on (centre to the hunter's feet): tuning.ts Body, eyeClear, armsLength
   front = 1; back = 1; half = 0.3; clear = 0.8; hold = 1.8;
+  // lane U: the weak point's place on the body: metres ahead of the centre and up from the feet
+  wpF = 0; wpY = 1;
 
   constructor(id: number, def: EnemyDef, level: number, rare: boolean, elite: EliteDef | undefined, boss: BossDef | undefined, camp: string | undefined) {
     this.id = id; this.def = def; this.level = level; this.rare = rare;
@@ -292,7 +294,7 @@ export class EnemySim {
       const wr = m.def.weakPoint.radius * m.hitK + radius;
       // broad phase: sphere around the whole creature
       const cy = m.pos.y + m.h * 0.5;
-      const br = m.h * 0.5 + m.r + wr + radius + m.r * m.motion.headFwd;
+      const br = Math.max(m.h * 0.5, Math.abs(m.wpY - m.h * 0.5)) + m.r + wr + radius + m.wpF;
       const tc = (m.pos.x - ox) * dx + (cy - oy) * dy + (m.pos.z - oz) * dz;
       if (tc < -br || tc - br > bestT) continue;
       const qx = ox + dx * tc - m.pos.x, qy = oy + dy * tc - cy, qz = oz + dz * tc - m.pos.z;
@@ -301,9 +303,9 @@ export class EnemySim {
       let y0 = m.pos.y + m.r, y1 = m.pos.y + m.h - m.r;
       if (y1 < y0) { y0 = y1 = m.pos.y + m.h * 0.5; }
       const tb = rayVCapsule(ox, oy, oz, dx, dy, dz, m.pos.x, y0, y1, m.pos.z, r);
-      const fwd = m.r * m.motion.headFwd;
+      const fwd = m.wpF;
       const wx = m.pos.x + Math.sin(m.yaw) * fwd, wz = m.pos.z + Math.cos(m.yaw) * fwd;
-      const wy = m.pos.y + m.def.weakPoint.height * m.hitK;
+      const wy = m.pos.y + m.wpY;
       const tw = raySphere(ox, oy, oz, dx, dy, dz, wx, wy, wz, wr);
       let t = -1, weak = false;
       if (tw >= 0 && (tb < 0 || tw <= tb + 2 * wr)) { t = tw; weak = true; } else if (tb >= 0) t = tb;
@@ -331,9 +333,9 @@ export class EnemySim {
   /** weak-point centre of an enemy (for aim assist / debug) */
   weakPoint(e: Enemy, out: Vec3): Vec3 {
     const m = e as Mob;
-    const fwd = m.r * m.motion.headFwd;
+    const fwd = m.wpF;
     out.x = m.pos.x + Math.sin(m.yaw) * fwd;
-    out.y = m.pos.y + m.def.weakPoint.height * m.hitK;
+    out.y = m.pos.y + m.wpY;
     out.z = m.pos.z + Math.cos(m.yaw) * fwd;
     return out;
   }
@@ -390,9 +392,13 @@ export class EnemySim {
     m.hitK = m.scale / baseScale;
     m.r = def.radius * m.hitK; m.h = def.height * m.hitK;
     // the drawn body (tuning.ts Body), at the scale it is drawn at, and the gap it keeps from the eye
-    const B = m.motion.body;
-    m.front = B.front * m.scale; m.back = B.back * m.scale; m.half = B.half * m.scale;
+    const B = m.motion.body, drawn = m.scale * (boss ? m.motion.bossK ?? 1 : 1);   // lane U: a boss rig may be built larger
+    m.front = B.front * drawn; m.back = B.back * drawn; m.half = B.half * drawn;
     m.clear = eyeClear(m.r); m.hold = armsLength(m.r, m.front);
+    // lane U: a weak point on the head sits on the drawn head (tuning.ts Motion.head), at the drawn scale
+    const hd = m.motion.head;
+    if (hd && WEAK_ON_HEAD.has(def.weakPoint.name)) { m.wpF = hd.fwd * drawn; m.wpY = hd.up * drawn; }
+    else { m.wpF = m.r * m.motion.headFwd; m.wpY = def.weakPoint.height * m.hitK; }
     m.flies = !!def.flies; m.hover = def.hover ?? 3; m.grounded = !m.flies;
     m.maxHp = m.hp = Math.max(1, enemyHp(def, level, m.copts));
     m.stagMax = rare ? 1.6 : SIM.staggerMax;
@@ -1093,7 +1099,37 @@ export class EnemySim {
     if (m.intent >= 0) { this.pursue(m, dt, 3.5); return; }
     this.facePlayer(m);
     if (m.gap > 10) { this.approach(m, m.def.speed * sm); this.moveState(m, 'chase'); }
-    else { this.orbit(m, Math.max(7, m.pd), m.def.speed * 0.7 * sm, dt); this.moveState(m, 'strafe'); }
+    else { this.orbit(m, this.fitOrbit(m, Math.max(SIM.bossOrbit, m.pd)), m.def.speed * 0.7 * sm, dt); this.moveState(m, 'strafe'); }
+  }
+
+  /**
+   * Lane U: the widest circle round the hunter, up to R, whose next point has ground for the whole body and
+   * an open way to it: a boss circles inside the space it has (Garrick Vane's 7 m circle on the lookout's
+   * 10 m top deck kept him pacing the rail), the way a cornered gunner stops backing off once that wins no
+   * ground. The circle keeps SIM.orbitRoom clear of the edge past the body, so he walks it, not the rail.
+   * Never nearer than arm's length.
+   */
+  private fitOrbit(m: Mob, R: number): number {
+    // the way round he is going, and the other way: he turns about when the other has much more room
+    const r0 = this.ringFits(m, R, m.orbitSign);
+    if (r0 < R) { const r1 = this.ringFits(m, R, -m.orbitSign); if (r1 > r0 + 1) { m.orbitSign = -m.orbitSign; m.orbitT = 3; return r1; } }
+    return r0;
+  }
+
+  private ringFits(m: Mob, R: number, sign: number): number {
+    const a = Math.atan2(m.pos.x - this.px, m.pos.z - this.pz) + sign * 0.55, min = m.hold + 0.5;
+    const sa = Math.sin(a), ca = Math.cos(a), w = this.world;
+    for (let r = R; r > min; r -= 0.5) {
+      const x = this.px + sa * r, z = this.pz + ca * r, out = r + m.r + SIM.orbitRoom;
+      const fy = w.floorY(x, m.pos.y + 1, z), fo = w.floorY(this.px + sa * out, m.pos.y + 1, this.pz + ca * out);
+      if (fy === null || fo === null || Math.abs(fy - m.pos.y) > 1.2 || Math.abs(fo - m.pos.y) > 1.2) continue;
+      if (w.sweep) {
+        const dx = x - m.pos.x, dz = z - m.pos.z, d = hypot(dx, dz);
+        if (d > 0.1 && w.sweep(m.pos.x, m.pos.y, m.pos.z, m.r, 0.3, m.h, dx / d, dz / d, d) < d * 0.8) continue;
+      }
+      return r;
+    }
+    return min;
   }
 
   private speedMult(m: Mob): number {
@@ -2129,21 +2165,33 @@ export class EnemySim {
     }
     const k = need - d;
     if (this.canStand(m, m.pos.x + nx * k, m.pos.z + nz * k)) { this.commit(m, m.pos.x + nx * k, m.pos.z + nz * k); return true; }
-    return this.moveStep(m, nx * k, nz * k) > 0;
+    const moved = this.moveStep(m, nx * k, nz * k) > 0;
+    // lane U: what the body could not give (a wall, a rail, a deck's edge behind it) the hunter gives:
+    // the rest of the gap, along the same line, is what EnemySim.hold hands back to put the hunter off
+    const rest = need - this.bodyGap(m, px, pz) - m.half;
+    if (rest > 1e-3) { this.heldX -= nx * rest; this.heldZ -= nz * rest; }
+    return moved;
   }
 
   /**
    * Holds every grounded body at arm's length from a hunter standing at (x, y, z) (feet): the game
    * calls it after each update, so a hunter who walks or is knocked into a body, or a frame the
-   * world waits through (hit-stop), never leaves the eye inside one.
+   * world waits through (hit-stop), never leaves the eye inside one. A body that cannot give ground
+   * (backed to a wall, a rail, the edge of its deck) holds the hunter off instead: out gets the
+   * metres to put the hunter back by (lane U), for the controller's next move (Controller.push).
    */
-  hold(x: number, y: number, z: number): void {
+  hold(x: number, y: number, z: number, out?: { x: number; z: number }): void {
+    this.heldX = 0; this.heldZ = 0;
     for (let i = 0; i < this.mobs.length; i++) {
       const m = this.mobs[i];
       if (Math.abs(m.pos.x - x) > 12 || Math.abs(m.pos.z - z) > 12) continue;
       this.keepClear(m, x, y, z);
     }
+    if (out) { out.x = this.heldX; out.z = this.heldZ; }
+    this.heldX = 0; this.heldZ = 0;
   }
+  /** lane U: metres the hunter must be put back by bodies that could not give ground (EnemySim.hold out) */
+  private heldX = 0; private heldZ = 0;
 
   /** Nearest the drawn body comes to the hunter's axis at (x, z), metres (for tests and bots). */
   bodyGap(e: Enemy, x: number, z: number): number {

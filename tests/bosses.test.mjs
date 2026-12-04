@@ -148,6 +148,40 @@ test('Garrick Vane on the lookout\'s small top deck stands and fights', async ()
   assert.ok(close >= 4, `rifle shots from inside ${lo} m when cornered: ${close}`);
 });
 
+// Lane U (lane S's note): Garrick Vane circled the hunter 7 m out between attacks, and the lookout's top
+// deck is under 10 m across, so his circle ran off the deck and he spent his time pressed to the rail,
+// sliding. His circle now fits the ground he has (EnemySim.fitOrbit, SIM.orbitRoom clear of the edge).
+// The hunter at five spots, two phases, a minute each: before, 48% of his circling was at the rail and he
+// made 80% of the way he meant to; now 13% and 91%, and he backs off less (he turns about to the roomier side).
+test('Garrick Vane circles inside his deck, not along its rail', async () => {
+  const D = await data();
+  const { EventBus } = await load('/src/game/events.ts');
+  const { EnemySim } = await load('/src/game/ai/sim.ts');
+  const B = D.BOSSES.bs_chief, H = 4.9;
+  const deck = { floorY: (x, _y, z) => (Math.abs(x) <= H && Math.abs(z) <= H ? 0 : null), los: () => true, waterY: () => -Infinity, loc: () => ({ x: 0, y: 0, z: 0 }) };
+  let strafe = 0, rail = 0, want = 0, got = 0;
+  for (const [px, pz] of [[2.5, 1], [3.5, -3], [-3, 3.5], [1.5, 0], [0, 0]]) for (const phase of [0, 1]) {
+    const sim = new EnemySim(deck, { bus: new EventBus(), rng: mulberry(11 + px * 7 + phase), camps: [] });
+    sim.uniqueEnabled = () => false;
+    const m = sim.spawn(B.base, { x: -2, y: 0, z: 0 }, B.level, { boss: 'bs_chief' });
+    if (phase) m.hp = m.maxHp * 0.5;
+    const probe = { pos: { x: px, y: 0, z: pz }, vel: { x: 0, y: 0, z: 0 }, alive: true, radius: 0.35, height: 1.8, level: B.level, crouching: false, sinceShot: 0 };
+    sim.update(1 / 30, probe);
+    sim.damage(m, 1, { weapon: 'rifle', crit: false, part: 'body', point: { x: 0, y: 1, z: 0 }, dir: { x: -1, y: 0, z: 0 }, stagger: 0 });
+    let lx = m.pos.x, lz = m.pos.z;
+    for (let t = 0; t < 60; t += 1 / 30) {
+      sim.update(1 / 30, probe);
+      const moved = Math.hypot(m.pos.x - lx, m.pos.z - lz); lx = m.pos.x; lz = m.pos.z;
+      if (m.state !== 'strafe') continue;
+      strafe++;
+      if (Math.max(Math.abs(m.pos.x), Math.abs(m.pos.z)) > H - m.r - 0.1) rail++;
+      if (m.desSpeed > 0.3) { want += m.desSpeed / 30; got += moved; }
+    }
+  }
+  assert.ok(rail / strafe < 0.35, `circling at the rail ${(100 * rail / strafe).toFixed(0)}% of the time`);
+  assert.ok(got / want > 0.88, `made ${(100 * got / want).toFixed(0)}% of the way he meant to`);
+});
+
 function mulberry(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

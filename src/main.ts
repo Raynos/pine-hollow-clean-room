@@ -155,7 +155,8 @@ async function boot(): Promise<void> {
   director.onRideEnd = (id, p0) => {
     // step off onto solid ground: the car itself is not a floor
     // lane N hook: on the floor there, not up to a metre over it, and on dry ground, never in the river
-    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); player.teleport(p.x, p.y + 0.05, p.z); rig.snap(player.body.position); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
+    // lane U: no cut of the camera here: it eases from the ride's end to where she steps off (rig.ts lag)
+    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); player.teleport(p.x, p.y + 0.05, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
   // the far side of every threshold, and the rides and maps of the other realms
   const INSIDE: Record<string, [string, string]> = {
@@ -326,7 +327,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -462,14 +463,14 @@ async function boot(): Promise<void> {
     // nothing stands inside the player: grounded enemies are held at arm's length, drawn body and all,
     // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
     if (!hold) {
-      if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
+      if (probe.alive) sim.hold(feet.x, feet.y, feet.z, player.push);   // lane U: a body with no ground to give holds her off
       if (!attract) game.update(sdt, feet, locPos);
       director.view = rig;
       if (!attract) director.update(sdt, feet);
     }
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
-    talkFace = stage.update(sdt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    talkFace = stage.update(sdt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }

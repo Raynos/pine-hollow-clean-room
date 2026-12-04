@@ -79,13 +79,23 @@ export function postHold(arm: number, at: number, clear: number = POST.clear): n
  * passed). In: quick but eased toward a shorter length; out: only once the way has stayed open for
  * `HOLD.wait` seconds, then slowly, so an obstruction that flickers in and out (boughs swaying past
  * the arm, a trunk at the edge of the sweep) does not make the view pump.
+ * Lane U: both ways the arm moves no faster than `vIn` / `vOut` metres a second, so a long way in (a crown
+ * met at a gallop, 5.6 m down to 1.3 m) is a quick dolly, not a jump; only a wall nearer than the lens cuts
+ * the arm short at once (`hard`), as the lens may never be inside one.
  */
-export const HOLD = { wait: 0.6, in: 9, out: 2.4, inHard: 22 } as const;
+/** Lane U: how far ahead the arm looks, twice: seconds of the view's turn and of the walk, the most the
+ *  pivot is moved ahead (metres; a jump of more than four times that is a teleport, not a walk), and
+ *  whether trunks are asked. The far look sees a crown or a wall coming in time to ease in at HOLD.vIn
+ *  (a view turned at 2.4 rad/s swings a mounted lens through a crown's edge at 12 m/s). */
+export const AHEAD = {
+  horizons: [{ turn: 0.18, move: 0.3, far: 2.5, trunks: true }, { turn: 0.45, move: 0.6, far: 5, trunks: false }],
+} as const;
+export const HOLD = { wait: 0.6, in: 12, out: 2.4, inHard: 22, vIn: 8.5, vOut: 2.6 } as const;
 export interface ArmState { dist: number; hold: number }
 export function easeArm(s: ArmState, want: number, hard: number, dt: number): number {
   const goal = Math.min(want, hard);
-  if (goal < s.dist - 0.02) { s.hold = HOLD.wait; s.dist += (goal - s.dist) * (1 - Math.exp(-(hard < s.dist ? HOLD.inHard : HOLD.in) * dt)); }
-  else if ((s.hold -= dt) <= 0) s.dist += (goal - s.dist) * (1 - Math.exp(-HOLD.out * dt));
+  if (goal < s.dist - 0.02) { s.hold = HOLD.wait; s.dist -= Math.min((s.dist - goal) * (1 - Math.exp(-(hard < s.dist ? HOLD.inHard : HOLD.in) * dt)), HOLD.vIn * dt); }
+  else if ((s.hold -= dt) <= 0) s.dist += Math.min((goal - s.dist) * (1 - Math.exp(-HOLD.out * dt)), HOLD.vOut * dt);
   if (s.dist > hard) s.dist = hard;
   return s.dist;
 }

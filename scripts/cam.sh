@@ -36,5 +36,5 @@ echo "wall: $(( $(date +%s) - T0 )) s"
 agent-browser eval "window.__cam.report()" > "$OUT.raw"
 agent-browser errors 2>/dev/null | head -8 || true
 agent-browser close >/dev/null
-node -e "const fs=require('fs');let s=fs.readFileSync(process.argv[1],'utf8').trim();if(s.startsWith('\"'))s=JSON.parse(s);const j=JSON.parse(s);fs.writeFileSync(process.argv[2],JSON.stringify(j));console.log(JSON.stringify(j.all));for(const k in j.by){const b=j.by[k];console.log(k.padEnd(10),JSON.stringify({m:b.metres,frames:b.frames,inside:b.inside,near:b.near,crown:b.crown,ground:b.ground,pop:b.pop,sampled:b.sampled,foliage:b.foliage,stuck:b.stuck,err:b.errors}),JSON.stringify(b.labels))}" "$OUT.raw" "$OUT"
+node -e "const fs=require('fs');let s=fs.readFileSync(process.argv[1],'utf8').trim();if(s.startsWith('\"'))s=JSON.parse(s);const j=JSON.parse(s);fs.writeFileSync(process.argv[2],JSON.stringify(j));console.log(JSON.stringify(j.all));console.log('pop causes',JSON.stringify(j.causes||{}));for(const k in j.by){const b=j.by[k];console.log(k.padEnd(10),JSON.stringify({m:b.metres,frames:b.frames,inside:b.inside,near:b.near,crown:b.crown,ground:b.ground,pop:b.pop,lookPop:b.lookPop,sampled:b.sampled,foliage:b.foliage,stuck:b.stuck,err:b.errors}),JSON.stringify(b.labels),JSON.stringify(b.causes||{}))}" "$OUT.raw" "$OUT"
 rm -f "$OUT.raw"

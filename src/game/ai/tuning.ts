@@ -17,18 +17,29 @@ export interface Motion {
    * capsule radius is much smaller than a long beast (a wolf: 0.45 against a muzzle 1.3 m ahead).
    */
   body: Body;
+  /**
+   * Lane U: the drawn head at scale 1, metres from the sim's centre: how far ahead and how high its
+   * middle is (the middle of the vertices skinned to the rig's head bone and its children, idle pose,
+   * src/world/rigs.ts, beasts.ts). A weak point on the head (WEAK_ON_HEAD) is put here; a beast's
+   * capsule radius times headFwd fell half a head short (a wolf's 0.41 m against its head at 0.84 m).
+   */
+  head?: { fwd: number; up: number };
+  /** Lane U: a boss of this kind is built this many times larger by its rig (the Tarnmother: a crawler at 2.4) */
+  bossK?: number;
 }
 export interface Body { front: number; back: number; half: number }
+/** Lane U: weak points that are on the head, and so sit on Motion.head (cores and hearts stay where they are). */
+export const WEAK_ON_HEAD: ReadonlySet<string> = new Set(['head', 'eye cluster', 'antler crown']);
 
 export const MOTION: Record<Archetype, Motion> = {
-  wolf: { turn: 7.5, accel: 20, strafes: false, headFwd: 0.9, body: { front: 1.3, back: 1.1, half: 0.21 } },
-  boar: { turn: 2.6, accel: 11, strafes: false, headFwd: 0.9, body: { front: 1.37, back: 0.9, half: 0.25 } },
-  bear: { turn: 2.2, accel: 7, strafes: false, headFwd: 0.8, body: { front: 1.54, back: 1.1, half: 0.42 } },
-  stag: { turn: 4.5, accel: 13, strafes: false, headFwd: 0.8, body: { front: 1.64, back: 1.0, half: 0.5 } },
+  wolf: { turn: 7.5, accel: 20, strafes: false, headFwd: 0.9, body: { front: 1.3, back: 1.1, half: 0.21 }, head: { fwd: 0.84, up: 0.77 } },
+  boar: { turn: 2.6, accel: 11, strafes: false, headFwd: 0.9, body: { front: 1.37, back: 0.9, half: 0.25 }, head: { fwd: 0.74, up: 0.39 } },
+  bear: { turn: 2.2, accel: 7, strafes: false, headFwd: 0.8, body: { front: 1.54, back: 1.1, half: 0.42 }, head: { fwd: 0.98, up: 0.76 } },
+  stag: { turn: 4.5, accel: 13, strafes: false, headFwd: 0.8, body: { front: 1.64, back: 1.0, half: 0.5 }, head: { fwd: 0.97, up: 1.64 } },
   human: { turn: 6, accel: 11, strafes: true, headFwd: 0, body: { front: 0.6, back: 0.34, half: 0.35 } },
-  crawler: { turn: 9, accel: 26, strafes: false, headFwd: 0.7, body: { front: 1.1, back: 1.15, half: 0.94 } },
-  bat: { turn: 5.5, accel: 15, strafes: true, headFwd: 0, body: { front: 0.5, back: 0.5, half: 0.5 } },
-  owl: { turn: 3.5, accel: 11, strafes: false, headFwd: 0.3, body: { front: 0.6, back: 0.6, half: 0.6 } },
+  crawler: { turn: 9, accel: 26, strafes: false, headFwd: 0.7, body: { front: 1.1, back: 1.15, half: 0.94 }, head: { fwd: 0.36, up: 0.29 }, bossK: 2.4 },
+  bat: { turn: 5.5, accel: 15, strafes: true, headFwd: 0, body: { front: 0.5, back: 0.5, half: 0.5 }, head: { fwd: 0.23, up: 0.07 } },
+  owl: { turn: 3.5, accel: 11, strafes: false, headFwd: 0.3, body: { front: 0.6, back: 0.6, half: 0.6 }, head: { fwd: 0.56, up: 0.18 } },
   automaton: { turn: 3, accel: 7, strafes: true, headFwd: 0, body: { front: 0.77, back: 0.74, half: 0.54 } },
   sentinel: { turn: 3.5, accel: 10, strafes: true, headFwd: 0, body: { front: 1.21, back: 0.73, half: 0.4 } },
   wisp: { turn: 6, accel: 13, strafes: true, headFwd: 0, body: { front: 0.4, back: 0.4, half: 0.4 } },
@@ -107,6 +118,10 @@ export const SIM = {
    * (Garrick Vane on the lookout's top deck, tests/bosses.test.mjs).
    */
   cornerT: 0.6,
+  /** lane U: the circle a boss walks between attacks, metres from the hunter (shrunk to fit its ground: EnemySim.fitOrbit) */
+  bossOrbit: 7,
+  /** lane U: metres of ground a boss's circle keeps past its body before the edge of its deck */
+  orbitRoom: 0.5,
   cornerGain: 0.4,
   maxBossAdds: 6,
   bossRespawn: 300,
