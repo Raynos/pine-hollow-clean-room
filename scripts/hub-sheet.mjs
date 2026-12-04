@@ -9,7 +9,7 @@ import { browserSession } from './browser-session.mjs';
 const [out, hub, realm, w = '1280', h = '800', dpr = '1', extra = '', at = '', secs = '60', step = '10'] = process.argv.slice(2);
 const port = process.env.PH_PORT;
 // the three hubs' centres and arrival points (as src/game/life/hubs.ts HUBS and scripts/hub-census.mjs)
-const FIX = { lodge: { c: [-50.9, 125.0], a: [-43.1, 134.8] }, market: { c: [59, -20], a: [84, -12] }, plaza: { c: [0, 18], a: [0, 29] } };
+const FIX = { lodge: { c: [-50.9, 125.0], a: [-43.1, 134.8] }, market: { c: [59, -20], a: [84, -12] }, plaza: { c: [0, 18], a: [-2, 30] } };
 const b = await browserSession(port, 'r4c-hub-sheet');
 const dir = out.replace(/\.jpg$/, '') + '-frames';
 mkdirSync(dir, { recursive: true });

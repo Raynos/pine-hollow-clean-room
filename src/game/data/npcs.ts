@@ -1,6 +1,7 @@
 // The people of Pine Hollow: hunters and woodsfolk below, dwarves under the ground, elves in the crowns.
 // Dialogue `who` fields across the data use the short display name given in NPC_SHORT (or 'You').
 import type { NpcDef } from '../types';
+import { TOWNSFOLK_NPCS } from '../life/townsfolk';
 
 export const NPCS: Record<string, NpcDef> = {
   // ---------------------------------------------------------------- Humans
@@ -256,6 +257,8 @@ export const NPCS: Record<string, NpcDef> = {
       'Keep to the lit boards after dusk.',
     ],
   },
+  // ---------------------------------------------------------------- The hubs' townsfolk (lane R4-C)
+  ...TOWNSFOLK_NPCS,
 };
 
 /** Short names used as `who` in dialogue lines. */

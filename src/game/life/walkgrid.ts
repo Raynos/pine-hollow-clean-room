@@ -94,7 +94,11 @@ export class WalkGrid {
   /** paths searched (not served from the cache) */
   searches = 0;
 
-  constructor(private readonly probe: WalkProbe, private readonly clock: () => number = () => performance.now()) {}
+  /** the highest step between neighbouring cells that a walker takes (lane R4-C: a player steps 0.45,
+   *  src/core/physics.ts CHARACTER.stepHeight; townsfolk keep to STEP) */
+  readonly step: number;
+
+  constructor(private readonly probe: WalkProbe, private readonly clock: () => number = () => performance.now(), step = STEP) { this.step = step; }
 
   // ------------------------------------------------------------------------------------- baking
   /** Ask for the tiles within r metres of (x, z) to be baked (pump does the work). */
@@ -152,7 +156,7 @@ export class WalkGrid {
       for (const [dx, dz] of [[1, 0], [0, 1]]) {
         const jx = ix + dx, jz = iz + dz; if (jx >= SIDE || jz >= SIDE) continue;
         const j = jz * SIDE + jx, d = bh[j] - bh[i];
-        if (Math.abs(d) <= STEP) continue;
+        if (Math.abs(d) <= this.step) continue;
         const hi = d > 0 ? j : i;
         if (k2[hi] === Kind.Open) k2[hi] = Kind.Ledge;
       }
@@ -192,7 +196,7 @@ export class WalkGrid {
     const fx = x / CELL - 0.5, fz = z / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
     const own = this.height(x, z);
     const a = this.hCell(i, j), b = this.hCell(i + 1, j), c = this.hCell(i, j + 1), d = this.hCell(i + 1, j + 1);
-    if (![a, b, c, d].every((q) => Math.abs(q - own) <= STEP)) return own;
+    if (![a, b, c, d].every((q) => Math.abs(q - own) <= this.step)) return own;
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
   }
   /** The grid knows this point. */
@@ -223,7 +227,7 @@ export class WalkGrid {
       if (i === pi && j === pj) continue;
       if (this.clrCell(i, j) < need) return false;
       const h = this.hCell(i, j);
-      if (Math.abs(h - ph) > STEP) return false;
+      if (Math.abs(h - ph) > this.step) return false;
       // a diagonal move between cells: both side cells must fit too (no corner cut)
       if (i !== pi && j !== pj && (this.clrCell(i, pj) < need || this.clrCell(pi, j) < need)) return false;
       pi = i; pj = j; ph = h;
@@ -274,7 +278,7 @@ export class WalkGrid {
         if (ni < i0 || nj < j0 || ni >= i0 + W || nj >= j0 + H) continue;
         const o = at(ni, nj); if (done[o]) continue;
         const cl = this.clrCell(ni, nj);
-        if (cl < need || Math.abs(this.hCell(ni, nj) - ch) > STEP) continue;
+        if (cl < need || Math.abs(this.hCell(ni, nj) - ch) > this.step) continue;
         if (di && dj && (this.clrCell(ci + di, cj) < need || this.clrCell(ci, cj + dj) < need)) continue;
         // the middle of a passage over its edge: a little dearer near things
         const w = (di && dj ? Math.SQRT2 : 1) * CELL * (1 + Math.max(0, 0.9 - cl) * 0.8);

@@ -15,7 +15,7 @@ import { browserSession } from './browser-session.mjs';
 const port = process.env.PH_PORT, out = process.argv[2], secs = Number(process.argv[3] ?? 120);
 const ALL = [['lodge', 'forest'], ['market', 'mines'], ['plaza', 'canopy'], ['mill', 'forest'], ['sawmill', 'forest'], ['cabin', 'forest'], ['camp1', 'forest'], ['old_bridge', 'forest'], ['liftbase', 'forest'], ['forge', 'mines'], ['cartstation', 'mines'], ['deeplift', 'mines'], ['archive', 'canopy'], ['wardpost', 'canopy']];
 // the three hubs' centres and arrival points (as src/game/life/hubs.ts HUBS); the rest: the rule below
-const FIX = { lodge: { c: [-50.9, 125.0], a: [-43.1, 134.8] }, market: { c: [59, -20], a: [84, -12] }, plaza: { c: [0, 18], a: [0, 29] } };
+const FIX = { lodge: { c: [-50.9, 125.0], a: [-43.1, 134.8] }, market: { c: [59, -20], a: [84, -12] }, plaza: { c: [0, 18], a: [-2, 30] } };
 const pick = process.argv[4] ? process.argv[4].split(',') : null;
 const HUBS = ALL.filter(([h]) => !pick || pick.includes(h));
 const b = await browserSession(port, 'r4c-hub-census');
