@@ -142,7 +142,21 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
     if (o.fragmentNormal) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
     if (o.nearFade) fs = fs.replace("#include <alphatest_fragment>", "#include <alphatest_fragment>\n{ float phNd = length( vViewPosition ); if ( phNd < 3.0 ) { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( phIg > smoothstep( 0.6, 3.0, phNd ) ) discard; } }");
-    if (o.softAlpha) fs = fs.replace("#include <alphatest_fragment>", "diffuseColor.a = clamp( ( diffuseColor.a - 0.34 ) / max( fwidth( diffuseColor.a ), 0.0001 ) + 0.5, 0.0, 1.0 ); if ( diffuseColor.a < 0.02 ) discard;");
+    // A cut-out card: a sharp edge one pixel wide near. Minified past its detail, the card's alpha averages to a
+    // flat grey that the cut-off would draw as a solid slab (a bough as a paper shape): there it keeps its
+    // averaged cover instead, which multisampling turns into see-through needles.
+    if (o.softAlpha) fs = fs.replace('#include <alphatest_fragment>', `{
+  float phA = diffuseColor.a;
+  float phSharp = clamp( ( phA - 0.34 ) / max( fwidth( phA ), 0.0001 ) + 0.5, 0.0, 1.0 );
+#ifdef USE_MAP
+  vec2 phTx = vMapUv * vec2( textureSize( map, 0 ) );
+  float phLod = 0.5 * log2( max( max( dot( dFdx( phTx ), dFdx( phTx ) ), dot( dFdy( phTx ), dFdy( phTx ) ) ), 1e-8 ) );
+  diffuseColor.a = mix( phSharp, clamp( phA * 1.3, 0.0, 1.0 ), smoothstep( 3.4, 5.2, phLod ) );
+#else
+  diffuseColor.a = phSharp;
+#endif
+  if ( diffuseColor.a < 0.02 ) discard;
+}`);
     if (o.fragmentEnd) fs = fs.replace('#include <opaque_fragment>', `${o.fragmentEnd}\n#include <opaque_fragment>`);
     // lamp light baked per vertex (underground halls): many lanterns, few live lights. Unset = none.
     if (o.nra) fs = fs.replace('#include <common>', '#include <common>\nvarying vec3 vLampLit;').replace('#include <opaque_fragment>', `{
