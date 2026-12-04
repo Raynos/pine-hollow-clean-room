@@ -456,12 +456,13 @@ export class Hud {
       if (this.covered(_v.x, _v.y, hw, (e.elite ? 48 : 36) * sc)) continue;
       if (ep < this.epXY.length) { this.epXY[ep++] = _v.x; this.epXY[ep++] = _v.y; this.epXY[ep++] = hw; }
       const pl = this.plate(pi++); this.plateN++;
-      const key = 'e' + e.id;
+      const con = conOf(e.level,p.level);
+      const key = `e${e.id}:${e.level}:${con}`;
       if (pl.key !== key) {
         pl.key = key; pl.hp = -1;
         pl.nm.innerHTML = `<small>${e.level}</small>`; pl.nm.append(name);
         pl.ttl.textContent = e.elite ? 'Legend of the forest' : ''; pl.mark.textContent = '';
-        const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : '') + ' con-' + conOf(e.level, this.d.game.player.level); if (pl.cls !== cls) pl.el.className = pl.cls = cls;
+        const cls = 'ph-plate' + (e.elite ? ' elite' : e.rare ? ' rare' : '') + ' con-' + con; if (pl.cls !== cls) pl.el.className = pl.cls = cls;
       }
       const hk = Math.round((e.hp / e.maxHp) * 64);
       if (hk !== pl.hp) { pl.hp = hk; pl.fill.style.transform = `scaleX(${(hk / 64).toFixed(3)})`; pl.hb.style.display = e.aggro || hurt ? '' : 'none'; }
@@ -493,6 +494,10 @@ export class Hud {
       this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss); if (boss) this.banner.classList.remove('go'); this.d.root.toggleAttribute('data-boss', !!boss);
       this.bossName.textContent = boss ? boss.boss?.name ?? boss.elite?.name ?? boss.def.name : '';
       this.bossSub.textContent = boss ? boss.boss?.title ?? 'Legend of the forest' : '';
+    }
+    if (boss) {
+      const con = conOf(boss.level,p.level);
+      if (this.set('bossCon',con)) this.boss.className = 'ph-boss con-' + con;
     }
     if (boss && this.set('bhp', Math.round((boss.hp / boss.maxHp) * 500))) this.bossFill.style.transform = this.bossLag.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`;
 

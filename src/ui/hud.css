@@ -76,10 +76,10 @@
 .ph-plate .nm { font-family: var(--serif); font-size: 11.5px; white-space: nowrap; }
 .ph-plate .nm small { color: var(--gold); font-family: var(--sans); font-size: 9.5px; margin-right: 3px; }
 /* the name takes the level gap's colour too (src/game/con.ts), in the HUD's own colours; a rare or a legend keeps its own */
-.ph-plate:not(.rare):not(.elite).con-grey .nm { color: var(--mute); } .ph-plate:not(.rare):not(.elite).con-green .nm { color: var(--good); }
-.ph-plate:not(.rare):not(.elite).con-white .nm { color: var(--text); } .ph-plate:not(.rare):not(.elite).con-yellow .nm { color: var(--gold); }
-.ph-plate:not(.rare):not(.elite).con-orange .nm { color: var(--legend); } .ph-plate:not(.rare):not(.elite).con-red .nm { color: var(--hp2); }
 .ph-plate.rare .nm { color: var(--rare); } .ph-plate.elite .nm { color: var(--legend); } .ph-plate.npc .nm { color: #cfe6b4; }
+.ph-plate:not(.rare):not(.elite).con-grey .nm { color: var(--mute); } .ph-plate:not(.rare):not(.elite).con-green .nm { color: var(--good); }
+.ph-plate:not(.rare):not(.elite).con-white .nm { color: var(--text); } .ph-plate.con-yellow .nm, .ph-boss.con-yellow h3 { color: var(--gold); }
+.ph-plate.con-orange .nm, .ph-boss.con-orange h3 { color: var(--legend); } .ph-plate.con-red .nm, .ph-boss.con-red h3 { color: var(--hp2); }
 .ph-plate .ttl { font-size: 9px; color: var(--mute); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; }
 .ph-plate .hb { height: 4px; width: 64px; margin: 2px auto 0; background: rgba(0, 0, 0, 0.65); border: 1px solid rgba(0, 0, 0, 0.8); overflow: hidden; }
 .ph-plate .hb i { display: block; height: 100%; width: 100%; transform-origin: left; background: linear-gradient(#ef7a66, #b93a31); }
