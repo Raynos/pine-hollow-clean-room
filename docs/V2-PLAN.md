@@ -427,11 +427,25 @@ the build keeps going.
   routes and links) and lane C stage 1 (`7d5ff3e`: colliders as
   drawn, footing, climbing, graded roads; the snag bot's road events
   went from 48 to 0).
+- Merged since: lane D stage 1 (`4dba1ed`: enemies on the ground
+  as a capsule, attack slots, safe ground, respawn at a settlement,
+  every camp re-sited under placement tests; 44 tests pass) and lane
+  B (`7d4458f`: the hunter as a person made in code; its author
+  scores it 6, the main session's passes follow).
 - Running, each in its own worktree, merged by the main session:
-  lane D (grounded enemies, slots, safe ground, camps re-sited),
   lane G (audio), lane C stage 2 (hinged doors, enterable shells,
-  rooms, a placement audit), lane A (the renderer spike), lane B
-  (the hunter).
+  rooms, a placement audit), lane D stage 2 (the fight: rifle in the
+  starting kit, zeroed shots, hit feedback, aim help, dodge,
+  telegraphs, boss phases), and one Codex worker under herdr
+  (Jake allowed one): the riding system, then the target mockups.
+- **Targets (Jake, 2026-12-03).** "The best way to remaster anything
+  is to make target mockups / codex img generation of what the
+  ultimate AAA PS5 version is and to loop in that direction." Every
+  graphics pass now starts from a pair in `docs/media/v2/targets/`:
+  `now-<view>.jpg` (the game's frame) and `target-<view>.png`
+  (the generated AAA version of that same frame). The critic lists
+  the differences from the target, the biggest is fixed, the frame
+  is shot again. What the renderer cannot reach is written down.
 - The camera boom is rebuilt and merged (`ea97cce`): six tight
   spots before and after in `docs/media/v2/stage1/`.
 - Staffing revised (see Lanes). The two Fable subagents already
@@ -457,3 +471,9 @@ the build keeps going.
 - Owed after lane C stage 2: the main session dresses the rooms
   (it builds structure and a named furniture table only). Owed by
   lane C stage 1: a climb animation (`controller.climbing`).
+- The Hollow King, the crawler and the horse are on the new
+  builders (`e379770`, `0867abc`). The loading screen is a frame
+  of the game with a bar that follows the real build (`60c7433`).
+  The Lodge Rifle's aimed view is clear (`47412da`).
+- The renderer: the spike passed; the swap waits for stage 6
+  (`docs/REMASTER-PLAN.md`, The decision).
