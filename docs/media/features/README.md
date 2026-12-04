@@ -9,6 +9,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 - [The dawn mist](#the-dawn-mist)
 - [The same view, the mist burnt off](#the-same-view-the-mist-burnt-off)
 - [A passing shower](#a-passing-shower)
+- [The lodge horse](#the-lodge-horse)
 - [The Whisper Lift](#the-whisper-lift)
 - [The Glimmerdeep Line](#the-glimmerdeep-line)
 - [The Alder Canoe](#the-alder-canoe)
@@ -56,6 +57,16 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 - **What:** The same view in a passing shower: the light goes flat and grey, the sun shafts are gone and the far trees fade. Weak: the rain streaks themselves barely show at phone size.
 - **Where:** The South Track (2, 236); showers pass over now and then.
 - **Why:** Rain is the game's weather; it comes and goes on its own (src/main.ts; ?rain starts it at once).
+
+## The lodge horse
+
+<a href="the-lodge-horse-p.jpg"><img src="the-lodge-horse-p.jpg" height="180" alt="The lodge horse, portrait 402x874"></a> <a href="the-lodge-horse-l.jpg"><img src="the-lodge-horse-l.jpg" height="180" alt="The lodge horse, landscape 874x402"></a> <a href="the-lodge-horse-d.jpg"><img src="the-lodge-horse-d.jpg" height="180" alt="The lodge horse, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The hunter on the lodge horse trotting down the Birch Run toward the footbridge, a lamp post by the water. Weak: a giant pine's trunk takes the right third.
+- **Where:** The Birch Run (3, 196). Staged: the horse called and mounted by script.
+- **Why:** Horses, elk and rams carry the hunter faster than a walk (src/game/mount.ts; the stable at Hollow Lodge).
 
 ## The Whisper Lift
 
@@ -123,9 +134,9 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** On Stillwater Dock, the prompt "Pick up Journal, page 2" by the boardwalk.
-- **Where:** Stillwater Dock; eight journal pages across the forest floor.
-- **Why:** Three sets of eight, one per realm, each with a charm for finishing it (COLLECTIBLES in src/game/data/collectibles.ts).
+- **What:** Off the end of Stillwater Dock: the hunter wading in the water beside the boardwalk, where journal page 2 lies, and the prompt "Pick up Journal, page 2". Weak: the page sits in the water past the dock's end, so the hunter has to wade to it.
+- **Where:** Stillwater Dock (-66, 146); eight journal pages across the forest floor.
+- **Why:** Lore sets of eight, one per realm, each with a charm for finishing it (COLLECTIBLES in src/game/data/collectibles.ts).
 
 ## A collectible: a rune-stone
 
@@ -153,8 +164,8 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A happening breaks out at the lodge: "Howl over Stillwater, Quest accepted" across the screen and the line "Howling on the pond! A hollowed pack is closing on the dock."
-- **Where:** Hollow Lodge; happenings start on their own near the hunter. Staged: started by script.
+- **What:** A happening under way by the hunting board: the tracker on the right reads "Happening: Howl over Stillwater, Wave 1 of 3", the hunters' horn calls on the left in portrait, and Abel Thorn the woodcutter stands by. Weak: the "Howl over Stillwater" banner is not up at this moment (it shows in the clip the-howl-at-the-dock), and the board's post crowds the frame.
+- **Where:** Between Hollow Lodge and Stillwater Dock (-58, 126); happenings start on their own near the hunter. Staged: started by script.
 - **Why:** The forest does not wait for the hunter: timed events with waves and rewards (src/game/happenings.ts; HAPPENINGS in src/game/data/quests.ts).
 
 ## Swimming the Stillwater
@@ -203,7 +214,7 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The loadout at level 12: the four quick slots, three empty charm slots and the arsenal of seven weapons from the Ashwood Hunting Bow to the Thunderbore, coloured by rarity.
+- **What:** The loadout at level 12: the four quick slots (Lodge Rifle, Marshal's Six, Ashwood Hunting Bow, Holt's Lever Rifle), three empty charm slots and the arsenal of nine weapons, coloured by rarity.
 - **Where:** The bag, Loadout tab.
 - **Why:** Four weapons ride in the quick bar; charms add small edges (src/ui/panels.ts).
 
@@ -223,6 +234,6 @@ Re-shoot: `node tools/media/shoot.mjs features/` (see `../README.md`). Captions 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Vane's Windlass Crossbow just won: the "New weapon" line on the left and the crossbow raised in first person by the lodge.
-- **Where:** After beating Garrick Vane.
+- **What:** Vane's Windlass Crossbow just won: the "New weapon: Vane's Windlass Crossbow" line on the left and the crossbow raised in first person at the lodge, Mira Quell the stable hand and Maren Holt ahead.
+- **Where:** After beating Garrick Vane; staged at Hollow Lodge.
 - **Why:** Weapons are story rewards, one per chapter (WEAPONS in src/game/data/weapons.ts).
