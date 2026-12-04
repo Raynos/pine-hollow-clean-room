@@ -48,7 +48,7 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -74,7 +74,7 @@ const SPECS: Record<MatId, MatSpec> = {
   dark: { make: () => pbr('wood_old', { color: 0x5a4a3c }), uv: 2.2, tag: 'wood' },
   mosswood: { make: () => pbr('wood_moss'), uv: 2.4, tag: 'wood' },
   pale: { make: () => pbr('wood_pale', { color: 0xe6e2d2, roughness: 0.7 }), uv: 2.4, tag: 'wood' },
-  stone: { make: () => pbr('stone_wall'), uv: 2.6, tag: 'stone' },
+  stone: { make: () => pbr('stone_wall', { color: 0xb2b8ba }), uv: 2.6, tag: 'stone' },   // (cooled: the texture alone is brick orange in warm light)
   rock: { make: () => pbr('rock_mossy'), uv: 3.4, tag: 'stone' },
   char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
   blocks: { make: () => pbr('stone_blocks', { color: 0xb9b4ac }), uv: 3.2, tag: 'stone' },
@@ -90,6 +90,7 @@ const SPECS: Record<MatId, MatSpec> = {
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
   glow: { make: () => emissive(2.3, 0.9, 0.2), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
+  coals: { make: () => emissive(2.6, 0.5, 0.06), uv: 1, tag: 'stone', shadow: false },
   moon: { make: () => emissive(0.85, 2.1, 2.5), uv: 1, tag: 'wood', shadow: false },
   // Silverbough: pale silver-grey elven wood, leaf-silk awnings, the moonwell's water
   silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
@@ -292,11 +293,28 @@ export class Kit {
     return this.lamp(x, y, z, o.color ?? 0xffa040, o.intensity ?? 9, o.dist ?? 13, 0.12);
   }
   lamp(x: number, y: number, z: number, color: number, intensity: number, dist: number, flicker = 0): this { const w = this.world(x, y, z); this.lamps.push({ x: w.x, y: w.y, z: w.z, color, intensity, dist, flicker }); return this; }
+  /** A field stone: a rounded lump, half sunk where it lies. Sizes are its full width, height and depth. */
+  stone(mat: MatId, x: number, y: number, z: number, sx: number, sy: number, sz: number, yaw = 0): this {
+    const g = new THREE.SphereGeometry(0.5, 9, 6), pos = g.getAttribute('position') as THREE.BufferAttribute, uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    const ph = rnd() * 40, k = 1 / SPECS[mat].uv, ou = rnd(), ov = rnd();
+    for (let i = 0; i < pos.count; i++) {
+      // lumps from the point's own place on the ball, so the seam and the poles stay closed; a flatter underside
+      const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+      const d = 1 + 0.16 * Math.sin(px * 7.1 + ph) * Math.sin(pz * 6.3 + ph * 1.7) + 0.1 * Math.sin(py * 9.2 + px * 4.4 + ph * 0.6);
+      pos.setXYZ(i, px * d, (py < 0 ? py * 0.7 : py) * d, pz * d);
+      uv.setXY(i, (px * sx + py * sy * 0.6) * k + ou, (pz * sz + py * sy * 0.6) * k + ov);   // laid on from above, sheared down the sides
+    }
+    g.computeVertexNormals();
+    _q.setFromAxisAngle(_up, yaw);
+    this.push(mat, g, new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)));
+    return this;
+  }
   /** Camp fire: stone ring, logs, embers; flames come from the Fires system. */
   campfire(x: number, y: number, z: number, size = 1): this {
-    for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; this.box('stone', x + Math.cos(a) * 0.62 * size, y + 0.1, z + Math.sin(a) * 0.62 * size, 0.3 * size, 0.24, 0.24 * size, { yaw: -a + rnd(), solid: false }); }
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.4; this.log('bark', x + Math.cos(a) * 0.42 * size, y + 0.08, z + Math.sin(a) * 0.42 * size, x - Math.cos(a) * 0.1, y + 0.36 * size, z - Math.sin(a) * 0.1, 0.07 * size, { seg: 6 }); }
-    this.box('ember', x, y + 0.07, z, 0.5 * size, 0.08, 0.5 * size, { yaw: 0.6, solid: false });
+    for (let i = 0; i < 11; i++) { const a = (i / 11) * 6.283 + rnd() * 0.12, w = (0.3 + rnd() * 0.12) * size; this.stone('rock', x + Math.cos(a) * 0.64 * size, y + 0.06, z + Math.sin(a) * 0.64 * size, w, 0.2 + rnd() * 0.1, w * (0.7 + rnd() * 0.25), -a + rnd()); }
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.4; this.log('char', x + Math.cos(a) * 0.42 * size, y + 0.08, z + Math.sin(a) * 0.42 * size, x - Math.cos(a) * 0.1, y + 0.36 * size, z - Math.sin(a) * 0.1, 0.07 * size, { seg: 6 }); }
+    // a bed of coals: dark lumps with a few alight
+    for (let i = 0; i < 7; i++) { const a = i * 2.4, r = (i ? 0.1 + 0.05 * (i % 3) : 0) * size, w = (0.16 + 0.07 * ((i * 3) % 4) / 3) * size; this.stone(i % 3 === 0 ? 'coals' : 'char', x + Math.cos(a) * r, y + 0.05, z + Math.sin(a) * r, w, 0.1 * size, w * 0.8, a); }
     const w = this.world(x, y + 0.25, z); this.fires.push({ x: w.x, y: w.y, z: w.z, size });
     this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: 0.25, r: 0.7 * size, tag: 'stone' });
     return this.lamp(x, y + 0.7, z, 0xff8a3a, 26 * size, 20 * size, 0.35);

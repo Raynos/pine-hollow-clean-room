@@ -85,7 +85,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   k.beam('logs', 4.7, fy + 2.8, -7.8, 4.7, fy + 2.8, 7.8, 0.2, 0.22);
   k.box('roof', 3.45, fy + 3.12, 0, 3.9, 0.12, 16.6, { roll: -0.24 });
   for (let i = 0; i < 6; i++) { const z = -7.4 + i * 2.96; k.beam('dark', 1.75, fy + 3.5, z, 5.2, fy + 2.68, z, 0.1, 0.16); }
-  k.stairs('planks', 6.6, 0, 0, 4.9, fy, 0, 2.6);
+  k.stairs('floor', 6.6, 0, 0, 4.9, fy, 0, 2.6);   // stone slabs up to the porch
   for (const z of [-4.44, 4.44]) k.lantern(4.55, fy + 2.35, z, { intensity: 11, dist: 15 });
   k.lantern(4.55, fy + 2.35, 0, { intensity: 11, dist: 15 });
   // antlers over the door
