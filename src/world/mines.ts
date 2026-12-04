@@ -1312,12 +1312,12 @@ function corridorAndForge(k: Kit, glow: Kit): void {
     // a hearth: a stone bench with a fire bed, an iron hood over it
     k.box('blocks', px, Y + 0.25, pz + 0.9, 3.8, 0.5, 1.8);                                   // the hearthstone
     for (const e of [-1, 1]) k.box('blocks', px + e * 1.5, Y + 1.5, pz + 0.65, 0.8, 2.0, 1.3);   // jambs
-    k.box('char', px, Y + 2.68, pz + 0.7, 4.0, 0.36, 1.5);                                      // a sooted lintel
+    k.box('blocks', px, Y + 2.72, pz + 0.7, 4.0, 0.44, 1.5); k.box('char', px, Y + 2.48, pz + 0.72, 2.4, 0.05, 1.3, { solid: false });                                      // a sooted lintel
     k.box('black', px, Y + 1.5, pz + 0.04, 2.3, 2.0, 0.06, { solid: false });                   // the fireback
     k.box('blocks', px, Y + 3.5, pz + 0.6, 3.6, 1.3, 1.2); k.box('blocks', px, Y + 4.7, pz + 0.5, 3.0, 1.1, 1.0); k.box('blocks', px, Y + 5.9, pz + 0.4, 2.4, 1.3, 0.8);   // the breast, stepping in
     for (let i = 0; i < 14; i++) glow.stone(i % 3 ? 'coals' : 'char', px - 0.9 + R() * 1.8, Y + 0.56 + R() * 0.22, pz + 0.3 + R() * 0.9, 0.34 + R() * 0.24, 0.22, 0.3, R() * 3);
     for (const dx of [-0.5, 0.45]) glow.fires.push({ x: px + dx, y: Y + 0.95, z: pz + 0.7, size: 1.5 });
-    glow.lamp(px, Y + 1.4, pz + 1.9, 0xff7a28, 34, 18, 0.3);
+    glow.lamp(px, Y + 1.4, pz + 1.9, 0xff7a28, 80, 24, 0.3);
     k.smokes.push({ x: px, y: Y + 2.7, z: pz + 1.5, size: 0.6 });
     // split wood in a rack, ends to the hall
     const wx = -24.6, wz = 40.6;
@@ -1325,6 +1325,9 @@ function corridorAndForge(k: Kit, glow: Kit): void {
     k.box('dark', wx, Y + 0.1, wz + 0.4, 2.0, 0.1, 0.95, { solid: false }); k.box('dark', wx, Y + 1.72, wz + 0.4, 2.1, 0.1, 1.0, { solid: false });
     for (let row = 0; row < 6; row++) for (let i = 0; i < 7; i++) { const r = 0.105 + R() * 0.03, x = wx - 0.78 + i * 0.26 + (row % 2) * 0.12 + (R() - 0.5) * 0.04, y = Y + 0.27 + row * 0.235; if (x > wx + 0.82) continue; k.log(R() < 0.3 ? 'pale' : 'logs', x, y, wz + 0.02, x, y, wz + 0.82 + (R() - 0.5) * 0.08, r, { seg: 7 }); }
     k.collider(wx, Y + 0.85, wz + 0.4, 2.0, 1.7, 0.95, 'wood');
+    // sacks of charcoal slumped by the wood, a bucket of water for the quench
+    for (const [dx, dz, yaw] of [[1.6, 0.9, 0.4], [2.2, 0.5, -0.6], [1.9, 1.5, 1.3]]) sack(k, wx + dx, Y, wz + dz, yaw);
+    barrel(k, px + 2.9, Y, pz + 1.6, 0.7);
     // tools on a rail: tongs, hammers, a poker
     const tx = -12.3, tz = 42.6;
     for (const e of [-1, 1]) k.box('dark', tx + e * 1.1, Y + 0.95, tz, 0.12, 1.9, 0.12);
