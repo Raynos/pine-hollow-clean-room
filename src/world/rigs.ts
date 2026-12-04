@@ -145,7 +145,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin4-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin5-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
     fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
@@ -178,6 +178,8 @@ ${skin === 'fur' ? `
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + max( vGlow, 0.0 ) * 3.0 * uGlowAmt + edge * 9.0 );
+        // black hair and black points on a groomed coat take no shine: a sunlit mane went pale as the coat
+        ${skin === 'fur' ? '{ float dk = uSleek * smoothstep( 0.02, 0.008, dot( diffuseColor.rgb, vec3( 0.3333 ) ) ); outgoingLight = mix( outgoingLight, min( outgoingLight, diffuseColor.rgb * 6.0 + 0.003 ), dk ); }' : ''}
         float rim = pow( 1.0 - abs( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
         outgoingLight += rim * vec3( 0.3, 0.34, 0.36 ) * ${skin === 'fur' ? '( 0.34 - 0.2 * phBark ) * ( 1.0 - 0.75 * uSleek )' : '0.22'};   // a breath of sky on the fuzz, never a plastic sheen
         outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;

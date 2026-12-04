@@ -140,8 +140,8 @@ export const BEAR: BeastSpec = {
 export const HORSE: BeastSpec = {
   trunk: [[-0.78, 1.28, 0.05, 0.07], [-0.72, 1.26, 0.17, 0.2], [-0.55, 1.22, 0.25, 0.29], [-0.3, 1.18, 0.265, 0.3], [-0.05, 1.15, 0.27, 0.3], [0.2, 1.15, 0.265, 0.32], [0.4, 1.17, 0.25, 0.35], [0.55, 1.2, 0.21, 0.33], [0.66, 1.24, 0.14, 0.24], [0.72, 1.27, 0.07, 0.13]],
   neck: [[0.46, 1.3, 0.185, 0.345], [0.6, 1.5, 0.152, 0.28], [0.73, 1.685, 0.126, 0.224], [0.845, 1.835, 0.102, 0.172], [0.93, 1.93, 0.086, 0.13]],
-  skull: [[0.88, 1.93, 0.06, 0.07], [0.95, 1.96, 0.098, 0.115], [1.04, 1.93, 0.105, 0.14], [1.14, 1.85, 0.094, 0.155], [1.25, 1.74, 0.078, 0.135], [1.36, 1.63, 0.066, 0.11], [1.45, 1.545, 0.066, 0.092], [1.485, 1.515, 0.036, 0.04]],
-  jaw: [[1.02, 1.78, 0.075, 0.07], [1.23, 1.615, 0.05, 0.036], [1.42, 1.465, 0.042, 0.022]],
+  skull: [[0.88, 1.93, 0.06, 0.07], [0.95, 1.96, 0.098, 0.115], [1.04, 1.93, 0.108, 0.142], [1.14, 1.85, 0.092, 0.15], [1.25, 1.74, 0.068, 0.12], [1.36, 1.63, 0.056, 0.092], [1.45, 1.545, 0.057, 0.076], [1.49, 1.508, 0.03, 0.034]],   // broad between the eyes, deep at the cheek, a lean face, a small square muzzle
+  jaw: [[1.02, 1.78, 0.075, 0.07], [1.23, 1.615, 0.046, 0.034], [1.42, 1.47, 0.036, 0.02]],
   bones: { hips: [1.3, -0.55], spine: [1.2, -0.05], chest: [1.2, 0.42], neck: [1.35, 0.55], head: [1.93, 0.92], jaw: [1.85, 1.0] },
   front: { x: 0.17, top: [1.12, 0.46], mid: [0.82, 0.42], low: [0.42, 0.44], foot: [0.06, 0.45], r: [0.165, 0.098, 0.058, 0.05], deep: 1.28 },
   rear: { x: 0.175, top: [1.28, -0.55], mid: [0.9, -0.4], low: [0.52, -0.66], foot: [0.06, -0.62], r: [0.225, 0.122, 0.06, 0.05], deep: 1.42 },
@@ -195,7 +195,7 @@ export const RAM: BeastSpec = {
   horns: 0.2, tame: true, tailUp: 0.4, headLow: 0.02,
 };
 
-const MOUNT_SPECS = { horse: [HORSE, 0x3b2618], elk: [ELK, 0x3e2e20], ram: [RAM, 0x54493e] } as const;
+const MOUNT_SPECS = { horse: [HORSE, 0x2e1c0d], elk: [ELK, 0x3e2e20], ram: [RAM, 0x54493e] } as const;
 /** Riding animals, built on the beasts' anatomy. `mesh.userData.seat` is where a rider sits, in the rig's own space; it rides the `spine` bone. */
 export function buildMount(kind: keyof typeof MOUNT_SPECS, tint?: number): SkinRig {
   const [spec, own] = MOUNT_SPECS[kind], t = tint ?? own;
@@ -240,7 +240,10 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
   const trunkW = (z: number): [string, string, number] => z < B.spine[1] ? ['hips', 'spine', c01((z - B.hips[1]) / (B.spine[1] - B.hips[1]))] : ['spine', 'chest', c01((z - B.spine[1]) / (B.chest[1] - B.spine[1]))];
 
   // ---- legs first, so the trunk's skin lies over their tops
+  const legSpans: [number, number, number, number][] = [];   // [first vertex, end, blend from this height, to this]
+  const vcount = (): number => (R as unknown as { pos: number[] }).pos.length / 3;
   for (const [n, L, sx] of legs) {
+    const legV0 = vcount();
     const x = sx * L.x, pts = [V(x, L.top[0], L.top[1]), V(x, L.mid[0], L.mid[1]), V(x, L.low[0], L.low[1]), V(x, L.foot[0], L.foot[1])];
     const rs: Ring[] = [], sub = 5, cols: RGB[] = [];
     // with no coat over it, a shoulder or haunch that stands far out of the trunk meets it in a hard crease:
@@ -258,6 +261,7 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     }
     rs.push({ p: pts[3].clone(), r: 1, sx: L.r[3], sy: L.r[3], b0: bi(n + '2'), b1: bi(n + '2'), w1: 0 }); cols.push(legC(1));
     R.rings(rs, s.tame ? 14 : 12, { shade: (_up, i) => s.tame ? cols[i] : mul(cols[i], 0.78) });   // skin under a coat is darker than the coat
+    legSpans.push([legV0, vcount(), L.mid[0] + (L.top[0] - L.mid[0]) * 0.3, L.top[0] + L.r[0] * 0.2]);
     // paw or hoof
     const [fw, fl, fh] = s.foot, fz = L.foot[1];
     if (s.hoof) R.blob(n + '2', V(x, L.foot[0] + 0.01, fz), V(x, 0, fz + 0.012), [[0, fw * 0.95], [0.5, fw * 1.1], [1, fw * 1.2]], { seg: 8, sy: fl / fw / 1.6, c: [0.02, 0.017, 0.014] });
@@ -425,13 +429,19 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
   if (T.tuft) for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize(); tuft(tp[3].clone().addScaledVector(td, -0.02), _n, td, T.tuft, 0.03, 'tail3', back, 0.12); }
 
   // ---- a horse's hair: a mane hanging off the crest to the near side, a forelock, a long tail
-  const hairC: RGB = [0.016, 0.013, 0.011];   // black hair, with enough in it to take the light
+  const hairC: RGB = [0.0052, 0.0044, 0.004];   // black hair (at 0.016 a low sun made it brown)
   if (s.mane) {
     const z0 = s.neck[0][0] + 0.06, z1 = s.neck[s.neck.length - 1][0] + 0.02, n = 150;
     for (let i = 0; i < n; i++) for (const layer of [0, 1]) {
       const zz = z0 + ((i + rnd() * 0.8) / n) * (z1 - z0), st = at(s.neck, Math.min(zz, s.neck[s.neck.length - 1][0]));
       _n.set(0.75, 0.6, 0).normalize(); _f.set(0.42 + layer * 0.16, -1, -0.12 + rnd() * 0.1).normalize();
-      tuft(V(layer * 0.012, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.6 + 0.6 * rnd()) * (0.75 + 0.25 * layer), 0.034, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);
+      tuft(V(layer * 0.012, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.6 + 0.6 * rnd()) * (0.75 + 0.25 * layer), 0.07, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);   // (locks wide enough to lap: at 3 cm the coat showed through and the mane read brown)
+    }
+    // (and some of it falls short on the off side, so the crest is not bald from there)
+    for (let i = 0; i < 70; i++) {
+      const zz = z0 + ((i + rnd() * 0.8) / 70) * (z1 - z0), st = at(s.neck, Math.min(zz, s.neck[s.neck.length - 1][0]));
+      _n.set(-0.75, 0.6, 0).normalize(); _f.set(-0.5 - rnd() * 0.2, -1, -0.12 + rnd() * 0.1).normalize();
+      tuft(V(-0.008, st[1] + st[3] + 0.004, zz), _n, _f, s.mane * (0.22 + 0.3 * rnd()), 0.07, zz < (z0 + z1) / 2 ? 'chest' : 'neck', hairC, 0.02);
     }
     const k = s.skull[1];
     for (let i = 0; i < 6; i++) { _n.set(0, 0.7, 0.7).normalize(); _f.set((i - 2.5) * 0.14, -0.75, 0.66).normalize(); tuft(V((i - 2.5) * 0.012, k[1] + k[3] + 0.004, k[0] + 0.01), _n, _f, s.mane * 0.55 * (0.8 + 0.4 * rnd()), 0.035, 'head', hairC, 0.02); }
@@ -504,11 +514,23 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
 
   const { mat, u } = skinMaterial(s.skin ?? 'fur');
   const mesh = R.build(mat);
+  if (s.tame) {
+    // With no coat to hide it, a shoulder or a haunch standing out of the barrel is lit as its own tube and shows
+    // as flat facets on the flank. Toward its top a leg takes the barrel's own normal, so the two shade as one.
+    const nA = mesh.geometry.getAttribute('normal') as THREE.BufferAttribute, pA = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (const [v0, v1, lo, hi] of legSpans) for (let i = v0; i < v1; i++) {
+      const y = pA.getY(i); if (y <= lo) continue;
+      const st = at(s.trunk, pA.getZ(i)), w = sm(y, lo, hi);
+      const tx = pA.getX(i) / (st[2] * st[2]), ty = (y - st[1]) / (st[3] * st[3]), tl = Math.hypot(tx, ty) || 1;
+      const nx = nA.getX(i) * (1 - w) + (tx / tl) * w, ny = nA.getY(i) * (1 - w) + (ty / tl) * w, nz = nA.getZ(i) * (1 - w), nl = Math.hypot(nx, ny, nz) || 1;
+      nA.setXYZ(i, nx / nl, ny / nl, nz / nl);
+    }
+  }
   if (!s.tame) furShadowLod(mesh, furFrom);
   const Bn = R.by, h = B.spine[0];
   mesh.userData.barkH = 1.6; u.uFace.value = s.neck[s.neck.length - 1][0] - 0.06;
   if (plated) u.uFace.value = -1e3;   // the bark is the plates; none is painted into the coat
-  if (s.tame) { u.uFace.value = -1e3; u.uVein.value = 0; u.uSleek.value = 1; mat.roughness = 0.5; mat.envMap = envMap(); mat.envMapIntensity = 0.3; mesh.userData.seat = seat; }   // a groomed coat has a sheen
+  if (s.tame) { u.uFace.value = -1e3; u.uVein.value = 0; u.uSleek.value = 1; mat.roughness = 0.6; mat.envMap = envMap(); mat.envMapIntensity = 0.1; mesh.userData.seat = seat; }   // a groomed coat has a sheen
   const phase = [PI / 2, PI * 1.5, 0, PI]; // a walk: left hind, left fore, right hind, right fore
   const top = Math.max(s.ears.at[1] + s.ears.h, s.trunk.reduce((m, st) => Math.max(m, st[1] + st[3]), 0));
   return {
