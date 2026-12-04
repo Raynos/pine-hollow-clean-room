@@ -37,7 +37,7 @@ export const NODE_KINDS: Record<NodeKind, NodeKindDef> = {
 };
 
 /** XP for one harvest at level 1 (scales with levelScale, like a discovery). */
-export const HARVEST_XP = 4;
+export const HARVEST_XP = 2;
 
 // ------------------------------------------------------------------------------------------------
 // Benches: a work place that already stands in the world, found by its kit anchor (src/world/kit.ts
@@ -101,7 +101,7 @@ export const RECIPES: RecipeDef[] = [
 ];
 export const RECIPE_BY_ID: Record<string, RecipeDef> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
 /** XP the first time each recipe is made, at level 1. */
-export const CRAFT_FIRST_XP = 20;
+export const CRAFT_FIRST_XP = 10;
 
 // ------------------------------------------------------------------------------------------------
 // Hidden caches: six to a realm, each off the road near a named place, each told of by someone
@@ -110,7 +110,7 @@ export const CRAFT_FIRST_XP = 20;
 export const CACHE_SENSE = 40;
 export const CACHE_REACH = 2.2;
 /** XP for opening a cache at level 1. */
-export const CACHE_XP = 40;
+export const CACHE_XP = 25;
 export interface CacheDef {
   id: string; realm: Realm; name: string;
   /** where it hides: near a location (forest), or beside a route of the realm at a share of its length */
@@ -197,7 +197,7 @@ export interface PuzzleDef {
   near: { loc: string } | { route: string; t: number };
 }
 /** XP for solving a puzzle at level 1. */
-export const PUZZLE_XP = 120;
+export const PUZZLE_XP = 80;
 export const PUZZLE_REACH = 2.4;
 export const PUZZLES: PuzzleDef[] = [
   {
