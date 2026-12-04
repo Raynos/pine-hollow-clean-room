@@ -122,14 +122,14 @@ export class RigBuilder {
 // ---------------------------------------------------------------------------------------------
 // Material: bark / cloth / bronze skins with mana veins, hit flash and dissolve.
 export type Skin = 'bark' | 'fur' | 'cloth' | 'bronze' | 'pale' | 'spirit';
-export interface SkinUniforms { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; uVein: { value: number }; uH: { value: number }; /** rest z beyond which no bark grows: a beast keeps its face */ uFace: { value: number } }
+export interface SkinUniforms { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; uVein: { value: number }; uH: { value: number }; /** rest z beyond which no bark grows: a beast keeps its face */ uFace: { value: number }; /** a short sleek coat (a horse): 1 takes the streaks of long fur out */ uSleek: { value: number } }
 const GLSL_NOISE = /* glsl */ `
   float phH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
   float phN( vec3 x ) { vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
     return mix( mix( mix( phH( i ), phH( i + vec3( 1, 0, 0 ) ), f.x ), mix( phH( i + vec3( 0, 1, 0 ) ), phH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                 mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
 export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: SkinUniforms } {
-  const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 }, uFace: { value: 1e3 } };
+  const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 }, uFace: { value: 1e3 }, uSleek: { value: 0 } };
   const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'bronze' ? texPair('metal_plate') : null;
   const mat = new THREE.MeshStandardMaterial({
     map: tp ? tp.map : null, normalMap: tp ? tp.nra : null, vertexColors: true,
@@ -140,7 +140,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
     key: 'skin4-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
-    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
+    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
     fragmentColor: /* glsl */ `
       float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
@@ -149,7 +149,7 @@ ${skin === 'fur' ? `
       {
         float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.42 + phN( vRest * 90.0 ) * 0.28 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.3;
         float mott = phN( vRest * 4.0 + 5.0 );
-        vec3 fur = diffuseColor.rgb * ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott );
+        vec3 fur = diffuseColor.rgb * mix( ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott ), 0.46 * ( 0.9 + 0.2 * phN( vRest * vec3( 300.0, 300.0, 60.0 ) ) ) * ( 0.9 + 0.2 * mott ), uSleek );
         phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 ) * ( 1.0 - smoothstep( uFace - 0.12, uFace + 0.04, vRest.z ) );
         vec3 bark = vec3( 0.15, 0.115, 0.085 ) * ( 0.3 + 1.25 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) ) * ( 0.55 + 0.75 * phN( vec3( vRest.x * 120.0, vRest.y * 14.0, vRest.z * 120.0 ) ) );
         diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
@@ -163,7 +163,7 @@ ${skin === 'fur' ? `
         float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
         outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + vGlow * 3.0 * uGlowAmt + edge * 9.0 );
         float rim = pow( 1.0 - saturate( dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-        outgoingLight += rim * vec3( 0.3, 0.34, 0.36 ) * ${skin === 'fur' ? '( 0.34 - 0.2 * phBark )' : '0.22'};   // a breath of sky on the fuzz, never a plastic sheen
+        outgoingLight += rim * vec3( 0.3, 0.34, 0.36 ) * ${skin === 'fur' ? '( 0.34 - 0.2 * phBark ) * ( 1.0 - 0.75 * uSleek )' : '0.22'};   // a breath of sky on the fuzz, never a plastic sheen
         outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;
       }`,
   });
