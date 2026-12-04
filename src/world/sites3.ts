@@ -89,7 +89,7 @@ function maw(physics: Physics, lamps: Lamps): THREE.Object3D[] {
   const R: Rock[] = [];
   for (let i = 0; i < 11; i++) { if (i === 2 || i === 3) continue; const a = (i / 11) * 6.283; const r = 7.2 + rnd() * 1.2; const w = W(k, Math.sin(a) * r, 0, Math.cos(a) * r); const s = 1.8 + rnd() * 1.6; R.push({ x: w.x, y: groundHeight(w.x, w.z) + s * 0.35, z: w.z, sx: s * 1.2, sy: s, sz: s * 1.1 }); }
   k.log('black', 0, -0.4, 0, 0, 0.1, 0, 5.6, { seg: 22, solid: false }); k.log('stone', 0, -0.3, 0, 0, 0.16, 0, 6.4, { seg: 22, r2: 5.7, solid: false });
-  for (let i = 0; i < 14; i++) { const a = rnd() * 6.283, r = 5.2 + rnd() * 1.2; k.box('rock', Math.sin(a) * r, 0.2, Math.cos(a) * r, 0.8 + rnd(), 0.5 + rnd() * 0.5, 0.8 + rnd(), { yaw: rnd() * 3, roll: (rnd() - 0.5) * 0.5, solid: false }); }
+  for (let i = 0; i < 14; i++) { const a = rnd() * 6.283, r = 5.2 + rnd() * 1.2; const w = 0.8 + rnd(), h = 0.5 + rnd() * 0.5, d = 0.8 + rnd(), yaw = rnd() * 3, roll = (rnd() - 0.5) * 0.5; k.menhir('rock', Math.sin(a) * r, 0.2 - h / 2, Math.cos(a) * r, w * 1.15, h * 1.2, d * 1.15, { yaw, roll, dome: true, draws: 2, solid: false }); }   // (rubble, not crates of rock)
   { const c = k.world(0, 0.6, 0); physics.label = 'maw:pit'; physics.addCylinder(c.x, c.y, c.z, 0.8, 5.5, 'stone'); physics.label = ''; } // the pit, round as its rim is drawn
   // hoist: A-frames, a windlass, rope into the pit, lantern
   for (const s of [-1, 1]) { k.log('logs', s * 6.6, 0, -1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); k.log('logs', s * 6.6, 0, 1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); }
@@ -157,7 +157,7 @@ function mossfall(physics: Physics, lamps: Lamps): THREE.Object3D[] {
 /** A hunters' camp the Hush took: slashed tents, a cold ring of stones, pale fungus on everything. */
 function lostCamp(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('camp2'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 1.1); const gy = (x: number, z: number) => { const w = k.world(x, 0, z); return groundHeight(w.x, w.z) - y; };
-  for (let i = 0; i < 9; i++) { const a = i * 0.7; k.box('rock', Math.sin(a) * 1.1, 0.12, Math.cos(a) * 1.1, 0.42, 0.3, 0.36, { yaw: a, solid: false }); }
+  for (let i = 0; i < 9; i++) { const a = i * 0.7; k.menhir('rock', Math.sin(a) * 1.1, -0.04, Math.cos(a) * 1.1, 0.46, 0.3, 0.4, { yaw: a, dome: true, draws: 2, solid: false }); }
   k.log('char', -0.6, 0.12, -0.2, 0.7, 0.16, 0.3, 0.09, { seg: 5 }); k.log('char', 0.1, 0.12, -0.7, -0.2, 0.2, 0.6, 0.08, { seg: 5 });
   k.tent(5, gy(5, 2), 2, 3, 3.8, 2.1, 0.6, 'hide'); k.tent(-4.8, gy(-4.8, -3), -3, 3, 3.6, 2.0, 2.4, 'canvas');
   // a third tent, collapsed

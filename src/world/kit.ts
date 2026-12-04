@@ -431,11 +431,11 @@ export class Kit {
   lamp(x: number, y: number, z: number, color: number, intensity: number, dist: number, flicker = 0, bare = false): this { const w = this.world(x, y, z); this.lamps.push({ x: w.x, y: w.y, z: w.z, color, intensity, dist, flicker, ...(bare ? { bare } : {}) }); return this; }
   /** A standing stone: a rough four-sided pillar from its foot at (x, y, z), lumpy, narrowing to a broken sloped top.
    *  Solid as a box of its size. It draws from the kit's dice as the boxes it replaces did (`draws`: 4 for two, 2 for one). */
-  menhir(mat: MatId, x: number, y: number, z: number, w: number, h: number, d: number, o: { yaw?: number; pitch?: number; roll?: number; taper?: number; draws?: 2 | 4; solid?: boolean } = {}): this {
+  menhir(mat: MatId, x: number, y: number, z: number, w: number, h: number, d: number, o: { yaw?: number; pitch?: number; roll?: number; taper?: number; draws?: 2 | 4; solid?: boolean; /** a low rounded lump, not a pillar */ dome?: boolean } = {}): this {
     const ph = rnd() * 40, ou = rnd(), four = (o.draws ?? 4) === 4, ov = four ? rnd() : (ph * 0.37) % 1, tilt = four ? rnd() - 0.5 : ((ph * 0.61) % 1) - 0.5;
     const NS = 12, NL = 9, pos: number[] = [], uv: number[] = [], idx: number[] = [], k = 1 / SPECS[mat].uv, tp = o.taper ?? 0.34, row = NS + 1;
     for (let j = 0; j <= NL; j++) {
-      const t = j / NL, tap = 1 - tp * t * t - 0.08 * t, top = j === NL ? 0.5 : 1;
+      const t = j / NL, tap = o.dome ? Math.pow(1 - 0.55 * t * t * t, 0.6) : 1 - tp * t * t - 0.08 * t, top = j === NL ? (o.dome ? 0.62 : 0.5) : 1;
       for (let i = 0; i <= NS; i++) {
         const a = ((i % NS) / NS) * 6.283, c = Math.cos(a), sn = Math.sin(a);
         const q = Math.pow(Math.pow(Math.abs(c), 4) + Math.pow(Math.abs(sn), 4), -0.25);   // a squared section, not a round post
@@ -446,7 +446,7 @@ export class Kit {
       }
     }
     for (let j = 0; j < NL; j++) for (let i = 0; i < NS; i++) { const a = j * row + i, b = a + 1, c = a + row, e = c + 1; idx.push(a, c, b, b, c, e); }
-    const ci = pos.length / 3; pos.push(Math.sin(2.6 + ph) * w * 0.04, h + 0.12 * w, 0); uv.push(ou + 0.5 * w * k, ov + (h + d * 0.3) * k);
+    const ci = pos.length / 3; pos.push(Math.sin(2.6 + ph) * w * 0.04, h + (o.dome ? 0.01 : 0.12) * w, 0); uv.push(ou + 0.5 * w * k, ov + (h + d * 0.3) * k);
     for (let i = 0; i < NS; i++) { const a = NL * row + i; idx.push(a, ci, a + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     { const n = g.getAttribute('normal') as THREE.BufferAttribute; for (let j = 0; j <= NL; j++) { const a = j * row, b = a + NS; _n.set(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize(); n.setXYZ(a, _n.x, _n.y, _n.z); n.setXYZ(b, _n.x, _n.y, _n.z); } }   // (the seam is one edge)
