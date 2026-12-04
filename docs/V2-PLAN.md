@@ -619,16 +619,60 @@ the build keeps going.
   Continue at all 78 story steps, 66 trackpad actions, an empty
   console, the flaky Highbough test, solid quest props, three
   file splits; report in the scratchpad).
-- Running: lane U (camera pops, leaves over the hunter at a
-  gallop, the mounted lens in giants, the view after the
-  zipline, weak points on drawn heads, Vane's circling); lane V
-  (gathering, crafting at a bench, caches, a puzzle per realm,
-  shop depth, the XP pace); Astra batch 5 under hc (`ph-mount`,
-  worktree `astra-5`: no hitch after the loading screen, load
-  time, people who turn to talk, prompt and hint queues,
-  mounting without a snap, hiding unseen town chunks, sound
-  measured, review). Jake on 2026-12-04: Astra has plenty of
-  usage, give it more; all looks stay with the lead.
+- Merged after that, main at 234 tests: lane U (`3566c94`:
+  camera pops 494 to 55, the view after the zipline, weak points
+  on drawn heads, Vane's circling, a hold-off at cliffs; worse:
+  frames with the lens in a crown 5 to 78); Astra batch 5
+  (`2249293`: no frame callback over 50 ms in a new game's
+  first 30 s, warm New Journey 8.2 s to 4.5 s, E by reticle and
+  sight, speakers who turn, prompts by input device, mounting
+  over 0.45 s, canopy cells culled by depth query, every weapon
+  and creature sound, eight realm mixes with no clipped sample;
+  found and not fixed: the far ground and the collider differ by
+  up to 0.87 m beyond the full-detail ring).
+- Blind review round 3, interim (`d90c560`,
+  `docs/REVIEW-R3-INTERIM.md`, build `3566c94`): overall 5.89
+  (R1 5.40, R2 5.56); G 5.83, W 6.00, M 5.92, A 4.88, U 6.45,
+  P 6.00; one criterion of 55 at 8. Its ten gaps drive the lanes
+  below.
+- Running, from that review: lane V (gathering, crafting at a
+  bench, caches, a puzzle per realm, shop depth, the XP pace);
+  lane W (thin occluders between lens and hunter, a two-shot
+  for dialogue, the pole on underground rides, mounts indoors,
+  the lodge roof, the route over bridges); lane X (boss fight
+  length, hit-stop, the first pack at 15 m, horn calls that know
+  where you are, HUD overlaps, a hand-in reward card, item
+  compare); Astra batch 6 under hc (`ph-mount`, worktree
+  `astra-6`, brief in the scratchpad: the late game played by
+  bot, a reply choice in every quest scene, town people with
+  activities, hunters who join a camp fight, defences that ask
+  you to move, title and map, the resolution floor, mine and
+  Heartwood entry time, bodies on the far ground, review).
+- The lead since lane U, all pushed. Creatures: the wolf grey
+  with pale legs (`4df585c`); the King bare silver heartwood
+  with a lichen beard, glow that keeps its hue, a round wisp
+  (`ffb79e7`); no hard line down each limb, the horse a true
+  bay with a finer mane and a broad breast (`fa764a8`,
+  `dc0259e`); Ashmantle and Stormcrest drawn at their size
+  (`201abac`); a real owl (`220cd05`). Props: the Listening
+  Stones as rough pillars with cut runes, the last rocks built
+  as boxes (`c0bac2c`, `8208744`, Kit `menhir`); the lodge
+  stalls as a trader's (`cd71a9b`, Kit `kitHold`). Forest:
+  mist (`665d8da`), grass in the ground's colour (`4539711`).
+  In hand: no white dashes on barrels and stocks, scuffs in
+  patches, a buckle (`bae2690`, `wrLod`). Faces and hair
+  (`c5fd6f4`, `8001f21`). The zipline's start (`1e81137`).
+- Owed by the lead from review R3, in order: the stag, the bear
+  and the automaton (A4); a dwarf and an elf body with their own
+  proportions and clothes (A6); the mines broken up with beams,
+  carts, ore and a second wall material (G2, P3); the Heart
+  Chamber's seed and the Crown's cone trees (P1); rain as soft
+  streaks with splashes and a hit flash that tints (G6); finger
+  geometry on the view hands (A1, A3); a two-segment cloak (A2);
+  the Heartpine in the first frame (W12); arena dressing for
+  Vane and the Engine (W5); a lodge interior worth entering
+  (M3); poses and props for town activities once Astra's
+  timetable lands (A7).
 - Lane R's shortfalls, owed to a later engine lane: leaves over
   the hunter at a gallop (11 to 10), camera pops level (499 to
   494), the lens inside giants when mounted, the view behind the
