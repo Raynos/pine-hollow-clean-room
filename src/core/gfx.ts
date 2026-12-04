@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { GPU, gpuPatch, gpuRender, initGpu, makeGpuRenderer } from './gpu'; // SPIKE: the ?gpu path
+import { bindShared } from './gpu-sites';
 
 /** Direction from the world toward the sun: low morning sun in the north-east. */
 export const SUN_DIR = new THREE.Vector3(0.46, 0.56, -0.79).normalize();
@@ -70,6 +71,8 @@ export const shared = {
   uWind: { value: new THREE.Vector4(1, 0, 0.35, 0) }, // dir.xz, strength, gust
   uWet: { value: 0 },
 };
+
+if (GPU) bindShared(shared as never, SUN_DIR as never); // SPIKE
 
 export interface PatchOpts {
   /** normalMap holds packed normal.xy / roughness / ao */
@@ -230,7 +233,7 @@ export class Gfx {
     // Lighting rig. Intensities are photometric-ish: sun ~ 10x sky fill, exposure applied in post.
     this.sun = new SunLight(SUN_COLOR, 5.2);
     this.sun.position.copy(SUN_DIR);
-    this.sun.castShadow = true;
+    this.sun.castShadow = !new URLSearchParams(location.search).has('noshadow'); // SPIKE: ?noshadow, to split the draw count
     const sh = this.sun.shadow;
     sh.mapSize.set(this.quality.shadowSize, this.quality.shadowSize);
     sh.camera.near = 1; sh.camera.far = this.quality.shadowFar;
