@@ -7,6 +7,7 @@
 //   small cone round the crosshair, and stops pulling once the crosshair is on its body. It never
 //   snaps and never pulls further than the cone: aim still matters.
 // Angles are measured to the target's body, not its centre (a big body is easy to be "on").
+import { wrapAngle } from '../core/noise';
 import type { Vec3 } from './types';
 
 /** Every number that tunes aim help. */
@@ -77,7 +78,7 @@ export function assist(eye: Vec3, fwd: Vec3, yaw: number, pitch: number, targets
     const t = targets[best];
     const dx = t.x - eye.x, dy = t.y - eye.y, dz = t.z - eye.z, l = Math.hypot(dx, dy, dz);
     const ty = Math.atan2(-dx, -dz), tp = Math.asin(dy / l);
-    let dyaw = ty - yaw; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
+    const dyaw = wrapAngle(ty - yaw);
     const dp = tp - pitch;
     const k = 1 - Math.exp(-ASSIST.pullRate * dt);
     let sy = dyaw * k, sp = dp * k;

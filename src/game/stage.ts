@@ -8,12 +8,12 @@
 // The player can always look away: any turn of the view by hand lets go of the shot for a few seconds,
 // after which it eases back. All moves are eased (never a cut); the camera rig keeps the lens out of
 // walls as always. No three.js scene objects: it writes the rig's yaw, pitch and stageScale.
+import { wrapAngle } from '../core/noise';
 import type { CameraRig } from './rig';
 import type { RideState } from './director';
 
 interface V3 { x: number; y: number; z: number }
 
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const yawTo = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
 
 /** How each kind of ride is shot. `side`: the yaw off the way ahead (radians); `pitch` from start to end;
@@ -90,7 +90,7 @@ export class Stage {
     const rig = this.rig;
     this.grip = this.hand < TALK_SHOT.letGo ? 0 : Math.min(1, this.grip + dt * 0.8);
     const k = Math.min(1, dt * rate) * this.grip * this.grip * (3 - 2 * this.grip);
-    rig.yaw += wrap(yaw - rig.yaw) * k;
+    rig.yaw += wrapAngle(yaw - rig.yaw) * k;
     rig.pitch += (pitch - rig.pitch) * k;
   }
 }

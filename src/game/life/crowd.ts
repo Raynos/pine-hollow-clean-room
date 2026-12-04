@@ -4,6 +4,7 @@
 // hunter's point on the ground at a real pace, keeps clear of the player, the other bodies, walls and
 // water, and stops and faces what it does. Riders sit a horse (src/world/beasts.ts buildMount).
 // Drawn here, for the lead to restyle: the bodies (Avatar), the horses, nothing else.
+import { wrapAngle } from '../../core/noise';
 import * as THREE from 'three';
 import { Avatar, type AvatarPose, type GroundProbe } from '../avatar';
 import { LIFE_LOOKS, HUNTER } from '../../chars/person';
@@ -53,7 +54,6 @@ interface Body {
 }
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3();
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Crowd {
   readonly group = new THREE.Group();
@@ -260,7 +260,7 @@ export class Crowd {
       else if (b.face !== null) face = b.face;
       else if (pd < 7) face = toP;
       else if (h.leg.kind === 'rest' || h.leg.kind === 'hunt' || h.leg.kind === 'answer') face = Math.atan2(h.leg.cx - b.pos.x, h.leg.cz - b.pos.z);
-      b.yaw += wrap(face - b.yaw) * Math.min(1, dt * 3);
+      b.yaw += wrapAngle(face - b.yaw) * Math.min(1, dt * 3);
     }
     const look = b.aim ? Math.atan2(b.aim.x - b.pos.x, b.aim.z - b.pos.z) : pd < 9 ? toP : b.yaw;
     a.pitch = b.aim ? Math.atan2(b.aim.y - (b.pos.y + 1.5), Math.hypot(b.aim.x - b.pos.x, b.aim.z - b.pos.z)) : 0;

@@ -2,14 +2,13 @@
 // whenever a ranged weapon is in hand. Owns recoil, shake, aim zoom and landing/step smoothing.
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
-import { clamp, damp, noise2, smoothstep } from '../core/noise';
+import { clamp, damp, noise2, smoothstep, wrapAngle } from '../core/noise';
 import { ARM, POST, armPlan, easeArm, heroAlpha, keepPitch, type ArmState } from './boom';
 
 /** The lens's ball, and the gap kept between it and what it meets, metres. */
 const LENS = 0.24, SKIN = 0.05;
 /** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
 const CROWN_MIN = 1.3;
-const wrapAngle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 export interface RigInput { feet: THREE.Vector3; crouch: boolean; speed: number; grounded: boolean; swimming: boolean; portrait: boolean; mounted?: boolean; exclude: number }
 
