@@ -38,14 +38,16 @@ export class Terrain {
           vec2 uv = wp.xz * 0.31;
           float macro = phNoise( wp.xz * 0.045 ) * 0.6 + phNoise( wp.xz * 0.17 + 7.0 ) * 0.4;
           float fine = phNoise( wp.xz * 1.9 );
-          vec4 aN = texture2D( tNeedA, uv ); vec4 nN = texture2D( tNeedN, uv );
+          vec4 aN = texture2D( tNeedA, uv * 1.7 ); vec4 nN = texture2D( tNeedN, uv * 1.7 );   // litter is small: a leaf is a thumb long, not a hand
           vec4 aM = texture2D( tMossA, uv * 0.83 + 0.37 ); vec4 nM = texture2D( tMossN, uv * 0.83 + 0.37 );
           vec4 aT = texture2D( tTrailA, uv * 0.9 ); vec4 nT = texture2D( tTrailN, uv * 0.9 );
           // height-ish blend: bright litter pokes through moss
           float hN = dot( aN.rgb, vec3( 0.33 ) ), hM = dot( aM.rgb, vec3( 0.33 ) );
-          float wM = smoothstep( 0.0, 0.28, vSplat.r + ( macro - 0.5 ) * 0.5 + ( hM - hN ) * 0.6 - 0.22 );
+          // moss in cushions everywhere the ground is left alone, deepest in the damp shade the map marks
+          float cush = smoothstep( 0.46, 0.74, phNoise( wp.xz * 0.8 + 13.0 ) * 0.6 + phNoise( wp.xz * 2.7 + 5.0 ) * 0.4 );
+          float wM = smoothstep( 0.0, 0.28, vSplat.r + cush * 0.25 + ( macro - 0.5 ) * 0.5 + ( hM - hN ) * 0.6 - 0.16 );
           float wT = smoothstep( 0.0, 0.3, vSplat.g + ( fine - 0.5 ) * 0.35 - 0.3 );
-          vec3 alb = mix( aN.rgb * vec3( 1.25, 1.12, 0.96 ), aM.rgb * vec3( 0.9, 1.1, 0.7 ), wM );
+          vec3 alb = mix( aN.rgb * vec3( 0.92, 0.86, 0.76 ) * ( 0.66 + 0.6 * macro ), aM.rgb * vec3( 0.64, 0.8, 0.44 ) * ( 0.62 + 0.6 * fine ), wM );
           vec4 nra = mix( nN, nM, wM );
           // a trodden track: damp earth, darker and smoother down its middle, stones standing pale in it
           float rut = smoothstep( 0.5, 0.95, vSplat.g ) * ( 0.55 + 0.45 * phNoise( wp.xz * 0.7 + 3.0 ) );
