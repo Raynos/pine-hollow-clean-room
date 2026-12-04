@@ -17,13 +17,15 @@ export interface Place {
 }
 
 let PLACES: Place[] | null = null;
+/** Camps the lodge's hunters leave alone: the first pack is the new hunter's own first fight (the first quest sends her to it). */
+const LEFT_ALONE = new Set(['c_sw_reeds']);
 
 /** Every camp on the forest floor that is always there, and a fire beside each forest settlement. */
 export function places(): Place[] {
   if (PLACES) return PLACES;
   const out: Place[] = [];
   for (const c of CAMPS) {
-    if (c.requires) continue;
+    if (c.requires || LEFT_ALONE.has(c.id)) continue;
     const l = loc(c.loc);
     if (!l || l.realm !== 'forest') continue;
     out.push({ id: 'camp:' + c.id, kind: 'camp', x: l.pos.x, z: l.pos.z, ref: c.id, level: c.level, r: Math.min(10, c.radius * 0.6) });

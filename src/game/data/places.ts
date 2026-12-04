@@ -33,6 +33,7 @@ export const PLACE_NAMES: Record<LocId, string> = {
   // camps re-sited off the settlements and roads
   dock_reeds: 'Reedwater Shore',
   reed_turn: 'The Reed Turn',
+  reed_pack: 'The West Reeds',
   amber_reeds: 'Amber Reeds',
   tanner_brake: 'Tanner\'s Brake',
   cabin_hollow: 'Lark Hollow',
@@ -116,7 +117,7 @@ export const FOREST_ZONES: Record<LocId, ZoneId> = {
   stones: 'hush', track_n: 'hush', greywood_w: 'hush', greywood_n: 'hush', greywood_e: 'hush',
   rootdoor: 'hush',
   // re-sited camps
-  dock_reeds: 'stillwater', reed_turn: 'stillwater', amber_reeds: 'stillwater', tanner_brake: 'stillwater', cabin_hollow: 'stillwater', den_trail: 'stillwater',
+  dock_reeds: 'stillwater', reed_turn: 'stillwater', reed_pack: 'stillwater', amber_reeds: 'stillwater', tanner_brake: 'stillwater', cabin_hollow: 'stillwater', den_trail: 'stillwater',
   wallow_n: 'stillwater', weir_bank: 'stillwater', weir_wood: 'stillwater', stag_glade: 'stillwater', alder_bank: 'stillwater',
   alder_wood: 'stillwater', mill_wood: 'stillwater', birch_hollow: 'stillwater', hound_hollow: 'ashridge', ash_pens: 'ashridge',
   bridge_wood: 'ashridge', crag_scree: 'ashridge', mossfall_pool: 'ashridge', gate_wood: 'brakkenhold', maw_rim: 'brakkenhold',

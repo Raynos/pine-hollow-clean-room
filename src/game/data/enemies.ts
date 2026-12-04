@@ -420,7 +420,7 @@ export const ELITES: Record<string, EliteDef> = {
 // Bosses. Phases reference attack ids on the base EnemyDef. hp is absolute at `level`.
 export const BOSSES: Record<string, BossDef> = {
   bs_chief: {
-    id: 'bs_chief', base: 'b_chief', name: 'Garrick Vane', title: 'Chief of the Ashcloaks', level: 6, hp: 6200,
+    id: 'bs_chief', base: 'b_chief', name: 'Garrick Vane', title: 'Chief of the Ashcloaks', level: 6, hp: 4400,
     arena: 'lookout_top', arenaRadius: 14, loot: 'lt_b_chief', music: 'boss',
     phases: [
       { at: 1, attacks: ['vane_shot', 'vane_kick', 'vane_firepot'], say: 'A Warden. Up all those stairs, just to die at the top.' },
@@ -430,7 +430,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Chief of the Ashcloaks, holed up in the old fire lookout with his ledgers and a stolen dwarven seal.',
   },
   bs_engine: {
-    id: 'bs_engine', base: 'b_engine', name: 'The Taproot Engine', title: 'Drinker of the Deep', level: 13, hp: 15000,
+    id: 'bs_engine', base: 'b_engine', name: 'The Taproot Engine', title: 'Drinker of the Deep', level: 13, hp: 8000,
     arena: 'deep_arena', arenaRadius: 22, loot: 'lt_b_engine', music: 'boss',
     phases: [
       { at: 1, attacks: ['eng_rivets', 'eng_piston', 'eng_shells'], say: 'The engine shudders awake. Amber light floods its pipes.' },
@@ -440,7 +440,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Built by the undermasters to drink the Heartpine dry. Now the amber drives it, and it will not stop.',
   },
   bs_king: {
-    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 14500,
+    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 12000,
     arena: 'crown', arenaRadius: 26, loot: 'lt_b_king', music: 'boss',
     phases: [
       { at: 1, attacks: ['king_antlers', 'king_charge', 'king_stomp', 'king_roots'], say: 'The crown is mine to keep. Go down, little hunter.' },
@@ -452,7 +452,7 @@ export const BOSSES: Record<string, BossDef> = {
   },
   // Endgame world bosses: one per realm, unlocked after the main quest.
   bs_ashmantle: {
-    id: 'bs_ashmantle', base: 'b_ashmantle', name: 'Ashmantle', title: 'The Mountain That Walks', level: 15, hp: 17000,
+    id: 'bs_ashmantle', base: 'b_ashmantle', name: 'Ashmantle', title: 'The Mountain That Walks', level: 15, hp: 21500,
     arena: 'stones', arenaRadius: 24, loot: 'lt_b_ashmantle', music: 'boss',
     phases: [
       { at: 1, attacks: ['swipe', 'maul', 'rush'] },
@@ -462,7 +462,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Forest realm. A bear the size of a cabin, sleeping among the Listening Stones.',
   },
   bs_tarnmother: {
-    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 20400,
+    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 16700,
     arena: 'undertarn', arenaRadius: 22, loot: 'lt_b_tarnmother', music: 'boss',
     phases: [
       { at: 1, attacks: ['bite', 'spit', 'lunge'] },
@@ -472,7 +472,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Mines realm. She rises from the Undertarn when the forge burns hot.',
   },
   bs_stormcrest: {
-    id: 'bs_stormcrest', base: 'b_stormcrest', name: 'Stormcrest', title: 'Mother of the Highbough', level: 15, hp: 17500,
+    id: 'bs_stormcrest', base: 'b_stormcrest', name: 'Stormcrest', title: 'Mother of the Highbough', level: 15, hp: 25500,
     arena: 'highbough', arenaRadius: 26, loot: 'lt_b_stormcrest', music: 'boss',
     phases: [
       { at: 1, attacks: ['talons', 'feathers'] },
@@ -503,13 +503,17 @@ export const CAMPS: CampDef[] = [
   // wolves in ones and twos, never a rare (tests/firstwoods.test.mjs)
   camp('c_sw_birch', 'birch_hollow', 'stillwater', 8, [1, 2], [['sw_wolf', 1]], 90, 0),
   camp('c_sw_dock', 'dock_reeds', 'stillwater', 12, [1, 1], [['sw_wolf', 1]], 90, 0),   // with c_sw_start, the only wolves in the first 100 m
+  // the first pack: two wolves held close (radius 6) where the first quest sends the hunter, so the first
+  // fight is at about 15 m, not specks at 40 from the dock (docs/REVIEW-R3-INTERIM.md, W1); the Amber
+  // Reeds pair 20 m on joins as the hunter presses in, and the quest asks for the four
+  camp('c_sw_reeds', 'reed_pack', 'stillwater', 6, [1, 1], [['sw_wolf', 2]], 90, 0),
   camp('c_sw_pond_n', 'amber_reeds', 'stillwater', 16, [1, 2], [['sw_wolf', 2]], 90, 0),
   camp('c_sw_camp1', 'tanner_brake', 'stillwater', 12, [2, 2], [['sw_boar', 3]], 100),
   camp('c_sw_cabin', 'cabin_hollow', 'stillwater', 12, [2, 2], [['sw_wolf', 3]], 100),
   camp('c_sw_wolfden', 'wolfden', 'stillwater', 18, [2, 3], [['sw_wolf', 3]], 110),
   camp('c_sw_den_trail', 'den_trail', 'stillwater', 12, [2, 3], [['sw_wolf', 2]], 110),
   camp('c_sw_boarwallow', 'boarwallow', 'stillwater', 16, [2, 3], [['sw_boar', 2]], 110),
-  camp('c_sw_wallow_n', 'wallow_n', 'stillwater', 12, [2, 3], [['sw_boar', 2]], 110),
+  camp('c_sw_wallow_n', 'wallow_n', 'stillwater', 12, [2, 2], [['sw_boar', 2]], 110, 0),   // level 2 and never a rare: 53 m from the first pack, a level-1 quest's place
   camp('c_sw_beaverdam', 'weir_bank', 'stillwater', 14, [3, 3], [['sw_wolf', 2]], 120),
   camp('c_sw_weir_boars', 'weir_wood', 'stillwater', 12, [3, 3], [['sw_boar', 2]], 120),
   camp('c_sw_blind', 'blind', 'stillwater', 18, [3, 3], [['sw_stag', 1], ['sw_boar', 2]], 120),

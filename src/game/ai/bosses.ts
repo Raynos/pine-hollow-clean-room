@@ -4,7 +4,7 @@
 // (beyond the leash, or unseen) for SIM.bossOut seconds (src/game/ai/tuning.ts), the boss dismisses
 // its adds and goes home with the health it has left, and the fight resumes at the phase it reached
 // (its say line and its adds come again). A shorter step out changes nothing, and from beyond the
-// leash a boss can neither be hurt nor notice the hunter, so walking away buys only the hunter's breath. Chosen over a full reset: a 3-5 minute fight lost in its last
+// leash a boss can neither be hurt nor notice the hunter, so walking away buys only the hunter's breath. Chosen over a full reset: a 2-5 minute fight lost in its last
 // minute to one misread tell should not cost the whole fight again on a trackpad, and the boss
 // still fights at full strength in its later phases. Every big attack has a fixed wind-up and a
 // ground shape (tells.ts); each phase break plays a short slow motion (hitstop.ts) so it reads.
@@ -24,11 +24,22 @@ export const BOSSFIGHT = {
   /**
    * seconds: the length a boss fight should take with the weapon expected at its level: the best
    * (by this model) of the starting rifle and every weapon the main story has handed over before
-   * the fight, the hunter at the boss's level (tests/fightread.test.mjs). Boss health in
-   * src/game/data/enemies.ts is tuned to this.
+   * the fight, the hunter at the boss's level (tests/fightread.test.mjs). A story boss is a step of
+   * the story, two to three and a half minutes; a world boss is the reason to come back, three and
+   * a half to five. Boss health in src/game/data/enemies.ts is tuned to this. The old single band
+   * (three to five minutes by the model) measured four to six and a half minutes in play, and the
+   * review called the story bosses sponges (docs/REVIEW-R3-INTERIM.md, W5).
    */
-  minSec: 180,
-  maxSec: 300,
+  story: [120, 210] as [number, number],
+  world: [210, 300] as [number, number],
+  /**
+   * Each boss's measured fight length over this model's: the boss playtest (scripts/bosses.mjs,
+   * which hits about 60 % of its shots and dodges the tells) in its own arena, two runs each. The
+   * arena, the boss's moves and its size are what the model leaves out: the story bosses' pillars
+   * and adds make a fight a sixth longer, while Ashmantle's and Stormcrest's great drawn bodies are
+   * hit more often, and on the weak point. Measure again after changing an arena or a boss's moves.
+   */
+  pace: { bs_chief: 1.16, bs_engine: 1.17, bs_king: 1.16, bs_ashmantle: 0.8, bs_tarnmother: 1.05, bs_stormcrest: 0.65 } as Record<string, number>,
 };
 
 /** Seconds to bring down `hp` with `def` at `dmg` per body hit, by the model in BOSSFIGHT. */

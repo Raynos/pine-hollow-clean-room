@@ -1,5 +1,5 @@
 // Reading the fight and the bosses (lane D stage 2, steps 5 and 7): fixed wind-ups and shapes for
-// big attacks, con colours, pack flanks, legend tricks, and every boss fight 3 to 5 minutes long.
+// big attacks, con colours, pack flanks, legend tricks, and every boss fight its length (BOSSFIGHT).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, unload } from './load.mjs';
@@ -58,15 +58,15 @@ test('every legend has one trick, set off once as its health crosses the mark', 
   }
 });
 
-test('Garrick Vane takes 3 to 5 minutes with the lever rifle at level 6 (the model in BOSSFIGHT)', async () => {
+test('Garrick Vane takes under four minutes with the lever rifle, the gun before the pistol (the model in BOSSFIGHT)', async () => {
   const { fightSeconds, BOSSFIGHT } = await load('/src/game/ai/bosses.ts');
   const { weaponDamage, enemyHp } = await load('/src/game/combat.ts');
   const { BOSSES, ENEMIES, WEAPONS } = await load('/src/game/data/index.ts');
   const b = BOSSES.bs_chief, def = ENEMIES[b.base];
   const hp = enemyHp(def, b.level, { boss: b });
   const lever = WEAPONS.lever;
-  const s = fightSeconds(hp, lever, weaponDamage(lever, b.level, 15, false), def.weakPoint.mult);
-  assert.ok(s >= BOSSFIGHT.minSec && s <= BOSSFIGHT.maxSec, `${(s / 60).toFixed(1)} min`);
+  const s = fightSeconds(hp, lever, weaponDamage(lever, b.level, 15, false), def.weakPoint.mult) * BOSSFIGHT.pace.bs_chief;
+  assert.ok(s >= BOSSFIGHT.story[0] && s <= 240, `${(s / 60).toFixed(1)} min`);
 });
 
 /**
@@ -86,24 +86,33 @@ async function expected(bossId) {
     if (!WORLD_BOSSES.includes(bossId) && q.steps.some((s) => s.objectives.some((o) => o.kind === 'boss' && o.boss === bossId))) break;
     for (const w of q.reward.unlock ?? []) owned.push(w);
   }
-  const secs = (w) => fightSeconds(hp, WEAPONS[w], weaponDamage(WEAPONS[w], b.level, 15, false), def.weakPoint.mult);
+  // the model's seconds times the boss's measured pace in its own arena (BOSSFIGHT.pace)
+  const { BOSSFIGHT } = await load('/src/game/ai/bosses.ts');
+  const pace = BOSSFIGHT.pace[bossId];
+  const secs = (w) => fightSeconds(hp, WEAPONS[w], weaponDamage(WEAPONS[w], b.level, 15, false), def.weakPoint.mult) * pace;
   const best = owned.filter((w) => WEAPONS[w].level <= b.level).sort((x, y) => secs(x) - secs(y))[0];
-  return { best, s: secs(best), owned, secs };
+  return { best, s: secs(best), owned, secs, band: WORLD_BOSSES.includes(bossId) ? BOSSFIGHT.world : BOSSFIGHT.story, pace };
 }
 
-for (const [id, name, weapon] of [
-  ['bs_chief', 'Garrick Vane', 'pistol'], ['bs_engine', 'The Taproot Engine', 'starstring'], ['bs_king', 'The Hollow King', 'starstring'],
-  ['bs_ashmantle', 'Ashmantle', 'starstring'], ['bs_tarnmother', 'The Tarnmother', 'starstring'], ['bs_stormcrest', 'Stormcrest', 'starstring'],
+for (const [id, name, weapon, span] of [
+  ['bs_chief', 'Garrick Vane', 'pistol', '2 to 3.5'], ['bs_engine', 'The Taproot Engine', 'starstring', '2 to 3.5'], ['bs_king', 'The Hollow King', 'starstring', '2 to 3.5'],
+  ['bs_ashmantle', 'Ashmantle', 'starstring', '3.5 to 5'], ['bs_tarnmother', 'The Tarnmother', 'starstring', '3.5 to 5'], ['bs_stormcrest', 'Stormcrest', 'starstring', '3.5 to 5'],
 ]) {
-  test(`${name} takes 3 to 5 minutes with the best weapon the story has given by then (${weapon})`, async () => {
-    const { BOSSFIGHT } = await load('/src/game/ai/bosses.ts');
+  test(`${name} takes ${span} minutes with the best weapon the story has given by then (${weapon})`, async () => {
     const r = await expected(id);
+    assert.ok(r.pace > 0.5 && r.pace < 2, `a measured pace for ${id}`);
     assert.equal(r.best, weapon, `the hunter holds ${r.owned.join(', ')}`);
-    assert.ok(r.s >= BOSSFIGHT.minSec && r.s <= BOSSFIGHT.maxSec, `${(r.s / 60).toFixed(1)} min with ${r.best}`);
+    assert.ok(r.s >= r.band[0] && r.s <= r.band[1], `${(r.s / 60).toFixed(1)} min with ${r.best}`);
     // and no weapon the hunter holds makes it a rout
-    for (const w of r.owned) assert.ok(r.secs(w) >= BOSSFIGHT.minSec * 0.9, `${w}: ${(r.secs(w) / 60).toFixed(1)} min`);
+    for (const w of r.owned) assert.ok(r.secs(w) >= r.band[0] * 0.9, `${w}: ${(r.secs(w) / 60).toFixed(1)} min`);
   });
 }
+
+test('the Taproot Engine with the carbine, as the review fought it, is still under four minutes', async () => {
+  const r = await expected('bs_engine');
+  assert.ok(r.owned.includes('ar15'));
+  assert.ok(r.secs('ar15') <= 240, `${(r.secs('ar15') / 60).toFixed(1)} min`);
+});
 
 test('an edge arrow for a shot in flight: one that reaches the hunter within edgeLead, not one going wide, away or still far off', async () => {
   const { shotIncoming, TELLS } = await load('/src/game/ai/tells.ts');
