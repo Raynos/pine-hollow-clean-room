@@ -79,14 +79,6 @@ export function zeroPoint(start: Vec3, fwd: Vec3, hit: number | null, falls: boo
   return aimPoint(start, fwd, d, out);
 }
 
-/** Height (m) of a falling shot at horizontal distance `x` when launched with unit `dir` at `speed`: the arc tests use. */
-export function arcHeight(dir: Vec3, speed: number, gravity: number, x: number): number {
-  const h = Math.hypot(dir.x, dir.z);
-  if (h < 1e-9) return 0;
-  const t = x / (speed * h);
-  return speed * dir.y * t - 0.5 * BALLISTICS.g * gravity * t * t;
-}
-
 /** The near-miss allowance (m) for a shot that has flown `range` metres. */
 export function nearMissTol(range: number): number {
   const B = BALLISTICS;

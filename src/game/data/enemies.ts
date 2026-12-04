@@ -330,7 +330,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   b_tarnmother: {
     id: 'b_tarnmother', name: 'The Tarnmother', rareName: 'The Tarnmother', archetype: 'crawler', behavior: 'boss',
     zone: 'hush', levels: [15, 15], hp: 32000, speed: 2.6, runSpeed: 6, aggro: 40, leash: 40,
-    radius: 2.6, height: 2.6, weakPoint: { name: 'eye cluster', mult: 2.5, height: 1.9, radius: 0.5 },
+    radius: 2.6, height: 2.6, weakPoint: { name: 'eye cluster', mult: 2.1, height: 1.9, radius: 0.5 },
     attacks: [
       atk('bite', 'melee', 36, [0, 4], 0.6, 0.25, 0.9, 2, { sfx: 'spider_hiss' }),
       atk('spit', 'lob', 42, [6, 40], 0.9, 0.1, 0.9, 6, { telegraph: 'ground', radius: 3, count: 3, projectileSpeed: 18, sfx: 'spider_hiss' }),
@@ -440,7 +440,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Built by the undermasters to drink the Heartpine dry. Now the amber drives it, and it will not stop.',
   },
   bs_king: {
-    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 18000,
+    id: 'bs_king', base: 'b_king', name: 'The Hollow King', title: 'Antlered Warden of the Heartpine', level: 15, hp: 14500,
     arena: 'crown', arenaRadius: 26, loot: 'lt_b_king', music: 'boss',
     phases: [
       { at: 1, attacks: ['king_antlers', 'king_charge', 'king_stomp', 'king_roots'], say: 'The crown is mine to keep. Go down, little hunter.' },
@@ -462,7 +462,7 @@ export const BOSSES: Record<string, BossDef> = {
     lore: 'Forest realm. A bear the size of a cabin, sleeping among the Listening Stones.',
   },
   bs_tarnmother: {
-    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 18000,
+    id: 'bs_tarnmother', base: 'b_tarnmother', name: 'The Tarnmother', title: 'Brood of the Black Water', level: 15, hp: 20400,
     arena: 'undertarn', arenaRadius: 22, loot: 'lt_b_tarnmother', music: 'boss',
     phases: [
       { at: 1, attacks: ['bite', 'spit', 'lunge'] },
@@ -518,7 +518,7 @@ export const CAMPS: CampDef[] = [
   camp('c_sw_alder_wolves', 'alder_wood', 'stillwater', 12, [3, 4], [['sw_wolf', 2]], 120),
   camp('c_sw_mill', 'mill_wood', 'stillwater', 14, [3, 4], [['sw_wolf', 3]], 120),
   // Ashridge 4-6
-  camp('c_ar_track_w', 'hound_hollow', 'ashridge', 16, [4, 4], [['ar_hound', 3]], 110),
+  camp('c_ar_track_w', 'hound_hollow', 'ashridge', 16, [4, 4], [['ar_hound', 4]], 110),
   camp('c_ar_poachers', 'poachers', 'ashridge', 24, [4, 5], [['ar_gunner', 3], ['ar_skirm', 2]], 150, 0.1),
   camp('c_ar_poachers_pens', 'ash_pens', 'ashridge', 10, [4, 5], [['ar_hound', 3], ['ar_gunner', 1]], 150, 0.1),
   camp('c_ar_old_bridge', 'bridge_wood', 'ashridge', 14, [5, 5], [['ar_skirm', 3], ['ar_hound', 2]], 140),
@@ -537,6 +537,7 @@ export const CAMPS: CampDef[] = [
   camp('c_bk_glimmer', 'glimmer_drift', 'brakkenhold', 12, [8, 8], [['bk_crawler', 5]], 120),
   camp('c_bk_glimmer_high', 'shard_gallery', 'brakkenhold', 12, [8, 8], [['bk_bat', 3], ['bk_crawler', 2]], 130),
   camp('c_bk_undertarn', 'undertarn', 'brakkenhold', 22, [8, 9], [['bk_bat', 4]], 140),
+  camp('c_bk_tarn_approach', 'tarn_approach', 'brakkenhold', 6, [8, 9], [['bk_bat', 2]], 140),
   camp('c_bk_crawlnest', 'crawlnest', 'brakkenhold', 22, [8, 8], [['bk_crawler', 6]], 110, 0.1),
   camp('c_bk_crawlnest_deep', 'crawlnest', 'brakkenhold', 16, [9, 9], [['bk_crawler', 4], ['bk_bat', 2]], 130, 0.1),
   camp('c_bk_batroost', 'batroost', 'brakkenhold', 20, [8, 8], [['bk_bat', 5]], 130),

@@ -37,9 +37,7 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
     for (let j = -2; j <= 2; j++) k.beam('char', -S, L - 0.25, j * 1.7, S, L - 0.25, j * 1.7, 0.14, 0.2);
     // flight from the level below: rises along +z on the east side, along -z on the west
     const dir = east ? 1 : -1;
-    k.stairs('old', sx * 3.5, L - LV, -dir * 3.6, sx * 3.5, L, dir * 3.6, 2.0, { rail: true });
-    // ...and the flight is a deck too (an invisible ramp 2 cm over the stair's own, which is not one), so a hound can follow up it
-    { const run = 7.2, len = Math.hypot(run, LV); k.collider(sx * 3.5, L - LV / 2 - 0.1, 0, 2.0, 0.2, len, 'wood', dir > 0 ? 0 : Math.PI, -Math.atan2(LV, run)); }
+    k.stairs('old', sx * 3.5, L - LV, -dir * 3.6, sx * 3.5, L, dir * 3.6, 2.0, { rail: true, walk: true });
     // railings round the edge, with a gap of charred, broken rail for drama
     const R = S - 0.12;
     k.fence('char', [[-R, L, -R], [0, L, -R], [R, L, -R]], 1.05); k.fence('char', [[R, L, -R], [R, L, 0], [R, L, R]], 1.05);

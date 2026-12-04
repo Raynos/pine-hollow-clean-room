@@ -35,7 +35,7 @@ function build(): void {
   g('den_trail', 167, 197); g('wallow_n', -150, 105); g('weir_bank', 114, 106); g('weir_wood', 140, 105);
   g('stag_glade', 222, 7); g('alder_bank', 186, -46); g('alder_wood', 190, -70); g('mill_wood', 80, 28);
   g('reed_turn', -1, 145);   // lane F: the first happening, where the lodge road bends south for the reeds
-  g('birch_hollow', 26, 122); g('hound_hollow', -224, -6); g('ash_pens', -84, -72); g('bridge_wood', -180, 146);
+  g('birch_hollow', 26, 122); g('hound_hollow', -233, -35); g('ash_pens', -84, -72); g('bridge_wood', -180, 146);
   g('crag_scree', -74, -94); g('mossfall_pool', 138, -158); g('gate_wood', 101, -148); g('maw_rim', -50, -182);
   g('hush_track', -13, -218); g('greywood_edge', -76, -228); g('greybark_walk', 26, -186); g('hart_glade', 10, -160);
   // the wolf packs that hold the ranger's cabin and the mill den in open ground beside them, never on
@@ -57,6 +57,7 @@ function build(): void {
   // camps on the mine roads, clear of the halls and the ride stops
   add('north_drift', 'mines', 24.6, -59.3, -66.8); add('glimmer_drift', 'mines', -86, -85.6, -102);
   add('shard_gallery', 'mines', -131.4, -99.8, -55.7); add('forge_west', 'mines', -86, -88.9, 76.3);
+  add('tarn_approach', 'mines', -134, -90, 60);
   add('stope_head', 'mines', 60, -176, 15.5);
   // ---- Silverbough (in the crowns of the inner ring, around the Heartpine)
   const lift = nearestGiant(poi('liftbase').x, poi('liftbase').z, INNER);

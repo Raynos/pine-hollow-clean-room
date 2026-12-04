@@ -32,8 +32,21 @@ async function arena() {
   const boss = sim.enemies.find((e) => e.boss);
   const shoot = (amount) => sim.damage(boss, amount, { weapon: 'lever', crit: false, part: 'body', stagger: 0, point: { ...boss.pos }, dir: { x: 0, y: 0, z: -1 } });
   const adds = () => sim.enemies.filter((e) => e.master === boss && e.state !== 'dying').length;
-  return { sim, player, boss, run, shoot, adds, ev, SIM, R: BOSSES.bs_chief.arenaRadius + 10 };
+  return { bus, sim, player, boss, run, shoot, adds, ev, SIM, R: BOSSES.bs_chief.arenaRadius + 10 };
 }
+
+test('Vane releases the boss bar on retreat and on victory', async () => {
+  const a = await arena();
+  a.player.pos.z = 5; a.shoot(1); a.run(2);
+  assert.equal(a.sim.encounter(), a.boss);
+  a.player.pos.z = a.R + 5; a.run(0.2);
+  assert.equal(a.ev.end, 0, 'the encounter still has leash grace');
+  assert.equal(a.sim.encounter(), null, 'no remote boss bar');
+  a.player.pos.z = 5; a.run(0.2);
+  assert.equal(a.sim.encounter(), a.boss);
+  a.shoot(a.boss.hp + 1);
+  assert.equal(a.sim.encounter(), null, 'victory clears it in the killing frame');
+});
 
 test('a short step out of the arena keeps the fight, its adds and its wounds', async () => {
   const a = await arena();
@@ -92,4 +105,19 @@ test('a boss at rest cannot be sniped from beyond its leash, nor does it notice 
   a.shoot(400); a.run(1);
   assert.equal(a.boss.hp, hp, 'no damage');
   assert.equal(a.ev.start, 0, 'and no fight');
+});
+
+test('the killing shot after a reset gives victory only to the hunter who earned it', async () => {
+  for (const by of [undefined, 'bryn']) {
+    const a = await arena();
+    a.player.pos.z = 4;
+    a.sim.grace(2);
+    a.run(0.1);
+    assert.equal(a.boss.bossActive, false);
+    const endings = [];
+    a.bus.on('bossEnd', e => endings.push(e.win));
+    a.sim.damage(a.boss, a.boss.hp + 1, { weapon: 'lever', part: 'body',
+      crit: false, stagger: 0, point: { ...a.boss.pos }, dir: { x: 0, y: 0, z: -1 }, by });
+    assert.deepEqual(endings, by ? [] : [true]);
+  }
 });

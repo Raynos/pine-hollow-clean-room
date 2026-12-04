@@ -1,3 +1,4 @@
+import { firstThreshold } from './game/thresholds';
 import * as THREE from 'three';
 import { Gfx, shared, setMaxAnisotropy } from './core/gfx';
 import { Physics } from './core/physics';
@@ -207,20 +208,9 @@ async function boot(): Promise<void> {
   type P3 = { x: number; y: number; z: number };
   let links: { from: P3; to: P3 }[] | null = null;
   const hops = new Map<string, { at: number; p: P3 | null }>();
-  const walk = (a: P3, b: P3): number => realmAt(a.x, a.y + 1, a.z) !== realmAt(b.x, b.y + 1, b.z) ? Infinity : Math.hypot(a.x - b.x, a.z - b.z) + Math.abs(a.y - b.y) * 4;
   const firstHop = (f: P3, t: P3): P3 | null => {
     if (!links) { links = director.rideLinks(); for (const d of DOORS) { const o = door(d.to); if (o) links.push({ from: d, to: o }); } }
-    const n = links.length, cost = new Float64Array(n).fill(Infinity), first = new Int16Array(n).fill(-1), done = new Uint8Array(n);
-    let best = walk(f, t), hop = -1;
-    for (let k = 0; k < n; k++) { cost[k] = walk(f, links[k].from) + 12; first[k] = k; }
-    for (;;) {
-      let u = -1; for (let k = 0; k < n; k++) if (!done[k] && (u < 0 || cost[k] < cost[u])) u = k;
-      if (u < 0 || cost[u] >= best) break;
-      done[u] = 1;
-      const end = cost[u] + walk(links[u].to, t); if (end < best) { best = end; hop = first[u]; }
-      for (let k = 0; k < n; k++) { if (done[k]) continue; const c = cost[u] + walk(links[u].to, links[k].from) + 12; if (c < cost[k]) { cost[k] = c; first[k] = first[u]; } }
-    }
-    return hop < 0 ? null : links[hop].from;
+    return firstThreshold(f, t, links);
   };
   // Doors and rides for the maps, at both ends, each with the name of where it leads
   const nameNear = (p: P3): string => {
@@ -261,17 +251,19 @@ async function boot(): Promise<void> {
     markers: () => hud.markers, equip: (w) => arsenal.equip(w),
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
-  hud.onMenu = (m) => panels.toggle(m);
+  const canOpenPanel = () => !game.player.dead && !hud.talking && !going && !attract && !ending;
+  const canUse = () => canOpenPanel() && !panels.open && !director.ride;
+  hud.onMenu = m => { if (canOpenPanel()) panels.toggle(m); };
   life.attachUI(document.getElementById('ui')!, hud.layout !== 'desktop', () => hud.talking || !!panels.open || !!attract);
   const mountAction = () => {
-    if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
+    if (!canUse()) return;
     const message = stable.action(rig.yaw);
     if (mount.state === 'mounting') input.clearAim(); // the tack creaks in src/audio/riding.ts
     if (message) hud.line(message, '');
   };
   hud.setMountOwned(game.mounts.size > 0);
   hud.onUse = () => {
-    if (hud.talking || panels.open || going) return;
+    if (!canUse()) return;
     if (life.use()) return;
     if (mount.nearby) { mountAction(); return; }
     if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
@@ -377,10 +369,11 @@ async function boot(): Promise<void> {
     if (input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
     for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
     if (input.pressed('skill1')) hud.useTonic();
-    if (!hud.talking) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
+    if (canOpenPanel()) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
+    const hold = !!panels.open && !attract && !ending, sdt = hold ? 0 : dt;
     const ownedBefore = game.mounts.size;
-    mount = stable.update(!attract && !ending && !game.player.dead);
+    if (!hold) mount = stable.update(!attract && !ending && !game.player.dead);
     if (game.mounts.size !== ownedBefore) hud.setMountOwned(true);
     if (input.pressed('mount')) mountAction();
     if (input.pressed('gait') && mount.state === 'ridden') mount.cruise = (mount.cruise+1)%4;
@@ -390,29 +383,26 @@ async function boot(): Promise<void> {
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
-    // a full panel (map, bag, journal, gear, a shop, the board) holds the world: one player, so nothing fights, ticks or rides on behind it
-    const hold = !!panels.open && !attract && !ending, sdt = hold ? 0 : dt;
     player.frozen = game.player.dead || !!director.ride || !!going || attract || ending || hold;
-    if (player.frozen && mount.aboard) mount.stable();
     if (!hold) fight.dodgeStep(dt, input.pressed('dodge') && !mount.aboard, intent.x, intent.y, rig.yaw, player, game.player, (x, y, z) => world.floorY(x, y, z), player.frozen || player.swimming || input.uiMode || mount.aboard);   // the dodge (game/dodge.ts)
-    mount.move(dt, intent);
-    mount.draw(dt);
+    mount.move(sdt, intent);
+    if (!hold) mount.draw(dt);
     hud.mounted = mount.aboard;
-    physics.step(dt);
+    if (!hold) physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
     const speed = Math.hypot(v.x, v.z);
-    stride += speed * dt * 1.7;
+    stride += speed * sdt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
     const ev = player.events;
-    riding.update(dt, mount); // hoof falls (struck in mounthooves.ts), whistle, tack, breath
+    if (!hold) riding.update(dt, mount); // hoof falls (struck in mounthooves.ts), whistle, tack, breath
     if (ev.footstep && !mount.aboard) audio.play(footstepOf(ev.footSurface), { volume: player.sprinting ? 0.7 : 0.5 });
-    if (!mount.aboard) bodyAudio.update(dt, player.sprinting, speed); // gear on a sprint start and stop
+    if (!hold && !mount.aboard) bodyAudio.update(dt, player.sprinting, speed); // gear on a sprint start and stop
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { const l = landing(ev.landed); audio.play(l.id, { volume: l.volume }); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
     // hinged doors: walked into or walked at, they give way; left alone they shut (src/world/hinges.ts)
-    { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(dt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }
+    if (!hold) { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(sdt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }
 
     // desktop clicks switch held actions on and off (src/game/trigger.ts); touch and pads hold
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
@@ -427,7 +417,7 @@ async function boot(): Promise<void> {
     fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.thirdPerson = game.settings.fightView === 'tp' || q.has('tp'); arsenal.aimHelp = game.settings.aimHelp !== false;
-    arsenal.update(sdt, fi);
+    if (!hold) arsenal.update(sdt, fi);
     // a room too tight for the arm (under 3.2 m across inside) is seen in first person
     if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
@@ -445,12 +435,15 @@ async function boot(): Promise<void> {
     sim.update(wdt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length, drawn body and all,
     // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
-    if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
-    game.update(sdt, feet, locPos);
-    director.view = rig; director.update(sdt, feet);
+    if (!hold) {
+      if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
+      game.update(sdt, feet, locPos);
+      director.view = rig;
+      director.update(sdt, feet);
+    }
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
-    talkFace = stage.update(dt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    talkFace = stage.update(sdt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }
@@ -484,7 +477,7 @@ async function boot(): Promise<void> {
     const low = 1 - game.player.hp / game.player.maxHp;
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
     if (going) {
-      going.t += dt; gfx.fx.fade = Math.min(1, going.t / 0.4);
+      going.t += sdt; gfx.fx.fade = Math.min(1, going.t / 0.4);
       if (!going.done && going.t >= 0.45) { going.done = true; const d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position); }
       if (going.t >= 0.8) going = null;
     } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);

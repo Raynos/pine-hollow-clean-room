@@ -1,3 +1,4 @@
+import { wrapAngle } from '../core/noise';
 export type MountState = 'stabled' | 'called' | 'coming' | 'waiting'
   | 'mounting' | 'ridden' | 'dismounting';
 type Signal = 'call' | 'approach' | 'arrive' | 'board' | 'leave' | 'finish' | 'stable';
@@ -32,7 +33,7 @@ export function rideStep(speed: number, yaw: number, targetYaw: number,
     : speeds.walk + ((sprint ? speeds.gallop : speeds.trot) - speeds.walk) * (mag * 2 - 1);
   target *= 1 / (1 + Math.max(0, grade) * 1.2);
   target *= 1 - 0.45 * Math.min(1, Math.max(0, depth) / DEEP);
-  const delta = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+  const delta = wrapAngle(targetYaw - yaw);
   const rate = 3.8 / (1 + speed * 0.18);
   const turn = mag ? Math.max(-rate * dt, Math.min(rate * dt, delta)) : 0;
   target *= 1 - 0.78 * Math.min(1, Math.abs(delta) / Math.PI);

@@ -4,6 +4,7 @@
 // are a closed-form two-bone solve. On top: lean from speed and acceleration, a landing spring, a
 // run bounce, counter-turning hips and shoulders, breath and weight shift, gaze (8.1), and the ride
 // and weapon poses the game uses. Pure bone work: nothing here touches the renderer.
+import { wrapAngle } from '../core/noise';
 import * as THREE from 'three';
 import { clamp, lerp, sm, v3, type V3 } from './build';
 import type { Person } from './person';
@@ -28,7 +29,6 @@ export function spring(s: [number, number], goal: number, half: number, dt: numb
   const y = (4 * 0.6931 / Math.max(half, 1e-4)) / 2, j0 = s[0] - goal, j1 = s[1] + j0 * y, e = Math.exp(-y * dt);
   s[0] = e * (j0 + j1 * dt) + goal; s[1] = e * (s[1] - j1 * y * dt); return s[0];
 }
-const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (t: number): number => t * t * (3 - 2 * t);
 const _m = new THREE.Matrix4(), _x = v3(), _y = v3(), _z = v3(), _a = v3(), _b = v3(), _c = v3(), _d = v3(), _e = v3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _q3 = new THREE.Quaternion();
 const UP = v3(0, 1, 0), QI = new THREE.Quaternion(), GRIP = new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), -Math.PI / 2), _an = v3();
@@ -80,7 +80,7 @@ export class Animator {
     const sp0 = Math.hypot(i.vel.x, i.vel.z); this.speeds.shift(); this.speeds.push(sp0);
     const sorted = [...this.speeds].sort((a, c) => a - c), speed = this.first ? sp0 : sorted[1]; this.speed = speed;
     const k = 1 - Math.exp(-dt / 0.09); this.acc.x += ((i.vel.x - this.vPrev.x) / dt - this.acc.x) * k; this.acc.z += ((i.vel.z - this.vPrev.z) / dt - this.acc.z) * k; this.vPrev.copy(i.vel); this.vy = i.vel.y;
-    const dy = wrap(i.yaw - this.yaw), turn = dy * (1 - Math.exp(-12 * dt)); this.yaw += turn; this.yawRate = turn / dt;
+    const dy = wrapAngle(i.yaw - this.yaw), turn = dy * (1 - Math.exp(-12 * dt)); this.yaw += turn; this.yawRate = turn / dt;
     const yaw = this.yaw, F = _a.set(Math.sin(yaw), 0, Math.cos(yaw)).clone(), L = v3(Math.cos(yaw), 0, -Math.sin(yaw));
     const cl = i.climb !== undefined && i.climb >= 0 ? Math.min(1, i.climb) : -1, climbing = cl >= 0; this.climb = cl;
     const ride = i.ride, free = !!ride || i.swimming || climbing, air = spring(this.sAir, i.grounded || free ? 0 : 1, 0.05, dt);
@@ -125,12 +125,12 @@ export class Animator {
       } else if (!f.down) {
         // settle: the foot in the air comes down on its mark in one short step
         f.tau = Math.min(1, f.tau + dt / (f.step ? 0.22 : 0.16)); const e = ease(f.tau);
-        f.cx = lerp(f.lx, mx, e); f.cz = lerp(f.lz, mz, e); f.cy = lerp(f.ly, gy(mx, mz), e) + 0.05 * Math.sin(Math.PI * f.tau); f.yaw = f.lyaw + wrap(yaw + s * 0.12 - f.lyaw) * e; f.pitch *= 1 - e;
+        f.cx = lerp(f.lx, mx, e); f.cz = lerp(f.lz, mz, e); f.cy = lerp(f.ly, gy(mx, mz), e) + 0.05 * Math.sin(Math.PI * f.tau); f.yaw = f.lyaw + wrapAngle(yaw + s * 0.12 - f.lyaw) * e; f.pitch *= 1 - e;
         if (f.tau >= 1) { f.down = true; f.step = false; f.x = mx; f.z = mz; f.y = gy(mx, mz, f.n); f.pitch = 0; }
       } else {
         f.pitch *= Math.exp(-dt * 14);
         const off = Math.hypot(f.x - mx, f.z - mz), oo = Math.hypot(o.x - (i.pos.x - L.x * s * width), o.z - (i.pos.z - L.z * s * width));
-        if (o.down && (off > 0.09 || Math.abs(wrap(f.yaw - yaw - s * 0.12)) > 0.55) && (off >= oo || fi === 0)) lift(1);
+        if (o.down && (off > 0.09 || Math.abs(wrapAngle(f.yaw - yaw - s * 0.12)) > 0.55) && (off >= oo || fi === 0)) lift(1);
       }
       if (f.down) { f.cx = f.x; f.cy = f.y; f.cz = f.z; }
       // the ankle over its ground point, rolled about the heel or the ball
@@ -231,7 +231,7 @@ export class Animator {
     this.travel += this.moving ? speed * dt : 0;
     // ---- chest in the world (for arm targets)
     const chain = (bone: THREE.Bone, pp: V3, pq: THREE.Quaternion, op: V3, oq: THREE.Quaternion) => { op.copy(bone.position).applyQuaternion(pq).add(pp); oq.copy(pq).multiply(bone.quaternion); };
-    const lookYaw = i.look ? wrap(i.look.yaw - yaw) : 0, lookP = i.look ? i.look.pitch : 0;
+    const lookYaw = i.look ? wrapAngle(i.look.yaw - yaw) : 0, lookP = i.look ? i.look.pitch : 0;
     if (holdK > 0.01) {   // a drawn weapon squares the shoulders to the aim
       const h = this.hold, tw = h === 'bow' ? -1.0 : h === 'rifle' ? -0.4 : -0.12;
       ch.rotation.y = lerp(ch.rotation.y, tw * 0.6, holdK); sp.rotation.y = lerp(sp.rotation.y, tw * 0.4, holdK); ch.rotation.x = lerp(ch.rotation.x, -lookP * 0.35 + 0.05, holdK); sp.rotation.x = lerp(sp.rotation.x, -lookP * 0.25, holdK);

@@ -2,7 +2,7 @@
 // paper and grade laid over the other realms' sheets, and the marks both maps share (roads in
 // casing, roofs, bridges and docks, link icons, the route, the fog, enemy dots). The minimap is
 // drawn here too; the full map (panels.ts, MapPane) uses the same pieces.
-import { heightfield, PATHS, resample, MANA, GIANTS, WORLD_HALF, trees, Species, POIS, WATERFALL, groundHeight } from '../world/layout';
+import { heightfield, PATHS, resample, MANA, GIANTS, WORLD_HALF, trees, Species, POIS, WATERFALL } from '../world/layout';
 import { FOOTPRINTS } from '../world/kit';
 import { BRIDGES, DOCKS } from '../world/sites';
 import { realmAt } from '../game/director';
@@ -419,6 +419,3 @@ export function drawMinimap(cv: HTMLCanvasElement, o: MiniOpts): number {
   ctx.restore();
   return pin;
 }
-
-/** Ground height under a layer point of the forest (for tools). */
-export const forestGround = (x: number, z: number): number => groundHeight(x, z);

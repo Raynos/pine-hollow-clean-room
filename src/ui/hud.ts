@@ -7,7 +7,7 @@ import type { Button, Input } from '../core/input';
 import type { Game } from '../game/game';
 import type { Arsenal } from '../game/arsenal';
 import type { EnemySim } from '../game/ai/sim';
-import type { Enemy } from '../game/ai/types';
+
 import type { Creatures } from '../world/creatures';
 import type { DialogueLine, Vec3, WeaponId } from '../game/types';
 import { bus } from '../game/events';
@@ -360,14 +360,14 @@ export class Hud {
     }
 
     // ---- world-space: plates (enemies then markers)
-    let pi = 0; let boss: Enemy | null = null; this.frame++;
+    let pi = 0; const boss = sim.encounter(); this.frame++;
     // a crowd shows only its nearest names
     this.plateCut = this.plateN > 7 ? Math.max(8, this.plateCut * 0.94) : Math.min(60, this.plateCut * 1.03); this.plateN = 0;
     if (this.frame % 600 === 0) this.seen.clear();
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     for (const e of sim.enemies) {
       if (e.state === 'dying' || e.state === 'dead') continue;
-      if ((e.boss || e.elite) && e.aggro) { if (!boss || e.boss) boss = e; if (e.boss) continue; }
+      if (e === boss && e.boss) continue;
       const dx = e.pos.x - cx, dy = e.pos.y - cy, dz = e.pos.z - cz; const dist = Math.hypot(dx, dy, dz);
       const hurt = e.hp < e.maxHp;
       if (dist > 60 || !(e.aggro || hurt || dist < 18 || e.elite)) continue;
@@ -415,7 +415,8 @@ export class Hud {
     // ---- boss bar
     if ((boss?.id ?? -1) !== this.bossId) {
       this.bossId = boss?.id ?? -1; this.boss.classList.toggle('hide', !boss); if (boss) this.banner.classList.remove('go'); this.d.root.toggleAttribute('data-boss', !!boss);
-      if (boss) { this.bossName.textContent = boss.boss?.name ?? boss.elite?.name ?? boss.def.name; this.bossSub.textContent = boss.boss?.title ?? 'Legend of the forest'; }
+      this.bossName.textContent = boss ? boss.boss?.name ?? boss.elite?.name ?? boss.def.name : '';
+      this.bossSub.textContent = boss ? boss.boss?.title ?? 'Legend of the forest' : '';
     }
     if (boss && this.set('bhp', Math.round((boss.hp / boss.maxHp) * 500))) this.bossFill.style.transform = this.bossLag.style.transform = `scaleX(${Math.max(0, boss.hp / boss.maxHp).toFixed(3)})`;
 
