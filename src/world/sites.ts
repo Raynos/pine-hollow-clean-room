@@ -110,7 +110,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   // paddock rails behind
   k.fence('old', [[-9, 0, -9], [-13, 0, -6], [-14, 0, 0], [-13, 0, 7], [-9.5, 0, 10.5]], 1.05);
   signpost(k, 18.5, 0, 9, [[-0.2, 'Stillwater Dock'], [2.2, 'South Track'], [-1.32, 'Barrow Sawmill'], [3.67, 'The Heartpine']]);   // (bearings worked from the map, less the lodge's turn)
-  k.anchor('npc:warden', 3.5, 2.1, fy).anchor('npc:huntmaster', 9.8, 5.2).anchor('board:hunt', 9.3, 7.2).anchor('npc:quartermaster', 10.9, -5.6);
+  k.anchor('npc:warden', 3.5, 2.1, fy).anchor('bench:lodge', 3.2, -4.6, fy).anchor('npc:huntmaster', 9.8, 5.2).anchor('board:hunt', 9.3, 7.2).anchor('npc:quartermaster', 10.9, -5.6);
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'lodge');
 }

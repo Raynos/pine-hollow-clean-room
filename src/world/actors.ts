@@ -13,8 +13,8 @@ import { Layer, type Physics } from '../core/physics';
 /** an NPC nearer the camera than this is drawn as the full person; farther, at the phone level */
 const NPC_NEAR = 14;
 
-/** Quest props, built around the origin (y = 0 is the floor). */
-function prop(name: string): THREE.Group {
+/** Quest props, built around the origin (y = 0 is the floor). Exported for the hobbies (src/game/hobby/view.ts). */
+export function prop(name: string): THREE.Group {
   const k = new Kit(0, 0, 0, 0);
   switch (name) {
     case 'root': for (let i = 0; i < 6; i++) { const a = i * 1.05; k.log('bark', 0, 0.25, 0, Math.sin(a) * 1.5, -0.1, Math.cos(a) * 1.5, 0.2, { r2: 0.05, seg: 6 }); } k.log('bark', 0, 0, 0, 0.1, 0.8, 0, 0.3, { r2: 0.16, seg: 7 }); k.box('ember', 0.12, 0.62, 0.2, 0.2, 0.26, 0.16, { yaw: 0.5 }); k.box('ember', -0.2, 0.3, -0.16, 0.14, 0.2, 0.14, { yaw: 1.1 }); break;

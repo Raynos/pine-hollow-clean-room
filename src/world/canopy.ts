@@ -864,6 +864,7 @@ function dressArchive(k: Kit, d: Deck): void {
   lantern(k, c[0], d.y + 1.0, c[2], false, 0.7);
   const lec = polar(c[0], c[2], a, 1.8, d.y); k.log('silver', lec[0], d.y, lec[2], lec[0], d.y + 1.05, lec[2], 0.06, { seg: 6 }); k.box('dark', lec[0], d.y + 1.1, lec[2], 0.6, 0.05, 0.45, { yaw: a, pitch: 0.4, solid: false });
   k.anchor('npc:archivist', ...ax(polar(c[0], c[2], a, 1.0, d.y)));
+  k.anchor('bench:archive', ...ax(polar(c[0], c[2], a + Math.PI / 2, 1.6, d.y)));   // lane V: the table is the hunter's bench (src/game/hobby)
   for (let i = 0; i < 3; i++) { const p = polar(c[0], c[2], a + Math.PI + (i - 1) * 1.2, 1.4, d.y + 2.6); bead(k, p[0], p[1], p[2], true, 0.14); }
 }
 const ax = (p: V3): [number, number, number] => [p[0], p[2], p[1]];
