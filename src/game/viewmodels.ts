@@ -403,9 +403,14 @@ function buildThunderbore(): ViewModel {
   for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) b.box(M.ember, 0.004, 0.012, 0.09, 0.0285 * sx, 0.055, -0.28 - i * 0.16 + 0.08);
   // the pressure chest: a riveted iron box under a brass lid
   b.prof(M.iron, [[0.02, 0.083], [-0.18, 0.083], [-0.184, 0.07], [-0.18, -0.002], [0, -0.002], [0.02, 0.02]], 0.07, 0.008);
-  b.prof(M.brass, [[0.022, 0.081], [0.022, 0.095], [-0.182, 0.095], [-0.182, 0.081]], 0.074, 0.004);
+  // its lid is iron too, strapped in brass, with a rib down the middle that carries the sight
+  // (a full brass lid drew as a mustard plank across the bottom of the screen)
+  b.prof(M.iron, [[0.022, 0.081], [0.022, 0.093], [-0.182, 0.093], [-0.182, 0.081]], 0.074, 0.004);
+  for (const z of [-0.012, -0.08, -0.148]) b.box(M.brass, 0.078, 0.004, 0.012, 0, 0.0945, z);
+  b.box(M.dark, 0.014, 0.008, 0.19, 0, 0.098, -0.08);
+  // two glass charge vials lie along the lid, capped in brass: the glow that says it is ready
+  for (const sx of [-1, 1]) { b.cyl(M.ember, 0.0068, 0.0068, 0.056, sx * 0.022, 0.1005, -0.08, 10); for (const z of [-0.111, -0.049]) b.cyl(M.brass, 0.0082, 0.0082, 0.008, sx * 0.022, 0.1005, z, 10); }
   for (const z of [-0.16, -0.11, -0.06, -0.01]) for (const sx of [-1, 1]) b.mesh(new THREE.SphereGeometry(0.0045, 8, 6), M.brass, sx * 0.0355, 0.066, z);
-  b.mesh(new THREE.OctahedronGeometry(0.014), M.ember, 0, 0.1, -0.02);
   const drum = b.cyl(M.iron, 0.046, 0.046, 0.075, 0, -0.022, -0.08, 20);
   for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.78; b.cyl(M.brass, 0.012, 0.012, 0.078, Math.cos(a) * 0.027, Math.sin(a) * 0.027, 0, 10, drum); }
   const hide: THREE.Object3D[] = [
