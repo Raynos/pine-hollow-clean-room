@@ -26,7 +26,7 @@ export const RIDE_SHOT = {
 } as const;
 
 /** A conversation's shot: the arm's scale, the look's pitch, how fast the view swings round (1/s). */
-export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 1.8, letGo: 2.6 } as const;
+export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 1.8, letGo: 2.6, ask: 0.5 } as const;
 /** Lane U: the first moment after a ride: the view turns to where the hunter is seen clear (the rig's
  *  clearYaw), for `time` seconds, at `rate` (1/s) but never faster than `max` radians a second. */
 export const LAND_SHOT = { time: 1.6, rate: 3.5, max: 1.8, pitch: 0.02 } as const;
@@ -58,6 +58,8 @@ export class Stage {
   private grip = 0;
   /** lane U: seconds left of the after-ride shot, its yaw, and the last ride's heading */
   private land = 0; private landYaw = 0; private rideYaw = 0;
+  /** lane W: who the two-shot is of, its picked yaw, and seconds until it is asked again */
+  private talkRef = ''; private talkPick = 0; private talkAsk = 0;
 
   constructor(private readonly rig: CameraRig, private readonly sight?: { value: { set(x: number, y: number, z: number, w: number): unknown } }) {}
 
@@ -65,7 +67,7 @@ export class Stage {
    * Per frame, after the rig has updated. `look`: the turn the player gave the view this frame (radians).
    * `dest`: a ride's end, for its shot's bearing. Returns the yaw the hunter should face (talk), or null.
    */
-  update(dt: number, o: { ride: RideState | null; feet: V3; vel?: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined; clearYaw?: (prefer: number) => number }): number | null {
+  update(dt: number, o: { ride: RideState | null; feet: V3; vel?: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined; clearYaw?: (prefer: number) => number; talkYaw?: (prefer: number, speaker: V3) => number }): number | null {
     const rig = this.rig;
     if (Math.abs(o.look) > 1e-4) { this.hand = 0; this.grip = 0; } else this.hand += dt;
     if (!o.talking) this.talk = null;
@@ -110,10 +112,20 @@ export class Stage {
         face = yawTo(p.x - f.x, p.z - f.z);
         // from about where the lens sits (over the right shoulder, behind), toward the person
         const lx = f.x + Math.cos(rig.yaw) * 0.62 + Math.sin(rig.yaw) * 3.0, lz = f.z - Math.sin(rig.yaw) * 0.62 + Math.cos(rig.yaw) * 3.0;
-        this.pull(dt, yawTo(p.x - lx, p.z - lz) - 0.05, TALK_SHOT.pitch, TALK_SHOT.rate);
+        let yaw = yawTo(p.x - lx, p.z - lz) - 0.05;
+        // Lane W: a two-shot. Pressing talk starts the shot at once (a look turned just before used to hold
+        // it off for letGo seconds), and the yaw is the rig's pick (CameraRig.talkYaw) of the views near
+        // that one: the speaker's face in the picture, clear of walls and of the hunter's own back. It is
+        // asked again every TALK_SHOT.ask seconds, as the speaker may step about while talking.
+        if (this.talkRef !== this.talk.ref) { this.talkRef = this.talk.ref; this.hand = 99; this.grip = 0; this.talkAsk = 0; }
+        if (o.talkYaw) { if ((this.talkAsk -= dt) <= 0) { this.talkAsk = TALK_SHOT.ask; this.talkPick = o.talkYaw(face, p); } yaw = this.talkPick; }
+        this.pull(dt, yaw, TALK_SHOT.pitch, TALK_SHOT.rate);
         scale = TALK_SHOT.scale;
-      }
+      } else this.talkRef = '';
     }
+    // lane W: in a conversation the view is the shot's: the arm's own turn toward open space (made for a
+    // hunter backed into a wall) swung it off the speaker under a low porch roof
+    rig.autoTurn = !this.talk;
     rig.stageScale = scale;
     return face;
   }

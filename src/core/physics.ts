@@ -118,10 +118,15 @@ export class Physics {
     return this.add(d, tag, layer);
   }
 
+  /** Every static upright cylinder in the world layer (trunks, posts, pillars), for the camera's
+   *  occluder fade (src/game/occluders.ts), which looks them up without asking Rapier. */
+  readonly uprights: { x: number; y: number; z: number; hh: number; r: number; handle: number; label: string }[] = [];
   /** Y-axis cylinder centred at (cx, cy, cz). */
   addCylinder(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
     tag?: unknown, layer: Layer = Layer.World): number {
-    return this.add(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(cx, cy, cz), tag, layer);
+    const h = this.add(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(cx, cy, cz), tag, layer);
+    if (layer === Layer.World) this.uprights.push({ x: cx, y: cy, z: cz, hh: halfHeight, r: radius, handle: h, label: this.label });
+    return h;
   }
 
   /** Convex hull of world-space xyz points (a boulder, a stump, a piece of a log): -1 when the

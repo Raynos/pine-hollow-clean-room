@@ -11,7 +11,7 @@ import { trees } from './world/layout'; // lane N hook
 import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
-import { Stage } from './game/stage'; // lane R: ride shots, talk framing, the leaves' sight line
+import { Stage, TALK_SHOT } from './game/stage'; // lane R: ride shots, talk framing, the leaves' sight line
 import { Avatar } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { LIFE_LOOKS, NPC_LOOKS, varyLook } from './chars/person';
@@ -59,6 +59,7 @@ import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } fro
 import { allLocs } from './world/locs';
 import { RIDE_BY_ID } from './game/data/rides';
 import { Life } from './game/life/life';
+import { ThinFade } from './game/occluders';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -86,6 +87,7 @@ async function boot(): Promise<void> {
   const rig = new CameraRig(gfx.camera, physics);
   rig.crowns = new CrownField(trees()); // lane N hook: the lens keeps out of the boughs
   const stage = new Stage(rig, shared.uSight); let talkFace: number | null = null;
+  const thinFade = new ThinFade(physics.uprights, shared);   // lane W: posts and trunks between the lens and the hunter fade
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
   // the turntable can wear anyone's look: ?zoo=hunter&zl=<a trade in NPC_LOOKS or a lodge hunter>&zs=<seed>
@@ -327,7 +329,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -470,7 +472,8 @@ async function boot(): Promise<void> {
     }
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
-    talkFace = stage.update(sdt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    talkFace = stage.update(sdt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider), talkYaw: (y, s) => rig.talkYaw(player.body.position, s, y, player.body.collider, (gfx.portrait ? 4.3 : 3.5) * TALK_SHOT.scale * rig.distScale, gfx.portrait) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    thinFade.update(gfx.camera.position, player.body.position, mount.aboard, rig.fp < 0.5 ? rig.heroAlpha : 0, stage.talk?.pos ?? null);
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }

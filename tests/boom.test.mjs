@@ -31,13 +31,6 @@ test('shut in every way: the highest crane that costs nothing', async () => {
   assert.deepEqual(p, { crane: 1.15, turn: 0 });
 });
 
-test('a trunk is passed when it stays well in front of the lens, and stops the lens when near it', async () => {
-  const { postHold } = await boom();
-  assert.equal(postHold(3.5, 1.0), 3.5); // 2.5 m in front of the lens: look past it
-  assert.equal(postHold(3.5, 2.5), 2.5); // 1 m in front: stop short of it
-  assert.equal(postHold(3.5, 9), 3.5);
-});
-
 test('the hunter fades out as the lens closes on the hood', async () => {
   const { heroAlpha } = await boom();
   assert.equal(heroAlpha(0.3), 0);

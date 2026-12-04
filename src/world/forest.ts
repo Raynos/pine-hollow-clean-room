@@ -118,13 +118,13 @@ export class Forest {
       m.vertexColors = true;
       const orig = m.onBeforeCompile;
       m.normalScale.setScalar(1.8);
-      patchMaterial(m, { nra: true, canopy: true, key: 'bark' + name + h, vertexPars: WIND_PARS, vertexMain: windMain(false), fragmentNormal: BARK_RELIEF, uniforms: { uTreeH: { value: h } } });
+      patchMaterial(m, { nra: true, canopy: true, occ: true, key: 'bark' + name + h, vertexPars: WIND_PARS, vertexMain: windMain(false), fragmentNormal: BARK_RELIEF, uniforms: { uTreeH: { value: h } } });
       void orig;
       this.barkMats.push(m);
       return m;
     };
     const birchMat = new THREE.MeshStandardMaterial({ map: birchBark(), roughness: 0.75, vertexColors: true });
-    patchMaterial(birchMat, { canopy: true, key: 'birch', vertexPars: WIND_PARS, vertexMain: windMain(false), uniforms: { uTreeH: { value: 15 } } });
+    patchMaterial(birchMat, { canopy: true, occ: true, key: 'birch', vertexPars: WIND_PARS, vertexMain: windMain(false), uniforms: { uTreeH: { value: 15 } } });
     const builders = [buildPine, buildSpruce, buildBirch];
     const barkMats = [barkMat('bark_pine', 27), barkMat('bark_fir', 30), birchMat];
     const leafMats = [leafMat(27), leafMat(30), leafMat(15)];
