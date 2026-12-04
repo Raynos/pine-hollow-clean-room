@@ -49,6 +49,15 @@ test('every person the game lets you talk to can be walked to from their settlem
   assert.ok(ok.length >= 29 + 13, `${ok.length} people reached`);
 });
 
+test('Agnes Pell stands on the mill yard floor, off the river bank\'s edge', async () => {
+  const W = await hubWorld();
+  const p = W.home('miller'), g = W.gridOf('mill'); g.bakeNow(p.x, p.z, 8);
+  let worst = 0;
+  for (let a = 0; a < 6.283; a += 0.39) for (const r of [1, 2, 3]) worst = Math.max(worst, Math.abs(W.L.groundHeight(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r) - p.y));
+  assert.ok(worst < 0.4, `the ground within 3 m of her is level (${worst.toFixed(2)} m off)`);
+  assert.ok(g.fits(p.x, p.z, 0.35), 'room to stand');
+});
+
 test('each hub has eight people or more with two idles and a task loop of stops a path joins, near home', async () => {
   const W = await hubWorld();
   const { planned } = await load('/src/game/life/life.ts');
