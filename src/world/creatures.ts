@@ -6,7 +6,10 @@ import type { EnemySim } from '../game/ai/sim';
 import type { Enemy } from '../game/ai/types';
 import { bus } from '../game/events';
 import type { Fx } from '../fx/fx';
-import type { Vec3 } from '../game/types';
+import type { Vec3, EnemyDef } from '../game/types';
+import { CAMPS, ENEMIES } from '../game/data/enemies';
+import { SIM } from '../game/ai/tuning';
+import { locPos } from './locs';
 import { personBuild } from './personrig';
 import { buildRig, type Pose, type RigInst } from './rigs';
 
@@ -100,6 +103,38 @@ export class Creatures {
   /** camera shake hook for nearby slams */
   onSlam?: (pos: THREE.Vector3, radius: number) => void;
 
+  private makeView(rig: RigInst, key: string): View {
+    return { rig, key, enemy: null, seen: 0, glow: new THREE.Color(), tint: [1, 1, 1],
+      pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 0, atk: '', time: Math.random() * 10,
+        hit: 0, phase: 0, aggro: false, dying: 0 } };
+  }
+
+  /** Prime ordinary local packs without spawning enemies or advancing the simulation. */
+  warm(feet: Vec3, shaders: THREE.Group): void {
+    const needed = new Map<string, {def: EnemyDef; count: number}>();
+    for (const camp of CAMPS) {
+      const p = locPos(camp.loc);
+      if (!p || Math.hypot(p.x-feet.x, p.y-feet.y, p.z-feet.z) >= SIM.populateDist) continue;
+      for (const entry of camp.enemies) {
+        const def = ENEMIES[entry.def];
+        if (def.archetype === 'human') continue; // appearances are seeded by the live enemy id
+        const key = def.archetype + ':' + (def.tint ?? 0x6b6052) + ':0';
+        const count = Math.min(POOL.rig, (needed.get(key)?.count ?? 0) + entry.count);
+        needed.set(key, {def, count});
+      }
+    }
+    for (const [key, {def, count}] of needed) {
+      let free = this.pool.get(key);
+      if (!free) this.pool.set(key, free = []);
+      let live = 0;
+      for (const v of this.views.values()) if (v.key === key) live++;
+      while (live + free.length < count) {
+        const v = this.makeView(buildRig(def.archetype, def.tint ?? 0x6b6052, false), key);
+        free.push(v); shaders.add(v.rig.mesh);
+      }
+    }
+  }
+
   private acquire(e: Enemy): View {
     const tint = e.rare ? (e.def.rareTint ?? e.def.tint ?? 0x6b6052) : (e.def.tint ?? 0x6b6052);
     const person = e.def.archetype === 'human';
@@ -108,7 +143,7 @@ export class Creatures {
     let v = free && free.length ? free.pop()! : null;
     if (!v) {
       const rig = person ? buildRig('human', e.def.tint ?? tint, !!e.boss, { def: e.def.id, rare: e.rare, elite: !!e.elite, seed: e.id }) : buildRig(e.def.archetype, e.rare ? (e.def.tint ?? tint) : tint, !!e.boss);
-      v = { rig, key, enemy: null, seen: 0, glow: new THREE.Color(), tint: [1, 1, 1], pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 0, atk: '', time: Math.random() * 10, hit: 0, phase: 0, aggro: false, dying: 0 } };
+      v = this.makeView(rig, key);
     }
     v.enemy = e;
     v.glow.setHex(e.rare && e.def.rareTint ? e.def.rareTint : ZONE_GLOW[e.def.zone] ?? 0xff9a2a);

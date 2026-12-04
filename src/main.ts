@@ -418,10 +418,13 @@ async function boot(): Promise<void> {
     if (layer) sheet(layer);
     actors.warm(feet, realm);
     if (realm === 'forest') life.crowd.warm(feet);
-    await gfx.warm();
+    const pooled = new THREE.Group(); pooled.visible = false;
+    creatures.warm(feet, pooled); gfx.scene.add(pooled);
+    try { await gfx.warm(); }
+    finally { pooled.removeFromParent(); pooled.clear(); }
   };
   await prepareEntry(player.body.position);
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
   let firstDraw = true;
   let last = performance.now();
   const frame = (now: number) => {
