@@ -58,6 +58,7 @@ export class Hud {
   private readonly hit: HTMLElement; private readonly dmgDir: HTMLElement; private readonly plates: HTMLElement;
   private readonly boss: HTMLElement; private readonly bossName: HTMLElement; private readonly bossSub: HTMLElement; private readonly bossFill: HTMLElement; private readonly bossLag: HTMLElement;
   private readonly banner: HTMLElement; private readonly feed: HTMLElement; private readonly promptEl: HTMLElement; private readonly promptText: HTMLElement;
+  private readonly more: HTMLElement;
   private readonly talk: HTMLElement; private readonly talkWho: HTMLElement; private readonly talkText: HTMLElement; private readonly sub: HTMLElement; private readonly catcher: HTMLElement;
   private readonly weap: HTMLElement; private readonly slots: HTMLElement[] = []; private readonly ammo: HTMLElement; private readonly reload: HTMLElement; private readonly reloadFill: HTMLElement;
   private readonly stick: HTMLElement; private readonly knob: HTMLElement; private readonly way: HTMLElement; private readonly wayText: HTMLElement;
@@ -137,8 +138,8 @@ export class Hud {
     // prompt + talk
     this.promptEl = el('div', 'ph-prompt hide', '<kbd>E</kbd><span></span>', r); this.promptText = this.promptEl.querySelector('span')!;
     this.tap(this.promptEl, () => { this.hints.done('interact'); this.onUse?.(); });
-    this.catcher = el('div', 'ph-catch hide', '', r); this.tap(this.catcher, () => this.advance());
-    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!;
+    this.catcher = el('div', 'ph-catch hide', '', r); this.catch(this.catcher);
+    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
     this.tap(this.talk, () => this.advance());
     this.caption = el('div', 'ph-caption', '', r);
     this.hints = new Hints(r, (id) => hintText(id, this.layout !== 'desktop', d.input.toggles, this.fireKind()));
@@ -162,6 +163,19 @@ export class Hud {
   private tap(e: HTMLElement, fn: () => void): void {
     e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); e.classList.add('down'); fn(); });
     const up = () => e.classList.remove('down'); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('pointerleave', up);
+  }
+  /** Lane R: the screen while someone talks: a tap goes on to the next line, a drag turns the view. */
+  private catch(e: HTMLElement): void {
+    let id = -1, x0 = 0, y0 = 0, lx = 0, ly = 0, lt = 0, moved = false;
+    e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (id >= 0) return; id = ev.pointerId; try { e.setPointerCapture(id); } catch { /* */ } x0 = lx = ev.clientX; y0 = ly = ev.clientY; lt = ev.timeStamp; moved = false; });
+    e.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== id) return;
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) moved = true;
+      if (moved && ev.pointerType !== 'mouse') this.d.input.addLook(ev.clientX - lx, ev.clientY - ly, ev.timeStamp - lt);
+      lx = ev.clientX; ly = ev.clientY; lt = ev.timeStamp;
+    });
+    const up = (ev: PointerEvent): void => { if (ev.pointerId !== id) return; id = -1; if (!moved && ev.type === 'pointerup' && ev.pointerType !== 'mouse') this.advance(); };
+    e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
   }
   useTonic(): void {
     const p = this.d.game.player;
@@ -242,7 +256,9 @@ export class Hud {
   private show(): void {
     const l = this.lines[this.lineI]; this.lineT = 0; this.typed = 0;
     if (this.modal) {
-      this.talking = true; this.d.input.uiMode = true; this.root.classList.add('cine');
+      // lane R: the hunter stands still, but the view still turns (input.still, not uiMode): the player may look away
+      this.talking = true; this.d.input.still = true; this.root.classList.add('cine');
+      this.more.textContent = this.layout === 'desktop' ? 'E' : 'Tap';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
     } else {
@@ -255,7 +271,7 @@ export class Hud {
     if (this.modal && this.typed < l.text.length) { this.typed = l.text.length; this.talkText.textContent = l.text; return; }
     if (++this.lineI >= this.lines.length) {
       this.lines = []; this.talk.classList.add('hide'); this.catcher.classList.add('hide'); this.sub.classList.add('hide'); this.root.classList.remove('cine');
-      if (this.talking) { this.talking = false; this.d.input.uiMode = false; }
+      if (this.talking) { this.talking = false; this.d.input.still = false; }
     } else this.show();
   }
 

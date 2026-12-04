@@ -245,6 +245,9 @@ export class Input {
     return this.moveOut;
   }
 
+  /** lane R: a conversation: the hunter stands still and no action runs, but the view still turns (look and
+   *  pointer lock stay). Buttons and movement read neutral; UI_PASS buttons still work. */
+  still = false;
   get uiMode(): boolean { return this._uiMode; }
   set uiMode(v: boolean) {
     if (v === this._uiMode) return;
@@ -264,19 +267,19 @@ export class Input {
 
   down(b: Button): boolean {
     this.ensurePolled();
-    if (this._uiMode && !UI_PASS.has(b)) return false;
+    if ((this._uiMode || this.still) && !UI_PASS.has(b)) return false;
     const i = IDX[b];
     if (this.src[i] !== 0 || this.pressedE[i] !== 0) return true;
     return b === 'sprint' && (this.sprintLatched || this.padSprint);
   }
   pressed(b: Button): boolean {
     this.ensurePolled();
-    if (this._uiMode && !UI_PASS.has(b)) return false;
+    if ((this._uiMode || this.still) && !UI_PASS.has(b)) return false;
     return this.pressedE[IDX[b]] !== 0;
   }
   released(b: Button): boolean {
     this.ensurePolled();
-    if (this._uiMode && !UI_PASS.has(b)) return false;
+    if ((this._uiMode || this.still) && !UI_PASS.has(b)) return false;
     return this.releasedE[IDX[b]] !== 0;
   }
 
@@ -436,7 +439,7 @@ export class Input {
 
     // Combine move sources.
     let x = 0, y = 0;
-    if (!this._uiMode) {
+    if (!this._uiMode && !this.still) {
       let kx = 0, ky = 0;
       for (const code of this.keys) {
         const mv = MOVE_KEYS[code];

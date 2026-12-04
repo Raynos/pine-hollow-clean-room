@@ -80,6 +80,19 @@ export class Actors {
   private t = 0; private moteT = 0;
   /** lane F hook: an NPC on its rounds (src/game/life/town.ts) gives its facing and pace here */
   walk: ((ref: string) => { yaw: number; speed: number } | null) | null = null;
+  /** lane R: the NPC the player is talking with (ref): faces the player and talks with a hand */
+  talking: string | null = null;
+  private talkK = 0;
+  /** lane R: a speaker's hand gesture, laid over the bones (AvatarPose.post): the right forearm lifts and turns
+   *  with the words, the chest leans in a little, the head nods now and then */
+  private readonly gesture = (b: Record<string, THREE.Bone>): void => {
+    const k = this.talkK, t = this.t; if (k < 0.01) return;
+    const beat = 0.5 + 0.5 * Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1);
+    b.upperR.rotateX(-0.32 * k * (0.7 + 0.3 * beat)); b.upperR.rotateZ(0.12 * k);
+    b.foreR.rotateX(-(0.9 + 0.35 * beat) * k); b.foreR.rotateY(0.25 * k * Math.sin(t * 1.7));
+    b.chest.rotation.x += 0.05 * k; b.chest.rotation.y += 0.06 * k * Math.sin(t * 0.8);
+    b.head.rotation.x += 0.07 * k * Math.max(0, Math.sin(t * 3.1)) * Math.max(0, Math.sin(t * 0.7));
+  };
 
   constructor(private readonly director: Director, private readonly fx: Fx) {
     const cache = new Map<string, THREE.Group>();
@@ -101,7 +114,8 @@ export class Actors {
   }
 
   update(dt: number, cam: THREE.Vector3, player: { x: number; y: number; z: number }): void {
-    this.t += dt; this.moteT -= dt; const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
+    this.t += dt; this.moteT -= dt;
+    this.talkK += ((this.talking ? 1 : 0) - this.talkK) * Math.min(1, dt * 3); const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
     const realm = this.director.area.realm;
     this.frame++;
     for (const n of this.npcs) {
@@ -124,12 +138,15 @@ export class Actors {
       const dx = player.x - p.x, dz = player.z - p.z, pd2 = dx * dx + dz * dz;
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
       n.speed = w ? w.speed : 0;
-      if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
+      const talk = this.talking === n.it.ref;
+      if (talk) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
+      else if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
       else if (pd2 < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 4); }
       n.feet.set(p.x, p.y, p.z);
       const moving = n.speed > 0.25, look = pd2 < 81 ? Math.atan2(dx, dz) : n.yaw;
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
       if (!moving) P.face = n.yaw + Math.PI;
+      if (talk) P.post = this.gesture;
       a.update(n.seen ? dt * step : 0.016, n.feet, look + Math.PI, P, false);
       n.seen = true;
     }

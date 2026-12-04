@@ -52,6 +52,8 @@ export class Life {
   private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set(), people: [] };
   /** where people walk (lane N): baked round the settlements and wherever a hunter's body walks */
   readonly nav: WalkGrid | null;
+  /** lane R: the townsperson the player is talking with (an NPC ref): they stop and face the player */
+  talkWith: string | null = null;
   /** the townsfolk as people the hunters keep clear of */
   private readonly folkPeople: Person[] = [];
   private readonly player: Person = { x: 0, z: 0, r: 0.35 };
@@ -145,7 +147,7 @@ export class Life {
       this.town = new Town(defs, this.d.seed ?? 1, nav);
     }
     const c = this.townCtx, th = c.threats as { x: number; z: number }[], biz = c.business as Set<string>;
-    c.player.x = feet.x; c.player.z = feet.z; th.length = 0; biz.clear();
+    c.player.x = feet.x; c.player.z = feet.z; th.length = 0; biz.clear(); c.talkWith = this.talkWith;
     for (let i = this.threats.length - 1; i >= 0; i--) if ((this.threats[i].t -= dt) <= 0) this.threats.splice(i, 1); else th.push(this.threats[i]);
     const sim = this.d.fight?.sim;
     if (sim) for (const e of sim.enemies) if (e.hp > 0 && (e.state === 'chase' || e.state === 'strafe' || e.state === 'windup' || e.state === 'attack')) th.push(e.pos);
