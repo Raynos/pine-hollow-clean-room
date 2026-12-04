@@ -201,7 +201,7 @@ const SPECS: Record<MatId, MatSpec> = {
   pale: { make: () => pbr('wood_pale', { color: 0xe6e2d2, roughness: 0.7 }), uv: 2.4, tag: 'wood' },
   stone: { make: () => greyStone('stone_wall', 0xc4c4c4), uv: 2.6, tag: 'stone' },   // (cooled: the texture alone is brick orange in warm light)
   rock: { make: () => pbr('rock_mossy'), uv: 3.4, tag: 'stone' },
-  char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
+  char: { make: () => pbr('wood_old', { color: 0x6a6058 }), uv: 2.2, tag: 'wood' },   // (at 0x2c2622 burned timber drew as flat black with no grain)
   blocks: { make: () => greyStone('stone_blocks', 0x989898), uv: 3.2, tag: 'stone' },   // (the texture is tan: cooled to grey stone)
   floor: { make: () => greyStone('stone_floor', 0x8c8c8c), uv: 3.0, tag: 'stone' },
   roof: { make: shakes, uv: 2.4, tag: 'stone' },

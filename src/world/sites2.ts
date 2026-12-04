@@ -71,7 +71,19 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   k.fires.push({ x: CRAG.x + 4.2, y: y + T + 1.0, z: CRAG.z - 4.2, size: 0.7 });
   // ground level: palisade stubs and a guard fire
   k.campfire(-8.5, groundHeight(CRAG.x - 8.5, CRAG.z + 3) - y, 3, 0.9);
-  for (let i = 0; i < 9; i++) { const a = -0.9 + i * 0.22; const px = Math.sin(a) * 11.5, pz = Math.cos(a) * 11.5; const gy = groundHeight(CRAG.x + px, CRAG.z + pz) - y; k.log('char', px, gy - 0.5, pz, px + (rnd() - 0.5) * 0.3, gy + 2.2 + rnd() * 0.8, pz + (rnd() - 0.5) * 0.3, 0.16, { seg: 6, r2: 0.03, solid: true }); }
+  // The Ashcloaks' abatis across the path up: sharpened stakes of weathered pole, driven in leaning outward, a
+  // rail lashed across them. (It was nine bare black cones: the review took them for untextured placeholders.)
+  { let prev: number[] | null = null;
+    for (let i = 0; i < 15; i++) {
+      const a = -0.9 + i * 0.125, px = Math.sin(a) * 11.5, pz = Math.cos(a) * 11.5, gy = groundHeight(CRAG.x + px, CRAG.z + pz) - y;
+      const h = 1.7 + rnd() * 0.7, lean = 0.22 + rnd() * 0.2, sk = (rnd() - 0.5) * 0.25, r = 0.085 + rnd() * 0.03;
+      const tx = px + (Math.sin(a) * lean + Math.cos(a) * sk) * h, tz = pz + (Math.cos(a) * lean - Math.sin(a) * sk) * h, f = (h - 0.36) / h;
+      k.log(i % 4 === 2 ? 'logs' : 'old', px, gy - 0.5, pz, px + (tx - px) * f, gy + h * f, pz + (tz - pz) * f, r, { seg: 7, r2: r * 0.88, solid: true });
+      k.log('planks', px + (tx - px) * f, gy + h * f, pz + (tz - pz) * f, tx, gy + h, tz, r * 0.88, { seg: 7, r2: 0.012 });   // the cut point
+      const m = [px + (tx - px) * 0.52, gy + h * 0.52, pz + (tz - pz) * 0.52];
+      if (prev && i % 5 !== 0) { k.log('old', prev[0], prev[1], prev[2], m[0], m[1], m[2], 0.045, { seg: 5 }); k.log('rope', m[0], m[1] - 0.07, m[2], m[0] + (tx - px) * 0.08, m[1] + 0.07, m[2] + (tz - pz) * 0.08, r + 0.03, { seg: 7 }); }
+      prev = m;
+    } }
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'lookout');
 }
