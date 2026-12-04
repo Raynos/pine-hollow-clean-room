@@ -86,19 +86,19 @@ export const BOAR: BeastSpec = {
 
 /** A red deer stag: 1.25 m at the shoulder, a long neck carried high, antlers, legs like canes on small hooves. */
 export const STAG: BeastSpec = {
-  trunk: [[-0.68, 1.1, 0.04, 0.06], [-0.62, 1.08, 0.12, 0.15], [-0.48, 1.04, 0.165, 0.215], [-0.28, 1.02, 0.17, 0.215], [-0.05, 1.0, 0.17, 0.22], [0.15, 0.985, 0.18, 0.245], [0.32, 0.975, 0.175, 0.265], [0.45, 0.985, 0.15, 0.24], [0.55, 1.01, 0.11, 0.18], [0.61, 1.03, 0.06, 0.11]],
-  neck: [[0.48, 1.06, 0.12, 0.2], [0.58, 1.18, 0.115, 0.168], [0.68, 1.32, 0.096, 0.132], [0.77, 1.45, 0.08, 0.104], [0.84, 1.55, 0.066, 0.082]],
-  skull: [[0.8, 1.55, 0.04, 0.05], [0.86, 1.585, 0.068, 0.07], [0.93, 1.585, 0.066, 0.064], [1.0, 1.565, 0.052, 0.052], [1.08, 1.535, 0.038, 0.042], [1.16, 1.51, 0.032, 0.036], [1.21, 1.495, 0.03, 0.032], [1.225, 1.49, 0.014, 0.016]],
-  jaw: [[0.92, 1.525, 0.045, 0.03], [1.05, 1.495, 0.03, 0.02], [1.19, 1.468, 0.022, 0.012]],
+  trunk: [[-0.68, 1.1, 0.04, 0.06], [-0.62, 1.08, 0.13, 0.16], [-0.48, 1.04, 0.188, 0.238], [-0.28, 1.015, 0.19, 0.236], [-0.05, 0.995, 0.195, 0.246], [0.15, 0.98, 0.206, 0.278], [0.32, 0.972, 0.204, 0.3], [0.45, 0.99, 0.176, 0.272], [0.55, 1.015, 0.124, 0.195], [0.61, 1.035, 0.06, 0.11]],
+  neck: [[0.45, 1.075, 0.152, 0.255], [0.56, 1.19, 0.138, 0.212], [0.66, 1.33, 0.115, 0.164], [0.76, 1.465, 0.094, 0.124], [0.84, 1.565, 0.076, 0.094]],
+  skull: [[0.8, 1.565, 0.046, 0.056], [0.86, 1.604, 0.08, 0.082], [0.93, 1.604, 0.08, 0.078], [1.0, 1.582, 0.066, 0.066], [1.08, 1.548, 0.05, 0.054], [1.16, 1.518, 0.041, 0.045], [1.225, 1.498, 0.038, 0.04], [1.246, 1.491, 0.018, 0.02]],
+  jaw: [[0.92, 1.532, 0.052, 0.034], [1.05, 1.498, 0.036, 0.023], [1.205, 1.466, 0.027, 0.014]],
   bones: { hips: [1.06, -0.5], spine: [1.02, -0.1], chest: [0.99, 0.36], neck: [1.08, 0.52], head: [1.56, 0.85], jaw: [1.52, 0.94] },
-  front: { x: 0.12, top: [1.0, 0.42], mid: [0.72, 0.36], low: [0.38, 0.385], foot: [0.05, 0.39], r: [0.1, 0.056, 0.037, 0.033], deep: 1.5 },
-  rear: { x: 0.125, top: [1.06, -0.5], mid: [0.74, -0.36], low: [0.46, -0.6], foot: [0.05, -0.56], r: [0.145, 0.072, 0.037, 0.031], deep: 1.7 },
-  foot: [0.038, 0.07, 0.055], hoof: true,
+  front: { x: 0.125, top: [1.0, 0.42], mid: [0.72, 0.36], low: [0.38, 0.385], foot: [0.05, 0.39], r: [0.108, 0.06, 0.033, 0.029], deep: 1.55 },
+  rear: { x: 0.13, top: [1.06, -0.5], mid: [0.74, -0.36], low: [0.46, -0.6], foot: [0.05, -0.56], r: [0.155, 0.076, 0.034, 0.028], deep: 1.75 },
+  foot: [0.04, 0.078, 0.055], hoof: true,
   tail: { at: [1.16, -0.68], len: 0.16, r: 0.03, droop: 1.2 },
-  ears: { at: [0.062, 1.635, 0.85], h: 0.13, w: 0.07, out: 0.9 },
-  eye: [0.064, 1.6, 0.95], eyeR: 0.013,
-  fur: { body: 0.05, ruff: 0.11, ridge: 0.06, tail: 0.05 },
-  coat: { back: 0.7, pale: [0.5, 0.42, 0.32], under: 0.5, legs: -0.35, mask: 0.3 },
+  ears: { at: [0.07, 1.652, 0.85], h: 0.15, w: 0.082, out: 0.9 },
+  eye: [0.075, 1.618, 0.955], eyeR: 0.016,
+  fur: { body: 0.05, ruff: 0.17, ridge: 0.07, tail: 0.06 },   // (a stag in the rut: a shaggy mane round a thick neck)
+  coat: { back: 0.62, pale: [0.56, 0.47, 0.34], under: 0.55, legs: -0.4, mask: 0.4 },
   antlers: 0.8, tailUp: 1.4, headLow: 0.05,
 };
 
@@ -254,7 +254,8 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     const flat0 = s.tame ? 0.54 : 0.82;
     // a sleek leg has no fur to hide its build: the top is rounded into the body, the knee, hock and fetlock
     // stand out as joints, and the cannon between them is lean
-    const joint = (u: number): number => s.tame ? 1 + 0.2 * Math.exp(-((u - 1) * (u - 1)) / 0.012) + 0.26 * Math.exp(-((u - 2) * (u - 2)) / 0.01) - 0.1 * Math.exp(-((u - 1.5) * (u - 1.5)) / 0.05) : 1;
+    const joint = (u: number): number => s.tame ? 1 + 0.2 * Math.exp(-((u - 1) * (u - 1)) / 0.012) + 0.26 * Math.exp(-((u - 2) * (u - 2)) / 0.01) - 0.1 * Math.exp(-((u - 1.5) * (u - 1.5)) / 0.05)
+      : s.hoof ? 1 + 0.1 * Math.exp(-((u - 1) * (u - 1)) / 0.02) + 0.42 * Math.exp(-((u - 2) * (u - 2)) / 0.03) - 0.16 * Math.exp(-((u - 2.4) * (u - 2.4)) / 0.03) + 0.4 * Math.exp(-((u - 2.8) * (u - 2.8)) / 0.01) : 1;
     for (const [dy, k] of [[0.9, 0.3], [0.62, 0.72], [0.3, 0.93]] as const) { rs.push({ p: V(x * (1 - 0.3 * dy), L.top[0] + L.r[0] * dy, L.top[1]), r: 1, sx: L.r[0] * flat0 * k, sy: L.r[0] * L.deep * k, b0: bi(n + 0), b1: bi(n + 0), w1: 0 }); cols.push(legC(0)); }
     for (let i = 0; i < 3; i++) for (let k = 0; k < sub; k++) {
       const t = k / sub, p = pts[i].clone().lerp(pts[i + 1], t), r = (L.r[i] + (L.r[i + 1] - L.r[i]) * t) * joint(i + t);
@@ -267,7 +268,13 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     legSpans.push([legV0, vcount(), L.mid[0] + (L.top[0] - L.mid[0]) * 0.3, L.top[0] + L.r[0] * 0.2]);
     // paw or hoof
     const [fw, fl, fh] = s.foot, fz = L.foot[1];
-    if (s.hoof) R.blob(n + '2', V(x, L.foot[0] + 0.01, fz), V(x, 0, fz + 0.012), [[0, fw * 0.95], [0.5, fw * 1.1], [1, fw * 1.2]], { seg: 8, sy: fl / fw / 1.6, c: [0.02, 0.017, 0.014] });
+    if (s.hoof && s.tame) R.blob(n + '2', V(x, L.foot[0] + 0.01, fz), V(x, 0, fz + 0.012), [[0, fw * 0.95], [0.5, fw * 1.1], [1, fw * 1.2]], { seg: 8, sy: fl / fw / 1.6, c: [0.02, 0.017, 0.014] });
+    else if (s.hoof) {
+      const hc: RGB = [0.02, 0.017, 0.014];
+      for (const tx of [-1, 1]) R.blob(n + '2', V(x + tx * fw * 0.36, L.foot[0] + 0.012, fz - 0.004), V(x + tx * fw * 0.56, 0, fz + fl * 0.3), [[0, fw * 0.5], [0.45, fw * 0.62], [1, fw * 0.66]], { seg: 7, sy: fl / fw / 1.25, c: hc });
+      const fy = L.low[0] + (L.foot[0] - L.low[0]) * 0.86;
+      for (const tx of [-1, 1]) R.blob(n + '2', V(x + tx * fw * 0.5, fy, fz - L.r[3] * 0.9), V(x + tx * fw * 0.62, fy - 0.035, fz - L.r[3] * 1.5), [[0, 0.011], [0.6, 0.009], [1, 0.003]], { seg: 5, c: hc });
+    }
     else {
       R.blob(n + '2', V(x, fh * 0.62, fz - fl * 0.34), V(x, fh * 0.5, fz + fl * 0.66), [[0, fw * 0.55], [0.25, fw * 0.95], [0.7, fw], [0.93, fw * 0.75], [1, fw * 0.3]], { seg: 9, sy: fh / fw / 1.7, c: legC(1) });
       for (const tx of [-0.5, 0.5]) R.blob(n + '2', V(x + tx * fw, fh * 0.42, fz + fl * 0.52), V(x + tx * fw * 1.05, fh * 0.2, fz + fl * 0.74), [[0, 0.008], [1, 0.003]], { seg: 4, c: [0.03, 0.026, 0.022] });
@@ -308,16 +315,31 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     }
   }
   if (s.antlers) for (const sx of [-1, 1]) {
-    const a = s.antlers, k = s.skull[1], ag = s.amberAntlers ?? 0, horn: RGB = ag ? [0.2, 0.1, 0.02] : [0.5, 0.42, 0.3];
-    const b0 = V(sx * k[2] * 0.6, k[1] + k[3] * 0.85, k[0] + 0.02);
-    const beam = [b0, b0.clone().add(V(sx * a * 0.2, a * 0.28, -a * 0.14)), b0.clone().add(V(sx * a * 0.46, a * 0.6, -a * 0.1)), b0.clone().add(V(sx * a * 0.5, a * 0.95, a * 0.12))];
-    for (let i = 0; i < 3; i++) R.blob('head', beam[i], beam[i + 1], [[0, 0.026 * a * (1 - i * 0.25) + 0.007], [1, 0.026 * a * (1 - (i + 1) * 0.27) + 0.005]], { seg: 6, c: horn, g: ag * (0.5 + 0.25 * i) });
-    R.blob('head', b0.clone().lerp(beam[1], 0.3), b0.clone().add(V(sx * a * 0.14, a * 0.1, a * 0.34)), [[0, 0.016 * a], [1, 0.003]], { seg: 5, c: horn, g: ag });
-    for (let i = 1; i < 4; i++) { const q = beam[i].clone().lerp(beam[i - 1], 0.3); R.blob('head', q, q.clone().add(V(sx * a * 0.08 * (i % 2 ? 1 : -0.4), a * 0.25, a * 0.2)), [[0, 0.014 * a + 0.004], [1, 0.003]], { seg: 5, c: horn, g: ag ? ag * 1.2 : i === 3 ? 0.25 : 0 }); }
+    const a = s.antlers, k = s.skull[1], ag = s.amberAntlers ?? 0, horn: RGB = ag ? [0.2, 0.1, 0.02] : [0.17, 0.125, 0.085], point: RGB = ag ? horn : [0.66, 0.6, 0.47];
+    const b0 = V(sx * k[2] * 0.6, k[1] + k[3] * 0.85, k[0] + 0.02), hb = bi('head');
+    const cp = [b0.clone().add(V(-sx * a * 0.04, -a * 0.1, a * 0.02)), b0, b0.clone().add(V(sx * a * 0.2, a * 0.28, -a * 0.14)), b0.clone().add(V(sx * a * 0.46, a * 0.6, -a * 0.1)), b0.clone().add(V(sx * a * 0.5, a * 0.95, a * 0.12)), b0.clone().add(V(sx * a * 0.46, a * 1.2, a * 0.36))];
+    /** the beam: t 0 at the burr, 1 at its last point */
+    const beam = (t: number): THREE.Vector3 => { const u = Math.min(2.999, Math.max(0, t) * 3), i = Math.floor(u), f = u - i, q = (m: 'x' | 'y' | 'z'): number => { const p0 = cp[i][m], p1 = cp[i + 1][m], p2 = cp[i + 2][m], p3 = cp[i + 3][m]; return 0.5 * (2 * p1 + (p2 - p0) * f + (2 * p0 - 5 * p1 + 4 * p2 - p3) * f * f + (3 * p1 - p0 - 3 * p2 + p3) * f * f * f); }; return V(q('x'), q('y'), q('z')); };
+    const rad = (t: number): number => 0.03 * a * (1 - 0.74 * t) + 0.006;
+    const tube = (pts: THREE.Vector3[], r: (u: number) => number, c: (u: number) => RGB, g: (u: number) => number): void => {
+      R.rings(pts.map((p, i) => { const u = i / (pts.length - 1), rr = r(u); return { p, r: 1, sx: rr, sy: rr, b0: hb, b1: hb, w1: 0, c: c(u), g: g(u) }; }), 7);
+    };
+    const NB = 12;
+    tube(Array.from({ length: NB + 1 }, (_, i) => beam(i / NB)), (u) => (u === 0 ? 1.45 : u < 0.1 ? 1.2 : 1) * rad(u) * (u > 0.99 ? 0.35 : 1), (u) => mix(horn, point, sm(u, 0.8, 1)), (u) => ag * (0.5 + 0.6 * u));
+    /** a tine: off the beam at t, out along d, turning up as it goes */
+    const tine = (t: number, d: [number, number, number], len: number, gl: number): void => {
+      const o = beam(t), dir = V(sx * d[0], d[1], d[2]).normalize(), r0 = rad(t) * 0.62, n = 5;
+      tube(Array.from({ length: n + 1 }, (_, i) => { const u = i / n; return o.clone().addScaledVector(dir, len * a * u).add(V(0, len * a * 0.4 * u * u, 0)); }), (u) => r0 * (1 - 0.86 * u) + 0.0025, (u) => mix(horn, point, sm(u, 0.45, 1)), () => gl);
+    };
+    tine(0.05, [0.3, 0.12, 1], 0.36, ag);                       // brow
+    tine(0.2, [0.55, 0.3, 0.8], 0.24, ag * 1.2);                // bez
+    tine(0.5, [0.25, 0.4, 0.9], 0.3, ag * 1.2);                 // trez
+    tine(0.84, [0.5, 0.75, -0.45], 0.24, ag ? ag * 1.2 : 0);    // the crown
+    tine(0.9, [-0.45, 0.8, 0.1], 0.2, ag ? ag * 1.4 : 0);
     if (a > 1.2) {
-      // a king's rack: a second tine on each beam and a crown of three at the top
-      for (let i = 1; i < 3; i++) { const q = beam[i].clone().lerp(beam[i + 1], 0.45); R.blob('head', q, q.clone().add(V(-sx * a * 0.1, a * 0.2, -a * 0.16)), [[0, 0.012 * a], [1, 0.003]], { seg: 5, c: horn, g: ag * 1.2 }); }
-      for (const [dx, dz] of [[0.16, 0.1], [-0.02, -0.16], [0.1, -0.06]]) R.blob('head', beam[3], beam[3].clone().add(V(sx * a * dx, a * 0.2, a * dz)), [[0, 0.011 * a], [1, 0.003]], { seg: 5, c: horn, g: ag * 1.4 });
+      // a king's rack: back tines off each beam and a fuller crown
+      tine(0.36, [-0.4, 0.7, -0.6], 0.2, ag * 1.2); tine(0.66, [-0.35, 0.75, -0.55], 0.2, ag * 1.2);
+      tine(0.78, [0.7, 0.6, 0.3], 0.2, ag * 1.4); tine(0.95, [0.2, 0.9, -0.4], 0.16, ag * 1.4);
     }
   }
   if (s.horns) for (const sx of [-1, 1]) {
