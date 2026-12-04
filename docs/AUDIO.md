@@ -273,6 +273,23 @@ dBFS, the rifle loudest, music 8 dB and beds 10 dB under it, clicks
 within 3 dB of each other, and every wind-up cue rising 6 dB or more
 over a fight in some octave band.
 
+## Checking it in the game
+
+```
+PH_NOHMR=1 npx vite --bypass-lock --port <free port>
+PH_PORT=<port> scripts/audio-live.sh out.json
+```
+
+plays a scripted minute in the real game (`scripts/audio-live.js`):
+five rifle shots with the bolt, a reload, a wolf that bites, steps
+outside and inside the lodge and the sawmill, a door opened, shut and
+run through, the horse called, ridden at a walk, trot and gallop on
+the south track, a hard turn, a rest, a dismount, a sprint, a fall. It
+wraps `audio.play` and reports per id how often it was asked for and
+how often a voice really started (and why not), page errors, the most
+voices alive at once (the limit is 24), and the footstep and space of
+each place.
+
 ## Measuring without ears
 
 ```
