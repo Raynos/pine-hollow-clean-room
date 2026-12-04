@@ -50,6 +50,15 @@ What that rests on:
   aimed view is still a flat brass block; the pistol's hands sit
   under the HUD bar on desktop.
 
+## V2: where the bible's rule was not followed
+
+- **§11.4 says a passed spike makes the swap the next row.** The
+  spike passed (`docs/REMASTER-PLAN.md`, The spike's answer) and the
+  swap was put off to stage 6: the render call costs 2 to 3 times the
+  CPU, no phone has measured it, and one graphics worker cannot port
+  and build the characters at once. The room stays on §1.8 meanwhile.
+  Jake can overrule; the branch is kept.
+
 ## Running it
 
 - `pnpm dev` takes the first free port from 5600 up and prints it. There is
