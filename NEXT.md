@@ -2,6 +2,10 @@
 
 Written 2026-11-30 at the end of the V1 build session.
 
+> V2 was built on top of this from 2026-12-03 and stopped on
+> 2026-12-04. For the current state and what to do next, read
+> "V2: where it stopped" below first.
+
 ## What V1 is
 
 The whole brief is built and playable: the forest floor, the elven realm in the
@@ -61,21 +65,68 @@ What that rests on:
 
 ## V2: where it stopped (2026-12-04)
 
+The V2 session is closed. Main is clean and pushed, 349 tests pass,
+and the game boots. The plan and the full record are in
+`docs/V2-PLAN.md`; the night log with frames is
+https://claude.ai/artifact/K7b4qoX4m3NqDgzbSEdY8F.
+
 - **The bar is not met.** Blind review R4 scored 6.07 against 8 in
-  every group, and nothing merged since has been scored. Run R5 on
-  main first. The ordered list of what is owed is the last entry of
-  "Where it stands" in `docs/V2-PLAN.md`.
+  every group (G 6.33, W 6.33, M 5.73, A 4.88, U 7.00, P 5.86;
+  `docs/REVIEW-R4-INTERIM.md`). R4's fix round is merged, but
+  nothing merged since R4 has been scored.
 - **Two lanes stopped early** at Jake's call: the camera (lens still
-  in a solid on 8 walk frames, 14 bad talk shots, regression checks
-  not rerun) and town life (no contact sheets, the lodge and the
-  Market Hall over the phone draw-call ceiling).
-- **Hooks with no art yet:** flinch and stagger poses, the boss wave
-  marker, a hit effect on flesh, a carried load, a broom, sitting on
-  the seat point, a vault pose.
-- **Worktrees.** The Claude lane worktrees were removed; every lane
-  branch is merged. The WebGPU spike is kept as the branch
-  `worktree-agent-a90df57496bfd86e0` (not for merge). Astra's
-  worktrees (`astra-3` to `astra-8`, `codex-mount`) are left.
+  in a solid on 8 walk frames, 14 bad talk shots, its last change
+  not re-measured, regression checks not rerun) and town life (no
+  contact sheets, the lodge and the Market Hall over the phone
+  draw-call ceiling; `docs/R4C-TOWNS.md`).
+
+### Next for V2, in order
+
+1. **Run blind review R5 on main.** It is the only way to know the
+   scores. Fix its lowest criteria, review again, and repeat until
+   every group is 8.
+2. **Finish the camera** with `scripts/lens.sh`, and rerun
+   `scripts/thin.sh` and the canopy wall audit. The foliage fade is
+   untouched.
+3. **Draw the combat lane's hooks:** a flinch and stagger pose per
+   creature (`flinch`, `staggerT`, `enemyStagger`), a marker for
+   `bossWave`, an effect for `fx.impact(..., 'flesh')`, metal that
+   looks different from stone.
+4. **Draw the town lane's hooks:** a carried load, a broom, `sit`
+   landing on the seat point, a log stack at the lodge woodlot.
+   Move the ore node 7.8 m behind Old Durn's post.
+5. **Phone cost in the hubs:** lodge 677 and Market Hall 354 draw
+   calls against a ceiling of 330. No before number was taken.
+6. **A vault pose.** `PlayerController.vaultPhase` exists; the
+   avatar still plays the two-handed climb for it. Not started.
+7. **Looks still short of their targets**
+   (`docs/media/v2/targets/`): cloak sway by speed, the bear's head,
+   the treant's bough undersides, the Crown's far limbs, the pistol
+   hand, the Taproot hall, wet hall floors.
+8. **Check the rebuilt creatures in a real fight.** They were only
+   seen standing, walking and striking on the test stand.
+9. **One unbroken story run from `?new`.** Every fight is won in
+   segments; the bot stalls walking at the Ashcloak palisade, a
+   Glimmerdeep ledge, the Silverbough heart tree, and on "Ride the
+   sap down".
+
+Stage 6 of the plan (title and settings, audio mix, a human-paced
+full run, media re-shot, trailers) was not reached.
+
+### What is left on this machine
+
+- **Worktrees:** none. All lane and Astra worktrees were removed on
+  2026-12-04; every one of their branches is merged into main.
+- **One unmerged branch, local only:**
+  `worktree-agent-a90df57496bfd86e0`, the WebGPU renderer spike
+  (four commits, behind `?gpu`). The spike passed; the swap was put
+  off because the render call costs 2 to 3 times the CPU and no
+  phone has measured it (`docs/REMASTER-PLAN.md`, The spike's
+  answer). It is not pushed: push it or it lives only here.
+- **Target PNG originals** in `docs/media/v2/targets/` are ignored
+  by git (115 MB); their JPEG copies are committed.
+- **Nothing is running:** no dev server, no browser session, no
+  worker.
 
 ## Running it
 
