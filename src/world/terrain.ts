@@ -61,7 +61,7 @@ export class Terrain {
           float cush = smoothstep( 0.46, 0.74, phNoise( wp.xz * 0.8 + 13.0 ) * 0.6 + phNoise( wp.xz * 2.7 + 5.0 ) * 0.4 );
           float wM = smoothstep( 0.0, 0.28, vSplat.r + cush * 0.25 + ( macro - 0.5 ) * 0.5 + ( hM - hN ) * 0.6 - 0.16 );
           float wT = smoothstep( 0.0, 0.3, vSplat.g + ( fine - 0.5 ) * 0.35 - 0.3 );
-          vec3 alb = mix( aN.rgb * vec3( 0.92, 0.86, 0.76 ) * ( 0.66 + 0.6 * macro ), aM.rgb * vec3( 0.64, 0.8, 0.44 ) * ( 0.62 + 0.6 * fine ), wM );
+          vec3 alb = mix( aN.rgb * vec3( 0.92, 0.86, 0.76 ) * ( 0.66 + 0.6 * macro ), aM.rgb * vec3( 0.52, 0.66, 0.38 ) * ( 0.62 + 0.6 * fine ), wM );
           vec4 nra = mix( nN, nM, wM );
           // a trodden track: damp earth, darker and smoother down its middle, stones standing pale in it
           float rut = smoothstep( 0.5, 0.95, vSplat.g ) * ( 0.55 + 0.45 * phNoise( wp.xz * 0.7 + 3.0 ) );

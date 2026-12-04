@@ -323,7 +323,7 @@ export class Scatter {
       for (let c = 0; c < 3; c++) {
         const a = (c / 3) * Math.PI, dx = Math.cos(a) * 0.55, dz = Math.sin(a) * 0.55;
         const b = pos.length / 3;
-        pos.push(-dx, 0, -dz, dx, 0, dz, -dx, 0.5, -dz, dx, 0.5, dz);
+        pos.push(-dx, 0, -dz, dx, 0, dz, -dx, 0.6, -dz, dx, 0.6, dz);
         const cell = c % 4, u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;
         uv.push(u0 + 0.01, v0 + 0.01, u0 + 0.49, v0 + 0.01, u0 + 0.01, v0 + 0.49, u0 + 0.49, v0 + 0.49);
         nor.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0);
@@ -334,12 +334,12 @@ export class Scatter {
       const gt = tex('tex/grass.webp', true, false);
       const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.42, 0.455, 0.31) });
       gm.alphaToCoverage = true;
-      patchMaterial(gm, { softAlpha: true, canopy: true, nearFade: 1.1, key: 'grass4', vertexMain: PLANT_WIND,
+      patchMaterial(gm, { softAlpha: true, canopy: true, nearFade: 1.1, key: 'grass5', vertexMain: PLANT_WIND,
         // dark where the blades crowd at the root, pale at the tips; one tuft in a few is dry
         fragmentColor: `{ float gv = fract( vMapUv.y * 2.0 ); float gh = fract( sin( dot( floor( vPhWorld.xz * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
           diffuseColor.rgb *= mix( vec3( 0.6, 0.66, 0.44 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.04, 0.8, gv ) );
           // (lit from straight above it out-shone the ground it grows from: greyer, and darker)
-          float gl = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( vec3( gl ) * vec3( 0.98, 1.0, 0.8 ), diffuseColor.rgb, 0.5 ) * 0.8; }`,
+          float gl = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( vec3( gl ) * vec3( 0.98, 1.0, 0.8 ), diffuseColor.rgb, 0.6 ) * 0.96; }`,
         fragmentNormal: `normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );` });
       const list = lists.get('grass') ?? [];
       const k = this.addKind(g, gm, phone ? 30 : 46, Math.min(list.length / 7, phone ? 3200 : 9000), false);
