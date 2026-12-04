@@ -48,7 +48,7 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -149,6 +149,8 @@ const SPECS: Record<MatId, MatSpec> = {
   hide: { make: () => clothMaterial(0x86644a, 0.3, 'hd'), uv: 1, tag: 'leaf' },
   rope: { make: ropeMaterial, uv: 1, tag: 'wood' },
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
+  // worked steel that takes the daylight (the photo plate is near black without a sky to mirror)
+  steel: { make: () => basic(0xa3a9ae, 0.38, 0.3, 'st'), uv: 1, tag: 'metal' },
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
   glow: { make: () => emissive(2.3, 0.9, 0.2), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
@@ -427,6 +429,24 @@ export class Kit {
     }
     for (let i = 0; i <= NZ; i += 2) for (const sx of [-1, 1]) { const [hx, hy] = prof(sx, i / NZ), q0 = P(hx + sx * 0.03, hy - 0.1, -d / 2 + d * i / NZ), q1 = P(hx + sx * 0.1, hy + 0.12, -d / 2 + d * i / NZ); this.log('old', q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 0.02, { seg: 5 }); }
     const local = new THREE.Matrix4().compose(_p.set(x, y + h * 0.4, z), _q.setFromAxisAngle(_up, yaw), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: w * 0.36, hy: h * 0.4, hz: d / 2, tag: 'leaf' });
+    return this;
+  }
+  /** A circular saw blade standing in the plane across local x, centred at (x, y, z): raked teeth round the rim. */
+  sawblade(x: number, y: number, z: number, r: number, teeth = 44, thick = 0.016, mat: MatId = 'steel'): this {
+    const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], n = teeth * 2, step = (Math.PI * 2) / n;
+    const rim = (i: number): [number, number] => { const tip = i % 2 === 0, a = i * step + (tip ? step * 0.55 : 0), rr = tip ? r : r * 0.925; return [Math.cos(a) * rr, Math.sin(a) * rr]; };
+    for (const sx of [-1, 1]) {
+      const b = pos.length / 3; pos.push(sx * thick / 2, 0, 0); nor.push(sx, 0, 0); uv.push(0.5, 0.5);
+      for (let i = 0; i < n; i++) { const [py, pz] = rim(i); pos.push(sx * thick / 2, py, pz); nor.push(sx, 0, 0); uv.push(0.5 + py / (2 * r), 0.5 + pz / (2 * r)); }
+      for (let i = 0; i < n; i++) { const a0 = b + 1 + i, a1 = b + 1 + ((i + 1) % n); if (sx > 0) idx.push(b, a0, a1); else idx.push(b, a1, a0); }
+    }
+    for (let i = 0; i < n; i++) {      // the edge, so the blade has a thickness seen edge-on
+      const [ay, az] = rim(i), [by, bz] = rim((i + 1) % n), b = pos.length / 3, ny = bz - az, nz = -(by - ay), nl = Math.hypot(ny, nz) || 1;
+      pos.push(-thick / 2, ay, az, thick / 2, ay, az, thick / 2, by, bz, -thick / 2, by, bz); for (let q = 0; q < 4; q++) { nor.push(0, ny / nl, nz / nl); uv.push(q & 1, q >> 1); }
+      idx.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.push(mat, g, new THREE.Matrix4().makeTranslation(x, y, z));
     return this;
   }
   /** Sagging rope / chain between two local points. */

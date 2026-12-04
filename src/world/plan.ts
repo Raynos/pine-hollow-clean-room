@@ -90,10 +90,18 @@ export function roomAt(x: number, y: number, z: number): { f: Footprint; storey:
   return null;
 }
 
+/** Floored places with no walls (an open shed): in the site's frame, centre and half sizes. Not buildings, but
+ *  nothing grows through their boards. */
+const DECKS: { site: string; lx: number; lz: number; hw: number; hd: number }[] = [{ site: 'sawmill', lx: 0, lz: 0, hw: 3.8, hd: 8.9 }];
+
 /** Ground that scattered things (grass, ferns, rocks, sun shafts, trees) keep off: a building with a
  *  margin, and the first two metres out of its door. */
 export function keepOut(x: number, z: number, pad = 0.4): boolean {
   if (buildingAt(x, z, pad)) return true;
+  for (const d of DECKS) {
+    const q = poi(d.site), yaw = SITE_YAW[d.site] ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw), dx = x - q.x, dz = z - q.z;
+    if (Math.abs(dx * c - dz * sn - d.lx) < d.hw + pad * 0.5 && Math.abs(dx * sn + dz * c - d.lz) < d.hd + pad * 0.5) return true;
+  }
   for (const f of footprints()) {
     const d = doorOf(f), ox = x - d.x, oz = z - d.z, out = ox * d.nx + oz * d.nz, side = Math.abs(ox * d.nz - oz * d.nx);
     if (out > -0.2 && out < 2.2 && side < 1.0 + pad) return true;
