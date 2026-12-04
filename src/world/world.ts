@@ -9,6 +9,7 @@ import { Forest } from './forest';
 import { giantShell } from './treegen';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
+import { installCulling } from './lod';   // lane P
 import { Heartpine, HEART, trunkShell } from './heartpine';
 import { buildHeartwood } from './heartwood';
 import { Atmos } from './atmos';
@@ -68,6 +69,7 @@ export class World {
     this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); await lap('canopy');
     await Promise.all(pending); await lap('textures');
     this.forest.finish(this.gfx.renderer); await lap('forest');
+    installCulling(this.gfx, [this.forest.group, this.scatter.group]);   // lane P: per-instance view and shadow culling (src/world/lod.ts)
     this.colliders(); await lap('colliders');
   }
 
