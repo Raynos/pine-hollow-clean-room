@@ -71,7 +71,7 @@
         // times (__load in the console): the mines and the Heartpine are most of it.
         const STAGES = {
           start: [0.12, 'Waking the forest'], scatter: [0.18, 'Raising the lodges and camps'], sites: [0.22, 'Hollowing the Heartpine'],
-          heartwood: [0.42, 'Cutting the Brakkenhold galleries'], mines: [0.74, 'Stringing the Silverbough bridges'], canopy: [0.78, 'Growing the pines'],
+          heartwood: [0.42, 'Preparing the paths between realms'], mines: [0.74, 'Stringing the Silverbough bridges'], canopy: [0.78, 'Growing the pines'],
           textures: [0.79, 'Growing the pines'], forest: [0.9, 'Laying the ground'], colliders: [0.96, 'Waking the animals'],
         };
         window.__stage = (n) => { const s = STAGES[n]; if (!s) return; bar.style.setProperty('--p', s[0]); tip.textContent = s[1]; };

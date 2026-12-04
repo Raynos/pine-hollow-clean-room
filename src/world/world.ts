@@ -12,11 +12,11 @@ import { Scatter } from './scatter';
 import { installCulling } from './lod';   // lane P
 import { batchStatic } from './batch';   // lane T
 import { Heartpine, trunkShell } from './heartpine';
-import { buildHeartwood } from './heartwood';
+import { buildHeartwood, placeHeartLocs, prepareHeart } from './heartwood';
 import { Atmos } from './atmos';
 import { Species, groundNormal, waterLevel } from './layout';
 import { locPos } from './locs';
-import type { Vec3 } from '../game/types';
+import type { Realm, Vec3 } from '../game/types';
 import { Lamps } from './lamps';
 import { solidHulls, taperedCapsule } from './solids';
 import { buildSites } from './sites';
@@ -24,7 +24,7 @@ import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
 import { buildSites3 } from './sites3';
 import { buildCanopy } from './canopy';
-import { buildMines } from './mines';
+import { placeMineLocs } from './mineplan';
 import { DECKS } from './kit';
 import type { GroundHit } from '../game/ai/types';
 
@@ -56,20 +56,50 @@ export class World {
     gfx.scene.add(this.terrain.group, this.forest.group, this.heart.group, this.sky.mesh, this.scatter.group, this.atmos.group);
   }
 
-  async build(): Promise<void> {
+  private readonly loaded = new Set<Realm>(['forest','canopy']);
+  private readonly builds = new Map<Realm,Promise<void>>();
+  onRealmReady?: (realm: Realm, group: THREE.Group) => void;
+  ready(realm: Realm): boolean { return this.loaded.has(realm); }
+  ensureRealm(realm: Realm): Promise<void> {
+    if (this.ready(realm)) return Promise.resolve();
+    let work = this.builds.get(realm);
+    if (!work) {
+      work = this.openRealm(realm);
+      this.builds.set(realm,work);
+    }
+    return work;
+  }
+  private async openRealm(realm: Realm): Promise<void> {
+    const group = realm === 'mines'
+      ? await (await import('./mines')).buildMines(this.physics,this.lamps)
+      : await buildHeartwood(this.physics,this.lamps,undefined,'inner');
+    await Promise.all(pending);
+    this.gfx.scene.add(group);
+    this.loaded.add(realm);
+    this.onRealmReady?.(realm,group);
+  }
+
+  async build(initial?: ReadonlySet<Realm>): Promise<void> {
     // load timings per stage (ms), read from the console as __load
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
     // each stage also tells the loading screen it is done, and gives the page one frame to draw that
     const said = (globalThis as unknown as { __stage?: (n: string) => void }).__stage;
     const lap = (n: string): Promise<void> => { const t = performance.now(); L[n] = Math.round(t - t0); if (!said) { t0 = t; return Promise.resolve(); } said(n); return new Promise((r) => { let done = false; const go = (): void => { if (!done) { done = true; t0 = performance.now(); r(); } }; requestAnimationFrame(go); setTimeout(go, 60); }); };
+    const heartPart = !initial || initial.has('heartwood') ? 'all' : 'crown';
+    // Workers mesh the crown while the main thread builds the surface.
+    const heart = prepareHeart(heartPart);
     await this.scatter.build(this.gfx.quality.phone); await lap('scatter');
     this.physics.label = 'site';
     { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites);
       this.gfx.scene.add(batchStatic(sites, 'sites:batch')); } await lap('sites');   // lane T: one draw per material (batch.ts)
     this.physics.label = 'heartwood';
-    this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); await lap('heartwood');
+    placeHeartLocs(); placeMineLocs();
+    this.gfx.scene.add(await buildHeartwood(this.physics,this.lamps,undefined,heartPart,heart));
+    if (heartPart === 'all') this.loaded.add('heartwood');
+    await lap('heartwood');
     this.physics.label = 'mines';
-    this.gfx.scene.add(await buildMines(this.physics, this.lamps)); await lap('mines');
+    if (!initial || initial.has('mines')) await this.ensureRealm('mines');
+    await lap('mines');
     this.physics.label = 'canopy';
     { const c = buildCanopy(this.physics, this.lamps); this.gfx.scene.add(c, batchStatic([c], 'canopy:batch', { chunk: CANOPY_CHUNK })); } await lap('canopy');
     await Promise.all(pending); await lap('textures');

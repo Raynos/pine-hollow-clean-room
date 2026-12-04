@@ -361,6 +361,11 @@ export class Director {
     for (const s of this.rides.values()) if (s.def.reverseOf) this.buildPath(s);
   }
 
+  /** Refit unanchored entries once the interior floors exist. */
+  placeRealm(realm: Realm): void {
+    for (const e of this.entries) if (e.it.realm === realm) this.spot(e);
+  }
+
   /** The renderer knows better: move an interactable (instance id) to (x,y,z). */
   place(instanceId: string, x: number, y: number, z: number): void {
     const e = this.byId.get(instanceId);

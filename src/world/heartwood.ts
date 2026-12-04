@@ -590,18 +590,28 @@ export let heartStats: HeartStats | null = null;
 
 const yieldMain = (): Promise<void> => new Promise((r) => { const ch = new MessageChannel(); ch.port1.onmessage = () => { ch.port1.close(); r(); }; ch.port2.postMessage(0); });
 
-export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?: (f: number) => void): Promise<THREE.Group> {
+type HeartPart = 'all' | 'crown' | 'inner';
+
+export function prepareHeart(part: HeartPart, onProgress?: (f: number) => void) {
+  const p = P();
+  const scene = buildScene(p);
+  const field = scene.build();
+  const chunks = meshField(field, { cell: 0.5, chunk: 24, ao: true,
+    heights: (bottom,top) => part === 'all' || (part === 'crown' ? top > p.Fa-1 : bottom <= p.Fa-1), onProgress: (d, t) => onProgress?.(0.75 * (d / Math.max(1, t))) });
+  return {p,field,chunks};
+}
+
+export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?: (f: number) => void,
+    part: HeartPart = 'all', prepared = prepareHeart(part,onProgress)): Promise<THREE.Group> {
   const t0 = performance.now();
   placeHeartLocs();
-  const p = P();
+  const {p,field} = prepared;
   const group = new THREE.Group(); group.name = 'heartwood';
   const inner = new THREE.Group(); inner.name = 'heartwood:inner';
   const crown = new THREE.Group(); crown.name = 'heartwood:crown';
-  group.add(inner, crown);
-  const scene = buildScene(p);
-  const field = scene.build();
-  const mat = heartwoodMaterial();
-  const chunks = await meshField(field, { cell: 0.5, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.75 * (d / Math.max(1, t))) });
+  if (part !== 'crown') group.add(inner);
+  if (part !== 'inner') group.add(crown);
+  const mat = heartwoodMaterial(), chunks = await prepared.chunks;
   const ms = lastMeshStats;
   // the open crown: drop the carve walls and ceiling that close the sky over the arena
   const ac = p.arena.c, Fa = p.Fa;
@@ -610,9 +620,10 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
     const c = chunks[ci];
     if (c.bounds.max[1] > Fa + 1) openSky(c, ac, Fa, p.arena.rim);
     if (!c.indices.length) continue;
+    const top = c.bounds.max[1] > Fa - 1;
+    if ((top && part === 'inner') || (!top && part === 'crown')) continue;
     const g = chunkGeometry(c);
     const mesh = new THREE.Mesh(g, mat);
-    const top = c.bounds.max[1] > Fa - 1; // any chunk holding the crown floor is drawn from outside too
     mesh.castShadow = top; mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
     (top ? crown : inner).add(mesh);
@@ -625,6 +636,7 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
   buildProps(pr, p, pc);
   let propTris = 0;
   for (const [q, into] of [[pr, inner], [pc, crown]] as const) {
+    if ((q === pc && part === 'inner') || (q === pr && part === 'crown')) continue;
     const pb = q.build();
     const wood = new THREE.Mesh(pb.wood, mat); wood.castShadow = true; wood.receiveShadow = true;
     const glow = new THREE.Mesh(pb.glow, glowMaterial());
@@ -642,6 +654,7 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
   }
   // The realm switch hides the 'heartwood' group outside the tree; the crown is part of the tree's
   // silhouette, so it moves up beside the group as soon as the group is added to the scene.
+  if (part === 'crown') return crown;
   group.addEventListener('added', () => { if (group.parent && crown.parent === group) group.parent.add(crown); });
   const motes = buildMotes(field, p);
   inner.add(motes);

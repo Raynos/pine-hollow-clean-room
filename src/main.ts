@@ -21,7 +21,8 @@ import { body as bodyAudio, footSurfaceOf, footstepOf, landing } from './audio/b
 import { Fx } from './fx/fx';
 import { Arsenal } from './game/arsenal';
 import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
-import type { WeaponId, Archetype } from './game/types';
+import type { Realm, WeaponId, Archetype } from './game/types';
+import { Save } from './game/save';
 import { Game } from './game/game';
 import { EnemySim } from './game/ai/sim';
 import type { Enemy } from './game/ai/types';
@@ -45,7 +46,8 @@ import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
 import { HERE, roomAt } from './world/plan';
-import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
+import { DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mineplan';
+import { CART_PATH } from './world/minerail';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
 import { sheet } from './ui/mapview';
@@ -78,7 +80,13 @@ async function boot(): Promise<void> {
   const world = new World(gfx, physics);
   { const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); L.boot = Math.round(bootT); L.world = Math.round(performance.now() - bootT); }
   (globalThis as unknown as { __stage?: (n: string) => void }).__stage?.('start');
-  await world.build();
+  const initial = new Set<Realm>();
+  const saved = q0.has('new') ? null : Save.peek();
+  if (saved?.at) initial.add(realmAt(saved.at.x,saved.at.y+1,saved.at.z));
+  if (saved?.safeLoc) initial.add(loc(saved.safeLoc)?.realm ?? 'forest');
+  if (saved?.journey?.ride) initial.add(loc(RIDE_BY_ID[saved.journey.ride.id]?.from)?.realm ?? 'forest');
+  const inspection = [...q0.keys()].some(k => !['new','go','ui','tier','continue'].includes(k));
+  await world.build(inspection ? undefined : initial);
   (globalThis as unknown as { __load: Record<string, number> }).__load.built = Math.round(performance.now());
 
   const input = new Input(canvas);
@@ -213,7 +221,17 @@ async function boot(): Promise<void> {
       void showEnding({ level: game.player.level, quests: Object.keys(QUESTS).filter((id) => game.quests.isDone(id)).length, legends: Object.keys(ELITES).length }).then(() => { ending = false; input.uiMode = false; ui.style.opacity = '1'; hud.line('The legends of the forest still roam. The hunting board has new marks.', 'good'); });
     }, 5200);
   });
-  const actors = new Actors(director, fx, physics);
+  const actors = new Actors(director, fx, physics, realm => world.ready(realm));
+  world.onRealmReady = (realm,group) => {
+    if (realm === 'mines' || realm === 'heartwood') {
+      const interior = group.getObjectByName('heartwood:inner') ?? group;
+      env.only[realm] = [interior]; interior.visible = env.id === realm;
+    }
+    for (const [id,a] of Object.entries(ANCHORS))
+      if (realmAt(a.x,a.y+1,a.z) === realm) director.place(id,a.x,a.y,a.z);
+    director.placeRealm(realm);
+    actors.placeRealm(realm);
+  };
   gfx.scene.add(actors.group);
   if (q.has('props')) {
     const origin = new THREE.Vector3(at[0], groundHeight(at[0], at[1]), at[1]);
@@ -402,6 +420,14 @@ async function boot(): Promise<void> {
   let firstDraw = true;
   let last = performance.now();
   const frame = (now: number) => {
+    const pos = player.body.position, realm = realmAt(pos.x,pos.y+1,pos.z);
+    if (!world.ready(realm)) {
+      // A door has already painted black. Stop physics until its floor exists.
+      void world.ensureRealm(realm).then(async () => {
+        await prepareEntry(pos); last = performance.now(); requestAnimationFrame(frame);
+      }).catch(showError);
+      return;
+    }
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
     shared.uTime.value += dt;
     input.update();
@@ -523,7 +549,7 @@ async function boot(): Promise<void> {
     if (going) {
       going.t += sdt; gfx.fx.fade = Math.min(1, going.t / 0.4);
       if (!going.done && going.t >= 0.45) { going.done = true; const crossing = going, d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position);
-        if (realmAt(d.x,d.y+1,d.z) !== director.area.realm) {
+        if (world.ready(realmAt(d.x,d.y+1,d.z)) && realmAt(d.x,d.y+1,d.z) !== director.area.realm) {
           crossing.warming = true;
           void prepareEntry(player.body.position).finally(() => { crossing.warming = false; });
         }
@@ -578,4 +604,5 @@ async function boot(): Promise<void> {
   };
   requestAnimationFrame(frame);
 }
-boot().catch((e) => { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;color:#f88;padding:16px;white-space:pre-wrap">${String(e?.stack ?? e)}</pre>`); });
+function showError(e: Error): void { console.error(e); document.body.insertAdjacentHTML('beforeend', `<pre style="position:fixed;inset:0;color:#f88;padding:16px;white-space:pre-wrap">${String(e?.stack ?? e)}</pre>`); }
+boot().catch(showError);

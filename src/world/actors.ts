@@ -158,7 +158,8 @@ export class Actors {
     b.head.rotation.x += 0.07 * k * Math.max(0, Math.sin(t * 3.1)) * Math.max(0, Math.sin(t * 0.7));
   };
 
-  constructor(private readonly director: Director, private readonly fx: Fx, physics: Physics) {
+  constructor(private readonly director: Director, private readonly fx: Fx, private readonly physics: Physics,
+    ready: (realm: Interactable['realm']) => boolean = () => true) {
     const cache = new Map<string, THREE.Group>();
     let i = 0;
     for (const it of director.interactables) {
@@ -172,9 +173,16 @@ export class Actors {
       } else if (it.kind !== 'board') {
         let src = cache.get(it.prop); if (!src) { src = prop(it.prop); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);
-        if (it.kind !== 'collectible') placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
+        if (it.kind !== 'collectible' && ready(it.realm)) placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
         this.things.push({ it, obj, float: it.kind === 'collectible' });
       }
+    }
+  }
+
+  placeRealm(realm: string): void {
+    for (const {it,obj} of this.things) {
+      if (it.realm === realm && it.kind !== 'collectible')
+        placeFootprint(this.physics,it.prop,it.pos.x,it.pos.y,it.pos.z,obj.rotation.y);
     }
   }
 
