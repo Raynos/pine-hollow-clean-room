@@ -150,7 +150,18 @@
     if (bot.slot === 'best') { const w = best(); if (w && p.arsenal.current !== w) { if (!P.loadout.includes(w)) P.setLoadout(0, w); p.arsenal.equip(w); bot.rate = Math.max(90, Math.min(420, 30000 / WEAPONS[w].rpm), (WEAPONS[w].drawTime || 0) * 1000 + 120); log.push('weapon ' + w + ' L' + P.level); } }
     else if (!p.arsenal.current) { const w = P.loadout.filter(Boolean); p.arsenal.equip(w[bot.slot ?? 0] ?? w[0]); }
   };
-  const use = (it, d) => { if (D.focus && D.focus.id === it.id) { if (W) W.route = null; p.hud.onUse(); wait = 3; } else if (W) goNear(it.pos, 1.2); else stand(it.pos, d); };
+  const use = (it, d) => {
+    if (D.focus?.id === it.id) {
+      if (W) W.route = null;
+      p.hud.onUse();
+      wait = 3;
+    } else if (W) {
+      if (goNear(it.pos, 1.2)) {
+        const f = feet();
+        p.rig.yaw = Math.atan2(f.x - it.pos.x, f.z - it.pos.z);
+      }
+    } else stand(it.pos, d);
+  };
   const done = (id) => 'DONE ' + id + ' L' + P.level + ' t' + Math.round(bot.clock()) + ' deaths' + deaths + (W ? ' walked' + Math.round(W.metres) + 'm tps' + W.tps : '');
   p.bus.on('questDone', ({ quest }) => {
     log.push(done(quest));
@@ -180,7 +191,18 @@
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
       case 'kill': { const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy]; fight((e) => ids.includes(e.def.id) && (!o.camp || e.camp === o.camp), home); if (!target && W && home) goNear(home, 6); break; }
-      case 'boss': if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 20) { if (W) goNear(home, 10); else tp(home.x, home.y, home.z); break; } fight((e) => e.boss && e.boss.id === o.boss, home); if (!target) fight(() => true, home); break;
+      case 'boss': {
+        // A boss moving overhead is not a destination. Finish the stairs to its
+        // arena before aiming, even when a gap in the decking gives a sightline.
+        if (W && home && (Math.abs(feet().y - home.y) > 1.2 || W.arena === id)) {
+          W.arena = id; target = null;
+          const entrance = step.marker === 'lookout_top'
+            ? NAV.N.findLast(n => n.path === 'lookout') : home;
+          if (!goNear(entrance, 1.4)) break;
+          W.arena = null;
+        }
+        if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 20) { if (W) goNear(home, 10); else tp(home.x, home.y, home.z); break; } fight((e) => e.boss && e.boss.id === o.boss, home); if (!target) fight(() => true, home); break;
+      }
       default: { const l = o.loc ? D.resolve(o.loc) : home; if (l && Math.hypot(l.x - feet().x, l.z - feet().z) > 40) { if (W) goNear(l, 20); else tp(l.x + 2, l.y, l.z + 2); } else fight((e) => !l || (Math.hypot(e.pos.x - l.x, e.pos.z - l.z) < 48 && Math.abs(e.pos.y - l.y) < 14), l); break; }
     }
   }, 200);
