@@ -111,7 +111,7 @@ export class Arsenal {
     return v;
   }
   /** build all owned models up front so the first equip never hitches */
-  warm(): void { for (const id of this.owned) this.model(id); }
+  warm(ids: readonly WeaponId[] = this.owned): void { for (const id of ids) this.model(id); }
 
   update(dt: number, i: FireIntent): void {
     this.t += dt; this.sinceShot += dt;

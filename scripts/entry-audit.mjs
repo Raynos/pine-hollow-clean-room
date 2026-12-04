@@ -1,0 +1,64 @@
+// PH_PORT=... node scripts/entry-audit.mjs story-saves.json result.json [windows]
+import {readFileSync, writeFileSync} from 'node:fs';
+import {browserSession} from './browser-session.mjs';
+
+const [saveFile,output,mode]=process.argv.slice(2);
+const port=process.env.PH_PORT;
+const snapshots=Object.values(JSON.parse(readFileSync(saveFile,'utf8')));
+const audit=readFileSync(new URL('./frame-audit.js',import.meta.url),'utf8')
+  .replace("fn.name==='frame'?t=>frame(fn,t):fn","t=>window.__ph?frame(fn,t):fn(t)");
+const rows=[];
+for(const tier of mode==='windows'?['desktop']:['desktop','phone']){
+  const b=await browserSession(port,'entry-'+tier+'-'+(mode??'load'));
+  try{
+    await b.call('Page.enable'); await b.call('Network.enable');
+    const phone=tier==='phone';
+    await b.call('Emulation.setDeviceMetricsOverride',{width:phone?390:1280,height:phone?844:720,
+      deviceScaleFactor:1,mobile:phone,screenWidth:phone?390:1280,screenHeight:phone?844:720});
+    await b.call('Emulation.setTouchEmulationEnabled',{enabled:phone});
+    if(mode==='windows') await b.call('Page.addScriptToEvaluateOnNewDocument',{source:audit});
+    for(const realm of mode==='windows'?['new']:['new','forest','mines','canopy','heartwood']){
+      const safe={mines:'market',canopy:'plaza',heartwood:'crown'};
+      const slot=realm==='new'?null:snapshots.find(f=>f.realm===realm && f.slot.at &&
+        (!safe[realm] || f.slot.player.safeLoc===safe[realm]))?.slot;
+      if(realm!=='new'&&!slot)throw Error('Missing '+realm+' save');
+      const source=`if (location.protocol==='http:') {
+        const slot=${JSON.stringify(slot)}; if(slot)localStorage.setItem('ph.save.v1',JSON.stringify(slot));
+        else localStorage.removeItem('ph.save.v1');
+        const observer=new MutationObserver(()=>{
+          const button=document.querySelector('#title.ready [data-go="${slot?'continue':'new'}"].show');
+          if(!button||window.entryClick)return;
+          window.entryClick=performance.now();button.click();observer.disconnect();
+          requestAnimationFrame(()=>requestAnimationFrame(()=>window.entryTime=performance.now()));
+        });observer.observe(document,{subtree:true,attributes:true,childList:true});
+      }`;
+      const {identifier}=await b.call('Page.addScriptToEvaluateOnNewDocument',{source});
+      for(const cache of mode==='windows'?['cold']:['cold','warm']){
+        if(cache==='cold')await b.call('Network.clearBrowserCache');
+        await b.call('Page.navigate',{url:'about:blank'});await b.wait("location.href==='about:blank'");
+        await b.call('Page.navigate',{url:'http://localhost:'+port+'/'});
+        await b.wait('!!window.entryTime && !!window.__ph',180000);
+        const row=await b.evaluate('({ms:entryTime,click:entryClick,realm:__ph.director.area.realm,phone:__ph.gfx.quality.phone,stages:window.__load})');
+        if(row.phone!==phone)throw Error('Wrong device tier');
+        if(realm!=='new' && row.realm!==realm)throw Error('Continue entered '+row.realm+' for '+realm);
+        Object.assign(row,{tier,cache,entry:realm});
+        if(mode==='windows'){
+          row.windows=[];
+          for(const name of ['forest','mines','forest','canopy','heartwood','forest']){
+            const position=snapshots.find(f=>f.realm===name && f.slot.at).slot.at;
+            const first=row.windows.length===0;
+            const t=await b.evaluate(first?'entryClick':`(()=>{const p=${JSON.stringify(position)};__ph.player.teleport(p.x,p.y+0.1,p.z);__ph.rig.snap(__ph.player.body.position);return performance.now();})()`);
+            const duration=first?30000:10000;
+            await b.wait('performance.now()>'+String(t+duration));
+            const data=await b.evaluate(`({realm:__ph.director.area.realm,frames:__audit.frames.filter(f=>f.start>=${t}&&f.start<${t+duration}),intervals:__audit.intervals.filter(f=>f.start>=${t}&&f.start<${t+duration})})`);
+            row.windows.push({...data,expected:name,duration});
+            console.log(tier,name,data.realm,'over50',data.frames.filter(f=>f.ms>50).length);
+          }
+        }
+        rows.push(row);writeFileSync(output,JSON.stringify(rows));
+        console.log(tier,realm,cache,Math.round(row.ms),row.realm);
+      }
+      await b.call('Page.removeScriptToEvaluateOnNewDocument',{identifier});
+    }
+  }finally{b.close();}
+}

@@ -178,6 +178,26 @@ export class Actors {
     }
   }
 
+  private body(n: Npc, near: boolean): Avatar {
+    let a = near ? n.near : n.far;
+      if (!a) {
+        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale });
+        a.group.name = 'npc:' + n.it.ref + (near ? ':near' : ':far');
+        if (!near) a.group.traverse((o) => { o.castShadow = false; });
+        a.group.visible = false; this.group.add(a.group); if (near) n.near = a; else n.far = a;
+      }
+    return a;
+  }
+
+  warm(feet: THREE.Vector3, realm: string): void {
+    for (const n of this.npcs) {
+      if (n.it.realm !== realm) continue;
+      const p = n.it.pos, d = Math.hypot(p.x-feet.x,p.y-feet.y,p.z-feet.z);
+      if (d < 100) this.body(n,false);
+      if (d < NPC_NEAR + 8) this.body(n,true);
+    }
+  }
+
   update(dt: number, cam: THREE.Vector3, player: { x: number; y: number; z: number }): void {
     this.t += dt; this.moteT -= dt;
     this.talkK += ((this.talking ? 1 : 0) - this.talkK) * Math.min(1, dt * 3); const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
@@ -189,13 +209,7 @@ export class Actors {
       if (!vis) { if (n.cur) { n.cur.group.visible = false; n.cur = null; } n.seen = false; continue; }
       // the full person close by, the phone level beyond (with a band between, so it does not flicker)
       const near = d2 < (n.cur && n.cur === n.near ? (NPC_NEAR + 3) ** 2 : NPC_NEAR ** 2);
-      let a = near ? n.near : n.far;
-      if (!a) {
-        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale });
-        a.group.name = 'npc:' + n.it.ref + (near ? ':near' : ':far');
-        if (!near) a.group.traverse((o) => { o.castShadow = false; });
-        this.group.add(a.group); if (near) n.near = a; else n.far = a;
-      }
+      const a = this.body(n,near);
       if (n.cur !== a) { if (n.cur) n.cur.group.visible = false; a.group.visible = true; n.cur = a; n.seen = false; }
       // far ones move at a quarter of the frames
       const slow = d2 > 45 * 45, step = slow ? 4 : 1;

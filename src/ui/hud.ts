@@ -53,6 +53,7 @@ export class Hud {
   private readonly d: HudDeps;
   private readonly root: HTMLElement;
   private readonly hpFill: HTMLElement; private readonly hpLag: HTMLElement; private readonly xpFill: HTMLElement; private readonly lvl: HTMLElement; private readonly hpNum: HTMLElement;
+  private miniCss = 104;
   private readonly mini: HTMLCanvasElement; private readonly miniN: HTMLElement; private readonly zone: HTMLElement;
   private readonly quest: HTMLElement; private readonly cross: HTMLElement; private readonly crossParts: HTMLElement[]; private readonly arc: HTMLElement;
   private readonly hit: HTMLElement; private readonly dmgDir: HTMLElement; private readonly plates: HTMLElement;
@@ -191,6 +192,7 @@ export class Hud {
     // the move stick owns the lower-left of the screen
     this.d.input.setMoveZone(this.layout === 'portrait' ? { x: 0, y: this.h * 0.42, w: this.w * 0.5, h: this.h * 0.58 } : { x: 0, y: this.h * 0.25, w: this.w * 0.42, h: this.h * 0.75 });
     const dpr = Math.min(2, devicePixelRatio || 1); const s = this.mini.clientWidth || 104;
+    this.miniCss = s;
     this.mini.width = this.mini.height = Math.round(s * dpr);
   }
 
@@ -498,7 +500,8 @@ export class Hud {
       if (html !== this.questHtml) { this.questHtml = html; this.quest.innerHTML = html; }
       let tonics = 0, cd = 0; for (const s of p.inventory) if (ITEMS[s.item]?.kind === 'consumable') { tonics += s.count; cd = Math.max(cd, p.cooldown(s.item)); }
       if (this.set('ton', tonics)) { this.tonicCt.textContent = String(tonics); this.btn.tonic.classList.toggle('hide', tonics === 0); }
-      this.tonicCd.style.transform = `scaleY(${Math.min(1, cd / 8).toFixed(2)})`;
+      const fill = Math.min(1, cd / 8).toFixed(2);
+      if (this.set('tonicCd',fill)) this.tonicCd.style.transform = `scaleY(${fill})`;
     }
     // waypoint
     let showWay = false;
@@ -512,7 +515,8 @@ export class Hud {
         x = Math.max(padX, Math.min(this.w - padX, x)); y = Math.max(top, Math.min(bot, y));
         // never on the hunter: a mark that falls on her body in third person sits over her head instead
         if (this.project(pos.x, pos.y + 1.95, pos.z) && Math.abs(x - _v.x) < 84 && y > _v.y - 40) y = Math.max(top, _v.y - 52);
-        this.way.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+        const transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+        if (this.set('wayPos', transform)) this.way.style.transform = transform;
         if (this.set('wd', Math.round(dist))) this.wayText.textContent = `${Math.round(dist)} m`;
         showWay = true;
       }
@@ -524,7 +528,7 @@ export class Hud {
     if (this.mapT <= 0) {
       this.mapT = 0.1;
       const rotate = game.settings.minimapRotate === true, realm = realmOf(pos);
-      drawMinimap(this.mini, { pos, yaw, level: p.level, realm, rotate, scale: this.layout === 'desktop' ? 0.62 : this.layout === 'portrait' ? 0.5 : 0.46, enemies: sim.enemies, markers: this.markers, quest: this.hasMarker ? this.markerPos : null, t: performance.now() / 1000 });
+      drawMinimap(this.mini, { cssWidth: this.miniCss, pos, yaw, level: p.level, realm, rotate, scale: this.layout === 'desktop' ? 0.62 : this.layout === 'portrait' ? 0.5 : 0.46, enemies: sim.enemies, markers: this.markers, quest: this.hasMarker ? this.markerPos : null, t: performance.now() / 1000 });
       const nr = rotate && realm !== 'heartwood' ? yaw : 0;
       if (this.set('nrot', Math.round(nr * 100))) { const st = this.miniN.style; st.left = `${(50 + Math.sin(nr) * 50).toFixed(2)}%`; st.top = `calc(${(50 - Math.cos(nr) * 50).toFixed(2)}% + 3px)`; st.transform = 'translate(-50%, -50%)'; }
       const zk = (this.cache.zoneName as string) ?? '';

@@ -8,6 +8,8 @@ export class FogGrid {
   readonly nx: number; readonly nz: number; readonly bits: Uint8Array;
   /** bumped on every change (the map redraws its shroud when it moves) */
   version = 0;
+  /** Bounds of the last reveal, valid only for that single version change. */
+  changed = {version: -1, x0: 0, x1: 0, z0: 0, z1: 0};
   constructor(readonly b: FogBounds, readonly cell: number) {
     this.nx = Math.ceil((b.maxX - b.minX) / cell); this.nz = Math.ceil((b.maxZ - b.minZ) / cell);
     this.bits = new Uint8Array(Math.ceil((this.nx * this.nz) / 8));
@@ -26,7 +28,7 @@ export class FogGrid {
       const cx = this.b.minX + (i + 0.5) * c, cz = this.b.minZ + (j + 0.5) * c;
       if ((cx - x) ** 2 + (cz - z) ** 2 <= r * r && this.set(i, j)) any = true;
     }
-    if (any) this.version++;
+    if (any) this.changed = {version: ++this.version, x0: i0, x1: i1, z0: j0, z1: j1};
     return any;
   }
   revealAll(): void { this.bits.fill(255); this.version++; }

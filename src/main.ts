@@ -48,6 +48,8 @@ import { HERE, roomAt } from './world/plan';
 import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
+import { sheet } from './ui/mapview';
+import { LAYERS } from './ui/atlas';
 import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
@@ -119,7 +121,7 @@ async function boot(): Promise<void> {
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
   arsenal.equip((game.journey ? game.journey.weapon : game.player.activeWeapon) as WeaponId | null);
-  arsenal.warm();
+  arsenal.warm(WEAPON_ORDER);
   const stable = new Stable(world, player, gfx.scene, game, q.has('all'));
   let mount = stable.current;
   setHoofWater((x, y, z) => mount.def.realm === 'forest' && world.waterY(x, z) > y + 0.05);
@@ -170,7 +172,7 @@ async function boot(): Promise<void> {
   const full = { minX: -250, minZ: -250, maxX: 250, maxZ: 250 };
   registerMapLayer('mines', minesMap, full); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
   // doors: use-to-travel thresholds between realms
-  let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean } | null = null;
+  let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean; warming?: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
   // Continue: back on the safe ground the hunter saved on, or at the settlement they last checked in at (Director.resumePoint), never the new-game spawn; debug URLs keep their own spawn
   game.where = () => attract || game.player.dead || director.ride || going ? null : { x: player.body.position.x, y: player.body.position.y, z: player.body.position.z, yaw: rig.yaw };
@@ -311,7 +313,7 @@ async function boot(): Promise<void> {
     const has = game.hasSave();
     titleEl.querySelector<HTMLElement>('[data-go="continue"]')!.classList.toggle('show', has);
     const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) nw.classList.add('main');
-    titleEl.classList.add('ready');
+    // The painted title stays up until the render passes have warmed.
     titleEl.addEventListener('click', (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
       audio.unlock(); audio.play('ui_open');
@@ -326,7 +328,6 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -382,6 +383,23 @@ async function boot(): Promise<void> {
   const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
   const up = new THREE.Vector3(0, 1, 0);
   let stride = 0, moveYaw = 0, crouch = false;
+  rig.snap(player.body.position);
+  avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
+  const prepareEntry = async (feet: THREE.Vector3) => {
+    const realm = realmAt(feet.x, feet.y + 1, feet.z);
+    rig.update(0, { feet, mounted: mount.aboard, crouch: player.crouching, speed: 0,
+      grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait,
+      exclude: player.body.collider });
+    env.update(0, RealmEnv.pick(realm, feet.y));
+    const layer = LAYERS.get(realm);
+    if (layer) sheet(layer);
+    actors.warm(feet, realm);
+    if (realm === 'forest') life.crowd.warm(feet);
+    await gfx.warm();
+  };
+  await prepareEntry(player.body.position);
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, creatures, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, firstHop, atlas: { NAV, fog, buildLinks } };
+  let firstDraw = true;
   let last = performance.now();
   const frame = (now: number) => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now;
@@ -504,8 +522,13 @@ async function boot(): Promise<void> {
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
     if (going) {
       going.t += sdt; gfx.fx.fade = Math.min(1, going.t / 0.4);
-      if (!going.done && going.t >= 0.45) { going.done = true; const d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position); }
-      if (going.t >= 0.8) going = null;
+      if (!going.done && going.t >= 0.45) { going.done = true; const crossing = going, d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position);
+        if (realmAt(d.x,d.y+1,d.z) !== director.area.realm) {
+          crossing.warming = true;
+          void prepareEntry(player.body.position).finally(() => { crossing.warming = false; });
+        }
+      }
+      if (!going.warming && going.t >= 0.8) going = null;
     } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(wdt, gfx.fog.far);
     zooStep?.(dt);
@@ -549,6 +572,7 @@ async function boot(): Promise<void> {
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);
     gfx.render(dt);
+    if (firstDraw) { firstDraw = false; if (attract) titleEl?.classList.add('ready'); }
     input.endFrame();
     requestAnimationFrame(frame);
   };

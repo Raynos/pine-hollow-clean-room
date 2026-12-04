@@ -454,6 +454,24 @@ export class Gfx {
     this.renderer.render(this.quad, this.postCam);
   }
 
+  /** Compile with the render target and shadow settings used by each pass. */
+  async warm(): Promise<void> {
+    const r = this.renderer, target = r.getRenderTarget(), shadows = r.shadowMap.enabled;
+    let world, weapons;
+    try {
+      r.setRenderTarget(this.rtScene);
+      world = r.compileAsync(this.scene, this.camera);
+      r.shadowMap.enabled = false;
+      weapons = r.compileAsync(this.viewScene, this.viewCamera);
+    } finally {
+      r.shadowMap.enabled = shadows;
+      r.setRenderTarget(target);
+    }
+    await Promise.all([world,weapons]);
+    // The composite, bloom pyramid, shadow maps and buffer uploads need a draw.
+    this.render(0);
+  }
+
   render(dt: number): void {
     const r = this.renderer;
     r.info.reset();

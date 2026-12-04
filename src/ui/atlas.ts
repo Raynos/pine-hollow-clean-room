@@ -86,7 +86,7 @@ export interface Nav {
   /** metres left along the route */ left: number;
 }
 export const NAV: Nav = { route: null, realm: null, next: null, left: 0 };
-let navKey = '', navT = 0;
+let navKey = '', navT = 0, lastX = NaN, lastY = NaN, lastZ = NaN;
 
 /** Recompute the route (cheap; call a few times a second). `target` is already the threshold when the goal is on another layer. */
 export function navUpdate(pos: Vec3, target: Vec3 | null, now: number): void {
@@ -95,8 +95,10 @@ export function navUpdate(pos: Vec3, target: Vec3 | null, now: number): void {
   if (realmOf(target) !== realm) { NAV.route = null; NAV.next = target; NAV.realm = null; NAV.left = Math.hypot(target.x - pos.x, target.z - pos.z); return; }
   const key = `${realm}|${Math.round(target.x)},${Math.round(target.z)}`;
   // the route is redone when the goal moves, or every 0.6 s as the hunter walks
+  if (key === navKey && NAV.route && pos.x === lastX && pos.y === lastY && pos.z === lastZ &&
+      NAV.realm === realm) return;
   if (key === navKey && now - navT < 600 && NAV.route) { trimAhead(pos, target); return; }
-  navKey = key; navT = now; NAV.realm = realm;
+  lastX = pos.x; lastY = pos.y; lastZ = pos.z; navKey = key; navT = now; NAV.realm = realm;
   if (realm === 'forest') NAV.route = findRoute(forestRoads(), pos.x, pos.z, target.x, target.z, { offroad: 2.4, k: 6, reach: 150, cost: wetCost });
   else { const a = layerXY(realm, pos.x, pos.y, pos.z), b = layerXY(realm, target.x, target.y, target.z); NAV.route = { pts: [a, b], length: Math.hypot(target.x - pos.x, target.z - pos.z), road: 0 }; }
   trimAhead(pos, target);

@@ -258,14 +258,21 @@ function shroudOf(f: FogGrid): HTMLCanvasElement {
   let s = shrouds.get(f);
   if (!s) { const c = document.createElement('canvas'); c.width = f.nx * 2; c.height = f.nz * 2; s = { c, v: -1 }; shrouds.set(f, s); }
   if (s.v !== f.version) {
-    s.v = f.version; const g = s.c.getContext('2d')!, w = s.c.width, h = s.c.height, im = g.createImageData(w, h), d = im.data;
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const g = s.c.getContext('2d')!, dirty = f.changed;
+    const partial = dirty.version === f.version && s.v === f.version - 1;
+    // soft() samples one neighbouring cell on each side.
+    const x0 = partial ? Math.max(0, dirty.x0 - 1) * 2 : 0;
+    const z0 = partial ? Math.max(0, dirty.z0 - 1) * 2 : 0;
+    const x1 = partial ? Math.min(f.nx, dirty.x1 + 2) * 2 : s.c.width;
+    const z1 = partial ? Math.min(f.nz, dirty.z1 + 2) * 2 : s.c.height;
+    const w = x1 - x0, im = g.createImageData(w, z1-z0), d = im.data;
+    for (let j = z0; j < z1; j++) for (let i = x0; i < x1; i++) {
       const ci = i >> 1, cj = j >> 1, seen = f.soft(ci, cj);
       const n = (hash(i, j) - 0.5) * 0.18 + (hash(i >> 2, j >> 2) - 0.5) * 0.25;
       const a = clamp((1 - seen) * 1.15 + n * (seen > 0 && seen < 1 ? 1 : 0.4), 0, 1);
-      const o = (j * w + i) * 4; d[o] = 26 + n * 30; d[o + 1] = 23 + n * 26; d[o + 2] = 17 + n * 18; d[o + 3] = a * 222;
+      const o = ((j-z0) * w + i-x0) * 4; d[o] = 26 + n * 30; d[o + 1] = 23 + n * 26; d[o + 2] = 17 + n * 18; d[o + 3] = a * 222;
     }
-    g.putImageData(im, 0, 0);
+    g.putImageData(im, x0, z0); s.v = f.version;
   }
   return s.c;
 }
@@ -330,6 +337,7 @@ export function drawDiamond(ctx: CanvasRenderingContext2D, x: number, y: number,
 // ------------------------------------------------------------------------------------------------
 // The minimap
 export interface MiniOpts {
+  cssWidth?: number;
   pos: Vec3; yaw: number; level: number; realm: Realm; rotate: boolean;
   /** css px per metre */ scale: number;
   enemies: readonly Enemy[]; markers: readonly { pos: Vec3; kind: string; mark?: string }[];
@@ -338,7 +346,7 @@ export interface MiniOpts {
 
 export function drawMinimap(cv: HTMLCanvasElement, o: MiniOpts): number {
   const ctx = cv.getContext('2d'); if (!ctx) return 0;
-  const S = cv.width, R = S / 2, css = cv.clientWidth || 104, dp = S / css;   // device px per css px
+  const S = cv.width, R = S / 2, css = o.cssWidth ?? (cv.clientWidth || 104), dp = S / css;   // device px per css px
   const realm = o.realm, L = LAYERS.get(realm);
   const per = layerMetres(realm);                     // metres per layer unit
   const k = o.scale * 2 * dp * per;                   // device px per layer unit (scale: css px per half metre, as before)

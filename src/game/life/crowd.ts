@@ -126,6 +126,16 @@ export class Crowd {
     return a;
   }
 
+  warm(feet: THREE.Vector3): void {
+    for (const h of this.sim.hunters) {
+      const d = Math.hypot(h.x-feet.x, h.z-feet.z);
+      if (d > 90) continue;
+      const b = this.bodies.get(h.def.id) ?? this.make(h);
+      this.avatar(b,false);
+      if (!this.phone && d < NEAR_LOD + 8) this.avatar(b,true);
+    }
+  }
+
   private appear(b: Body): void {
     // a body takes up where its hunter's point is: it was out of the player's sight until now
     // the terrain first (a hint far below finds no deck), then any deck or step just above it
