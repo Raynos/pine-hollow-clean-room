@@ -14,7 +14,8 @@ import type { Game } from './game';
 import type { EnemySim, WorldQuery } from './ai/sim';
 import type { HappeningHost } from './happenings';
 import { needOf } from './quests';
-import { CRAG, MANA, POIS, RIVER_LOWER, resample } from '../world/layout';
+import { CRAG, MANA, PATHS, POIS, RIVER_LOWER, resample } from '../world/layout';
+import type { GroundHit } from './ai/types';
 import { allLocs, INNER, loc as worldLoc } from '../world/locs';
 
 // ------------------------------------------------------------------------------------------------
@@ -66,6 +67,8 @@ export type UseResult =
 export interface PlaceInfo { name: string; zone: ZoneId; realm: Realm }
 
 /** Seconds between death and respawn. */
+/** Seconds after a respawn in which nothing notices the hunter. */
+export const RESPAWN_GRACE = 4;
 export const RESPAWN_DELAY = 3.5;
 /** Prompt reach per kind (metres, feet to feet). */
 export const REACH: Record<Interactable['kind'], number> = { npc: 3.4, vendor: 3.4, board: 3, target: 2.8, ride: 4, collectible: 2.4 };
@@ -588,8 +591,12 @@ export class Director {
       this.dead -= dt;
       if (this.dead <= 0) {
         this.dead = 0;
+        // the nearest safe settlement (or the boss arena checkpoint), on the ground, facing the road
+        const at = this.respawnPoint();
+        if (this.respawnLoc && this.respawnLoc !== g.player.safeLoc) g.setSafe(this.respawnLoc);
         if (g.player.dead) g.respawn();
-        this.onRespawn?.(this.respawnPoint());
+        this.sim.grace(RESPAWN_GRACE);
+        this.onRespawn?.(at);
       }
     } else if (g.player.dead) {
       this.dead = RESPAWN_DELAY; // died before we were listening (e.g. loaded dead)
@@ -731,9 +738,81 @@ export class Director {
     return this.locOf(id);
   }
 
-  /** Where the player reappears after death: the last safe location (a reused object; copy it). */
+  /** After respawnPoint(): a point the hunter should face (down the road out of the settlement). */
+  readonly respawnLook: Vec3 = { x: 0, y: 0, z: 1 };
+  /** After respawnPoint(): the settlement chosen ('' when it fell back to the last safe location). */
+  respawnLoc: LocId = '';
+  private readonly gh: GroundHit = { y: 0, nx: 0, ny: 1, nz: 0, walkable: true };
+
+  /**
+   * Where the hunter gets up after a death: at the boss arena's rim when the fall was in a boss fight,
+   * else at the nearest safe settlement in the realm of the fall (one the hunter knows if there is
+   * one), on walkable ground in the open (never a roof, a porch or inside), on the side of its road
+   * and facing down it. A reused object; copy it.
+   */
   respawnPoint(): Vec3 {
     if (!this.warm) this.warmUp();
+    this.respawnLoc = '';
+    const arena = this.game.player.safeLoc;
+    let isArena = false;
+    for (const id in BOSSES) if (BOSSES[id].arena === arena) isArena = true;
+    if (!isArena && this.world.ground) {
+      const s = this.nearestSettlement();
+      if (s && this.groundSpot(s.x, s.y, s.z, worldLoc(s.loc)?.realm ?? 'forest')) { this.respawnLoc = s.loc; return this.respawnP; }
+    }
+    return this.lastSafePoint();
+  }
+
+  /** Settlement nearest the fall, in its realm; known ones (discovered, or the last safe place) first. */
+  private nearestSettlement(): { loc: LocId; x: number; y: number; z: number } | null {
+    const f = this.fellAt, realm = realmAt(f.x, f.y + 1, f.z), known = this.game.player.discovered, safe = this.game.player.safeLoc;
+    let best: { loc: LocId; x: number; y: number; z: number } | null = null, bd = Infinity, bestKnown = false;
+    for (const z of this.sim.safeList()) {
+      if ((worldLoc(z.loc)?.realm ?? 'forest') !== realm) continue;
+      const k = known.has(z.loc) || z.loc === safe;
+      const d = Math.hypot(z.x - f.x, (z.y - f.y) * 2, z.z - f.z);
+      if ((k && !bestKnown) || (k === bestKnown && d < bd)) { best = z; bd = d; bestKnown = k; }
+    }
+    return best;
+  }
+
+  /** A clear walkable spot 5-14 m from (cx, cz) on the road side, into respawnP; respawnLook down the road. */
+  private groundSpot(cx: number, cy: number, cz: number, realm: Realm): boolean {
+    const w = this.world, gh = this.gh, o = this.respawnP, look = this.respawnLook;
+    // the road out: a forest path point 15-45 m off, nearest 24 m; elsewhere face the hub itself
+    let ax = 0, az = 1, road: [number, number] | null = null;
+    if (realm === 'forest') {
+      let bd = Infinity;
+      for (const p of this.roadPts()) { const d = Math.hypot(p[0] - cx, p[1] - cz); if (d < 15 || d > 45) continue; const e = Math.abs(d - 24); if (e < bd) { bd = e; road = p; } }
+    }
+    if (road) { const l = Math.hypot(road[0] - cx, road[1] - cz); ax = (road[0] - cx) / l; az = (road[1] - cz) / l; }
+    else { const f = this.fellAt, l = Math.hypot(f.x - cx, f.z - cz); if (l > 1) { ax = (f.x - cx) / l; az = (f.z - cz) / l; } }
+    const a0 = Math.atan2(ax, az);
+    for (const r of [7, 9, 5.5, 11, 13]) {
+      for (let k = 0; k < 16; k++) {
+        const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.39, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
+        if (!w.ground!(x, cy + 2.5, z, 7, 0.35, gh) || !gh.walkable || gh.ny < 0.8 || Math.abs(gh.y - cy) > 3) continue;
+        if (w.waterY(x, z) > gh.y + 0.3) continue;
+        if (w.clear && !w.clear(x, gh.y, z, 0.45, 0.25, 1.9)) continue;
+        // in the open: the way down the road (or to the hub) is not walled off
+        const tx = road ? road[0] : cx, tz = road ? road[1] : cz, l = Math.hypot(tx - x, tz - z) || 1, s = Math.min(6, l);
+        if (!w.los(x, gh.y + 1.5, z, x + ((tx - x) / l) * s, gh.y + 1.5, z + ((tz - z) / l) * s)) continue;
+        o.x = x; o.y = gh.y; o.z = z;
+        look.x = tx; look.y = gh.y + 1.5; look.z = tz;
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private roads: [number, number][] | null = null;
+  private roadPts(): [number, number][] {
+    if (!this.roads) { this.roads = []; for (const p of PATHS) for (const q of resample(p.pts, 2, p.closed)) this.roads.push([q[0], q[1]]); }
+    return this.roads;
+  }
+
+  /** The old rule: beside the hub's NPC at the last safe location (boss arenas: at the rim). */
+  private lastSafePoint(): Vec3 {
     const id = this.game.player.safeLoc;
     const l = worldLoc(id) ?? worldLoc('start')!;
     const b = this.locOf(l.id) ?? l.pos, o = this.respawnP;
