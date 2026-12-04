@@ -169,7 +169,17 @@ function watermill(physics: Physics, lamps: Lamps, spinners: Spinner[]): THREE.G
 function ashcloakCamp(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('poachers'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 1.9); const gy = (x: number, z: number) => { const w = k.world(x, 0, z); return groundHeight(w.x, w.z) - y; };
   // palisade arc with a gate gap toward local +z
-  for (let i = 0; i < 46; i++) { const a = 0.38 + (i / 45) * (6.283 - 0.76); const r = 14.5 + Math.sin(i * 1.7) * 0.3; const x = Math.sin(a) * r, z = Math.cos(a) * r; const h = 3.1 + rnd() * 0.7; k.log('char', x, gy(x, z) - 0.6, z, x + (rnd() - 0.5) * 0.2, gy(x, z) + h, z + (rnd() - 0.5) * 0.2, 0.2, { seg: 6, r2: 0.04 }); }
+  // (logs set side by side, weathered grey, their points charred hard in the fire: 46 thin black spikes 1.7 m apart read as cones)
+  { const N = 190, span = 6.283 - 0.76;
+    for (let i = 0; i < N; i++) {
+      const a = 0.38 + (i / (N - 1)) * span, r = 14.5 + Math.sin(i * 0.41) * 0.22 + (rnd() - 0.5) * 0.1, x = Math.sin(a) * r, z = Math.cos(a) * r, g = gy(x, z), h = 2.9 + rnd() * 0.75, rr = 0.17 + rnd() * 0.05;
+      const lx = (rnd() - 0.5) * 0.12, lz = (rnd() - 0.5) * 0.12, t = 0.42 + rnd() * 0.2;
+      k.log(i % 7 === 3 ? 'bark' : 'old', x, g - 0.5, z, x + lx, g + h, z + lz, rr, { seg: 6, r2: rr * 0.9 });
+      k.log('char', x + lx, g + h, z + lz, x + lx * 1.15, g + h + t, z + lz * 1.15, rr * 0.9, { seg: 6, r2: 0.025 });
+    }
+    // two rails lashed across the inside
+    for (let i = 0; i < 24; i++) { const a0 = 0.38 + (i / 24) * span, a1 = 0.38 + ((i + 1) / 24) * span; for (const hh of [1.05, 2.35]) { const x0 = Math.sin(a0) * 14.22, z0 = Math.cos(a0) * 14.22, x1 = Math.sin(a1) * 14.22, z1 = Math.cos(a1) * 14.22; k.log('logs', x0, gy(x0, z0) + hh, z0, x1, gy(x1, z1) + hh, z1, 0.075, { seg: 5 }); } }
+  }
   for (let i = 0; i < 15; i++) { const a0 = 0.38 + (i / 15) * (6.283 - 0.76), a1 = 0.38 + ((i + 1) / 15) * (6.283 - 0.76), am = (a0 + a1) / 2; const len = 2 * 14.5 * Math.sin((a1 - a0) / 2) + 0.3; k.collider(Math.sin(am) * 14.4, gy(Math.sin(am) * 14.4, Math.cos(am) * 14.4) + 1.6, Math.cos(am) * 14.4, len, 3.4, 0.5, 'wood', am); }
   for (const s of [-1, 1]) { const x = s * 3.2, z = 14.2; k.log('logs', x, gy(x, z) - 0.5, z, x, gy(x, z) + 4.4, z, 0.26, { seg: 8, solid: true }); k.lantern(x * 0.86, gy(x, z) + 3.5, z + 0.4, { color: 0xff7038, intensity: 10, dist: 13 }); }
   k.beam('logs', -3.4, gy(0, 14.2) + 4.3, 14.2, 3.4, gy(0, 14.2) + 4.3, 14.2, 0.24, 0.26);
@@ -179,7 +189,11 @@ function ashcloakCamp(physics: Physics, lamps: Lamps): THREE.Group {
   k.tent(-7.5, gy(-7.5, 4), 4, 3.2, 4, 2.2, 1.0, 'hide'); k.tent(-8, gy(-8, -4), -4, 3.2, 4, 2.2, 2.0, 'hide'); k.tent(7.5, gy(7.5, 5), 5, 3.2, 4, 2.2, -1.0, 'hide'); k.tent(1, gy(1, -9.5), -9.5, 4.4, 5, 2.8, 1.57, 'canvas');
   k.box('planks', 4.6, gy(4.6, -8.6) + 0.8, -8.6, 1.5, 0.08, 0.9); for (const [x, z] of [[4, -8.9], [5.2, -8.9], [4, -8.3], [5.2, -8.3]]) k.log('old', x, gy(x, z), z, x, gy(x, z) + 0.8, z, 0.04, { seg: 5 });
   k.box('pale', 4.6, gy(4.6, -8.6) + 0.87, -8.6, 0.5, 0.05, 0.36, { yaw: 0.3, solid: false }); k.lantern(5.1, gy(4.6, -8.6) + 1.0, -8.8, { intensity: 6, dist: 7, size: 0.12 }); k.collider(4.6, gy(4.6, -8.6) + 0.45, -8.6, 1.5, 0.9, 0.9);
-  k.fence('char', [[6, gy(6, -3), -3], [10.5, gy(10.5, -3), -3], [11.5, gy(11.5, -7), -7], [7, gy(7, -8), -8], [6, gy(6, -3), -3]], 1.3, { rails: 3 });
+// the hound pen: weathered rails on posts, with stakes driven close between them (black rails alone read as a pipe frame)
+  { const pen = [[6, -3], [10.5, -3], [11.5, -7], [7, -8], [6, -3]];
+    k.fence('old', pen.map(([x, z]) => [x, gy(x, z), z]), 1.3, { rails: 3 });
+    for (let e = 0; e < 4; e++) { const [ax, az] = pen[e], [bx, bz] = pen[e + 1], n = Math.round(Math.hypot(bx - ax, bz - az) / 0.24);
+      for (let i = 1; i < n; i++) { if (e === 0 && i > n * 0.4 && i < n * 0.62) continue; const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, h = 1.15 + rnd() * 0.35; k.log(i % 5 === 2 ? 'bark' : 'old', x, gy(x, z) - 0.1, z, x + (rnd() - 0.5) * 0.06, gy(x, z) + h, z + (rnd() - 0.5) * 0.06, 0.035, { seg: 5, r2: 0.02 }); } } }
   hideRack(k, -4.5, gy(-4.5, 9), 9, 0.4); hideRack(k, 10, gy(10, 2), 2, 1.4);
   for (const [x, z, s] of [[-10.5, 0, 1], [-10, 1.1, 0.8], [3.6, 9.5, 0.9], [-3, -10.6, 1], [-2, -11.2, 0.7]]) crate(k, x, gy(x, z), z, s, rnd());
   barrel(k, 9.2, gy(9.2, 8.5), 8.5); barrel(k, 8.3, gy(8.3, 9.2), 9.2, 0.9); woodpile(k, -11.5, gy(-11.5, -1.5), -4.5, 3, 1.3);

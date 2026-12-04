@@ -71,6 +71,28 @@ function ropeMaterial(): THREE.Material {
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
   return patchMaterial(new THREE.MeshStandardMaterial({ color: 0xa08a68, map: t, roughness: 1, metalness: 0 }), { canopy: true, key: 'kitrope' });
 }
+/** Cloth for tents, awnings and hung hides: a plain weave with the damp, dirt and sun of a season outdoors.
+ *  One tile is a metre. `weave` is how strongly the threads show (canvas shows them, a scraped hide barely). */
+function clothMaterial(color: number, weave: number, key: string): THREE.Material {
+  const N = 512, d = new Uint8Array(N * N * 4), T = Math.PI * 2;
+  // stains: value noise on a lattice that wraps, two octaves
+  const hsh = (ix: number, iy: number, P: number): number => { const n = Math.sin((((ix % P) + P) % P) * 127.1 + (((iy % P) + P) % P) * 311.7 + P * 17.3) * 43758.5453; return n - Math.floor(n); };
+  const vn = (u: number, v: number, P: number): number => { const x = u * P, y = v * P, ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    return (hsh(ix, iy, P) * (1 - sx) + hsh(ix + 1, iy, P) * sx) * (1 - sy) + (hsh(ix, iy + 1, P) * (1 - sx) + hsh(ix + 1, iy + 1, P) * sx) * sy; };
+  const blot = (u: number, v: number): number => vn(u, v, 3) * 0.6 + vn(u, v, 7) * 0.4;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N;
+    const warp = Math.sin(u * T * 96), weft = Math.sin(v * T * 96), over = (Math.floor(u * 192) + Math.floor(v * 192)) % 2 ? warp : weft;
+    const thread = 1 - weave * (0.5 - 0.5 * over) * 0.3;
+    const stain = blot(u, v), streak = vn(u, v * 0.12, 23);   // runs down the cloth
+    const k = thread * (0.8 + 0.22 * stain) * (0.93 + 0.09 * streak), i = (y * N + x) * 4;
+    d[i] = 255 * Math.min(1, k * (1.0 + 0.04 * stain)); d[i + 1] = 255 * Math.min(1, k * 0.985); d[i + 2] = 255 * Math.min(1, k * (0.93 - 0.05 * stain)); d[i + 3] = 255;
+  }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  const m = new THREE.MeshStandardMaterial({ color, map: t, roughness: 0.95, metalness: 0, side: THREE.DoubleSide });
+  return patchMaterial(m, { canopy: true, key: 'kitcloth' + key });
+}
 /** Molten metal: a bright melt drifting under a broken, darker crust (in world space, so runs join). */
 function molten(): THREE.Material {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.24, 0.02), fog: true });
@@ -123,8 +145,8 @@ const SPECS: Record<MatId, MatSpec> = {
   rust: { make: () => pbr('metal_rust', { metalness: 0.6, color: 0x80604c }), uv: 2.0, tag: 'metal' },   // (the texture is pale ochre: lit, it read as cream wood)
   plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },
   bronze: { make: () => pbr('metal_plate', { metalness: 1, color: 0xb9853e, roughness: 0.75 }), uv: 2.0, tag: 'metal' },
-  canvas: { make: () => { const m = basic(0xb8a888, 0.95, 0, 'cv') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
-  hide: { make: () => { const m = basic(0x7a5a40, 0.9, 0, 'hd') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
+  canvas: { make: () => clothMaterial(0xc4b494, 1, 'cv'), uv: 1, tag: 'leaf' },
+  hide: { make: () => clothMaterial(0x86644a, 0.3, 'hd'), uv: 1, tag: 'leaf' },
   rope: { make: ropeMaterial, uv: 1, tag: 'wood' },
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
@@ -367,10 +389,43 @@ export class Kit {
     if (y === 0) y = this.seat(x, z, Math.min(w, d) / 2); // on the terrain: seat on the lowest ground under it
     const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number) => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
     { const wc = this.world(x, y, z); FOOTPRINTS.push({ kind: 'tent', x: wc.x, y: wc.y, z: wc.z, yaw: this.yaw + yaw, hw: w / 2, hd: d / 2 }); }
-    this.quad(mat, [P(-w / 2, 0, -d / 2), P(-w / 2, 0, d / 2), P(0, h, d / 2), P(0, h, -d / 2)], true); this.quad(mat, [P(w / 2, 0, d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2), P(0, h, d / 2)], true);
-    this.tri(mat, [P(-w / 2, 0, -d / 2), P(w / 2, 0, -d / 2), P(0, h, -d / 2)]);
-    const a = P(0, 0, -d / 2 - 0.05), b = P(0, h + 0.15, -d / 2 - 0.05), a2 = P(0, 0, d / 2 + 0.05), b2 = P(0, h + 0.15, d / 2 + 0.05);
-    this.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.045, { seg: 5 }); this.log('old', a2[0], a2[1], a2[2], b2[0], b2[1], b2[2], 0.045, { seg: 5 }); this.log('old', b[0], b[1] - 0.15, b[2], b2[0], b2[1] - 0.15, b2[2], 0.04, { seg: 5 });
+    // the cloth: a grid over the ridge, sagging between ridge and hem, the hem pegged down in scallops
+    const NZ = 8, NS = 6, k = 1 / SPECS[mat].uv, L = Math.hypot(w / 2, h);
+    const prof = (t: number, zt: number): [number, number] => {      // t -1 the left hem .. 0 the ridge .. 1 the right hem
+      const sg = Math.sign(t), u = Math.abs(t), sag = 0.055 * L * Math.sin(u * Math.PI) * (0.45 + 0.55 * Math.sin(zt * Math.PI));
+      const peg = Math.abs(Math.cos(zt * Math.PI * NZ / 2)), lift = u > 0.99 ? (1 - peg) * 0.07 : 0;   // pegs at every other station
+      return [sg * ((w / 2) * u - (h / L) * sag - lift * 0.6), h * (1 - u) - (w / 2 / L) * sag + lift - 0.012 * d * Math.sin(zt * Math.PI) * (1 - u)];
+    };
+    {
+      const pos: number[] = [], uv: number[] = [], idx: number[] = [];
+      for (let i = 0; i <= NZ; i++) for (let j = -NS; j <= NS; j++) {
+        const zt = i / NZ, [px, py] = prof(j / NS, zt), q = P(px, py, -d / 2 + d * zt);
+        pos.push(q[0], q[1], q[2]); uv.push(zt * d * k, (j / NS) * L * k);
+      }
+      const row = 2 * NS + 1;
+      for (let i = 0; i < NZ; i++) for (let j = 0; j < 2 * NS; j++) { const a0 = i * row + j; idx.push(a0, a0 + row, a0 + 1, a0 + 1, a0 + row, a0 + row + 1); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+      this.push(mat, g, new THREE.Matrix4());
+    }
+    // the back wall, and the front: one flap hanging closed, the other tied back to the corner
+    for (let j = -NS; j < NS; j++) { const [ax, ay] = prof(j / NS, 0), [bx, by] = prof((j + 1) / NS, 0); this.tri(mat, [P(ax, ay, -d / 2), P(bx, by, -d / 2), P(0, 0, -d / 2 - 0.06)]); }
+    for (let j = -NS; j < 0; j++) { const [ax, ay] = prof(j / NS, 1), [bx, by] = prof((j + 1) / NS, 1); this.tri(mat, [P(ax, ay, d / 2), P(bx, by, d / 2), P(0.04 * w, 0, d / 2 + 0.1)]); }
+    this.tri(mat, [P(0, h, d / 2), P(w * 0.2, h * 0.52, d / 2 + 0.07), P(w * 0.3, h * 0.4, d / 2)]); this.tri(mat, [P(w * 0.2, h * 0.52, d / 2 + 0.07), P(w * 0.4, h * 0.08, d / 2 + 0.1), P(w * 0.3, h * 0.4, d / 2)]);
+    this.tri(mat, [P(w * 0.3, h * 0.4, d / 2), P(w * 0.4, h * 0.08, d / 2 + 0.1), P(w / 2 - 0.03, 0.02, d / 2)]);
+    { const t0 = P(w * 0.25, h * 0.47, d / 2 + 0.05), t1 = P(w * 0.3, h * 0.39, d / 2 - 0.02); this.log('rope', t0[0], t0[1], t0[2], t1[0], t1[1], t1[2], 0.012, { seg: 4 }); }
+    // inside: a groundsheet and a bedroll, so the open door shows a place someone sleeps
+    { const g0 = [P(-w * 0.4, 0.03, -d * 0.44), P(w * 0.4, 0.03, -d * 0.44), P(w * 0.4, 0.03, d * 0.4), P(-w * 0.4, 0.03, d * 0.4)]; this.quad('hide', g0, true);
+      const r0 = P(w * 0.16, 0.13, -d * 0.3), r1 = P(w * 0.16, 0.13, d * 0.16), r2 = P(w * 0.05, 0.14, -d * 0.36), r3 = P(w * 0.3, 0.14, -d * 0.36);
+      this.log('canvas', r0[0], r0[1], r0[2], r1[0], r1[1], r1[2], 0.11, { seg: 7 }); this.log('hide', r2[0], r2[1], r2[2], r3[0], r3[1], r3[2], 0.12, { seg: 7 }); }
+    // poles, ridge pole, guy ropes fore and aft, and a peg at each scallop of the hem
+    const a = P(0, 0, -d / 2 - 0.05), b = P(0, h + 0.16, -d / 2 - 0.05), a2 = P(0, 0, d / 2 + 0.05), b2 = P(0, h + 0.16, d / 2 + 0.05);
+    this.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.045, { seg: 6 }); this.log('old', a2[0], a2[1], a2[2], b2[0], b2[1], b2[2], 0.045, { seg: 6 }); this.log('old', b[0], b[1] - 0.14, b[2], b2[0], b2[1] - 0.14, b2[2], 0.04, { seg: 6 });
+    for (const [end, top] of [[-1, b], [1, b2]] as const) for (const sx of [-0.55, 0.55]) {
+      const g1 = P(sx * w * 0.5, 0.04, end * (d / 2 + 1.35));
+      this.rope(top[0], top[1] - 0.06, top[2], g1[0], g1[1], g1[2], 0.05, 0.012);
+      this.log('old', g1[0], g1[1] - 0.12, g1[2], g1[0] + (g1[0] - top[0]) * 0.08, g1[1] + 0.16, g1[2] + (g1[2] - top[2]) * 0.08, 0.022, { seg: 5 });
+    }
+    for (let i = 0; i <= NZ; i += 2) for (const sx of [-1, 1]) { const [hx, hy] = prof(sx, i / NZ), q0 = P(hx + sx * 0.03, hy - 0.1, -d / 2 + d * i / NZ), q1 = P(hx + sx * 0.1, hy + 0.12, -d / 2 + d * i / NZ); this.log('old', q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 0.02, { seg: 5 }); }
     const local = new THREE.Matrix4().compose(_p.set(x, y + h * 0.4, z), _q.setFromAxisAngle(_up, yaw), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: w * 0.36, hy: h * 0.4, hz: d / 2, tag: 'leaf' });
     return this;
   }

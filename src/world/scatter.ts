@@ -104,6 +104,9 @@ function fernPart(seed: number, material: THREE.MeshStandardMaterial): Part {
   return { name: 'fern' + seed, geometry: g, material, size: g.boundingBox!.getSize(new THREE.Vector3()) };
 }
 
+/** Camps whose ground is worn bare by feet: centre and the radius the wear reaches. */
+const TROD = ([['poachers', 13.5], ['camp1', 8]] as const).map(([id, r]) => { const q = POIS.find((o) => o.id === id)!; return { x: q.x, z: q.z, r }; });
+
 export class Scatter {
   readonly group = new THREE.Group();
   readonly solids: Solid[] = [];
@@ -161,6 +164,8 @@ export class Scatter {
     const lists = new Map<Part | string, number[]>();
     const push = (key: Part | string, x: number, z: number, yaw: number, scale: number, sink = 0, align = 0) => {
       if (keepOut(x, z, 1.0)) return; // nothing grows in a building or in front of its door (src/world/plan.ts)
+      // a camp's ground is trodden: grass only toward its edge (decided by place, so no shared dice are thrown)
+      if (key === 'grass') for (const c of TROD) { const dd = Math.hypot(x - c.x, z - c.z); if (dd < c.r) { const h = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; if (h - Math.floor(h) > smoothstep(c.r * 0.45, c.r, dd) * 0.85 + 0.06) return; } }
       let l = lists.get(key); if (!l) lists.set(key, (l = []));
       let tx = 0, tz = 0;
       if (align > 0) { const nn = { x: 0, y: 1, z: 0 }; groundNormal(x, z, nn); tx = (nn.x / nn.y) * align; tz = (nn.z / nn.y) * align; }
