@@ -235,13 +235,13 @@ export class Gfx {
     sh.camera.near = 1; sh.camera.far = this.quality.shadowFar;
     sh.bias = -0.0006; sh.normalBias = 0.06; sh.radius = 2.2;
     this.scene.add(this.sun);
-    this.hemi = new THREE.HemisphereLight(new THREE.Color(0.52, 0.66, 0.86), new THREE.Color(0.2, 0.17, 0.11), 1.25);
+    this.hemi = new THREE.HemisphereLight(new THREE.Color(0.57, 0.66, 0.72), new THREE.Color(0.21, 0.18, 0.1), 1.25);
     this.scene.add(this.hemi);
     // sky fill from above and behind the sun so shaded surfaces keep their relief
-    this.fill = new THREE.DirectionalLight(new THREE.Color(0.55, 0.7, 0.95), 0.75);
+    this.fill = new THREE.DirectionalLight(new THREE.Color(0.62, 0.7, 0.84), 0.75);
     this.fill.position.set(-SUN_DIR.x * 0.6, 1, -SUN_DIR.z * 0.6);
     this.scene.add(this.fill);
-    this.fog = new THREE.Fog(new THREE.Color(0.47, 0.56, 0.62), 1.0, 0.0044);
+    this.fog = new THREE.Fog(new THREE.Color(0.51, 0.56, 0.52), 1.0, 0.0044);
     this.scene.fog = this.fog;
     this.scene.background = null;
 
@@ -332,7 +332,7 @@ export class Gfx {
         col *= uExposure * uTint;
         // split-tone before the curve: cool shadows, warm highlights
         float lum = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
-        col *= mix( vec3( 0.93, 1.0, 1.08 ), vec3( 1.06, 1.0, 0.93 ), smoothstep( 0.02, 0.9, lum ) );
+        col *= mix( vec3( 0.97, 1.0, 1.02 ), vec3( 1.03, 1.0, 0.9 ), smoothstep( 0.02, 0.9, lum ) );
         col = agx( col );
         float g = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
         col = mix( vec3( g ), col, uSat );
