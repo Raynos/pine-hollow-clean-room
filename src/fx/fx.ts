@@ -208,10 +208,10 @@ export class Fx {
   muzzle(pos: THREE.Vector3, dir: THREE.Vector3, scale: number, hot: [number, number, number], view: boolean, smoke = 1): void {
     const A = view ? this.vAdd : this.add, S = view ? this.vAlpha : this.alpha;
     const k = view ? 0.34 : 1;
-    A.spawn(pos.x, pos.y, pos.z, dir.x * 2 * k, dir.y * 2 * k, dir.z * 2 * k, 0.05, 0.55 * scale * k, 0.9 * scale * k, hot[0] * 5, hot[1] * 5, hot[2] * 5, 1, 0, 0, 0, 0, 0);
-    for (let i = 0; i < 5; i++) A.spawn(pos.x, pos.y, pos.z, (dir.x * (6 + rnd() * 9) + sr() * 2.4) * k, (dir.y * (6 + rnd() * 9) + sr() * 2.4) * k, (dir.z * (6 + rnd() * 9) + sr() * 2.4) * k, 0.045 + rnd() * 0.03, 0.2 * scale * k, 0.05 * scale * k, hot[0] * 4, hot[1] * 3, hot[2] * 2, 1, 2, 0, 0, 1.6, 0);
-    for (let i = 0; i < 6 * smoke; i++) A.spawn(pos.x, pos.y, pos.z, (dir.x * (10 + rnd() * 22) + sr() * 6) * k, (dir.y * (10 + rnd() * 22) + sr() * 6) * k, (dir.z * (10 + rnd() * 22) + sr() * 6) * k, 0.12 + rnd() * 0.2, 0.035 * k, 0.01 * k, 3, 1.8, 0.6, 1, 2, 9, 3, 1.2, 0);
-    for (let i = 0; i < 4 * smoke; i++) S.spawn(pos.x + dir.x * 0.1 * k, pos.y + dir.y * 0.1 * k, pos.z + dir.z * 0.1 * k, (dir.x * (1 + rnd() * 2.2) + sr() * 0.4) * k, (dir.y * (1 + rnd() * 2.2) + sr() * 0.4 + 0.3) * k, (dir.z * (1 + rnd() * 2.2) + sr() * 0.4) * k, 0.5 + rnd() * 0.7, 0.14 * scale * k, (0.7 + rnd() * 0.5) * scale * k, 0.6, 0.58, 0.55, 0.2, 1, -0.3, 2.2, 0, sr() * 0.8);
+    A.spawn(pos.x, pos.y, pos.z, dir.x * 2 * k, dir.y * 2 * k, dir.z * 2 * k, 0.045, 0.17 * scale * k, 0.34 * scale * k, hot[0] * 1.9, hot[1] * 1.9, hot[2] * 1.9, 1, 0, 0, 0, 0, 0);   // (a glow sprite much brighter than 1.5 burns out to a flat disc)
+    for (let i = 0; i < 5; i++) A.spawn(pos.x, pos.y, pos.z, (dir.x * (6 + rnd() * 9) + sr() * 2.4) * k, (dir.y * (6 + rnd() * 9) + sr() * 2.4) * k, (dir.z * (6 + rnd() * 9) + sr() * 2.4) * k, 0.04 + rnd() * 0.025, 0.16 * scale * k, 0.04 * scale * k, hot[0] * 2.2, hot[1] * 1.6, hot[2] * 1.0, 1, 2, 0, 0, 1.6, 0);
+    for (let i = 0; i < 6 * smoke; i++) A.spawn(pos.x, pos.y, pos.z, (dir.x * (10 + rnd() * 22) + sr() * 6) * k, (dir.y * (10 + rnd() * 22) + sr() * 6) * k, (dir.z * (10 + rnd() * 22) + sr() * 6) * k, 0.12 + rnd() * 0.2, 0.03 * k, 0.008 * k, 2.2, 1.2, 0.4, 1, 2, 9, 3, 1.2, 0);
+    for (let i = 0; i < 4 * smoke; i++) S.spawn(pos.x + dir.x * 0.1 * k, pos.y + dir.y * 0.1 * k, pos.z + dir.z * 0.1 * k, (dir.x * (1 + rnd() * 2.2) + sr() * 0.4) * k, (dir.y * (1 + rnd() * 2.2) + sr() * 0.4 + 0.3) * k, (dir.z * (1 + rnd() * 2.2) + sr() * 0.4) * k, 0.5 + rnd() * 0.7, 0.14 * scale * k, (0.6 + rnd() * 0.45) * scale * k, 0.6, 0.58, 0.55, 0.12, 1, -0.3, 2.2, 0, sr() * 0.8);
   }
 
   /** Bullet / arrow impact on the world. */
@@ -230,8 +230,8 @@ export class Fx {
     const chips = surface === 'ground' ? 7 : 9;
     for (let i = 0; i < chips; i++) { vel(_p, 0.8, 5.5 * power); this.alpha.spawn(pos.x, pos.y, pos.z, _p.x, _p.y + 1.2, _p.z, 0.45 + rnd() * 0.45, 0.035 + rnd() * 0.05, 0.02, col[0] * (0.6 + rnd() * 0.7), col[1] * (0.6 + rnd() * 0.7), col[2] * (0.6 + rnd() * 0.7), 1, 3, 13, 0.8, 0, sr() * 14); }
     if (surface === 'stone' || surface === 'metal') {
-      for (let i = 0; i < 10; i++) { vel(_p, 0.9, 11 * power); this.add.spawn(pos.x, pos.y, pos.z, _p.x, _p.y, _p.z, 0.12 + rnd() * 0.22, 0.03, 0.008, 4, 2.4, 0.8, 1, 2, 16, 1.5, 1.3, 0); }
-      this.add.spawn(pos.x, pos.y, pos.z, 0, 0, 0, 0.06, 0.25, 0.5, 3, 2, 1, 1, 0, 0, 0, 0, 0);
+      for (let i = 0; i < 10; i++) { vel(_p, 0.9, 11 * power); this.add.spawn(pos.x, pos.y, pos.z, _p.x, _p.y, _p.z, 0.12 + rnd() * 0.22, 0.03, 0.008, 2.4, 1.4, 0.5, 1, 2, 16, 1.5, 1.3, 0); }
+      this.add.spawn(pos.x, pos.y, pos.z, 0, 0, 0, 0.06, 0.12, 0.3, 1.2, 0.8, 0.4, 1, 0, 0, 0, 0, 0);
     }
     if (surface !== 'ground' && surface !== 'leaf') this.decal(pos, normal, surface === 'wood' ? 0.11 : 0.09);
   }
@@ -239,8 +239,8 @@ export class Fx {
   /** Non-gory hit feedback on a creature: a burst of amber mana sparks and bark-dust. */
   hit(pos: THREE.Vector3, dir: THREE.Vector3, crit: boolean, tint: [number, number, number] = [1, 0.62, 0.2]): void {
     const n = crit ? 16 : 8;
-    for (let i = 0; i < n; i++) this.add.spawn(pos.x, pos.y, pos.z, -dir.x * (1 + rnd() * 3) + sr() * 3.2, -dir.y * 2 + rnd() * 3.5 + sr() * 2, -dir.z * (1 + rnd() * 3) + sr() * 3.2, 0.25 + rnd() * 0.35, 0.05 + rnd() * 0.04, 0.012, tint[0] * (crit ? 6 : 3.5), tint[1] * (crit ? 6 : 3.5), tint[2] * (crit ? 6 : 3.5), 1, 2, 9, 2.2, 1.1, 0);
-    this.add.spawn(pos.x, pos.y, pos.z, 0, 0, 0, crit ? 0.14 : 0.09, 0.2, crit ? 1.1 : 0.6, tint[0] * 2.4, tint[1] * 2.4, tint[2] * 2.4, 1, 0, 0, 0, 0, 0);
+    for (let i = 0; i < n; i++) this.add.spawn(pos.x, pos.y, pos.z, -dir.x * (1 + rnd() * 3) + sr() * 3.2, -dir.y * 2 + rnd() * 3.5 + sr() * 2, -dir.z * (1 + rnd() * 3) + sr() * 3.2, 0.25 + rnd() * 0.35, 0.05 + rnd() * 0.04, 0.012, tint[0] * (crit ? 3.4 : 2.2), tint[1] * (crit ? 3.4 : 2.2), tint[2] * (crit ? 3.4 : 2.2), 1, 2, 9, 2.2, 1.1, 0);
+    this.add.spawn(pos.x, pos.y, pos.z, 0, 0, 0, crit ? 0.14 : 0.09, 0.12, crit ? 0.6 : 0.36, tint[0] * 1.1, tint[1] * 1.1, tint[2] * 1.1, 1, 0, 0, 0, 0, 0);
     for (let i = 0; i < 3; i++) this.alpha.spawn(pos.x, pos.y, pos.z, sr() * 1.2 + dir.x, 0.5 + rnd(), sr() * 1.2 + dir.z, 0.4 + rnd() * 0.4, 0.1, 0.5, 0.2, 0.16, 0.1, 0.35, 1, -0.2, 2.5, 0, sr());
   }
 
@@ -249,10 +249,10 @@ export class Fx {
     const n = Math.min(90, Math.round(40 + radius * 30));
     for (let i = 0; i < n; i++) {
       const a = rnd() * 6.283, r = Math.sqrt(rnd()) * radius, y = rnd() * height;
-      this.add.spawn(pos.x + Math.cos(a) * r, pos.y + y, pos.z + Math.sin(a) * r, Math.cos(a) * 0.5 + sr() * 0.3, 0.6 + rnd() * 1.6, Math.sin(a) * 0.5 + sr() * 0.3, 1.1 + rnd() * 1.4, 0.03 + rnd() * 0.05, 0.01, tint[0] * 3, tint[1] * 3, tint[2] * 3, 1, 0, -0.5, 0.8, 0, 0, rnd() * dur);
+      this.add.spawn(pos.x + Math.cos(a) * r, pos.y + y, pos.z + Math.sin(a) * r, Math.cos(a) * 0.5 + sr() * 0.3, 0.6 + rnd() * 1.6, Math.sin(a) * 0.5 + sr() * 0.3, 1.1 + rnd() * 1.4, 0.03 + rnd() * 0.05, 0.01, tint[0] * 2, tint[1] * 2, tint[2] * 2, 1, 0, -0.5, 0.8, 0, 0, rnd() * dur);
     }
     for (let i = 0; i < 8; i++) this.alpha.spawn(pos.x + sr() * radius * 0.6, pos.y + rnd() * height, pos.z + sr() * radius * 0.6, sr() * 0.4, 0.3 + rnd() * 0.5, sr() * 0.4, 1 + rnd(), 0.4, 1.3, 0.3, 0.26, 0.2, 0.22, 1, -0.1, 1.2, 0, sr() * 0.5, rnd() * dur * 0.6);
-    this.add.spawn(pos.x, pos.y + height * 0.5, pos.z, 0, 0.4, 0, 0.5, radius, radius * 4, tint[0] * 1.2, tint[1] * 1.2, tint[2] * 1.2, 1, 0, 0, 0, 0, 0, dur * 0.5);
+    this.add.spawn(pos.x, pos.y + height * 0.5, pos.z, 0, 0.4, 0, 0.5, radius * 0.6, radius * 2, tint[0] * 0.4, tint[1] * 0.4, tint[2] * 0.4, 1, 0, 0, 0, 0, 0, dur * 0.5);
   }
 
   dust(pos: THREE.Vector3, amount = 1, col: [number, number, number] = [0.42, 0.36, 0.27]): void {
@@ -275,7 +275,8 @@ export class Fx {
     while (this.flameAcc > 1) {
       this.flameAcc -= 1;
       const a = rnd() * 6.283, r = rnd() * 0.22 * size, hot = rnd();
-      this.add.spawn(pos.x + Math.cos(a) * r, pos.y + rnd() * 0.1, pos.z + Math.sin(a) * r, sr() * 0.25, (1.1 + rnd() * 1.3) * size, sr() * 0.25, 0.45 + rnd() * 0.4, 0.5 * size, 0.08 * size, 2.6 + hot * 1.6, 0.8 + hot * 0.9, 0.12 + hot * 0.25, 0.9, 1, -0.6, 0.6, 0, sr() * 2);
+      this.add.spawn(pos.x + Math.cos(a) * r, pos.y + rnd() * 0.1, pos.z + Math.sin(a) * r, sr() * 0.25, (1.1 + rnd() * 1.3) * size, sr() * 0.25, 0.45 + rnd() * 0.4, 0.42 * size, 0.07 * size, 1.3 + hot * 0.6, 0.27 + hot * 0.3, 0.025 + hot * 0.06, 0.9, 1, -0.6, 0.6, 0, sr() * 2);
+      if (rnd() < 0.5) this.add.spawn(pos.x + sr() * 0.08 * size, pos.y + 0.06, pos.z + sr() * 0.08 * size, 0, 0.5 * size, 0, 0.3, 0.3 * size, 0.12 * size, 1.4, 0.58, 0.09, 0.8, 0, 0, 0, 0, 0);
       if (rnd() < 0.1) this.add.spawn(pos.x + sr() * 0.2, pos.y + 0.3, pos.z + sr() * 0.2, sr() * 0.8, 1.6 + rnd() * 2.2, sr() * 0.8, 0.9 + rnd() * 0.9, 0.03, 0.01, 4, 1.6, 0.3, 1, 0, -0.4, 0.5, 0, 0);
       if (rnd() < 0.06) this.alpha.spawn(pos.x, pos.y + 0.9 * size, pos.z, sr() * 0.2, 0.9, sr() * 0.2, 3.5, 0.4 * size, 1.8 * size, 0.2, 0.19, 0.18, 0.14, 1, -0.15, 0.4, 0, sr() * 0.4);
     }
