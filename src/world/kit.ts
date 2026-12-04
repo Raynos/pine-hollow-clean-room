@@ -163,13 +163,17 @@ function molten(): THREE.Material {
       float moN( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( moH( i ), moH( i + vec2( 1.0, 0.0 ) ), f.x ), mix( moH( i + vec2( 0.0, 1.0 ) ), moH( i + vec2( 1.0, 1.0 ) ), f.x ), f.y ); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       {
-        vec2 q = vMoW.xz * 1.9 + vMoW.y * 1.3;
-        float a = moN( q + vec2( uTime * 0.05, uTime * 0.03 ) ), b = moN( q * 2.9 - vec2( uTime * 0.04, uTime * 0.09 ) );
-        float crust = smoothstep( 0.52, 0.72, a * 0.62 + b * 0.38 );
-        diffuseColor.rgb = diffuseColor.rgb * mix( 1.0, 0.16, crust ) + vec3( 0.9, 0.42, 0.045 ) * smoothstep( 0.5, 0.22, a * 0.62 + b * 0.38 );
+        vec2 q = vMoW.xz * 1.9 + vMoW.y * 1.3; float t = uTime;
+        float a = moN( q * 0.8 + vec2( t * 0.05, t * 0.03 ) ), b = moN( q * 2.9 - vec2( t * 0.04, t * 0.09 ) ), c = moN( q * 7.0 + vec2( t * 0.11, - t * 0.06 ) );
+        float h = a * 0.55 + b * 0.3 + c * 0.15;
+        // plates of crust that drift on the melt, split by cracks the heat shows through
+        float crack = 1.0 - smoothstep( 0.0, 0.06, abs( moN( q * 3.3 + vec2( - t * 0.03, t * 0.02 ) ) - 0.5 ) );
+        float crust = smoothstep( 0.5, 0.62, h ) * ( 1.0 - crack * 0.9 );
+        vec3 melt = mix( vec3( 1.0, 0.2, 0.02 ), vec3( 1.0, 0.7, 0.2 ), smoothstep( 0.55, 0.2, h ) ) * ( 1.5 + 1.4 * smoothstep( 0.46, 0.16, h ) ) * ( 0.93 + 0.07 * sin( t * 1.7 + q.x * 2.0 ) );
+        diffuseColor.rgb = mix( melt, vec3( 0.075, 0.03, 0.018 ) + vec3( 0.45, 0.07, 0.0 ) * c * 0.3, crust );
       }`);
   };
-  m.customProgramCacheKey = () => 'kit-molten';
+  m.customProgramCacheKey = () => 'kit-molten2';
   return m;
 }
 /** Silverbough's wood: the pale plank texture bleached to weathered silver-grey once it has loaded. */

@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { patchMaterial, shared, texPair } from '../core/gfx';
-import { bakeLampLight, Kit, type MatId } from './kit';
+import { bakeLampLight, Kit, kitHold, type MatId } from './kit';
 import type { Lamps } from './lamps';
 import { heightUnder, type SdfField, type V3 } from './sdf';
 import { meshField, chunkGeometry, lastMeshStats, type CaveChunk } from './cavemesh';
@@ -47,7 +47,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
-    key: 'minescave', canopy: false, uniforms,
+    key: 'minescave3', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
       attribute vec3 aCvLit;
@@ -100,10 +100,11 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float rockW = mR + mO + mC;
         vec3 alb = vec3( 0.0 ), dn = vec3( 0.0 ); vec2 ra = vec2( 0.0 );
         // rock face everywhere on natural / ore / crystal rock, gravel on natural floors
-        cvTri( tCvRockA, tCvRockN, p, w, 0.19, rockW - up * mR * 0.55, alb, dn, ra );
+        float cvVault = smoothstep( 0.3, 0.7, - n.y ) * mM;        // a masonry hall's vault is the rock it was cut from
+        cvTri( tCvRockA, tCvRockN, p, w, 0.19, rockW - up * mR * 0.55 + cvVault, alb, dn, ra );
         cvTop( tCvPebA, tCvPebN, p, 0.32, up * mR * 0.55, alb, dn, ra );   // gravel worked into the rock floor
         // masonry: dressed blocks on walls and vaults, slate flags on floors
-        cvTri( tCvBlkA, tCvBlkN, p, w, 0.27, mM * ( 1.0 - up ), alb, dn, ra );
+        cvTri( tCvBlkA, tCvBlkN, p, w, 0.27, mM * ( 1.0 - up ) - cvVault, alb, dn, ra );
         cvTop( tCvFlrA, tCvFlrN, p, 0.3, mM * up, alb, dn, ra );
         float big = cvNoise( p * 0.031 );
         float strata = 0.88 + 0.12 * sin( p.y * 1.6 + big * 6.0 );
@@ -113,7 +114,12 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         alb = mix( alb, vec3( dot( alb, vec3( 0.3333 ) ) ) * vec3( 0.95, 0.97, 1.02 ), 0.62 * mM );   // grey dwarven stone: the textures are orange
         alb *= mix( 1.0, 0.78, mM * up );
         alb *= mix( 1.0, 0.64, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
-        cvRough = clamp( ra.x * mix( 1.0, 0.6, mM * up ), 0.26, 1.0 );
+        // a wall is not one sheet: damp runs down it in streaks from the vault, and whole reaches of it are darker
+        float cvWall = mM * ( 1.0 - up ) * ( 1.0 - cvVault );
+        float cvDamp = smoothstep( 0.5, 0.8, cvNoise( p * vec3( 0.6, 0.06, 0.6 ) + 11.0 ) ) * smoothstep( 0.35, 0.65, cvNoise( p * 0.07 + 4.0 ) );
+        alb *= mix( 1.0, mix( 1.0, 0.5, cvDamp ) * ( 0.74 + 0.5 * cvNoise( p * 0.09 + 2.0 ) ), cvWall );
+        alb *= mix( 1.0, 0.6, cvVault );
+        cvRough = clamp( ra.x * mix( 1.0, 0.6, mM * up ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.26, 1.0 );
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
         // worked ore rock: thin copper-gold veins
@@ -134,6 +140,9 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float cvWarm = smoothstep( 0.0, 0.3, ( vCvLit.r - vCvLit.b ) / max( cvLl, 1e-4 ) );
         vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.87 * cvWarm ) * ( cvLl / ( cvLl + 0.55 ) ) * 1.25 / ( 1.0 + cvLl * 0.3 );
         cvEmit += diffuseColor.rgb * cvLit * uCvBake;
+        // the cool fill: what no lamp reaches is the blue dark of deep stone, not a dimmer brown, so every
+        // pool of firelight has something to stand against
+        cvEmit += diffuseColor.rgb * vec3( 0.05, 0.085, 0.15 ) * ( 1.0 - smoothstep( 0.0, 0.45, cvLl ) ) * mix( 0.55, 1.0, smoothstep( -0.2, 0.6, n.y ) );
         cvNrm = normalize( n + dn * 0.85 );
       }`,
     fragmentNormal: /* glsl */ `
@@ -585,6 +594,86 @@ function lightRoad(k: Kit, pts: P3[], every = 15, h = 2.4, o: { i?: number; d?: 
 // ---------------------------------------------------------------------------------------------
 // areas
 
+/** Is there room at (x, z) for something `r` across: nothing solid of this kit's within reach. */
+function clearOf(k: Kit, x: number, z: number, r: number): boolean {
+  for (const b of (k as unknown as { boxes: { m: THREE.Matrix4; hx: number; hz: number }[] }).boxes) { const e = b.m.elements; if (Math.hypot(e[12] - x, e[14] - z) < Math.hypot(b.hx, b.hz) + r) return false; }
+  return true;
+}
+/** What makes a hall more than a stone box: a plinth course along the foot of each wall, pilasters on bases with a
+ *  bronze band and a capital, a belt course at their heads. Built only where the wall stands (not across an arch or
+ *  a passage) and where nothing already stands against it. Its own dice, and the kit's dice left as they were. */
+function dressHall(k: Kit, cx: number, fy: number, cz: number, sx: number, sz: number, hp: number, o: { step?: number; sconce?: boolean } = {}): void {
+  const step = o.step ?? 7;
+  kitHold(() => {
+    let np = 0;
+    for (const [nx, nz, len, half] of [[1, 0, sz, sx / 2], [-1, 0, sz, sx / 2], [0, 1, sx, sz / 2], [0, -1, sx, sz / 2]] as [number, number, number, number][]) {
+      // the wall whose inward normal is (nx, nz): t runs along it, d is how far a point stands in from its plane
+      const tx = -nz, tz = nx, wx = (t: number, d: number): number => cx - nx * (half - d) + tx * t, wz = (t: number, d: number): number => cz - nz * (half - d) + tz * t;
+      /** how far the real wall stands back from the plane at t (it is rounded and blended), or null where it is open */
+      const stands = (t: number): number | null => {
+        const a = wallAt(wx(t, 2.5), fy + 1.3, wz(t, 2.5), -nx, -nz, 4.4), b = wallAt(wx(t, 2.5), fy + hp * 0.75, wz(t, 2.5), -nx, -nz, 4.4);
+        if (!a || !b) return null;
+        const da = (wx(t, 0) - a[0]) * nx + (wz(t, 0) - a[1]) * nz, db = (wx(t, 0) - b[0]) * nx + (wz(t, 0) - b[1]) * nz;
+        return Math.abs(da) < 0.9 && Math.abs(da - db) < 0.45 ? da : null;
+      };
+      const box = (mat: MatId, t: number, d: number, y: number, along: number, h: number, deep: number, solid = false): void => { k.box(mat, wx(t, d), y, wz(t, d), nx ? deep : along, h, nx ? along : deep, { solid }); };
+      // runs of standing wall: the plinth and the belt course follow them
+      let run: number[] = [], back = 0;
+      const flush = (): void => {
+        if (run.length >= 3) { const t0 = run[0] - 0.5, t1 = run[run.length - 1] + 0.5, tm = (t0 + t1) / 2, L = t1 - t0;
+          box('blocks', tm, 0.12 - back, fy + 0.45, L, 0.9, 0.56); box('floor', tm, 0.16 - back, fy + 0.95, L, 0.12, 0.7);
+          box('stone', tm, 0.1 - back, fy + hp + 0.25, L, 0.5, 0.5); box('floor', tm, 0.14 - back, fy + hp + 0.55, L, 0.1, 0.62); }
+        run = [];
+      };
+      for (let t = -len / 2 + 1; t <= len / 2 - 1; t += 1) { const d = stands(t); if (d === null || (run.length && Math.abs(d - back) > 0.3)) flush(); if (d !== null) { if (!run.length) back = d; run.push(t); } }
+      flush();
+      // pilasters
+      const n = Math.max(1, Math.round(len / step));
+      for (let i = 0; i < n; i++) {
+        const t = -len / 2 + (i + 0.5) * (len / n), d0 = stands(t), d1 = stands(t - 0.8), d2 = stands(t + 0.8);
+        if (d0 === null || d1 === null || d2 === null || !clearOf(k, wx(t, 0.5 - d0), wz(t, 0.5 - d0), 1.3)) continue;
+        const b = -d0;
+        box('stone', t, b + 0.36, fy + 0.6, 1.6, 1.2, 0.9); box('floor', t, b + 0.38, fy + 1.26, 1.72, 0.12, 0.98);
+        box('stone', t, b + 0.26, fy + hp / 2, 1.15, hp, 0.62, true);
+        box('bronze', t, b + 0.27, fy + hp * 0.62, 1.22, 0.24, 0.68);
+        box('stone', t, b + 0.3, fy + hp - 0.55, 1.36, 0.3, 0.74); box('stone', t, b + 0.36, fy + hp - 0.2, 1.62, 0.4, 0.9);
+        if (o.sconce && np++ % 2 === 0) sconce(k, wx(t, b + 0.58), fy + 3.6, wz(t, b + 0.58), nx, nz, { i: 12, d: 15 });
+      }
+    }
+  });
+}
+/** A heap of broken ore tipped against a wall, with the glint of copper in it. */
+function oreHeap(k: Kit, D: () => number, x: number, y: number, z: number, s = 1): void {
+  if (!clearOf(k, x, z, 2.2 * s)) return;
+  kitHold(() => {
+    for (let i = 0; i < 16; i++) {
+      const a = D() * 6.283, r = Math.sqrt(D()) * 2.1 * s, w = (0.7 + D() * 0.8) * s * (1.25 - r / (3.2 * s)), hy = Math.max(0, 1.1 * s - r * 0.55);
+      k.menhir(D() < 0.4 ? 'black' : 'char', x + Math.cos(a) * r, y - 0.12 + hy, z + Math.sin(a) * r, w, w * (0.55 + D() * 0.3), w * (0.7 + D() * 0.4), { yaw: D() * 6.283, pitch: (D() - 0.5) * 0.5, dome: true, draws: 2, solid: false });
+    }
+    for (let i = 0; i < 14; i++) { const a = D() * 6.283, r = D() * 1.8 * s; k.box('bronze', x + Math.cos(a) * r, y + Math.max(0.14, 1.45 * s - r * 0.62), z + Math.sin(a) * r, 0.14 + D() * 0.14, 0.1, 0.12 + D() * 0.12, { yaw: D() * 3, pitch: D() - 0.5, roll: D() - 0.5, solid: false }); }
+  });
+  k.collider(x, y + 0.55 * s, z, 3.0 * s, 1.1 * s, 3.0 * s, 'stone');
+}
+/** Pit props stacked for the timbermen: a pyramid of logs on two bearers. */
+function timberStack(k: Kit, D: () => number, x: number, y: number, z: number, yaw: number, len = 3.6): void {
+  if (!clearOf(k, x, z, 1.9)) return;
+  const P = (lx: number, lz: number): [number, number] => at(x, z, yaw, lx, lz);
+  kitHold(() => {
+    for (const lz of [-len * 0.3, len * 0.3]) { const [ax, az] = P(-0.75, lz), [bx, bz] = P(0.75, lz); k.beam('dark', ax, y + 0.07, az, bx, y + 0.07, bz, 0.14, 0.14); }
+    for (const [row, cnt] of [[0, 4], [1, 3], [2, 2]]) for (let i = 0; i < cnt; i++) {
+      const lx = (i - (cnt - 1) / 2) * 0.36, ly = y + 0.31 + row * 0.31, j = (D() - 0.5) * 0.3, [ax, az] = P(lx, -len / 2 + j), [bx, bz] = P(lx, len / 2 + j);
+      k.log('logs', ax, ly, az, bx, ly, bz, 0.17, { seg: 7 });
+    }
+  });
+  k.collider(x, y + 0.5, z, 1.6, 1.0, len, 'wood', yaw);
+}
+/** A cart standing loaded: the cart, and ore to its brim. */
+function oreCart(k: Kit, D: () => number, x: number, y: number, z: number, yaw: number): void {
+  if (!clearOf(k, x, z, 1.4)) return;
+  mineCart(k, x, y, z, yaw, false);
+  kitHold(() => { for (let i = 0; i < 7; i++) { const [px, pz] = at(x, z, yaw, (D() - 0.5) * 0.7, (D() - 0.5) * 1.25), w = 0.3 + D() * 0.25; k.menhir(D() < 0.4 ? 'black' : 'rock', px, y + 0.98 + D() * 0.12, pz, w, w * 0.7, w, { yaw: D() * 6, dome: true, draws: 2, solid: false }); } });
+}
+
 function gatehall(k: Kit): void {
   const Y = Y_GATE;
   for (const z of GATE_PIERS) {
@@ -943,6 +1032,12 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -15.6, 65.2, Y);
   for (const [x, z, nx, nz] of [[-51.8, 50, 1, 0], [-51.8, 62, 1, 0], [-8.2, 40, -1, 0], [-8.2, 62, -1, 0], [-40, 34.2, 0, 1], [-20, 34.2, 0, 1]]) sconce(k, x, Y + 4.5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[-30, 44], [-30, 60]]) hangLamp(k, x, Y + 9, z, Y + 24, { i: 22, d: 28, size: 0.38 });
+  // the hall's walls and what the work leaves by them
+  dressHall(k, -30, Y, 52, 44, 36, 8.5);
+  { const D = rng(4107);
+    for (const [x, z, sc] of [[-49.3, 37, 1.2], [-11, 67.3, 1.1], [-49.4, 65.5, 0.9], [-27, 67.6, 1]]) oreHeap(k, D, x, Y, z, sc);
+    timberStack(k, D, -10.6, Y, 55, 0); timberStack(k, D, -38, Y, 67.8, Math.PI / 2, 4.2);
+    oreCart(k, D, -47, Y, 44, 0.3); oreCart(k, D, -12.5, Y, 36.8, Math.PI / 2 + 0.1); }
 }
 
 function foundry(k: Kit): void {
@@ -989,6 +1084,11 @@ function foundry(k: Kit): void {
   for (const x of [28, 34]) mineCart(k, x, Y, 96.5, 0, true);
   for (const [x, z, nx, nz] of [[-5.8, 98, 1, 0], [41.8, 112, -1, 0], [41.8, 128, -1, 0], [10, 93.2, 0, 1], [26, 138.8, 0, -1], [41.8, 98, -1, 0]]) sconce(k, x, Y + 5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[18, 104], [18, 128]]) hangLamp(k, x, Y + 8, z, Y + 18, { i: 22, d: 26, size: 0.38 });
+  dressHall(k, 18, Y, 116, 48, 46, 7.5, { sconce: true });
+  { const D = rng(4211);
+    for (const [x, z, sc] of [[-3.4, 96, 1.2], [39.4, 136, 1.2], [-3.6, 120, 1], [12, 137, 1], [39.6, 119, 0.9]]) oreHeap(k, D, x, Y, z, sc);
+    timberStack(k, D, 40, Y, 104, 0); timberStack(k, D, 2, Y, 137.4, Math.PI / 2, 4.2);
+    oreCart(k, D, -2.6, Y, 108, 0.2); }
 }
 
 function deepGallery(k: Kit): void {
