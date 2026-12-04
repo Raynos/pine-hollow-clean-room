@@ -8,13 +8,15 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 let server = null;
 
 export async function load(path) {
-  server ??= await createServer({
+  // Physics worlds and their walkable-handle sets must use one module instance
+  // throughout a test, even when a developer saves a source file mid-run.
+  server ??= createServer({
     root, configFile: false, appType: 'custom', logLevel: 'error',
-    server: { middlewareMode: true, hmr: false, ws: false },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
   });
-  return server.ssrLoadModule(path);
+  return (await server).ssrLoadModule(path);
 }
 
 /** Call from `after()` in every test file, or node never exits. */
-export async function unload() { if (server) { const s = server; server = null; await s.close(); } }
+export async function unload() { if (server) { const s = server; server = null; await (await s).close(); } }
