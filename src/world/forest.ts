@@ -157,11 +157,13 @@ export class Forest {
     // giants: individual meshes (frustum culled), three shared models
     const giantBark = barkMat('bark_old', 165), giantLeaf = leafMat(165);
     const gm = [buildGiant(11), buildGiant(23), buildGiant(37)];
+    const giantInst: THREE.Matrix4[][] = [[], [], []];   // lane P
     for (const t of this.all) {
       if (t.sp !== Species.Giant) continue;
       const sc0 = t.s / gm[t.variant % 3].height, rs0 = t.r / gm[t.variant % 3].radius;
       const model = clearedGiant(t, [11, 23, 37][t.variant % 3], sc0, rs0) ?? gm[t.variant % 3];
       const sc = t.s / model.height, rs = (t.r / model.radius);
+      if (model === gm[t.variant % 3]) { giantInst[t.variant % 3].push(m4.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(Y, t.rot), s.set(rs, sc, rs)).clone()); continue; }   // lane P: drawn instanced, below
       for (const [geo, mat, cast] of [[model.bark, giantBark, true], [model.leaf, giantLeaf, false]] as const) {
         const mesh = new THREE.Mesh(geo, mat);
         mesh.position.set(t.x, t.y, t.z); mesh.rotation.y = t.rot; mesh.scale.set(rs, sc, rs);
@@ -170,6 +172,17 @@ export class Forest {
         this.group.add(mesh); this.giantMeshes.push(mesh);
       }
     }
+    // lane P (docs/PERF.md): the giants on the three shared models are one instanced batch per model and part, the
+    // same geometry, material and matrices as a mesh each; lod.ts culls them per instance. 6 draws instead of ~70.
+    gm.forEach((model, v) => {
+      const list = giantInst[v]; if (!list.length) return;
+      for (const [geo, mat, cast] of [[model.bark, giantBark, true], [model.leaf, giantLeaf, false]] as const) {
+        const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+        list.forEach((m, i) => mesh.setMatrixAt(i, m));
+        mesh.castShadow = cast; mesh.receiveShadow = true; mesh.frustumCulled = false; mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.group.add(mesh);
+      }
+    });
     shared.uCanopy.value = this.bakeCanopy();
   }
 

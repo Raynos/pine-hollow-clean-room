@@ -1,0 +1,347 @@
+// Lane P (docs/PERF.md): culling that changes nothing on screen.
+//
+// 1. Streamed instanced batches (forest.ts trees, scatter.ts ground cover and clutter) are filled by distance
+//    alone, all round the camera, with frustumCulled = false: every instance in range was drawn in the main pass
+//    and again in both sun shadow cascades, whichever way the camera looked. Each frame, right before the main
+//    render, a batch's instances are reordered
+//      [ bounds touch the view frustum ... | casters whose shadow can reach the view ... | the rest ]
+//    and the batch draws the first part in the main pass and the first two in the shadow pass. The owner keeps
+//    filling the batch exactly as before: a new fill (instanceMatrix.needsUpdate) becomes the new source.
+// 2. Every other shadow caster (buildings, decks, the giants, rigs) is left out of the shadow pass when its
+//    shadow cannot fall on anything in view: its bounding sphere swept along the sunlight misses the view
+//    frustum cut at the shadow distance.
+// 3. Skinned rigs (creatures, people, the hunter) were frustumCulled = false; they get a fixed bounding sphere
+//    that holds every pose, so three culls them like any mesh.
+// "Can reach the view" is tested with the sun's own direction and the cascades' own far distance, with a margin
+// for wind sway and shadow filtering, so every pixel the camera sees is lit and shadowed as before.
+import * as THREE from 'three';
+import { SUN_DIR, type Gfx } from '../core/gfx';
+
+interface Batch {
+  mesh: THREE.InstancedMesh;
+  /** the owner's last fill: matrices and any other per-instance attributes, in the owner's order */
+  src: Float32Array; extra: { attr: THREE.InstancedBufferAttribute; src: Float32Array }[];
+  n: number; ver: number;
+  /** per-instance world bounding sphere (x, y, z, r) of the source */
+  sph: Float32Array;
+  /** source index at each drawn slot, last frame */
+  order: Int32Array;
+  view: number; shadow: number;
+  r0: number; c0: THREE.Vector3;
+  /** a caster batch's shadow: one shadow-only copy per sun cascade, each holding the casters that cascade needs */
+  casc: { mesh: THREE.InstancedMesh; n: number; order: Int32Array }[] | null;
+}
+
+/** Margin (m) on every bounding sphere: wind sway (forest.ts windMain, scatter.ts PLANT_WIND) moves tips by well
+ * under this, and it covers the shadow filter's reach (a few texels of the far cascade). */
+const MARGIN = 1.5;
+/** How far a shadow can run along the light (m): from the Heartpine's crown at 222 m to the ground at 34 degrees. */
+const SHADOW_RUN = 500;
+/** Smallest instanced batch worth culling per instance: below this many triangles an instance costs less than its bookkeeping. */
+const MIN_TRIS = 32;
+
+const batches: Batch[] = [];
+let casters: THREE.Mesh[] = [];
+const hidden: THREE.Mesh[] = [];
+const _m = new THREE.Matrix4(), _s = new THREE.Sphere();
+const _lastCam = new THREE.Matrix4(), _lastProj = new THREE.Matrix4();
+const view = new THREE.Frustum();
+/** the view frustum's six planes and two at the shadow distances: where a shadow can be seen, in all and per cascade */
+const planes8 = (): THREE.Plane[] => Array.from({ length: 8 }, () => new THREE.Plane());
+const seen = planes8(), seenC = [planes8(), planes8()];
+/** shadow-only copies of the batches live on this layer, which the sun's shadow camera sees and the view does not */
+export const LAYER_SHADOW = 30;
+const LIGHT = SUN_DIR.clone().negate();   // the way sunlight travels
+let mainCam: THREE.Camera | null = null;
+let sunShadow: { getCamera(i: number): THREE.Camera } | null = null;
+let forceNext = true;
+/** ?nocull=batch,cast,rig turns parts off, to measure what each saves (docs/PERF.md) */
+const OFF = new Set((typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get('nocull') ?? '').split(','));
+/** instances drawn last frame in the main / shadow pass, of how many; casters left out of the shadow pass */
+export const cullStats = { frames: 0, view: 0, shadow: 0, total: 0, castersOut: 0, casters: 0 };
+
+function sphereIn(p: THREE.Plane[], x: number, y: number, z: number, r: number): boolean {
+  for (let i = 0; i < 6; i++) { const n = p[i].normal; if (n.x * x + n.y * y + n.z * z + p[i].constant < -r) return false; }
+  return true;
+}
+/** the sphere swept from (x, y, z) along the light for SHADOW_RUN metres touches region `pl` */
+function shadowSeen(x: number, y: number, z: number, r: number, pl: THREE.Plane[] = seen): boolean {
+  // clip the swept segment [0, 1] by each plane pushed out by r: whatever is left lies inside the whole region
+  let t0 = 0, t1 = 1;
+  for (let i = 0; i < 8; i++) {
+    const n = pl[i].normal, d0 = n.x * x + n.y * y + n.z * z + pl[i].constant + r, dd = SHADOW_RUN * (n.x * LIGHT.x + n.y * LIGHT.y + n.z * LIGHT.z);
+    if (d0 < 0 && d0 + dd < 0) return false;
+    if (d0 < 0) t0 = Math.max(t0, -d0 / dd);
+    else if (d0 + dd < 0) t1 = Math.min(t1, -d0 / dd);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+
+/** writes source instances `list[0..k)` into `mesh` when they differ from `order`; returns whether it wrote */
+function writeSubset(mesh: THREE.InstancedMesh, src: Float32Array, list: Int32Array, k: number, order: Int32Array, total: number): boolean {
+  let same = true;
+  for (let i = 0; i < total; i++) if (order[i] !== list[i]) { same = false; break; }
+  if (same) return false;
+  order.set(list.subarray(0, total));
+  const dst = mesh.instanceMatrix.array as Float32Array;
+  for (let j = 0; j < k; j++) { const so = list[j] * 16, d = j * 16; for (let e = 0; e < 16; e++) dst[d + e] = src[so + e]; }
+  mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, k * 16);
+  mesh.instanceMatrix.needsUpdate = true;
+  return true;
+}
+
+function snapshot(b: Batch): void {
+  const m = b.mesh, n = m.count, a = m.instanceMatrix.array as Float32Array;
+  if (b.src.length < n * 16) b.src = new Float32Array(Math.max(n, 16) * 16);
+  b.src.set(a.subarray(0, n * 16));
+  for (const e of b.extra) {
+    const w = e.attr.itemSize;
+    if (e.src.length < n * w) e.src = new Float32Array(Math.max(n, 16) * w);
+    e.src.set((e.attr.array as Float32Array).subarray(0, n * w));
+  }
+  if (b.sph.length < n * 4) b.sph = new Float32Array(Math.max(n, 16) * 4);
+  if (b.order.length < n) b.order = new Int32Array(Math.max(n, 16));
+  const s = b.src, c = b.c0, r0 = b.r0, mw = m.matrixWorld.elements, id = m.matrixWorld.equals(_m.identity());
+  for (let i = 0; i < n; i++) {
+    const o = i * 16;
+    let x = s[o] * c.x + s[o + 4] * c.y + s[o + 8] * c.z + s[o + 12];
+    let y = s[o + 1] * c.x + s[o + 5] * c.y + s[o + 9] * c.z + s[o + 13];
+    let z = s[o + 2] * c.x + s[o + 6] * c.y + s[o + 10] * c.z + s[o + 14];
+    let sc = Math.sqrt(Math.max(s[o] * s[o] + s[o + 1] * s[o + 1] + s[o + 2] * s[o + 2], s[o + 4] * s[o + 4] + s[o + 5] * s[o + 5] + s[o + 6] * s[o + 6], s[o + 8] * s[o + 8] + s[o + 9] * s[o + 9] + s[o + 10] * s[o + 10]));
+    if (!id) {
+      const X = mw[0] * x + mw[4] * y + mw[8] * z + mw[12], Y = mw[1] * x + mw[5] * y + mw[9] * z + mw[13], Z = mw[2] * x + mw[6] * y + mw[10] * z + mw[14];
+      x = X; y = Y; z = Z; sc *= Math.sqrt(Math.max(mw[0] * mw[0] + mw[1] * mw[1] + mw[2] * mw[2], mw[4] * mw[4] + mw[5] * mw[5] + mw[6] * mw[6], mw[8] * mw[8] + mw[9] * mw[9] + mw[10] * mw[10]));
+    }
+    b.sph[i * 4] = x; b.sph[i * 4 + 1] = y; b.sph[i * 4 + 2] = z; b.sph[i * 4 + 3] = r0 * sc + MARGIN;
+  }
+  b.n = n; b.order.fill(-1, 0, n);
+  if (b.casc) for (const c of b.casc) {
+    if ((c.mesh.instanceMatrix.array as Float32Array).length < n * 16) {
+      // grown past the copy's capacity: a new attribute (three uploads it whole)
+      c.mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(Math.max(n, 16) * 16), 16).setUsage(THREE.DynamicDrawUsage);
+    }
+    if (c.order.length < n) c.order = new Int32Array(Math.max(n, 16));
+    c.order.fill(-1, 0, n);
+  }
+}
+
+const tmp = { ord: new Int32Array(1024), flag: new Uint8Array(1024), sub: new Int32Array(1024) };
+
+/** Reorders one batch for this frame's view and light (see the head of the file). Exported for tests. */
+export function cullBatch(b: Batch): void {
+  const m = b.mesh;
+  if (m.instanceMatrix.version !== b.ver) snapshot(b);
+  const n = b.n, sph = b.sph, P = view.planes;
+  if (tmp.ord.length < n) { tmp.ord = new Int32Array(n * 2); tmp.flag = new Uint8Array(n * 2); tmp.sub = new Int32Array(n * 2); }
+  const ord = tmp.ord, flag = tmp.flag;
+  flag.fill(0, 0, n);
+  // the view set first, in the owner's order (so a still camera keeps a still buffer)
+  let v = 0;
+  for (let i = 0; i < n; i++) if (sphereIn(P, sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3])) { ord[v++] = i; flag[i] = 1; }
+  let s = v;
+  if (b.casc) {
+    // each cascade's copy: the casters whose shadow can reach that cascade's slice of the view, in the owner's order
+    b.casc.forEach((c, ci) => {
+      let k = 0;
+      for (let i = 0; i < n; i++) if (shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3], seenC[ci])) tmp.sub[k++] = i;
+      c.n = k; cullStats.shadow += k;
+      for (let i = k; i < n; i++) tmp.sub[i] = -1;
+      writeSubset(c.mesh, b.src, tmp.sub, k, c.order, n);
+    });
+  } else if (m.castShadow) for (let i = 0; i < n; i++) if (!flag[i] && shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3])) { ord[s++] = i; flag[i] = 1; }
+  let t = s;
+  for (let i = 0; i < n; i++) if (!flag[i]) ord[t++] = i;
+  b.view = v; b.shadow = s;
+  cullStats.view += v; if (!b.casc) cullStats.shadow += s; cullStats.total += n;
+  // rewrite only when the order changed
+  let same = true;
+  for (let i = 0; i < n; i++) if (b.order[i] !== ord[i]) { same = false; break; }
+  if (same) return;
+  b.order.set(ord.subarray(0, n));
+  const dst = m.instanceMatrix.array as Float32Array, src = b.src;
+  for (let k = 0; k < n; k++) { const so = ord[k] * 16, d = k * 16; for (let e = 0; e < 16; e++) dst[d + e] = src[so + e]; }
+  m.instanceMatrix.needsUpdate = true;
+  for (const e of b.extra) {
+    const w = e.attr.itemSize, da = e.attr.array as Float32Array;
+    for (let k = 0; k < n; k++) for (let j = 0; j < w; j++) da[k * w + j] = e.src[ord[k] * w + j];
+    e.attr.needsUpdate = true;
+  }
+  b.ver = m.instanceMatrix.version;
+}
+
+/** Puts an instanced batch under per-instance culling. Exported for tests. */
+export function registerBatch(mesh: THREE.InstancedMesh): Batch {
+  const g = mesh.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  const extra: Batch['extra'] = [];
+  for (const k in g.attributes) { const a = g.attributes[k]; if ((a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) extra.push({ attr: a as THREE.InstancedBufferAttribute, src: new Float32Array(0) }); }
+  if (mesh.instanceColor) extra.push({ attr: mesh.instanceColor, src: new Float32Array(0) });
+  const b: Batch = { mesh, src: new Float32Array(0), extra, n: 0, ver: -1, sph: new Float32Array(0), order: new Int32Array(0), view: 0, shadow: 0, r0: g.boundingSphere!.radius, c0: g.boundingSphere!.center.clone(), casc: null };
+  // A caster batch with no per-instance data but its matrices casts through two shadow-only copies, one per sun
+  // cascade (same geometry and material, on LAYER_SHADOW), so each cascade draws only the casters it needs.
+  if (mesh.castShadow && !extra.length) {
+    b.casc = [0, 1].map((ci) => {
+      const c = new THREE.InstancedMesh(g, mesh.material, Math.max(16, mesh.instanceMatrix.count));
+      c.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      c.count = 0; c.frustumCulled = false; c.castShadow = true; c.receiveShadow = false;
+      c.customDepthMaterial = mesh.customDepthMaterial; c.customDistanceMaterial = mesh.customDistanceMaterial;
+      c.layers.set(LAYER_SHADOW); c.name = (mesh.name || 'batch') + ':shadow' + ci; c.userData.laneP = true;
+      const cc = { mesh: c, n: 0, order: new Int32Array(0) };
+      c.onBeforeShadow = (_r, _o, cam, shadowCam) => { c.count = cam === mainCam && sunShadow && shadowCam === sunShadow.getCamera(ci) ? cc.n : 0; };
+      c.onBeforeRender = () => { c.count = 0; };
+      mesh.add(c);   // a child: it takes the batch's transform and visibility
+      return cc;
+    });
+  }
+  // the main pass draws the view set; the sun's shadow pass the view set and the casters (or, split, nothing: the
+  // copies cast); any other camera all
+  mesh.onBeforeRender = (_r, _s, cam) => { mesh.count = cam === mainCam ? b.view : b.n; };
+  mesh.onBeforeShadow = (_r, _o, cam) => { mesh.count = cam === mainCam ? (b.casc ? 0 : b.shadow) : b.n; };
+  mesh.onAfterRender = () => { mesh.count = b.n; };
+  mesh.onAfterShadow = () => { mesh.count = b.n; };
+  mesh.userData.laneP = true;
+  batches.push(b);
+  return b;
+}
+
+/**
+ * Sets this frame's view frustum and the regions where a shadow can be seen, for `cam` (exported for tests): all
+ * of the view up to the shadow distance, and each cascade's slice of it, [from, to] metres along the view.
+ */
+export function setView(cam: THREE.Camera, shadowFar: number, slices: [number, number][] = [[0, shadowFar], [0, shadowFar]]): void {
+  view.setFromProjectionMatrix(_m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem, cam.reversedDepth);
+  const f = new THREE.Vector3(0, 0, -1).transformDirection(cam.matrixWorld), p = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld), fp = f.dot(p);
+  const cut = (pl: THREE.Plane[], from: number, to: number): void => {
+    for (let i = 0; i < 6; i++) pl[i].copy(view.planes[i]);
+    pl[6].normal.copy(f); pl[6].constant = -fp - from;        // at least `from` along the view
+    pl[7].normal.copy(f).negate(); pl[7].constant = fp + to;  // at most `to`
+  };
+  cut(seen, 0, shadowFar);
+  slices.forEach(([a, b], i) => cut(seenC[i], a, b));
+}
+
+/** Leaves out of this frame's shadow pass the casters whose shadow cannot be seen; puts them back after it. */
+function hideCasters(): void {
+  let out = 0;
+  for (const m of casters) {
+    if (!m.castShadow || !m.visible || !m.parent) continue;
+    const sk = m as unknown as THREE.SkinnedMesh;
+    const bs = sk.isSkinnedMesh ? sk.boundingSphere : m.geometry.boundingSphere;
+    if (!bs) continue;
+    _s.copy(bs).applyMatrix4(m.matrixWorld);
+    const x = _s.center.x, y = _s.center.y, z = _s.center.z, r = _s.radius + MARGIN;
+    if (!shadowSeen(x, y, z, r)) { m.castShadow = false; hidden.push(m); out++; continue; }
+    // and per cascade: a caster whose shadow cannot reach one cascade's slice is not drawn into that cascade
+    const mask = (shadowSeen(x, y, z, r, seenC[0]) ? 1 : 0) | (shadowSeen(x, y, z, r, seenC[1]) ? 2 : 0);
+    if (mask !== 3 && !m.userData.lanePCasc) cascadeHook(m);
+    m.userData.lanePMask = mask;
+  }
+  cullStats.castersOut = out; cullStats.casters = casters.length;
+}
+/** Wraps a caster's shadow hooks once: in the sun pass of the main render, an empty draw range for a cascade its mask leaves out. */
+function cascadeHook(m: THREE.Mesh): void {
+  m.userData.lanePCasc = true;
+  const before = m.onBeforeShadow, after = m.onAfterShadow;
+  let saved = -1;
+  m.onBeforeShadow = function (r, o, cam, sc, g, dm, gr) {
+    before.call(this, r, o, cam, sc, g, dm, gr);
+    const ci = cam !== mainCam || !sunShadow ? -1 : sc === sunShadow.getCamera(0) ? 0 : sc === sunShadow.getCamera(1) ? 1 : -1;
+    if (ci >= 0 && !((m.userData.lanePMask ?? 3) & (1 << ci))) { saved = m.geometry.drawRange.count; m.geometry.drawRange.count = 0; }
+  };
+  m.onAfterShadow = function (r, o, cam, sc, g, dm, gr) {
+    if (saved !== -1) { m.geometry.drawRange.count = saved; saved = -1; }
+    after.call(this, r, o, cam, sc, g, dm, gr);
+  };
+}
+function restoreCasters(): void { for (const m of hidden) m.castShadow = true; hidden.length = 0; }
+
+/**
+ * Creatures, people and the hunter are skinned meshes built with frustumCulled = false (rigs.ts, src/chars), as a
+ * pose moves their vertices off the rest shape. Each gets a fixed bounding sphere instead: its rest shape's, grown
+ * by half and by 1.5 m, which holds any pose (a lunge, a rear, a death roll turns the body about a point inside it).
+ */
+function scan(scene: THREE.Scene): void {
+  const list: THREE.Mesh[] = [];
+  const visit = (o: THREE.Object3D): void => {
+    const m = o as THREE.SkinnedMesh;
+    if (m.isSkinnedMesh && !m.frustumCulled && !m.userData.lanePBound && m.bindMode === THREE.AttachedBindMode && !OFF.has('rig')) {
+      m.userData.lanePBound = true;
+      const g = m.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+      const s = g.boundingSphere!.clone();   // attached bind mode: rest vertices are mesh-local as they stand
+      s.radius = s.radius * 1.5 + 1.5;
+      m.boundingSphere = s; m.frustumCulled = true;
+    }
+    const mm = o as THREE.Mesh;
+    if (mm.isMesh && !(mm as THREE.InstancedMesh).isInstancedMesh && mm.frustumCulled && (mm.castShadow || hidden.includes(mm))) {
+      if (!mm.geometry.boundingSphere) mm.geometry.computeBoundingSphere();
+      list.push(mm);
+    }
+    for (const c of o.children) visit(c);
+  };
+  for (const c of scene.children) visit(c);
+  casters = list;
+}
+
+/**
+ * Hook for creature builders (beasts.ts): the index range from `furFrom` to the end of `mesh`'s geometry is fur
+ * (locks a centimetre wide). The far sun cascade (texels ~9 cm, then filtered) cannot resolve them, so there the
+ * body is drawn without them; the main pass and the near cascade are untouched.
+ *   const furFrom = (R as unknown as { idx: number[] }).idx.length;   // before the first tuft
+ *   ...; const mesh = R.build(mat); furShadowLod(mesh, furFrom);
+ */
+export function furShadowLod(mesh: THREE.Mesh, furFrom: number): void {
+  const g = mesh.geometry, keep = { start: 0, count: Infinity };
+  mesh.onBeforeShadow = (_r, _o, _c, shadowCam) => {
+    if (!sunShadow || shadowCam !== sunShadow.getCamera(1)) return;
+    keep.start = g.drawRange.start; keep.count = g.drawRange.count;
+    g.setDrawRange(0, Math.min(furFrom, keep.count));
+  };
+  mesh.onAfterShadow = (_r, _o, _c, shadowCam) => { if (sunShadow && shadowCam === sunShadow.getCamera(1)) g.setDrawRange(keep.start, keep.count); };
+}
+
+/**
+ * Installs all of the above on gfx: instanced batches under `batchRoots` are culled per instance, every other
+ * caster by its shadow, rigs by a pose-proof sphere. Call once, after the world is built (World.build).
+ */
+export function installCulling(gfx: Gfx, batchRoots: THREE.Object3D[]): void {
+  mainCam = gfx.camera;
+  const found: THREE.InstancedMesh[] = [];   // gathered first: registering adds the shadow copies as children
+  for (const r of batchRoots) r.traverse((o) => {
+    const m = o as THREE.InstancedMesh;
+    if (!m.isInstancedMesh || m.frustumCulled || m.userData.laneP) return;
+    const g = m.geometry, tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    if (tris >= MIN_TRIS && !OFF.has('batch')) found.push(m);
+  });
+  found.forEach(registerBatch);
+  const sun = gfx.sun as unknown as THREE.Light & { shadow: { camera: THREE.OrthographicCamera; getCamera(i: number): THREE.Camera; updateMatrices(l: THREE.Light, c: THREE.Camera): void; _cascadeData: THREE.Vector4[] } };
+  sunShadow = sun.shadow;
+  sun.shadow.camera.layers.enable(LAYER_SHADOW);   // the shadow pass sees layer 0 and the shadow-only copies
+  let tick = 0;
+  const r = gfx.renderer, sm = r.shadowMap, smRender = sm.render.bind(sm);
+  // casters are left out just for the sun's pass of the main render, and put back right after it
+  sm.render = (lights, scene, camera) => {
+    const mine = camera === mainCam && sun.castShadow && !OFF.has('cast');
+    if (mine) hideCasters();
+    try { smRender(lights, scene, camera); } finally { if (mine) restoreCasters(); }
+  };
+  // (WebGLRenderer calls a scene's onBeforeRender with (renderer, scene, camera, renderTarget) after updating the matrices, before shadows)
+  const prev = gfx.scene.onBeforeRender as unknown as (...a: unknown[]) => void;
+  gfx.scene.onBeforeRender = ((renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: unknown) => {
+    prev.call(gfx.scene, renderer, scene, camera, target);
+    if (camera !== mainCam) return;
+    if (tick++ % 30 === 0) scan(gfx.scene);   // enemies, riders and mounts come and go
+    const cam = camera as THREE.PerspectiveCamera;
+    let moved = forceNext || !_lastCam.equals(cam.matrixWorld) || !_lastProj.equals(cam.projectionMatrix);
+    for (const b of batches) if (b.mesh.instanceMatrix.version !== b.ver) moved = true;
+    if (!moved) return;
+    forceNext = false; _lastCam.copy(cam.matrixWorld); _lastProj.copy(cam.projectionMatrix);
+    // this frame's cascade slices: the same call three makes a moment later, when it renders the shadow map
+    // (cascade i spans _cascadeData[i].x..y along the view; the first starts at the lens)
+    sun.shadow.updateMatrices(sun, cam);
+    const cd = sun.shadow._cascadeData, far = Math.min(sun.shadow.camera.far, cam.far);
+    setView(cam, far, cd && cd.length >= 2 ? [[0, cd[0].y], [Math.max(0, cd[1].x), cd[1].y]] : undefined);
+    cullStats.frames++; cullStats.view = 0; cullStats.shadow = 0; cullStats.total = 0;
+    for (const b of batches) cullBatch(b);
+  }) as unknown as typeof gfx.scene.onBeforeRender;
+}
