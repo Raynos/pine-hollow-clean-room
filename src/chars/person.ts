@@ -372,10 +372,11 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
           const k = i <= half ? i : i - nh, ak = Math.abs(k);
           if (j > jb && j < jt && ak < m) { row.push(-1); continue; }
           const a = Math.sign(k) * (ak <= m ? ps * ak / m : ps + ((ak - m) / (half - m)) * (Math.PI - ps));
-          const mant = j < 6, kf = mant ? 1 + 0.045 * Math.sin(a * 9 + j * 1.7) * sm(1.46, 1.25, y0) : j < jb ? fold(a, y0, 5, 0.04) : fold(a, y0, 8, 0.012);
+          const mant = j < 6, back = sm(1.9, 2.7, Math.abs(a));
+          const kf = mant ? 1 + (0.05 * Math.sin(a * 9 + j * 1.7) + 0.035 * Math.sin(a * 5 + 1.3 + j * 0.6)) * sm(1.46, 1.25, y0) : j < jb ? fold(a, y0, 5, 0.07) : fold(a, y0, 8, 0.012) * (1 + 0.028 * Math.sin(a * 7 + y0 * 9) * back * sm(1.78, 1.7, y0));
           const y = y0 - (j === 0 ? 0.022 * Math.sin(a) ** 2 + 0.008 * Math.sin(a * 9) : 0) - (j >= jt - 1 && j <= jt ? 0.012 * sm(0.5, 0, Math.abs(a)) : 0);
-          const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a))), lerp(3.1, 2.2, sm(1.43, 1.5, y0)), kf);
-          row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.8 : 1), ao: j < 2 ? 0.9 : 1, ...(j < 2 ? { fx: j === 0 ? 1 : 0.55, fy: -2 } : {}) }));   // fx, fy: the hem tears in the material, as the cloak's does
+          const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a)) + 0.028 * G(y0, 1.735, 0.03) * sm(2.5, 3.14, Math.abs(a))), lerp(3.1, 2.2, sm(1.43, 1.5, y0)), kf);
+          row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.62 : j === 1 ? 0.88 : 1), ao: j < 2 ? 0.9 : 1, ...(j < 2 ? { fx: j === 0 ? 1 : 0.55, fy: -2 } : {}) }));   // fx, fy: the hem tears in the material, as the cloak's does
         }
         rows.push(row);
       }
@@ -401,6 +402,22 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     const lo = loopOf(out, 0), li = loopOf(inn, jb - 1), tmp = v3(), tmp2 = v3();
     const mid = lo.map((a, i) => { B.p(a, tmp); B.p(li[i], tmp2); const c = tmp.clone().add(tmp2).multiplyScalar(0.5); c.z += 0.008; return B.v(c, wHood(c), { c: mul(cloak, 0.9), ao: 0.8 }); });
     for (let i = 0; i < lo.length; i++) { const i2 = (i + 1) % lo.length; B.quad(lo[i], lo[i2], mid[i], mid[i2]); B.quad(mid[i], mid[i2], li[i], li[i2]); }
+    // What makes it a made thing, from behind: a seam sewn down the middle of the hood and the mantle, a hide
+    // binding sewn round the mantle above its ragged hem, and a hide binding round the opening for the face.
+    // (From behind she was one smooth green dome: "at level 1 the hood is a green blob".)
+    {
+      const at = (j: number, a: number, lift: number): V3 => { const [y0, rx, rzF, rzB, cz] = HR[j]; return hpt(y0, a, cz, rx + lift, rzF + lift, rzB + lift + 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a)) + 0.028 * G(y0, 1.735, 0.03) * sm(2.5, 3.14, Math.abs(a)), lerp(3.1, 2.2, sm(1.43, 1.5, y0))); };
+      const thread: VOpt = { c: mul(cloak, 0.5), m: MAT.cloth, ao: 0.7 }, bind: VOpt = { c: mul(rgb(look.jerkin), 0.9), m: MAT.leather };
+      const seam: V3[] = []; for (let j = 1; j < HR.length; j++) seam.push(at(j, Math.PI, 0.002));
+      seam.push(v3(0, 1.797, -0.012)); for (let j = HR.length - 1; j >= jt; j--) seam.push(at(j, 0, 0.002));
+      B.tube(seam, () => [0.0042, 0.0085], 5, wHood, { up: AX, of: thread });
+      if (det >= 1) {
+        const hem: V3[] = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2 - Math.PI, q = at(1, a, 0.003); q.y -= 0.03; hem.push(q); }
+        B.tube(hem, () => [0.003, 0.011], 5, wHood, { closed: true, up: AY, of: bind });
+        const face: V3[] = lo.map((i) => { const q = B.p(i, v3()); q.z += 0.004; return q; });
+        B.tube(face, () => [0.0035, 0.0075], 5, wHood, { closed: true, up: AZ, of: bind });
+      }
+    }
     // the clasp at the throat
     { const c = hpt(1.452, 0, -0.003, 0.16, 0.112, 0.118), rr = [[0.02, 0], [0.0185, 0.004], [0.012, 0.0075]].map(([r, z]) => B.ring(ell(v3(c.x, c.y, c.z + z), AX, AY, r, r, 10), w1(chest), { c: metal, m: MAT.metal }));
       B.loft(rr); B.cap(rr[2], v3(c.x, c.y, c.z + 0.0095), w1(chest), AZ, { c: metal, m: MAT.metal }); }
