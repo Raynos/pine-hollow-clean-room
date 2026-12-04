@@ -36,6 +36,7 @@ import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
 import { Panels } from './ui/panels';
+import { Mount } from './game/mount';
 import { TriggerLatch } from './game/trigger';
 import { fog, fogLoad, fogSave, setLinks, NAV, type MapLink, type LinkKind } from './ui/atlas';
 import { allLocs } from './world/locs';
@@ -60,6 +61,8 @@ async function boot(): Promise<void> {
   input.onAnyInput = () => audio.unlock();
   const player = new PlayerController(physics, waterLevel);
   const rig = new CameraRig(gfx.camera, physics);
+  const mount = new Mount(world, player);
+  gfx.scene.add(mount.animal.mesh);
   const avatar = new Avatar();
   gfx.scene.add(avatar.group);
 
@@ -212,6 +215,7 @@ async function boot(): Promise<void> {
   hud.onMenu = (m) => panels.toggle(m);
   hud.onUse = () => {
     if (hud.talking || panels.open || going) return;
+    if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
     if (!director.focus && nearDoor) {
       const to = door(nearDoor.to);
       if (!doorOpen(nearDoor) || !to) { audio.play('ui_error'); hud.line(nearDoor.lockedLabel ?? 'The way is shut', ''); return; }
@@ -244,7 +248,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, mount, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -288,7 +292,9 @@ async function boot(): Promise<void> {
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
     player.frozen = game.player.dead || !!director.ride || !!going || attract || ending;
-    player.update(dt, intent);
+    if (player.frozen && mount.aboard) mount.stable();
+    mount.move(dt, intent);
+    mount.draw(dt);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     const speed = Math.hypot(v.x, v.z);
@@ -311,8 +317,10 @@ async function boot(): Promise<void> {
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
-    rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
-    avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
+    avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard
+      ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }
+      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);

@@ -28,7 +28,7 @@ function fabric(base: THREE.Color, weave: number, seed: number): THREE.CanvasTex
   return t;
 }
 
-export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; ride?: 'hang' | 'paddle' | 'sit' }
+export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; astride?: boolean; ride?: 'hang' | 'paddle' | 'sit' }
 
 export class Avatar {
   readonly group = new THREE.Group();
@@ -201,6 +201,7 @@ export class Avatar {
       const a = Math.sin(ph + (i ? Math.PI : 0));
       const L = this.legs[i];
       const jump = this.air * (i ? 0.5 : -0.15);
+      L.thigh.rotation.z = p.astride ? -s * 0.55 : 0;
       L.thigh.rotation.x = a * 0.75 * amp + this.crouch * 0.95 + jump + (p.swimming ? Math.sin(t * 5 + i * 3.1) * 0.35 : 0);
       L.shin.rotation.x = -(Math.max(0, -Math.cos(ph + (i ? Math.PI : 0))) * 1.25 * amp + 0.06) - this.crouch * 1.5 - this.air * 0.6;
       const A = this.arms[i];
