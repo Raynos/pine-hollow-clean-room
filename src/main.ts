@@ -233,6 +233,7 @@ async function boot(): Promise<void> {
     }, 5200);
   });
   const actors = new Actors(director, fx, physics, realm => world.ready(realm));
+  world.lamps.add(actors.glows());
   world.onRealmReady = (realm,group) => {
     if (realm === 'mines' || realm === 'heartwood') {
       const interior = group.getObjectByName('heartwood:inner') ?? group;

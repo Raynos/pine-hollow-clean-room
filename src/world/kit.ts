@@ -260,6 +260,7 @@ interface Acc { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
 export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; /** stands inside a room (src/world/rooms.ts): lit first when the hunter is indoors, last when outside */ room?: boolean; /** a glow with no lantern or flame at its centre: it wears no halo */ bare?: boolean }
 export interface Fire { x: number; y: number; z: number; size: number }
 export interface BoxOpts { yaw?: number; pitch?: number; roll?: number; solid?: boolean; walk?: boolean }
+const _ident4 = new THREE.Matrix4();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -350,6 +351,40 @@ export class Kit {
     const local = new THREE.Matrix4().compose(_p.addVectors(_a, _b).multiplyScalar(0.5), _q, _s.set(1, 1, 1));
     this.push(mat, g, local);
     if (o.solid) { const vertical = Math.abs(by - ay) > len * 0.9; if (vertical) { const w = this.world((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: len / 2, r, mat, tag: SPECS[mat].tag }); } else this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: r * 0.85, hy: len / 2, hz: r * 0.85, tag: SPECS[mat].tag }); }
+    return this;
+  }
+  /**
+   * A limb: one smooth tube through `pts` ([x, y, z, radius] each), eased by a spline, its girth wobbling by
+   * `gnarl` (0..0.3) so no two rings are the same round. A root, a bough, a pipe that bends: a run of `log`s
+   * shows a joint at every knuckle and reads as stacked drums.
+   */
+  limb(mat: MatId, pts: number[][], o: { seg?: number; steps?: number; gnarl?: number; cap?: boolean } = {}): this {
+    const curve = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(q[0], q[1], q[2])), false, 'centripetal');
+    const steps = o.steps ?? (pts.length - 1) * 5, seg = o.seg ?? 9, gn = o.gnarl ?? 0, k = 1 / SPECS[mat].uv, ou = rnd(), ph = rnd() * 6;
+    let rAvg = 0; for (const q of pts) rAvg += q[3]; rAvg /= pts.length;
+    const uRep = Math.max(1, Math.round(rAvg * 6.283 * k)), n1 = seg + 1;
+    const pos = new Float32Array((steps + 1) * n1 * 3), nor = new Float32Array((steps + 1) * n1 * 3), uv = new Float32Array((steps + 1) * n1 * 2), idx: number[] = [];
+    const c = new THREE.Vector3(), tan = new THREE.Vector3(), bx = new THREE.Vector3(), bz = new THREE.Vector3(), prev = new THREE.Vector3(), n = new THREE.Vector3();
+    let v = 0;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps; curve.getPoint(t, c); curve.getTangent(t, tan);
+      const f = t * (pts.length - 1), i0 = Math.min(pts.length - 2, Math.floor(f)), r = pts[i0][3] + (pts[i0 + 1][3] - pts[i0][3]) * (f - i0);
+      if (i === 0) { bx.set(0, 1, 0).addScaledVector(tan, -tan.y); if (bx.lengthSq() < 0.02) bx.set(1, 0, 0).addScaledVector(tan, -tan.x); }
+      else { bx.addScaledVector(tan, -bx.dot(tan)); v += c.distanceTo(prev); }      // the frame is carried along, so the tube does not twist
+      bx.normalize(); bz.crossVectors(tan, bx).normalize(); prev.copy(c);
+      for (let j = 0; j <= seg; j++) {
+        const ang = (j / seg) * 6.283185, jj = j % seg, w = 1 + gn * (Math.sin(jj * 2.4 + i * 0.9 + ph) * 0.55 + Math.sin(jj * 1.3 - i * 0.37 + ph * 1.7) * 0.45);
+        n.copy(bx).multiplyScalar(Math.cos(ang)).addScaledVector(bz, Math.sin(ang));
+        const o3 = (i * n1 + j) * 3; pos[o3] = c.x + n.x * r * w; pos[o3 + 1] = c.y + n.y * r * w; pos[o3 + 2] = c.z + n.z * r * w;
+        nor[o3] = n.x; nor[o3 + 1] = n.y; nor[o3 + 2] = n.z;
+        uv[(i * n1 + j) * 2] = (j / seg) * uRep + ou; uv[(i * n1 + j) * 2 + 1] = v * k;
+      }
+    }
+    for (let i = 0; i < steps; i++) for (let j = 0; j < seg; j++) { const a0 = i * n1 + j, b0 = a0 + n1; idx.push(a0, a0 + 1, b0, a0 + 1, b0 + 1, b0); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setIndex(idx);
+    this.push(mat, g, _ident4);
+    if (o.cap) { const e = pts[pts.length - 1], d = pts[pts.length - 2]; this.log(mat, e[0], e[1], e[2], e[0] + (e[0] - d[0]) * 0.02, e[1] + (e[1] - d[1]) * 0.02, e[2] + (e[2] - d[2]) * 0.02, e[3], { seg }); }
     return this;
   }
   /** Wall of stacked round logs from (ax, az) to (bx, bz), with optional openings [from, to, y0, y1] measured along the wall. */

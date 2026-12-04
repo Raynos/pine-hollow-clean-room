@@ -18,7 +18,26 @@ const NPC_NEAR = 14;
 export function prop(name: string): THREE.Group {
   const k = new Kit(0, 0, 0, 0);
   switch (name) {
-    case 'root': for (let i = 0; i < 6; i++) { const a = i * 1.05; k.log('bark', 0, 0.25, 0, Math.sin(a) * 1.5, -0.1, Math.cos(a) * 1.5, 0.2, { r2: 0.05, seg: 6 }); } k.log('bark', 0, 0, 0, 0.1, 0.8, 0, 0.3, { r2: 0.16, seg: 7 }); k.box('ember', 0.12, 0.62, 0.2, 0.2, 0.26, 0.16, { yaw: 0.5 }); k.box('ember', -0.2, 0.3, -0.16, 0.14, 0.2, 0.14, { yaw: 1.1 }); break;
+    case 'root': {
+      // The glowing root: a knee of the Heartpine's root heaved out of the bank, as thick as a thigh, its bark
+      // burst along the crown where the sap has swollen it. The sap is the light: it shows through the split and
+      // has run down both flanks and set. (It was six twigs, a stub and one lit box.) Its ends go deep: the bank
+      // is steep, and a root that stops at the turf hangs in the air on the low side.
+      const arch = [[-2.1, -1.3, 0.5, 0.2], [-1.5, -0.1, 0.28, 0.27], [-0.9, 0.62, 0.05, 0.33], [-0.1, 0.92, -0.1, 0.36], [0.7, 0.7, 0.0, 0.33], [1.35, 0.1, 0.22, 0.28], [2.0, -1.3, 0.55, 0.2]];
+      k.limb('bark', arch, { seg: 11, steps: 36, gnarl: 0.16 });
+      // lesser roots that leave the knee, run along the ground and dive
+      k.limb('bark', [[-0.9, 0.5, 0.1, 0.2], [-1.25, 0.05, 0.8, 0.17], [-1.7, -0.6, 1.4, 0.13], [-2.2, -1.9, 1.9, 0.08]], { seg: 8, gnarl: 0.14 });
+      k.limb('bark', [[-0.3, 0.75, -0.2, 0.2], [-0.5, 0.2, -1.0, 0.18], [-0.3, -0.4, -1.7, 0.13], [0.1, -1.9, -2.3, 0.08]], { seg: 8, gnarl: 0.14 });
+      k.limb('bark', [[0.8, 0.55, -0.1, 0.18], [1.25, 0.1, -0.8, 0.15], [1.8, -0.5, -1.2, 0.11], [2.3, -1.9, -1.5, 0.07]], { seg: 8, gnarl: 0.14 });
+      k.limb('bark', [[1.0, 0.4, 0.2, 0.16], [1.35, -0.1, 0.9, 0.13], [1.5, -1.8, 1.5, 0.07]], { seg: 7, gnarl: 0.14 });
+      // the split along the crown, on both shoulders: the sap inside shows through
+      k.limb('molten', [[-1.0, 0.86, 0.06, 0.05], [-0.5, 1.12, -0.06, 0.09], [0.0, 1.22, -0.1, 0.1], [0.5, 1.1, -0.05, 0.08], [0.95, 0.83, 0.02, 0.04]], { seg: 5, steps: 14 });
+      for (const sd of [-1, 1]) k.limb('ember', [[-0.7, 0.72, sd * 0.3, 0.02], [-0.2, 0.98, sd * 0.3 - 0.1, 0.035], [0.35, 0.95, sd * 0.31 - 0.08, 0.03], [0.8, 0.66, sd * 0.3, 0.02]], { seg: 4, steps: 10 });
+      // beads of set sap down both flanks
+      for (const [x, y, z, r] of [[-0.25, 0.62, 0.36, 0.06], [0.2, 0.58, 0.36, 0.05], [0.5, 0.42, 0.34, 0.04], [-0.55, 0.4, 0.36, 0.045], [0.0, 0.36, 0.4, 0.035], [-0.1, 0.6, -0.42, 0.055], [0.35, 0.5, -0.4, 0.045], [-0.5, 0.42, -0.36, 0.04]] as const) k.log('molten', x, y + r * 1.1, z, x, y - r * 0.5, z, r * 0.3, { r2: r * 0.7, seg: 7 });
+      // the bark it shed
+      for (const [x, z, a] of [[-0.7, 0.85, 0.4], [0.75, 0.9, 1.9], [0.3, -0.8, 2.8]] as const) k.box('bark', x, 0.03, z, 0.32, 0.04, 0.16, { yaw: a, roll: 0.2, solid: false });
+      break; }
     case 'tracks': for (let i = 0; i < 4; i++) { const x = (i % 2 ? 0.2 : -0.2), z = i * 0.5 - 0.8; k.box('ember', x, 0.03, z, 0.13, 0.02, 0.16, { yaw: 0.2 }); k.box('ember', x - 0.07, 0.03, z - 0.13, 0.05, 0.02, 0.06); k.box('ember', x + 0.07, 0.03, z - 0.13, 0.05, 0.02, 0.06); } break;
     case 'ledger': {
       // a standing desk, the ledger open on its slope, an inkpot with its quill, a candle burnt low
@@ -181,6 +200,12 @@ export class Actors {
         this.things.push({ it, obj, float: it.kind === 'collectible' });
       }
     }
+  }
+
+  /** The light of the props that glow (the amber root of the first quest): lamps for the world's pool, so the
+   *  root lights the bank it lies on and is seen from the road. */
+  glows(): { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number }[] {
+    return this.things.filter((t) => t.it.prop === 'root').map((t) => ({ x: t.it.pos.x, y: t.it.pos.y + 2.0, z: t.it.pos.z, color: 0xffa040, intensity: 22, dist: 12, flicker: 0.4 }));
   }
 
   placeRealm(realm: string): void {

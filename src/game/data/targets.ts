@@ -17,7 +17,7 @@ export const TARGETS: Record<string, TargetDef> = {
   mill_shutters: {label:'Millrace shutter',verb:'Bar the shutter',prop:'sluice',at:[['mill',-4,5],['mill',4,7],['mill',10,4]]},
   road_cart: {label:'Carter’s wagon',verb:'Walk beside the cart',prop:'roadcart',at:[['lodge',0,0]]},
   // ---- main quest
-  amber_root: { label: 'Glowing root', verb: 'Cut a root sample', prop: 'root', at: [['pond_n', 4, 4]] },
+  amber_root: { label: 'Glowing root', verb: 'Cut a root sample', prop: 'root', at: [['pond_n', 1.4, 3.6]] },
   tanner_trail: {
     label: 'Limping tracks', verb: 'Read the trail', prop: 'tracks',
     at: [['camp1', 16, -10], ['camp1', 32, -24], ['blind', -9, 9]],
