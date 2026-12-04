@@ -66,7 +66,7 @@ function lookout(physics: Physics, lamps: Lamps): THREE.Group {
   // zipline anchor on the south rail by the boarding spot, its arm out over the edge (the line leaves
   // straight off the deck: from the west rail it ran along it into the corner post, tests/rides.test.mjs);
   // and the old signal brazier
-  k.log('logs', -1.5, T, S, -1.5, T + 3.4, S, 0.16, { seg: 7 }); k.beam('logs', -1.5, T + 3.3, S, -1.5, T + 3.3, S + 0.9, 0.14);
+  k.log('logs', -1.5, T, S, -1.5, T + 3.4, S, 0.16, { seg: 7 }); k.beam('logs', -1.5, T + 3.3, S, -1.5, T + 3.3, S + 1.45, 0.14); k.beam('logs', -1.5, T + 2.2, S, -1.5, T + 3.25, S + 1.1, 0.09);   // (the arm reaches the line's new start, with a brace under it)
   k.log('rust', 4.2, T, -4.2, 4.2, T + 0.9, -4.2, 0.3, { seg: 8, r2: 0.42 }); k.box('ember', 4.2, T + 0.92, -4.2, 0.6, 0.06, 0.6, { solid: false }); k.lamp(4.2, T + 1.4, -4.2, 0xff7030, 14, 16, 0.3);
   k.fires.push({ x: CRAG.x + 4.2, y: y + T + 1.0, z: CRAG.z - 4.2, size: 0.7 });
   // ground level: palisade stubs and a guard fire
