@@ -296,6 +296,15 @@ export class Physics {
     return res ? res.time_of_impact : maxDist;
   }
 
+  private readonly uprightOf = new Map<number, Physics['uprights'][number]>();
+  /** Lane R4-A: the fadeable upright (trunk, post) of a collider, for the camera's clearance from where it is drawn. */
+  upright(handle: number): Physics['uprights'][number] | undefined {
+    const u = this.uprightOf.get(handle);
+    if (u && u.handle === handle && this.fadeRadii.has(handle)) return u;
+    this.uprightOf.clear(); for (const w of this.uprights) this.uprightOf.set(w.handle, w);
+    return this.uprightOf.get(handle);
+  }
+
   /** A narrow world post can be ignored by the arm only if its surface fades. */
   isThin(handle: number, radius: number): boolean {
     return (this.fadeRadii.get(handle) ?? Infinity) <= radius;

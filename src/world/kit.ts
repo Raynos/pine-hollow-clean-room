@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { pbr, patchMaterial, shared, texPair, thinFadeMaterials } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { addHinge } from './hinges';
+import { LENS_PROPS } from '../game/lensprops';
 import { groundHeight } from './layout';
 
 /** A roof of split shakes: courses that follow the pitch whichever way the roof faces, each shake its own grey,
@@ -253,6 +254,8 @@ float glN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2
     return m;
   }, uv: 1, tag: 'wood', shadow: false },
 };
+/** lane R4-A: drawn pieces the lens need not keep off: window glass and the wash (flat on a wall). */
+const NO_LENS = new Set<MatId>(['glass', 'wash', 'window']);
 const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
 
@@ -287,6 +290,11 @@ export class Kit {
   private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string; deck?: boolean; roof?: boolean }[] = [];
   private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string; mat?: MatId }[] = [];
   private readonly hulls: { pts: Float32Array; tag: string }[] = [];
+  /** lane R4-A: the pieces drawn with no collider (a lantern, a lamp's arm, a beam, a sign, a rail):
+   *  the third-person lens keeps off them (src/game/lensprops.ts). Off while a log wall lays its logs
+   *  (the wall's own collider covers them). */
+  private readonly lensBoxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number }[] = [];
+  private noLens = false;
   private readonly base = new THREE.Matrix4();
   private readonly baseQ = new THREE.Quaternion();
 
@@ -332,6 +340,7 @@ export class Kit {
     this.push(mat, g, local);
     if (mat === 'roof' && sx * sz > 4) { const c = this.world(x, y, z); FOOTPRINTS.push({ kind: 'lean', x: c.x, y: c.y, z: c.z, yaw: this.yaw + (o.yaw ?? 0), hw: sx / 2, hd: sz / 2, tilt: o.roll ?? 0 }); }
     if (o.solid !== false && SPECS[mat].shadow !== false) this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag: SPECS[mat].tag, deck: !!o.walk, roof: mat === 'roof' });
+    else if (!this.noLens && !NO_LENS.has(mat)) this.lensBoxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2 });
     return this;
   }
   /** Box-section beam from a to b (local points). */
@@ -349,6 +358,7 @@ export class Kit {
     _q.setFromUnitVectors(_up, _b.clone().sub(_a).normalize());
     const local = new THREE.Matrix4().compose(_p.addVectors(_a, _b).multiplyScalar(0.5), _q, _s.set(1, 1, 1));
     this.push(mat, g, local);
+    if (!o.solid && !this.noLens && !NO_LENS.has(mat)) this.lensBoxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: Math.max(r, o.r2 ?? r), hy: len / 2, hz: Math.max(r, o.r2 ?? r) });
     if (o.solid) { const vertical = Math.abs(by - ay) > len * 0.9; if (vertical) { const w = this.world((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: len / 2, r, mat, tag: SPECS[mat].tag }); } else this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: r * 0.85, hy: len / 2, hz: r * 0.85, tag: SPECS[mat].tag }); }
     return this;
   }
@@ -360,7 +370,9 @@ export class Kit {
       // split the course around openings
       let segs: [number, number][] = [[-over, len + over]];
       for (const [f, t, oy0, oy1] of openings) if (y + r > y0 + oy0 && y - r < y0 + oy1) { const next: [number, number][] = []; for (const [s, e] of segs) { if (t <= s || f >= e) next.push([s, e]); else { if (f > s) next.push([s, f]); if (t < e) next.push([t, e]); } } segs = next; }
+      this.noLens = true;
       for (const [s, e] of segs) if (e - s > 0.15) this.log(mat, ax + ux * s, y, az + uz * s, ax + ux * e, y, az + uz * e, r * (0.94 + rnd() * 0.1), { seg: 7 });
+      this.noLens = false;
     }
     // colliders: one box per solid span (full height), plus lintels above openings
     const yaw = Math.atan2(bx - ax, bz - az);
@@ -380,6 +392,13 @@ export class Kit {
     const w = Math.max(e1.length(), pts[2].distanceTo(pts[3])), h = e2.length(); const uvs = [[0, 0], [w * k, 0], [w * k, h * k], [0, h * k]];
     const emit = (flip: boolean) => { const b = a.pos.length / 3; pts.forEach((q, i) => { a.pos.push(q.x, q.y, q.z); a.nor.push(flip ? -n.x : n.x, flip ? -n.y : n.y, flip ? -n.z : n.z); a.uv.push(uvs[i][0], uvs[i][1]); }); if (flip) a.idx.push(b, b + 2, b + 1, b, b + 3, b + 2); else a.idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
     emit(false); if (twoSided) emit(true);
+    // lane R4-A: a cloth, an awning, a hide on a frame: the lens keeps off it as off a thin box round it
+    if (!this.noLens && !NO_LENS.has(mat) && n.lengthSq() > 0.5) {
+      const c = pts[0].clone().add(pts[1]).add(pts[2]).add(pts[3]).multiplyScalar(0.25);
+      const u = e1.lengthSq() > 1e-8 ? e1.clone().normalize() : pts[2].clone().sub(pts[3]).normalize(), v = n.clone().cross(u).normalize();
+      let hu = 0, hv = 0; for (const q of pts) { const d = q.clone().sub(c); hu = Math.max(hu, Math.abs(d.dot(u))); hv = Math.max(hv, Math.abs(d.dot(v))); }
+      if (hu * hv < 6) this.lensBoxes.push({ m: new THREE.Matrix4().makeBasis(u, v, n).setPosition(c), hx: hu, hy: hv, hz: 0.01 });
+    }
     return this;
   }
   tri(mat: MatId, p: number[][], twoSided = true): this {
@@ -624,6 +643,7 @@ export class Kit {
       physics.label = name + ':hull';
       for (const h of this.hulls) physics.addHull(h.pts, h.tag, Layer.World);
       physics.label = was;
+      for (const b of this.lensBoxes) { b.m.decompose(_p, _q, _s); LENS_PROPS.add(_p.x, _p.y, _p.z, b.m.elements, b.hx, b.hy, b.hz, name); }
     }
     for (const d of this.hinges) {
       const pivot = doorLeaf(d.hx, d.y, d.hz, d.yaw, d.w, d.h, this.lamps);

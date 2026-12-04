@@ -4,11 +4,25 @@ import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
 import { clamp, damp, noise2, smoothstep, wrapAngle } from '../core/noise';
 import { AHEAD, ARM, HOLD, POST, armPlan, easeArm, heroAlpha, keepPitch, type ArmState } from './boom';
+import { LENS_PROPS, type LensProps } from './lensprops';
 
 /** The lens's ball, and the gap kept between it and what it meets, metres. */
 const LENS = 0.24, SKIN = 0.05;
-/** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
-const CROWN_MIN = 1.3;
+/** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders). Lane R4-A:
+ *  1.3 m was the review's "snaps to point-blank behind the hood" running through the pines; the leaves
+ *  now vanish within 45% of their fade's range of the lens (src/core/gfx.ts nearFade), so the arm need
+ *  not dive into the hood to keep out of them. */
+const CROWN_MIN = 1.8;
+/** Lane R4-A: where the lens may end (CameraRig.keepClear): never within a small prop's clearance
+ *  (src/game/lensprops.ts) nor inside a post or a trunk. Tried, in steps of `step`: shorter (down to
+ *  `floor`), longer (up to the room the sweep found), or slid across the view (`sides`, metres); each way
+ *  costs its distance times its weight, the way taken last frame `keep` times that (no flip-flop); the
+ *  slide eases at `rate` (1/s). A post or a trunk is kept `bark` metres off where it is drawn (a trunk is
+ *  drawn wider than its collider); the view's turn is looked ahead of by `look` seconds. The line from the
+ *  lens to her chest (`chest` under the pivot, `lineN` points) must not pass through a prop over `hides`
+ *  half-size (a hide on a stall's frame hid her whole). Running (over `run` m/s) the view never turns by itself: a turn of the
+ *  view turns her run, and the review saw the view swing round in front of her. */
+const CLEAR = { step: 0.1, floor: 1.2, sides: [0.25, 0.5, 0.75], costIn: 1, costOut: 3, costSide: 0.8, keep: 0.6, rate: 7, run: 1.2, bark: 0.3, look: 0.21, chest: 0.45, lineN: 10, hides: 0.2 } as const;
 /** lane W: how far short of a crown's edge the lens is kept, metres. Half the lens's ball (lanes N to U)
  *  left the lens in the boughs on 79 frames of the camera bot's run, 72 of them at a gallop, and more
  *  once trunks no longer held the arm in among the trees; a margin past the ball buys the easing time. */
@@ -76,6 +90,19 @@ export class CameraRig {
   private readonly cranes = ARM.cranes.map((a) => ({ a, free: 0 }));
   private readonly sides = ARM.sides.flatMap((a) => [{ turn: -1 as const, a, free: 0 }, { turn: 1 as const, a, free: 0 }]);
   private readonly thin = (h: number): boolean => this.physics.isThin(h, POST.radius);
+  /** lane R4-A: the small built pieces the lens keeps off */
+  props: LensProps = LENS_PROPS;
+  /** lane R4-A: the way keepClear took last frame (0 none, 1 in, 2 out, 3 across), the slide it wants and has */
+  private clearWay = 0; private slideWant = 0; private slide = 0;
+  private readonly okP = new THREE.Vector3(); private readonly okD = new THREE.Vector3(); private readonly okD2 = new THREE.Vector3(); private clearYawLast = 0;
+  private okHit = false; private okEx = -1;
+  private readonly okCb = (_t: unknown, h: number): void => {
+    if (this.okHit || h === this.okEx || !this.physics.isThin(h, POST.radius)) return;
+    const u = this.physics.upright(h);
+    if (!u) { this.okHit = true; return; }
+    const p = this.okP, drawn = u.label === 'tree' ? u.r * 1.35 + 0.06 : u.r + 0.05;
+    if (p.y > u.y - u.hh - CLEAR.bark && p.y < u.y + u.hh + CLEAR.bark && Math.hypot(p.x - u.x, p.z - u.z) < drawn + CLEAR.bark) this.okHit = true;
+  };
   private readonly solid = (h: number): boolean => !this.physics.isThin(h, POST.radius);
 
   constructor(private readonly camera: THREE.PerspectiveCamera, private readonly physics: Physics) {}
@@ -194,6 +221,61 @@ export class CameraRig {
     return free;
   }
 
+  /** Lane R4-A: may the lens sit at (x, y, z): clear of every small prop's clearance and of posts and trunks? */
+  private lensOk(x: number, y: number, z: number, exclude: number): boolean {
+    if (this.props.at(x, y, z)) return false;
+    this.okHit = false; this.okEx = exclude;
+    this.physics.overlapSphere(this.okP.set(x, y, z), 0.6 * 0.35 + 0.06 + CLEAR.bark, Layer.World, this.okCb);
+    return !this.okHit;
+  }
+
+  /** Lane R4-A: is the line from the lens (`L` along the arm, `s` across) to the hunter's chest free of a
+   *  prop big enough to hide her (posts and trunks fade there; a hide or a sign does not)? */
+  private seesHer(L: number, s: number): boolean {
+    const P = this.pivot, d = this.dir, R = this.right;
+    const lx = P.x + d.x * L + R.x * s, ly = P.y + d.y * L, lz = P.z + d.z * L + R.z * s, cy = P.y - CLEAR.chest;
+    for (let k = 1; k < CLEAR.lineN; k++) {
+      const t = k / CLEAR.lineN;
+      if (this.props.blocks(lx + (P.x - lx) * t, ly + (cy - ly) * t, lz + (P.z - lz) * t, CLEAR.hides)) return false;
+    }
+    return true;
+  }
+
+  /**
+   * Lane R4-A: the arm's length when its end at `want` would be inside a small prop's clearance or a post
+   * or a trunk (a thin thing far along the arm is looked past; only the lens's own place is asked): the
+   * nearest clear place by CLEAR's costs, shorter, longer (no further than `free`, the room before a
+   * wall) or slid across the view (sets slideWant). Nothing clear near: `want` as it was.
+   */
+  private keepClear(want: number, free: number, exclude: number, ahead: THREE.Vector3 | null): number {
+    const P = this.pivot, d = this.dir, R = this.right;
+    // the view turning: where the arm will point in a moment; a prop met there is eased in for now
+    if (ahead) {
+      const a = (L: number): boolean => this.lensOk(P.x + ahead.x * L, P.y + ahead.y * L, P.z + ahead.z * L, exclude);
+      if (!a(want)) for (let L = want - CLEAR.step; L >= CLEAR.floor; L -= CLEAR.step) if (a(L)) { want = L; break; }
+    }
+    const ok = (L: number, s = 0): boolean => this.lensOk(P.x + d.x * L + R.x * s, P.y + d.y * L, P.z + d.z * L + R.z * s, exclude) && this.seesHer(L, s);
+    if (ok(want)) { this.clearWay = 0; this.slideWant = 0; return want; }
+    let inL = -1, outL = -1, side = 0;
+    for (let L = want - CLEAR.step; L >= CLEAR.floor; L -= CLEAR.step) if (ok(L)) { inL = L; break; }
+    for (let L = want + CLEAR.step; L <= free + 1e-6; L += CLEAR.step) if (ok(L)) { outL = L; break; }
+    this.okD.copy(P).addScaledVector(d, want);
+    const first = this.slide < 0 ? -1 : 1;
+    across: for (const s of CLEAR.sides) for (const sg of [first, -first]) {
+      this.probe.copy(R).multiplyScalar(sg);
+      if (this.physics.sphereCastWhere(this.okD, this.probe, LENS, s + SKIN, Layer.World, exclude, this.solid) < s + SKIN) continue;
+      if (ok(want, s * sg)) { side = s * sg; break across; }
+    }
+    const k = (way: number): number => (way === this.clearWay ? CLEAR.keep : 1);
+    let best = Infinity, way = 0;
+    if (inL >= 0 && (want - inL) * CLEAR.costIn * k(1) < best) { best = (want - inL) * CLEAR.costIn * k(1); way = 1; }
+    if (outL >= 0 && (outL - want) * CLEAR.costOut * k(2) < best) { best = (outL - want) * CLEAR.costOut * k(2); way = 2; }
+    if (side !== 0 && Math.abs(side) * CLEAR.costSide * k(3) < best) { best = Math.abs(side) * CLEAR.costSide * k(3); way = 3; }
+    this.clearWay = way; this.slideWant = way === 3 ? side : 0;
+    if (way === 2) this.arm.hold = 0;   // out of a post's way: at once, not after the arm's wait
+    return way === 1 ? inL : way === 2 ? outL : want;
+  }
+
   update(dt: number, i: RigInput): void {
     this.t += dt;
     const cam = this.camera;
@@ -278,7 +360,7 @@ export class CameraRig {
       for (const s of this.sides) s.free = this.reach(this.armDir(this.probe, yaw + s.turn * s.a, pitch, ARM.cranes[0], side, lift), want, i.exclude);
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
       craneWant = plan.crane;
-      if (plan.turn && this.autoTurn) this.yaw += plan.turn * (this.dist < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
+      if (plan.turn && this.autoTurn && i.speed < CLEAR.run) this.yaw += plan.turn * (this.dist < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
     }
     this.crane = damp(this.crane, craneWant, craneWant > this.crane ? (this.dist < 1.5 ? 24 : 12) : 2.5, dt);
     if (this.crane < 0.002) this.crane = 0;
@@ -308,7 +390,11 @@ export class CameraRig {
         if (Math.abs(turn) < 0.02 && this.from.distanceToSquared(this.pivot) < 1e-4) break;
         const d = this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift);
         const room = this.physics.sphereCastWhere(this.from, d, LENS + AHEAD.wallMargin, want, Layer.World, i.exclude, this.solid);
-        let ahead = room < want ? Math.max(ARM.min * 0.5, room - SKIN) : want;
+        // lane R4-A: a wall met only where the walk will take her is eased toward, not dived for: from a
+        // pivot moved ahead the arm comes in no shorter than ARM.min unless the room now is shorter (the
+        // review's sprint sideways into the pines pulled it to 1.1 m off a giant she slid along)
+        const floor = mx !== 0 || my !== 0 || mz !== 0 ? Math.min(ARM.min, free) : ARM.min * 0.5;
+        let ahead = room < want ? Math.max(floor, room - SKIN) : want;
         if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, CROWN_PAD); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
         if (ahead < w.ahead) { w.ahead = ahead; target = Math.min(target, ahead); }
       }
@@ -318,6 +404,12 @@ export class CameraRig {
     // Lane U: eased in like the look-ahead (boughs have no collider to keep out of): cutting the arm at a
     // crown was nine in ten of the view's jumps at a gallop.
     if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, CROWN_PAD); if (c < target) target = w.crown = Math.max(CROWN_MIN, c - SKIN); }
+    // lane R4-A: the lens never ends in a small prop, a post or a trunk (keepClear)
+    if (third) {
+      const turn = clamp(wrapAngle(yaw - this.clearYawLast) / Math.max(dt, 1e-3), -6, 6) * CLEAR.look;
+      this.clearYawLast = yaw;
+      target = this.keepClear(target, free, i.exclude, Math.abs(turn) > 0.02 ? this.armDir(this.okD2, yaw + turn, pitch, this.crane, side, lift) : null);
+    } else { this.clearWay = 0; this.slideWant = 0; }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
     this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
     w.target = target; w.dist = this.dist; w.crane = this.crane; w.px = this.pivot.x; w.py = this.pivot.y; w.pz = this.pivot.z;
@@ -332,10 +424,12 @@ export class CameraRig {
       else if (l < R && r > l) asideWant = Math.min(R - l, r - SKIN) * 0.5;
     }
     this.aside = damp(this.aside, asideWant, 6, dt); w.aside = this.aside;
-    if (Math.abs(this.aside) > 0.002) {
-      this.probe.copy(this.right).multiplyScalar(Math.sign(this.aside));
-      const room = this.physics.sphereCastWhere(this.tp, this.probe, LENS, Math.abs(this.aside) + SKIN, Layer.World, i.exclude, this.solid) - SKIN;
-      this.tp.addScaledVector(this.probe, Math.max(0, Math.min(Math.abs(this.aside), room)));
+    this.slide = damp(this.slide, this.slideWant, CLEAR.rate, dt); if (Math.abs(this.slide) < 0.002 && this.slideWant === 0) this.slide = 0;
+    const across = this.aside + this.slide;
+    if (Math.abs(across) > 0.002) {
+      this.probe.copy(this.right).multiplyScalar(Math.sign(across));
+      const room = this.physics.sphereCastWhere(this.tp, this.probe, LENS, Math.abs(across) + SKIN, Layer.World, i.exclude, this.solid) - SKIN;
+      this.tp.addScaledVector(this.probe, Math.max(0, Math.min(Math.abs(across), room)));
     }
 
     cam.position.lerpVectors(this.tp, this.eye, fp);
