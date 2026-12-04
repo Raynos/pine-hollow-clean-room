@@ -27,22 +27,39 @@ const NOISE = /* glsl */ `
     return mix( mix( mix( phH( i ), phH( i + vec3( 1, 0, 0 ) ), f.x ), mix( phH( i + vec3( 0, 1, 0 ) ), phH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                 mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
 
-export function charMaterial(o: { double?: boolean; canopy?: boolean } = {}): { mat: THREE.MeshStandardMaterial; u: CharU } {
+/** Enemy people (src/world/personrig.ts): the creature skin's hit flash, death dissolve and amber veins
+ *  (src/world/rigs.ts skinMaterial), shared by every material of one person so all of it goes together. */
+export interface CharFx { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; /** veins in the cloth: 0 none */ uVein: { value: number } }
+const FX_DISSOLVE = /* glsl */ `
+      float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
+      if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;`;
+const FX_END = /* glsl */ `
+      {
+        float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
+        float veins = smoothstep( 0.05, 0.0, vn ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein * step( vMsk.w, -1.5 );   // in the cloak's weave only (its sheet marks w -2)
+        float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
+        float edge = uDissolve > 0.0 ? smoothstep( 0.12, 0.0, phDn - ( uDissolve * 1.15 - 0.08 ) ) : 0.0;
+        outgoingLight += uGlow * ( veins * pulse * 2.6 * uGlowAmt + edge * 9.0 );
+        outgoingLight += vec3( 1.0, 0.82, 0.6 ) * uFlash * 0.5;
+      }`;
+
+export function charMaterial(o: { double?: boolean; canopy?: boolean; fx?: CharFx } = {}): { mat: THREE.MeshStandardMaterial; u: CharU } {
   const u: CharU = {
     uHoodAxis: { value: new THREE.Vector3(0, 0, 1) }, uHair: { value: new THREE.Color(0x2a1c12) }, uDbg: { value: 0 },
     uEyeA: { value: new THREE.Vector4(0.031, 0.0138, 0.0058, 0.004) }, uEyeB: { value: new THREE.Vector4(0.0012, -0.0758, 0.0255, 0.0195) },
   };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
+  const fx = o.fx;
   patchMaterial(mat, {
-    key: 'char5' + (o.double ? 'd' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>) },
+    key: 'char5' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
       for ( int k = 0; k < 4; k ++ ) { float b = skinIndex[ k ]; vDbg += skinWeight[ k ] * ( 0.5 + 0.5 * cos( b * 2.4 + vec3( 0.0, 2.1, 4.2 ) ) ); }
 #endif`,
     fragmentPars: `uniform vec3 uCharSky; uniform vec3 uCharGround; uniform vec3 uCharSun; uniform vec3 uHoodAxis; uniform vec3 uHair; uniform float uDbg; uniform vec4 uEyeA; uniform vec4 uEyeB;
-varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n${NOISE}`,
-    fragmentNormal: /* glsl */ `
+varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n${NOISE}${fx ? '\nuniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein;' : ''}`,
+    fragmentNormal: (fx ? FX_DISSOLVE : '') + /* glsl */ `
       float cm = vMat; vec3 rp = vRest;
       float chN1 = phN( rp * 11.0 ), chN2 = phN( rp * 43.0 );
       float chPx = length( fwidth( rp ) );
@@ -161,7 +178,7 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
         else if ( uDbg > 2.5 ) outgoingLight = mix( vec3( 0.12 ), vec3( 0.9, 0.1, 0.8 ), chMask.x ) + vec3( 0.0, 0.8, 0.0 ) * chMask.y + vec3( 0.0, 0.2, 1.0 ) * chMask.z + vec3( 0.7, 0.2, 0.0 ) * vMsk.y;
         else if ( uDbg > 1.5 ) outgoingLight = outgoingLight / max( base, vec3( 0.02 ) ) * 0.18;
         else if ( uDbg > 0.5 ) outgoingLight = ( normal * 0.5 + 0.5 ) * 0.6;
-      }`,
+      }` + (fx ? FX_END : ''),
   });
   return { mat, u };
 }
