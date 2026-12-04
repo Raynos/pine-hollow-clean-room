@@ -7,11 +7,12 @@ import { load, unload } from '../tests/load.mjs';
 const port=process.env.PH_PORT;
 if (!port) throw Error('Supply PH_PORT');
 const {MAIN_QUEST_ORDER,QUESTS}=await load('/src/game/data/index.ts');
+const {realmAt}=await load('/src/game/director.ts');
 await unload();
 const file=process.argv[2];
 const cases=file?MAIN_QUEST_ORDER.flatMap(q=>QUESTS[q].steps.map((_,i)=>q+':'+i)):
   ['fight','cart_glimmer','whisper_lift','canoe_run','zip_crag','mounted','summoned','dead','talk','panel','legacy'];
-const b=await browserSession(port,file?'continue-steps':'continue-states');
+const b=await browserSession(port,file?'continue-slots':'continue-states');
 const read=()=>JSON.parse(localStorage.getItem('ph.save.v1'));
 const readSlot='('+read.toString()+')()';
 try {
@@ -19,9 +20,12 @@ try {
   const origin='http://localhost:'+port+'/';
   // Setup enters the actual journey in a fresh document. Every measured load
   // then reloads the same page and activates the title's Continue button.
-  for (const name of cases) {
-    await b.call('Page.navigate',{url:origin+'?new&ui=desktop'});
-    await b.wait('!!window.__ph && location.search.includes("new")');
+  for (const [index,name] of cases.entries()) {
+    // The previous Continue already left us in a fully loaded world.
+    if (index === 0 || !file) {
+      await b.call('Page.navigate',{url:origin+'?new&ui=desktop'});
+      await b.wait('!!window.__ph && location.search.includes("new")');
+    }
     let fixture;
     if (file) {
       const end=Date.now()+1200000;
@@ -36,9 +40,10 @@ try {
       const name=${JSON.stringify(name)}, f=${JSON.stringify(fixture??null)};
       const {MAIN_QUEST_ORDER,QUESTS}=await import('/src/game/data/index.ts');
       if(f){
-        g.restore(f.slot); for(const w of P.owned)a.give(w);
-        Object.assign(a.ammo,f.ammo); a.equip(f.weapon);
-        if(f.slot.at){const s=f.slot.at; player.teleport(s.x,s.y,s.z);rig.yaw=s.yaw;}
+        // This is the exact slot written at the live quest-step event.
+        // No intervening save can normalize the data before Continue sees it.
+        g.restore(f.slot);
+        localStorage.setItem('ph.save.v1',JSON.stringify(f.slot));
       } else {
         const q=g.quests;
         for(const id of [...MAIN_QUEST_ORDER.slice(0,8),'sq_canoe','sq_zipline']){
@@ -70,7 +75,7 @@ try {
         if(name==='talk')hud.say(g.talk('warden'),true);
         if(name==='panel')panels.show('bag');
       }
-      g.saveNow();const s=${readSlot};
+      if(!f)g.saveNow();const s=${readSlot};
       const expected=d.resumePoint(s.at);
       history.replaceState(null,'','/');
       if(name==='legacy'){
@@ -80,7 +85,7 @@ try {
       }
       // Preserve this explicit save while the fixture is being unloaded.
       const {Save}=await import('/src/game/save.ts'); Save.detach();
-      return {s,expected};
+      return {s,expected,ridePos:d.ride ? {...d.ride.pos} : null};
     })()`);
     await b.call('Page.reload');
     await b.wait('!!document.querySelector("[data-go=continue].show") && !!window.__ph');
@@ -91,7 +96,7 @@ try {
         ammo:p.arsenal.ammo,ride:p.director.ride?.id??null,rideT:p.director.ride?.t,
         mount:p.mount.state,talking:p.hud.talking,panel:p.panels.open,max:g.player.maxHp};
     })()`);
-    const {s,expected:spot}=expected;
+    const {s,expected:spot,ridePos}=expected;
     const checks=[];
     function same(key,a,c){try{assert.deepEqual(a,c);}catch{checks.push({key,expected:a,actual:c});}}
     if(name!=='legacy'){
@@ -104,6 +109,13 @@ try {
       if(s.journey.ride){same('ride',s.journey.ride.id,actual.ride);same('ride time',s.journey.ride.seconds,actual.rideT);}
       else if(Math.hypot(actual.pos[0]-spot.x,actual.pos[1]-spot.y,actual.pos[2]-spot.z)>1)
         checks.push({key:'position',spot,actual:actual.pos});
+      const position=s.journey.ride?ridePos:spot;
+      if(position){
+        same('realm',realmAt(position.x,position.y+0.5,position.z),
+          realmAt(actual.pos[0],actual.pos[1]+0.5,actual.pos[2]));
+        if(s.journey.ride && Math.hypot(actual.pos[0]-position.x,actual.pos[1]-position.y,actual.pos[2]-position.z)>1)
+          checks.push({key:'ride position',position,actual:actual.pos});
+      }
       if(name==='mounted'||name==='summoned')same('mount state',name==='mounted'?'ridden':'waiting',actual.mount);
       for(const k of Object.keys(s.defeated))if(s.defeated[k]>Date.now())same(k,s.defeated[k],actual.s.defeated[k]);
     }

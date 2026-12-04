@@ -162,6 +162,23 @@ test('the live journey and kill history survive cooldown expiry and older saves'
   game.dispose();
 });
 
+test('Continue resumes a running happening with its counters and time left', async () => {
+  const m = await mods(), game = new m.Game({ bus: new m.EventBus(), persist: false });
+  const { HAPPENINGS } = await load('/src/game/data/index.ts');
+  game.newGame(false);
+  const index = HAPPENINGS.findIndex(e => e.id === 'hp_first_howl');
+  assert.ok(game.happenings.begin(index));
+  game.happenings.update(14, {x:0,y:0,z:0}, () => undefined);
+  const slot = JSON.parse(JSON.stringify(game.snapshot()));
+  assert.ok(slot.happenings.active.remaining < HAPPENINGS[index].duration);
+  game.restore(slot);
+  assert.deepEqual(game.quests.toJSON(), slot.quests);
+  assert.equal(game.happenings.active.timeLeft, slot.happenings.active.remaining);
+  game.newGame(false);
+  assert.equal(game.happenings.active, null);
+  game.dispose();
+});
+
 test('a save taken in the step notification contains the new counters', async () => {
   const m = await mods(), bus = new m.EventBus();
   const g = new m.Game({ bus, persist: false });
