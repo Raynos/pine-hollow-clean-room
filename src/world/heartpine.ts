@@ -83,12 +83,39 @@ function cleared(c: THREE.Vector3, dir: THREE.Vector3, len: number, ox: number, 
   return false;
 }
 
+/** The collider paths are also needed by the cave mesher before a tree has
+ * been drawn. Use the same seed and samples in either construction order. */
+export function heartRoots(rnd = mulberry32(4242),
+  draw?: (points: THREE.Vector3[], radii: number[]) => void): number[] {
+  const gy = groundHeight(MANA.x, MANA.z), samples: number[] = [];
+  for (let i = 0; i < 13; i++) {
+    const a0 = (i / 13) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
+    const L = 38 + rnd() * 34;
+    const rp: THREE.Vector3[] = [], rr: number[] = [];
+    let a = a0;
+    const r0 = 3.4 + rnd() * 2.2;
+    for (let k = 0; k <= 9; k++) {
+      const u = k / 9;
+      const d = MANA.trunkR * 0.75 + L * u;
+      a += (rnd() - 0.5) * 0.22;
+      const x = Math.sin(a) * d, z = Math.cos(a) * d;
+      const rad = lerp(r0, 0.35, Math.pow(u, 0.75));
+      const lift = k === 0 ? 9 : Math.sin(u * 9 + i) * 0.6 * (1 - u);
+      const y = groundHeight(MANA.x + x, MANA.z + z) - gy + rad * (0.35 - 0.75 * u) + lift * (k === 0 ? 1 : 0.7) + (k === 1 ? 3.2 : 0);
+      rp.push(new THREE.Vector3(x, y, z)); rr.push(rad);
+      samples.push(MANA.x + x, gy + y, MANA.z + z, rad);
+    }
+    draw?.(rp, rr);
+  }
+  return samples;
+}
+
 export class Heartpine {
   readonly group = new THREE.Group();
   readonly leafMat: THREE.MeshStandardMaterial;
   readonly barkMat: THREE.MeshStandardMaterial;
   /** root tubes for physics: [x,y,z,r] samples */
-  readonly rootSamples: number[] = [];
+  readonly rootSamples: number[];
   readonly limbTips: THREE.Vector3[] = [];
   /** the most recently built tree (the Heartwood reads its root samples) */
   static last: Heartpine | null = null;
@@ -118,25 +145,9 @@ export class Heartpine {
       }
     }
     // --- great roots snaking over the ground ---------------------------------------------------
-    for (let i = 0; i < 13; i++) {
-      const a0 = (i / 13) * Math.PI * 2 + (rnd() - 0.5) * 0.3;
-      const L = 38 + rnd() * 34;
-      const rp: THREE.Vector3[] = [], rr: number[] = [];
-      let a = a0;
-      const r0 = 3.4 + rnd() * 2.2;
-      for (let k = 0; k <= 9; k++) {
-        const u = k / 9;
-        const d = MANA.trunkR * 0.75 + L * u;
-        a += (rnd() - 0.5) * 0.22;
-        const x = Math.sin(a) * d, z = Math.cos(a) * d;
-        const rad = lerp(r0, 0.35, Math.pow(u, 0.75));
-        const lift = k === 0 ? 9 : Math.sin(u * 9 + i) * 0.6 * (1 - u);
-        const y = groundHeight(MANA.x + x, MANA.z + z) - gy + rad * (0.35 - 0.75 * u) + lift * (k === 0 ? 1 : 0.7) + (k === 1 ? 3.2 : 0);
-        rp.push(new THREE.Vector3(x, y, z)); rr.push(rad);
-        this.rootSamples.push(MANA.x + x, gy + y, MANA.z + z, rad);
-      }
+    this.rootSamples = heartRoots(rnd, (rp, rr) => {
       tube(bark, rp, rr, { segs: 12, uRep: 2, vScale: 1 / 6, cap: true, color: (_j, _y, c) => { c[0] = 0.62; c[1] = 0.62; c[2] = 0.6; } });
-    }
+    });
     // --- the crown: great boughs + foliage clouds ----------------------------------------------
     const tint = [0.58, 0.68, 0.42];
     const base = new THREE.Vector3(), radial = new THREE.Vector3(), tang = new THREE.Vector3(), dir = new THREE.Vector3(), side = new THREE.Vector3(), nrm = new THREE.Vector3();

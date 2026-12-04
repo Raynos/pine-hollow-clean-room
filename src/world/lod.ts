@@ -27,6 +27,9 @@ interface Batch {
   /** source index at each drawn slot, last frame */
   order: Int32Array;
   view: number; shadow: number;
+  /** Tall phone trees: tighter bounds for the trunk and individual crown levels. */
+  sections: THREE.Sphere[];
+  worldSections: Float32Array;
   r0: number; c0: THREE.Vector3;
   /** a caster batch's shadow: one shadow-only copy per sun cascade, each holding the casters that cascade needs */
   casc: { mesh: THREE.InstancedMesh; n: number; order: Int32Array }[] | null;
@@ -103,6 +106,35 @@ function writeSubset(mesh: THREE.InstancedMesh, src: Float32Array, list: Int32Ar
   return true;
 }
 
+// Split triangles, not vertices: a long branch crossing a band stays fully
+// enclosed. The broad sphere remains the inexpensive early rejection.
+function treeSections(g: THREE.BufferGeometry): THREE.Sphere[] {
+  g.computeBoundingBox();
+  const box = g.boundingBox!, p = g.getAttribute('position'), index = g.index;
+  if (!index || box.max.y - box.min.y < 10) return [];
+  const bands = Array.from({length: 8}, () => new THREE.Box3());
+  const scale = bands.length / (box.max.y - box.min.y);
+  const point = new THREE.Vector3();
+  for (let t = 0; t < index.count; t += 3) {
+    const a = index.getX(t), b = index.getX(t+1), c = index.getX(t+2);
+    const y = (p.getY(a) + p.getY(b) + p.getY(c)) / 3;
+    const band = bands[Math.min(bands.length-1, Math.floor((y-box.min.y)*scale))];
+    for (const v of [a,b,c]) band.expandByPoint(point.fromBufferAttribute(p,v));
+  }
+  return bands.filter(b => !b.isEmpty()).map(b => b.getBoundingSphere(new THREE.Sphere()));
+}
+
+function sectionsIn(b: Batch, instance: number, planes: THREE.Plane[], shadow: boolean): boolean {
+  const data = b.worldSections, count = b.sections.length;
+  if (!count) return true;
+  for (let j = 0; j < count; j++) {
+    const i = (instance * count + j) * 4;
+    if (shadow ? shadowSeen(data[i],data[i+1],data[i+2],data[i+3],planes)
+      : sphereIn(planes,data[i],data[i+1],data[i+2],data[i+3])) return true;
+  }
+  return false;
+}
+
 function snapshot(b: Batch): void {
   const m = b.mesh, n = m.count, a = m.instanceMatrix.array as Float32Array;
   if (b.src.length < n * 16) b.src = new Float32Array(Math.max(n, 16) * 16);
@@ -114,6 +146,8 @@ function snapshot(b: Batch): void {
   }
   if (b.sph.length < n * 4) b.sph = new Float32Array(Math.max(n, 16) * 4);
   if (b.order.length < n) b.order = new Int32Array(Math.max(n, 16));
+  const count = b.sections.length;
+  if (b.worldSections.length < n * count * 4) b.worldSections = new Float32Array(n * count * 4);
   const s = b.src, c = b.c0, r0 = b.r0, mw = m.matrixWorld.elements, id = m.matrixWorld.equals(_m.identity());
   for (let i = 0; i < n; i++) {
     const o = i * 16;
@@ -126,6 +160,15 @@ function snapshot(b: Batch): void {
       x = X; y = Y; z = Z; sc *= Math.sqrt(Math.max(mw[0] * mw[0] + mw[1] * mw[1] + mw[2] * mw[2], mw[4] * mw[4] + mw[5] * mw[5] + mw[6] * mw[6], mw[8] * mw[8] + mw[9] * mw[9] + mw[10] * mw[10]));
     }
     b.sph[i * 4] = x; b.sph[i * 4 + 1] = y; b.sph[i * 4 + 2] = z; b.sph[i * 4 + 3] = r0 * sc + MARGIN;
+    if (count) {
+      _m.fromArray(s,o).premultiply(m.matrixWorld);
+      for (let j = 0; j < count; j++) {
+        _s.copy(b.sections[j]).applyMatrix4(_m);
+        const off = (i * count + j) * 4;
+        _s.center.toArray(b.worldSections,off);
+        b.worldSections[off+3] = _s.radius + MARGIN;
+      }
+    }
     if (b.rng) {
       if (b.crown.length < n * 4) b.crown = new Float32Array(Math.max(n, 16) * 4);
       // (the batches with a range are the giants, in the forest group: world space is the instance's own)
@@ -164,13 +207,13 @@ export function cullBatch(b: Batch): void {
   }
   // the view set first, in the owner's order (so a still camera keeps a still buffer)
   let v = 0;
-  for (let i = 0; i < n; i++) if (!flag[i] && sphereIn(P, sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3])) { ord[v++] = i; flag[i] = 1; }
+  for (let i = 0; i < n; i++) if (!flag[i] && sphereIn(P, sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3]) && sectionsIn(b,i,P,false)) { ord[v++] = i; flag[i] = 1; }
   let s = v;
   if (b.casc) {
     // each cascade's copy: the casters whose shadow can reach that cascade's slice of the view, in the owner's order
     b.casc.forEach((c, ci) => {
       let k = 0;
-      for (let i = 0; i < n; i++) if (flag[i] !== 2 && shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3], seenC[ci])) tmp.sub[k++] = i;
+      for (let i = 0; i < n; i++) if (flag[i] !== 2 && shadowSeen(sph[i * 4], sph[i * 4 + 1], sph[i * 4 + 2], sph[i * 4 + 3], seenC[ci]) && sectionsIn(b,i,seenC[ci],true)) tmp.sub[k++] = i;
       c.n = k; cullStats.shadow += k;
       for (let i = k; i < n; i++) tmp.sub[i] = -1;
       writeSubset(c.mesh, b.src, tmp.sub, k, c.order, n);
@@ -197,13 +240,13 @@ export function cullBatch(b: Batch): void {
 }
 
 /** Puts an instanced batch under per-instance culling. Exported for tests. */
-export function registerBatch(mesh: THREE.InstancedMesh): Batch {
+export function registerBatch(mesh: THREE.InstancedMesh, tight = false): Batch {
   const g = mesh.geometry;
   if (!g.boundingSphere) g.computeBoundingSphere();
   const extra: Batch['extra'] = [];
   for (const k in g.attributes) { const a = g.attributes[k]; if ((a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) extra.push({ attr: a as THREE.InstancedBufferAttribute, src: new Float32Array(0) }); }
   if (mesh.instanceColor) extra.push({ attr: mesh.instanceColor, src: new Float32Array(0) });
-  const b: Batch = { mesh, src: new Float32Array(0), extra, n: 0, ver: -1, sph: new Float32Array(0), order: new Int32Array(0), view: 0, shadow: 0, r0: g.boundingSphere!.radius, c0: g.boundingSphere!.center.clone(), casc: null, rng: (mesh.userData.lodRange as LodRange | undefined) ?? null, crown: new Float32Array(0) };
+  const b: Batch = { mesh, sections: tight ? treeSections(g) : [], worldSections: new Float32Array(0), src: new Float32Array(0), extra, n: 0, ver: -1, sph: new Float32Array(0), order: new Int32Array(0), view: 0, shadow: 0, r0: g.boundingSphere!.radius, c0: g.boundingSphere!.center.clone(), casc: null, rng: (mesh.userData.lodRange as LodRange | undefined) ?? null, crown: new Float32Array(0) };
   // A caster batch with no per-instance data but its matrices casts through two shadow-only copies, one per sun
   // cascade (same geometry and material, on LAYER_SHADOW), so each cascade draws only the casters it needs.
   if (mesh.castShadow && !extra.length) {
@@ -498,9 +541,9 @@ export function installCulling(gfx: Gfx, batchRoots: THREE.Object3D[]): void {
     const m = o as THREE.InstancedMesh;
     if (!m.isInstancedMesh || m.frustumCulled || m.userData.laneP) return;
     const g = m.geometry, tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
-    if (tris >= MIN_TRIS && !OFF.has('batch')) found.push(m);
+    if ((tris >= MIN_TRIS || (gfx.quality.phone && g.hasAttribute('aCell'))) && !OFF.has('batch')) found.push(m);
   });
-  found.forEach(registerBatch);
+  for (const mesh of found) registerBatch(mesh, gfx.quality.phone && mesh.geometry.hasAttribute('aWind'));
   const sun = gfx.sun as unknown as THREE.Light & { shadow: { camera: THREE.OrthographicCamera; getCamera(i: number): THREE.Camera; updateMatrices(l: THREE.Light, c: THREE.Camera): void; _cascadeData: THREE.Vector4[] } };
   sunShadow = sun.shadow;
   sun.shadow.camera.layers.enable(LAYER_SHADOW);   // the shadow pass sees layer 0 and the shadow-only copies

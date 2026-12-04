@@ -114,3 +114,21 @@ test('talking: a two-shot, the speaker clear of the hunter\'s own back, even wit
     assert.ok(Math.abs(v.x) < 0.9 && v.z < 1, `the speaker at ${v.x.toFixed(2)} across the picture`);
   }
 });
+
+test('only posts whose actual surface fades may pass through the arm', async () => {
+  const {stubDom} = await import('../scripts/canvas-stub.mjs');
+  stubDom();
+  const {Physics} = await load('/src/core/physics.ts');
+  const {Kit} = await load('/src/world/kit.ts');
+  const p=await Physics.create(),k=new Kit(0,0,0);
+  k.log('planks',0,0,0,0,2,0,0.22,{solid:true});
+  k.log('blocks',3,0,0,3,2,0,0.22,{solid:true});
+  k.finish(p,'test');
+  assert.equal(p.uprights.length,1);
+  const handle=p.uprights[0].handle;
+  assert.equal(p.isThin(handle,0.15),false);
+  assert.equal(p.isThin(handle,0.6),true);
+  p.remove(handle);
+  assert.equal(p.isThin(handle,0.6),false);
+  assert.equal(p.uprights.length,0);
+});

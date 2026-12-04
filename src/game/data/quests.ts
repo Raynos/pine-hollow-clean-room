@@ -16,9 +16,10 @@ const ride = (r: string, text: string): Objective => ({ kind: 'ride', ride: r, t
 const boss = (b: string, text: string): Objective => ({ kind: 'boss', boss: b, text });
 const defend = (loc: string, waves: [string, number, number][], text: string): Objective =>
   ({ kind: 'defend', loc, text, waves: waves.map(([enemy, count, level]) => ({ enemy, count, level })) });
-function step(id: string, title: string, objectives: Objective[], opt: { marker?: string; onStart?: L[]; onDone?: L[] } = {}): QuestStep {
+function step(id: string, title: string, objectives: Objective[], opt: { marker?: string; huntMarkers?: string[]; onStart?: L[]; onDone?: L[] } = {}): QuestStep {
   const s: QuestStep = { id, title, objectives };
   if (opt.marker) s.marker = opt.marker;
+  if (opt.huntMarkers) s.huntMarkers = opt.huntMarkers;
   if (opt.onStart) s.onStart = lines(opt.onStart);
   if (opt.onDone) s.onDone = lines(opt.onDone);
   return s;
@@ -46,7 +47,7 @@ const MAIN: QuestDef[] = [
       // the lodge's safe ground, where the old dock stop let a hunter snipe specks at 40 m
       step('pond', 'Stillwater', [reach('reed_pack', 'Go down past the dock to the west reeds', 15)], { marker: 'reed_pack' }),
       step('wolves', 'Hollowed', [kill('sw_wolf', 4, 'Put down the hollowed wolves in the reeds', { zone: 'stillwater' })], {
-        marker: 'reed_pack', onDone: [['You', 'They came apart into light. Not blood. Light.']],
+        marker: 'reed_pack', huntMarkers: ['reed_pack', 'reed_pack', 'amber_reeds', 'amber_reeds'], onDone: [['You', 'They came apart into light. Not blood. Light.']],
       }),
       step('root', 'The Root', [use('amber_root', 'Cut a sample of the glowing root on the north shore')], {
         marker: 'pond_n', onDone: [['You', 'Root as thick as my arm, running north. Toward the Heartpine.']],

@@ -148,3 +148,30 @@ test('all three mounts interpolate feet and camera support both ways and refuse 
     }
   }
 });
+
+test('put indoors astride, the hunter stays inside and the horse waits outside', async () => {
+  const {Mount} = await load('/src/game/mount.ts');
+  const {MOUNTS} = await load('/src/game/data/mounts.ts');
+  const {Vector3} = await import('three');
+  const feet = new Vector3(78,8,60);
+  let blocked = true;
+  const world = {waterY:()=>-1000, physics:{
+    ground:{height:()=>8},
+    raycast:()=>({point:{y:8},normal:{x:0,y:1,z:0},tag:'ground'}),
+    overlapSphere(o,r,mask,hit){if(blocked && o.x<84)hit();}
+  }};
+  const player = {body:{position:feet}, teleport:(x,y,z)=>feet.set(x,y,z)};
+  const m = new Mount(world,player,MOUNTS[0]);
+  m.state='ridden';
+  assert.equal(m.waitOutside(80,8,60,1,0),true);
+  assert.equal(m.state,'waiting');
+  assert.ok(m.position.x>=84);
+  assert.deepEqual(feet.toArray(),[78,8,60]);
+  blocked=false;
+  feet.copy(m.position).x+=1;
+  assert.equal(m.action(0),null);
+  assert.equal(m.state,'mounting');
+  world.physics.raycast=()=>null;
+  assert.equal(m.waitOutside(80,8,60,1,0),false);
+  assert.equal(m.state,'stabled');
+});

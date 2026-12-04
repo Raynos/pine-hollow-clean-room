@@ -101,16 +101,19 @@ export class QuestLog {
     const r = this.run(id);
     if (!r) return undefined;
     const st = r.def.steps[r.step];
-    if (st.marker) return st.marker;
     for (let i = 0; i < st.objectives.length; i++) {
       const o = st.objectives[i];
       if (r.have[i] >= needOf(o)) continue;
+      // An area's centre can be a whole building away from its speaker,
+      // clue or boarding lever. Resolve those to their live positions.
+      if (o.kind === 'talk') return o.npc;
+      if (o.kind === 'interact') return o.target;
+      if (o.kind === 'ride') return o.ride;
+      if (o.kind === 'kill' && st.huntMarkers?.[r.have[i]]) return st.huntMarkers[r.have[i]];
+      if (st.marker) return st.marker;
       switch (o.kind) {
-        case 'talk': return o.npc;
         case 'reach': case 'defend': return o.loc;
         case 'boss': return BOSSES[o.boss]?.arena;
-        case 'interact': return o.target;
-        case 'ride': return o.ride;
         case 'kill': {
           if (o.camp) return CAMPS.find((c) => c.id === o.camp)?.loc;
           const first = typeof o.enemy === 'string' ? o.enemy : o.enemy[0];

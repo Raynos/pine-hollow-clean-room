@@ -40,3 +40,25 @@ test('every aerie nest is reachable on the same walkable deck as its marker', as
     assert.ok(grid.fits(x, z) && grid.path(p.x, p.z, x, z));
   }
 });
+
+test('the tracker follows actual interactions and the next woodland pack', async () => {
+  const {QuestLog} = await load('/src/game/quests.ts');
+  const {QUESTS} = await load('/src/game/data/quests.ts');
+  const log = new QuestLog({});
+  function marker(id, step, have = 0) {
+    const index = QUESTS[id].steps.findIndex(s => s.id === step);
+    assert.ok(index >= 0);
+    log.fromJSON({active:[{id, step:index, have:[have]}]});
+    return log.currentMarker(id);
+  }
+  try {
+    assert.equal(marker('mq1_tracks','warden'),'warden');
+    assert.equal(marker('mq1_tracks','root'),'amber_root');
+    assert.equal(marker('mq2_tanner','board'),'huntmaster');
+    assert.equal(marker('mq1_tracks','wolves',1),'reed_pack');     // the first pack holds two
+    assert.equal(marker('mq1_tracks','wolves',2),'amber_reeds');
+    assert.equal(marker('mq2_tanner','boars',2),'tanner_brake');   // the camp holds all three
+    const lift = Object.values(QUESTS).find(q => q.steps.some(s => s.id==='descend' && s.marker==='deeplift'));
+    assert.equal(marker(lift.id,'descend'),'deep_lift');
+  } finally { log.dispose(); }
+});

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Plays the main story with the quest bot (scripts/bot.js) and reports as it goes: polls the bot's log every
 # <poll-s> seconds until the story is over (the bot goes idle), it is stuck, or <max-min> minutes pass.
+# Story runs walk by default. Set window.__walk=0 in pre-js for a teleport diagnostic.
 # Usage: scripts/story.sh <out.jpg> <url-query> <max-min> [poll-s] [pre-js]
 #   PH_PORT=5600 scripts/story.sh /tmp/story.jpg "new&ui=desktop" 60
 #   PH_PORT=5600 scripts/story.sh /tmp/mq4.jpg "ui=desktop&lvl=5&skip=mq1_tracks,mq2_tanner,mq3_barrow" 15 20 "window.__walk=1"
@@ -21,7 +22,7 @@ agent-browser wait 9000 >/dev/null
 if [ "${PH_FAST:-0}" = 1 ]; then
   agent-browser eval "import('/scripts/bot-clock.js')" >/dev/null
 fi
-agent-browser eval "$PRE" >/dev/null
+agent-browser eval "window.__walk=1; $PRE" >/dev/null
 agent-browser eval "$(cat "$DIR/bot.js")" 2>&1 | tail -1
 STATE="(() => { const p = window.__ph, b = window.__bot; if (!p || !b) return 'LOST'; const P = p.game.player, f = p.player.body.position; return [Math.round(b.clock() / 6) / 10 + 'm', b.log[b.log.length - 1], 'L' + P.level, 'hp' + Math.round(P.hp), 'deaths' + b.deaths(), (b.walk ? 'walked' + Math.round(b.walk.metres) + ' tps' + b.walk.tps : ''), 'at ' + [f.x, f.y, f.z].map(Math.round)].join(' '); })()"
 END=$(( $(date +%s) + MAX * 60 ))

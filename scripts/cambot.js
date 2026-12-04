@@ -48,6 +48,7 @@
     }
     const REALM = { mines: ['/src/world/mines.ts', 'mineRoutes'], canopy: ['/src/world/canopy.ts', 'canopyRoutes'], heartwood: ['/src/world/heartwood.ts', 'heartRoutes'] };
     for (const realm of o.realms || []) {
+      await p.world.ensureRealm(realm);
       const [mod, fn] = REALM[realm];
       for (const rt of (await import(mod))[fn]()) {
         const pts = [];
@@ -201,7 +202,7 @@
       if (pop) { res.pop++; if (S.pops.length < 3000) S.pops.push({ route: r.id, cause, arm: +arm.toFixed(2), x: +pos.x.toFixed(1), z: +pos.z.toFixed(1), spin: spin > 0, free: +w.free.toFixed(2), thin: +w.thin.toFixed(2), ahead: +w.ahead.toFixed(2), crown: +w.crown.toFixed(2), dist: +w.dist.toFixed(2), want: +w.want.toFixed(2) }); }
       if (frame % o.every === 0 && !(rig.heroAlpha < 0.5)) {
         p.world.update(cam, 0);
-        const k = cover();
+        const k = o.coverage === false ? null : cover();
         if (k !== null) { res.sampled++; res.coverSum += k; if (k > o.coverMax) { res.foliage++; ev('foliage', { cover: +k.toFixed(2) }); } }
       }
       if (t - bestT > 4) { res.stuck++; let k = idx; while (k < n - 1 && acc[k] - acc[idx] < 5) k++; if (k >= n - 2) break; startAt(k); idx = k; bestProg = acc[k]; bestT = t; if (mount) mount.position.copy(body.position); rig.snap(body.position); lastArm = -1; lastW = null; lastLook = null; }

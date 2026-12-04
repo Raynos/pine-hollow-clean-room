@@ -32,7 +32,10 @@ test('walking straight at the route marker over every bridge never leaves the de
       const goal = { x: to[0] + ux * sgn * 60, y: 0, z: to[1] + uz * sgn * 60 };
       for (let step = 0; step < 160; step++) {
         now += 1000;
-        navUpdate({ x, y: L.groundHeight(x, z), z }, goal, now);
+        // Feet are on the planks here. The heightfield alone is the riverbed.
+        const t = Math.min(1,Math.max(0,((x-d.a[0])*dx+(z-d.a[1])*dz)/(l*l)));
+        const deckY = L.groundHeight(...d.a)*(1-t)+L.groundHeight(...d.b)*t+0.5*Math.sin(t*Math.PI);
+        navUpdate({ x, y: onDeck(x,z) ? deckY : L.groundHeight(x,z), z }, goal, now);
         const n = NAV.next; if (!n) break;
         const mx = n.x - x, mz = n.z - z, m = Math.hypot(mx, mz); if (m < 1) break;
         x += mx / m * 0.75; z += mz / m * 0.75;
@@ -42,4 +45,40 @@ test('walking straight at the route marker over every bridge never leaves the de
     }
   }
   assert.deepEqual(wet, []);
+});
+
+test('a hunter underneath the south bridge gets a walkable bank exit', async () => {
+  const {NAV,navUpdate,setBankSolid} = await load('/src/ui/atlas.ts');
+  const {groundHeight,riverDistance,waterLevel} = await load('/src/world/layout.ts');
+  const p = {x:4.61,y:1.77,z:167.92}, goal = {x:95,y:8,z:160};
+  // A trunk to the east blocks the seemingly gentle, direct line up the bank.
+  const solid = (x,_y,z,r) => Math.hypot(x-6.3,z-167.8)<1.3+r;
+  setBankSolid(solid);
+  try {
+    navUpdate(p,goal,1e7);
+    const path = NAV.route.pts.slice(0,-1);
+    const end = path.at(-1);
+    assert.ok(path.length>=2 && riverDistance(...end)>=5);
+    assert.deepEqual([NAV.next.x,NAV.next.z],path[1]);
+    const h = (x,z) => Math.max(groundHeight(x,z),waterLevel(x,z)-1);
+    for (let i=1;i<path.length;i++) {
+      const [x,z]=path[i-1], dx=path[i][0]-x, dz=path[i][1]-z;
+      const length=Math.hypot(dx,dz), n=Math.ceil(length*2);
+      let previous=h(x,z);
+      for (let j=1;j<=n;j++) {
+        const xx=x+dx*j/n, zz=z+dz*j/n, y=h(xx,zz);
+        assert.ok((y-previous)*n/length<0.651);
+        assert.ok(!solid(xx,y,zz,0.32));
+        previous=y;
+      }
+    }
+  } finally { setBankSolid(()=>false); navUpdate(p,null,1e7); }
+});
+
+test('the sawmill waypoint takes the hunter out of the lodge by its door', async () => {
+  const {NAV,navUpdate}=await load('/src/ui/atlas.ts');
+  const {footprints,doorOf}=await load('/src/world/plan.ts');
+  const f=footprints().find(f=>f.b.id==='lodge'),d=doorOf(f);
+  navUpdate({x:-64.32,y:13.24,z:113.02},{x:-178,y:8.1,z:40},2e7);
+  assert.ok(Math.hypot(NAV.next.x-d.x-2*d.nx,NAV.next.z-d.z-2*d.nz)<0.01);
 });

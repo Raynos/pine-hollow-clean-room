@@ -105,8 +105,13 @@ export interface PatchOpts {
   key?: string;
 }
 
+/** Geometry using this existing shader feature can admit the camera through a post. */
+export const thinFadeMaterials = new WeakSet<THREE.Material>();
+
 /** Extends a built-in three material with Pine Hollow's shared shading features. */
 export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
+  if (o.occ) thinFadeMaterials.add(mat);
+  else thinFadeMaterials.delete(mat);
   const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? String(o.nearFade) : 0}${o.occ ? 'o' : ''}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {

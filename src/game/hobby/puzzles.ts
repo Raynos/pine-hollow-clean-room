@@ -41,7 +41,13 @@ export function parsePuzzle(def: PuzzleDef, raw: unknown): PuzzleState {
   const s = Array.isArray(r.s) && r.s.length === f.s.length && r.s.every((v) => Number.isInteger(v) && v >= 0) ? (r.s as number[]).slice() : f.s;
   const st: PuzzleState = { s, done: r.done === true, opened: r.opened === true && r.done === true };
   if (def.kind === 'turn') { const n = def.faces?.length ?? 4; st.s = st.s.map((v) => v % n); }
-  if (st.done && !solved(def, st)) st.s = def.kind === 'turn' ? def.target.slice() : [def.target.length, ...def.pieces.map(() => 1)];
+  if (def.kind === 'order') {
+    // The counter identifies the completed prefix. Reconstruct the lights so
+    // an inconsistent old row cannot leave the next piece permanently lit.
+    const count = st.done ? def.target.length : Math.min(st.s[0],def.target.length-1);
+    st.s = [count,...def.pieces.map(() => 0)];
+    for (const piece of def.target.slice(0,count)) st.s[1+piece] = 1;
+  } else if (st.done) st.s = def.target.slice();
   return st;
 }
 

@@ -52,7 +52,8 @@ import {prefetchCaveAssets} from './world/caveasset';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
 import { sheet } from './ui/mapview';
-import { LAYERS } from './ui/atlas';
+import { LAYERS, setBankSolid } from './ui/atlas';
+import { walkProbe } from './game/life/walkprobe';
 import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
@@ -90,6 +91,7 @@ async function boot(): Promise<void> {
   const bootT = performance.now();
   const physics = await startingPhysics;
   const world = new World(gfx, physics);
+  setBankSolid(walkProbe(physics).solid);
   { const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); L.boot = Math.round(bootT); L.world = Math.round(performance.now() - bootT); }
   (globalThis as unknown as { __stage?: (n: string) => void }).__stage?.('start');
   const initial = new Set<Realm>();
@@ -242,6 +244,15 @@ async function boot(): Promise<void> {
     actors.placeRealm(realm);
     actors.bakeRealm(realm, world.lamps.lamps);
   };
+  // On the way back from the Speaker, prepare the Root Hall before the
+  // hunter reaches its door. Its camp can now populate on the hall floor
+  // while the hunter is still outside the ordinary spawn exclusion radius.
+  const prepareRootHall = () => {
+    if (game.quests.stepIndex('mq9_king') >= 1 && !world.ready('heartwood'))
+      void world.ensureRealm('heartwood').catch(showError);
+  };
+  bus.on('questStep', ({quest}) => { if (quest === 'mq9_king') prepareRootHall(); });
+  prepareRootHall();
   gfx.scene.add(actors.group);
   // a realm that was up before the hook was set (the surface always, the mines on a deep save) is baked here
   for (const r of ['forest', 'canopy', 'mines', 'heartwood'] as const) if (world.ready(r)) actors.bakeRealm(r, world.lamps.lamps);
@@ -256,7 +267,7 @@ async function boot(): Promise<void> {
   game.happenings.where = whereabouts; game.happenings.realmOf = (id) => loc(id)?.realm;
   actors.walk = (ref) => life.walkOf(ref);
   // the hobbies in the world (src/game/hobby/view.ts, lane V); a shot spends the load in the gun
-  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, lamps: () => world.lamps.lamps, routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
+  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, lamps: () => world.lamps.lamps, ready: realm => world.ready(realm), routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
     say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
   { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
   let hobbyFirst = false;

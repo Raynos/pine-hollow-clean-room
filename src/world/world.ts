@@ -16,7 +16,7 @@ import { Heartpine, trunkShell } from './heartpine';
 import { buildHeartwood, placeHeartLocs, prepareHeart } from './heartwood';
 import { Atmos } from './atmos';
 import { Species, groundNormal, waterLevel } from './layout';
-import { locPos } from './locs';
+import { loc, locPos } from './locs';
 import type { Realm, Vec3 } from '../game/types';
 import { Lamps } from './lamps';
 import { solidHulls, taperedCapsule } from './solids';
@@ -256,5 +256,9 @@ export class World {
     return !hit;
   }
   loc(id: string): Vec3 | undefined { return locPos(id); }
+  spawnFloorReady(id: string): boolean {
+    const place = loc(id);
+    return !!place && this.readyAt(place.realm, place.pos.y);
+  }
   surfaceOf(tag: unknown): Surface { return tag === 'wood' || tag === 'stone' || tag === 'metal' || tag === 'leaf' ? tag : 'ground'; }
 }

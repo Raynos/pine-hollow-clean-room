@@ -1,7 +1,7 @@
 // Construction kit: sites (lodge, mills, camps, towers, bridges) are written as a few dozen calls
 // against a Kit, which merges everything into one mesh per material and registers colliders.
 import * as THREE from 'three';
-import { pbr, patchMaterial, shared, texPair } from '../core/gfx';
+import { pbr, patchMaterial, shared, texPair, thinFadeMaterials } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { addHinge } from './hinges';
 import { groundHeight } from './layout';
@@ -285,7 +285,7 @@ export class Kit {
   private readonly hinges: { id: string; hx: number; y: number; hz: number; yaw: number; w: number; h: number; ward: boolean; wall: number; cx: number; cz: number }[] = [];
   private readonly acc = new Map<MatId, Acc>();
   private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string; deck?: boolean; roof?: boolean }[] = [];
-  private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string }[] = [];
+  private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string; mat?: MatId }[] = [];
   private readonly hulls: { pts: Float32Array; tag: string }[] = [];
   private readonly base = new THREE.Matrix4();
   private readonly baseQ = new THREE.Quaternion();
@@ -349,7 +349,7 @@ export class Kit {
     _q.setFromUnitVectors(_up, _b.clone().sub(_a).normalize());
     const local = new THREE.Matrix4().compose(_p.addVectors(_a, _b).multiplyScalar(0.5), _q, _s.set(1, 1, 1));
     this.push(mat, g, local);
-    if (o.solid) { const vertical = Math.abs(by - ay) > len * 0.9; if (vertical) { const w = this.world((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: len / 2, r, tag: SPECS[mat].tag }); } else this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: r * 0.85, hy: len / 2, hz: r * 0.85, tag: SPECS[mat].tag }); }
+    if (o.solid) { const vertical = Math.abs(by - ay) > len * 0.9; if (vertical) { const w = this.world((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); this.cyls.push({ x: w.x, y: w.y, z: w.z, hh: len / 2, r, mat, tag: SPECS[mat].tag }); } else this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: r * 0.85, hy: len / 2, hz: r * 0.85, tag: SPECS[mat].tag }); }
     return this;
   }
   /** Wall of stacked round logs from (ax, az) to (bx, bz), with optional openings [from, to, y0, y1] measured along the wall. */
@@ -617,7 +617,10 @@ export class Kit {
       physics.label = name + ':box';
       for (const b of this.boxes) { b.m.decompose(_p, _q, _s); const h = physics.addBox(_p.x, _p.y, _p.z, b.hx, b.hy, b.hz, { x: _q.x, y: _q.y, z: _q.z, w: _q.w }, b.tag, Layer.World); if (b.deck) DECKS.add(h); if (b.roof) physics.noStand.add(h); }
       physics.label = name + ':post';
-      for (const c of this.cyls) physics.addCylinder(c.x, c.y, c.z, c.hh, c.r, c.tag);
+      for (const c of this.cyls) {
+        const fades = !!c.mat && thinFadeMaterials.has(kitMaterial(c.mat));
+        physics.addCylinder(c.x,c.y,c.z,c.hh,c.r,c.tag,Layer.World,fades);
+      }
       physics.label = name + ':hull';
       for (const h of this.hulls) physics.addHull(h.pts, h.tag, Layer.World);
       physics.label = was;
@@ -688,13 +691,43 @@ export function bakePlaced(obj: THREE.Object3D, lights: { x: number; y: number; 
 /** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the
  *  built pieces round them though only a handful of point lights are live at once. `solid` tests for
  *  rock between a lamp and a surface; `wrap` softens the terminator on thin many-sided pieces. */
-export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[], o: { restored?: (geometry:THREE.BufferGeometry)=>boolean; wrap?: number; solid?: (x: number, y: number, z: number) => boolean } = {}): void {
+type BakeLamp = Pick<Lamp,'x'|'y'|'z'|'color'|'intensity'|'dist'>;
+interface BakeOptions {
+  miss?: (name: string, ms: number) => void;
+  restored?: (geometry: THREE.BufferGeometry) => boolean;
+  wrap?: number;
+  solid?: (x: number, y: number, z: number) => boolean;
+}
+
+export function bakeLampLight(root: THREE.Object3D, lights: BakeLamp[], o: BakeOptions = {}): void {
+  for (const _ of lampWork(root,lights,o,false)) { /* synchronous surface build */ }
+}
+
+/** Give the loading screen a turn during large prop fingerprint misses. */
+export async function bakeLampLightSliced(root: THREE.Object3D, lights: BakeLamp[],
+    o: BakeOptions, pause: () => Promise<void>): Promise<number> {
+  let start = performance.now(), longest = 0;
+  for (const _ of lampWork(root,lights,o,true)) {
+    const elapsed = performance.now()-start;
+    if (elapsed < 6) continue;
+    longest = Math.max(longest,elapsed);
+    await pause();
+    start = performance.now();
+  }
+  return Math.max(longest,performance.now()-start);
+}
+
+function* lampWork(root: THREE.Object3D, lights: BakeLamp[], o: BakeOptions, sliced: boolean) {
   const col = new THREE.Color(), wrap = o.wrap ?? 0.15, solid = o.solid;
-  root.traverse((ob) => {
-    const m = ob as THREE.Mesh; if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
+  const meshes: THREE.Mesh[] = [];
+  root.traverse(ob => { if ((ob as THREE.Mesh).isMesh) meshes.push(ob as THREE.Mesh); });
+  for (const m of meshes) {
+    if (sliced) yield;
+    if ((m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) continue;
     const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
-    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) return;
+    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) continue;
     if (!g.boundingBox) g.computeBoundingBox();
+    const started = o.miss ? performance.now() : 0;
     let b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array;
     const out = new Float32Array(P.count * 3);
     // a piece set in place by its group (a quest prop, a door leaf): its vertices are read where they stand
@@ -714,6 +747,7 @@ export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: numb
       col.setHex(L.color);
       const cr = col.r * L.intensity, cg = col.g * L.intensity, cb = col.b * L.intensity;
       for (let v = 0; v < out.length; v += 3) {
+        if (sliced && (v & 255) === 0) yield;
         const lx = L.x - p[v], ly = L.y - p[v + 1], lz = L.z - p[v + 2];
         const d2 = lx * lx + ly * ly + lz * lz;
         if (d2 > R2) continue;
@@ -730,5 +764,6 @@ export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: numb
       }
     }
     if (any) g.setAttribute('aLampLit', new THREE.BufferAttribute(out, 3));
-  });
+    o.miss?.(m.name,performance.now()-started);
+  }
 }

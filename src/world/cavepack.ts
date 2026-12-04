@@ -1,9 +1,11 @@
 import type {CaveChunk} from './cavemesh.worker';
+import {verifyCavePack} from './cavesignature';
 import {readCaveAsset} from './caveasset';
 
-export async function packedCave(id:'mines'|'heartwood'|'heartCrown'):Promise<CaveChunk[]|null>{
+export async function packedCave(id:'mines'|'heartwood'|'heartCrown', expected: string):Promise<CaveChunk[]|null>{
   const asset=await readCaveAsset(id);
   if(!asset)return null;
+  try { verifyCavePack(asset.input,expected); } catch (err) { console.warn(err); return null; }
   try{
     type Row=Pick<CaveChunk,'key'|'origin'|'bounds'>&{lengths:number[]};
     const rows:Row[]=asset.rows, data=asset.buffer;

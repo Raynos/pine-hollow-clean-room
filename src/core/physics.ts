@@ -118,7 +118,8 @@ export class Physics {
     return this.add(d, tag, layer);
   }
 
-  /** Every static upright cylinder in the world layer (trunks, posts, pillars), for the camera's
+  private readonly fadeRadii = new Map<number,number>();
+  /** Every fadeable static upright cylinder in the world layer (trunks, posts, pillars), for the camera's
    *  occluder fade (src/game/occluders.ts), which looks them up without asking Rapier. */
   readonly uprights: { x: number; y: number; z: number; hh: number; r: number; handle: number; label: string }[] = [];
   /** Colliders a character cannot stand on however gently they slope (the roofs: src/world/kit.ts):
@@ -126,9 +127,12 @@ export class Physics {
   readonly noStand = new Set<number>();
   /** Y-axis cylinder centred at (cx, cy, cz). */
   addCylinder(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
-    tag?: unknown, layer: Layer = Layer.World): number {
+    tag?: unknown, layer: Layer = Layer.World, fades = true): number {
     const h = this.add(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(cx, cy, cz), tag, layer);
-    if (layer === Layer.World) this.uprights.push({ x: cx, y: cy, z: cz, hh: halfHeight, r: radius, handle: h, label: this.label });
+    if (layer === Layer.World && fades) {
+      this.fadeRadii.set(h,radius);
+      this.uprights.push({ x:cx,y:cy,z:cz,hh:halfHeight,r:radius,handle:h,label:this.label });
+    }
     return h;
   }
 
@@ -178,6 +182,11 @@ export class Physics {
     this.world.removeCollider(c, false);
     this.tags.delete(handle);
     this.labels.delete(handle);
+    this.noStand.delete(handle);
+    if (this.fadeRadii.delete(handle)) {
+      const i = this.uprights.findIndex(post => post.handle === handle);
+      if (i >= 0) this.uprights.splice(i,1);
+    }
   }
 
   tagOf(handle: number): unknown {
@@ -287,16 +296,9 @@ export class Physics {
     return res ? res.time_of_impact : maxDist;
   }
 
-  private readonly thinCache = new Map<number, boolean>();
-  /** True for an upright cylinder no wider than `radius`: a trunk, a post. Static colliders only (cached). */
+  /** A narrow world post can be ignored by the arm only if its surface fades. */
   isThin(handle: number, radius: number): boolean {
-    let t = this.thinCache.get(handle);
-    if (t === undefined) {
-      const s = this.world.getCollider(handle)?.shape;
-      t = !!s && s.type === RAPIER.ShapeType.Cylinder && (s as RAPIER.Cylinder).radius <= radius;
-      this.thinCache.set(handle, t);
-    }
-    return t;
+    return (this.fadeRadii.get(handle) ?? Infinity) <= radius;
   }
 
   /** Calls `cb(tag, handle)` for every collider in `mask` overlapping the sphere. */

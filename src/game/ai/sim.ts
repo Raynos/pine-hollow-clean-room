@@ -583,6 +583,7 @@ export class EnemySim {
 
   private streamGroup(g: Group): void {
     if (!g.center) {
+      if (this.world.spawnFloorReady && !this.world.spawnFloorReady(g.loc)) return;
       const c = this.world.loc(g.loc);
       if (!c) return;
       g.center = v3(c.x, c.y, c.z);

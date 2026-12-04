@@ -17,6 +17,7 @@ import { baseMap } from '../ui/mapview';
 import { PLACE_NAMES } from '../game/data/places';
 
 type V3 = [number, number, number];
+interface CanopyRoute { id: string; pts: V3[]; trunk?: { x: number; z: number; radius: number } }
 const TAU = Math.PI * 2;
 const S = Math.sin, C = Math.cos;
 const polar = (cx: number, cz: number, a: number, r: number, y: number): V3 => [cx + S(a) * r, y, cz + C(a) * r];
@@ -81,7 +82,7 @@ interface ZipDef { id: string; pts: V3[]; launch: { d: string; a: number; p: V3 
 interface Plan {
   giants: Giant[]; rc: number[]; decks: Map<string, Deck>; bridges: BridgeDef[]; stairs: StairDef[];
   climb: V3[]; plazaGaps: Gap[]; crestGaps: Gap[]; zips: ZipDef[]; lift: V3[]; dock: { p: V3; a: number }; liftStart: V3;
-  locs: Record<string, V3>; routes: { id: string; pts: V3[] }[];
+  locs: Record<string, V3>; routes: CanopyRoute[];
 }
 
 const TIERS: [string, number, number, number, string][] = [
@@ -225,9 +226,9 @@ function plan(): Plan {
   };
 
   // walkable centre-lines
-  const routes: { id: string; pts: V3[] }[] = [];
+  const routes: CanopyRoute[] = [];
   for (const d of decks.values()) {
-    if (d.g >= 0) routes.push({ id: 'ring_' + d.id, pts: ringRoute(d) });
+    if (d.g >= 0) routes.push({ id: 'ring_' + d.id, pts: ringRoute(d), trunk: { x: d.cx, z: d.cz, radius: d.rc } });
     else { const pts: V3[] = []; for (let i = 0; i <= 40; i++) pts.push(dpt(d, (i / 40) * TAU, d.rOut - 1.6)); routes.push({ id: 'ring_' + d.id, pts }); }
   }
   for (const b of bridges) {
@@ -285,7 +286,7 @@ const bridgeSag = (L: number): number => Math.max(0.5, L * 0.032);
 // ------------------------------------------------------------------------------------------------
 // Public data
 /** Walkable centre-lines (decks, bridges, stairs), for validation and the map. */
-export function canopyRoutes(): { id: string; pts: [number, number, number][] }[] { return plan().routes; }
+export function canopyRoutes(): CanopyRoute[] { return plan().routes; }
 /** Zipline cables, start to end. */
 export const CANOPY_ZIPS: { id: string; pts: [number, number, number][] }[] = [];
 /** The Whisper Lift: platform floor from the clearing to flush with the lift-top deck. */

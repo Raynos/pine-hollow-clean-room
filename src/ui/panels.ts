@@ -657,13 +657,18 @@ class MapPane {
   private pois: { name: string; x: number; z: number; rank: number; home: boolean }[] = [];
 
   constructor(private readonly d: PanelDeps, host: HTMLElement) {
+    const hobbyLegend = { bench: 'Bench', puzzle: 'Puzzle', cache: 'Hidden cache', 'cache-found': 'Opened cache' } as const;
     host.innerHTML = `<canvas class="pp-mapcv"></canvas>`
       + `<div class="pp-uncharted"><div class="pp-uc-in">${GLYPH.compass}<small>Uncharted</small><h3></h3><div class="pp-orn"></div><p></p></div></div>`
       + `<div class="pp-realms">${REALMS.map((r) => `<button type="button" data-act="realm" data-arg="${r.id}"><span>${r.short}</span></button>`).join('')}</div>`
       + `<div class="pp-mapctl"><button type="button" data-act="zoomin" aria-label="Zoom in">${GLYPH.plus}</button><button type="button" data-act="zoomout" aria-label="Zoom out">${GLYPH.minus}</button><button type="button" data-act="fit" aria-label="Whole map">${GLYPH.fit}</button><button type="button" data-act="locate" aria-label="Find me">${GLYPH.locate}</button></div>`
       + `<div class="pp-compass">${GLYPH.compass}<b>N</b></div>`
-      + `<div class="pp-legend"><span><i class="lg-you"></i>You</span><span><i class="lg-quest"></i>Quest</span><span><i class="lg-npc"></i>Person</span><span><i class="lg-shop"></i>Merchant</span><span><i class="lg-poi"></i>Landmark</span><span><i class="lg-link"></i>Door or ride</span><span><i class="lg-route"></i>Route</span></div>`
+      + `<div class="pp-legend"><span><i class="lg-you"></i>You</span><span><i class="lg-quest"></i>Quest</span><span><i class="lg-npc"></i>Person</span><span><i class="lg-shop"></i>Merchant</span><span><i class="lg-poi"></i>Landmark</span><span><i class="lg-link"></i>Door or ride</span><span><i class="lg-route"></i>Route</span>${Object.entries(hobbyLegend).map(([kind,label]) => `<span><canvas data-legend="${kind}" width="14" height="16"></canvas>${label}</span>`).join('')}</div>`
       + `<div class="pp-scale"><i></i><span></span></div>`;
+    for (const cv of host.querySelectorAll<HTMLCanvasElement>('canvas[data-legend]')) {
+      const ctx = cv.getContext('2d');
+      if (ctx) drawHobbyMark(ctx, {kind: cv.dataset.legend as keyof typeof hobbyLegend}, 7, 8, INK.gold);
+    }
     this.cv = host.querySelector('canvas')!; this.ctx = this.cv.getContext('2d')!;
     this.chips = host.querySelector('.pp-realms')!; this.unch = host.querySelector('.pp-uncharted')!;
     this.scaleEl = host.querySelector('.pp-scale i')!; this.scaleTx = host.querySelector('.pp-scale span')!;

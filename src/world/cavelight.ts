@@ -1,4 +1,5 @@
 import {BufferAttribute, type BufferGeometry} from 'three';
+import {verifyCavePack} from './cavesignature';
 import {readCaveAsset} from './caveasset';
 
 // Seeded dressing can differ with construction order. Reuse irradiance only
@@ -21,8 +22,14 @@ export async function caveLight(id:'minesLight'|'heartLight'){
     let offset=asset.offset;
     const cache=new Map<string,Float32Array>();
     for(const [key,n] of rows){cache.set(key,new Float32Array(data,offset,n));offset+=4*n;}
-    return cache;
+    return {cache,input:asset.input};
   }catch{return;}
+}
+
+export function checkedLight(pack: Awaited<ReturnType<typeof caveLight>>, expected: string) {
+  if (!pack) return;
+  try { verifyCavePack(pack.input,expected); } catch (err) { console.warn(err); return; }
+  return pack.cache;
 }
 
 export function restoreLamp(cache:Map<string,Float32Array>|undefined){

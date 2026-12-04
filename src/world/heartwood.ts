@@ -1,3 +1,4 @@
+import { meshSignature, lightSignature } from './cavesignature';
 // The Heartwood: the dungeon inside the Heartpine, and the crown arena of the Hollow King.
 //
 //   Lower Heartwood (root door):  Root Hall (buttress roots, sap pools, the great seal)
@@ -10,7 +11,7 @@
 // trunk, burl and cup outside are the Heartpine's own bark (heartpine.ts). Climbs are helices whose
 // last sixth of every turn is a flat landing (300..360 deg), so fights happen on level wood.
 // Angles here are math angles in the x-z plane: theta 0 = +x (east), 90 deg = +z (south).
-import { caveLight, restoreLamp } from './cavelight';
+import { checkedLight, caveLight, restoreLamp } from './cavelight';
 import {packedCave} from './cavepack';
 import * as THREE from 'three';
 import { Layer, type Physics } from '../core/physics';
@@ -20,7 +21,7 @@ import type { Lamps } from './lamps';
 import { bakeLampLight, type Lamp } from './kit';
 import { SdfScene, type SdfField } from './sdf';
 import { meshField, chunkGeometry, lastMeshStats, type CaveChunk } from './cavemesh';
-import { HEART, Heartpine } from './heartpine';
+import { HEART, Heartpine, heartRoots } from './heartpine';
 import { MANA, groundHeight } from './layout';
 import { setLoc } from './locs';
 import { Geo, tube } from './treegen';
@@ -54,7 +55,7 @@ function plan() {
   const F0 = Math.ceil((tmax + 0.25) * 10) / 10;
   const hall = { c: ax(F0 + 8), r: 12.2, top: F0 + 31 };
   // the root door outside stands in the widest root gap facing south (same search as sites3.ts)
-  const roots = Heartpine.last?.rootSamples ?? [];
+  const roots = Heartpine.last?.rootSamples ?? heartRoots();
   let doorA = 0.24;
   if (roots.length) {
     const ang: number[] = []; for (let i = 8; i < roots.length; i += 40) ang.push(Math.atan2(roots[i], roots[i + 2]));
@@ -98,13 +99,13 @@ function plan() {
   const sapBlow = pol(ax(A0), 4.2, 165 * DEG, A0);
   const sapBhigh = pol(arena.c, 23, 60 * DEG, Fa);
   const cradle = pol(chamber.c, 3, 0, Fc); // east of the centre
-  return { roots: roots.length > 0, gy, ax, outer, F0, hall, doorTh, sap, Fc, chamber, A0, tower, Fa, arena, rootIn, seal, crownIn, sapAlow, sapAhigh, sapUp, sapBlow, sapBhigh, cradle };
+  return { gy, ax, outer, F0, hall, doorTh, sap, Fc, chamber, A0, tower, Fa, arena, rootIn, seal, crownIn, sapAlow, sapAhigh, sapUp, sapBlow, sapBhigh, cradle };
 }
 type Plan = ReturnType<typeof plan>;
 let PLAN: Plan | null = null;
-/** the plan; recomputed once the Heartpine exists (the root door's gap depends on its roots) */
+/** Both build orders use the same seeded root gap. */
 const P = (): Plan => {
-  if (!PLAN || (!PLAN.roots && Heartpine.last)) { PLAN = plan(); fillDoors(PLAN); }
+  if (!PLAN) { PLAN = plan(); fillDoors(PLAN); }
   return PLAN;
 };
 
@@ -207,7 +208,7 @@ function buildScene(p: Plan): SdfScene {
   s.cone(hc[0], hc[1], F0, F0 + 22, p.hall.r, 12.0, { mat: M.wood, noise: 1 });
   s.cavern(hc[0], F0 + 20, hc[1], 12.0, 11, 12.0, { mat: M.wood, noise: 1 });
   // the Heartpine's great roots enter the trunk here: wrap them so they stand as buttresses
-  const roots = Heartpine.last?.rootSamples ?? [];
+  const roots = Heartpine.last?.rootSamples ?? heartRoots();
   for (let i = 0; i + 7 < roots.length; i += 4) {
     if ((i / 4) % 10 === 9) continue;
     for (const u of [0, 1 / 3, 2 / 3]) {
@@ -655,9 +656,10 @@ export function prepareHeart(part: HeartPart, onProgress?: (f: number) => void) 
   const scene = buildScene(p);
   const field = scene.build();
   const keep=(bottom:number,top:number)=>part==='all'||(part==='crown'?top>p.Fa-1:bottom<=p.Fa-1);
-  const chunks=packedCave(part==='crown'?'heartCrown':'heartwood').then(pack=>pack ? pack.filter(c=>keep(c.origin[1],c.origin[1]+12.5)) :
+  const meshInput=meshSignature(field,0.5);
+  const chunks=packedCave(part==='crown'?'heartCrown':'heartwood',meshInput).then(pack=>pack ? pack.filter(c=>keep(c.origin[1],c.origin[1]+12.5)) :
     meshField(field,{cell:.5,chunk:24,ao:true,heights:keep,onProgress:(d,t)=>onProgress?.(.75*d/Math.max(1,t))}));
-  return {p,field,chunks};
+  return {p,field,chunks,meshInput};
 }
 
 export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?: (f: number) => void,
@@ -710,7 +712,10 @@ export async function buildHeartwood(physics: Physics, lamps: Lamps, onProgress?
   {
     const cr = p.cradle, lit = [...pr.lamps, ...pc.lamps].map((l) => ({ ...l, intensity: l.intensity * 1.2, dist: l.dist * 1.2 }));
     lit.push({ x: cr[0], y: p.Fc + 2.4, z: cr[2], color: 0xff8a30, intensity: 30, dist: 30, flicker: 0 });
-    bakeLampLight(group, lit, { restored:restoreLamp(await lighting), wrap: 0.35, solid: (x, y, z) => field.eval(x, y, z) > 0.25 });
+    const input=lightSignature(prepared.meshInput,lit,0.35);
+    group.userData.meshInput=prepared.meshInput;
+    group.userData.lightInput=input;
+    bakeLampLight(group, lit, { restored:restoreLamp(checkedLight(await lighting,input)), wrap: 0.35, solid: (x, y, z) => field.eval(x, y, z) > 0.25 });
   }
   // The realm switch hides the 'heartwood' group outside the tree; the crown is part of the tree's
   // silhouette, so it moves up beside the group as soon as the group is added to the scene.

@@ -34,6 +34,7 @@ const REALMS: Realm[] = ['forest', 'mines', 'canopy', 'heartwood'];
 export interface HobbyDeps {
   game: Game; bus: EventBus; scene: THREE.Object3D; physics: Physics;
   routes: RealmRoutes;
+  ready(realm: Realm): boolean;
   /** show lines in the talk box (a puzzle's note) */
   say: (lines: DialogueLine[]) => void;
   /** open the crafting panel at a bench */
@@ -77,10 +78,6 @@ export class HobbyView {
   constructor(private readonly d: HobbyDeps) {
     this.group.name = 'hobby';
     this.probe = physicsProbe(d.physics);
-    for (const b of Object.values(BENCHES)) {
-      const a = ANCHORS[b.anchor]; if (!a) continue;
-      this.add({ kind: 'bench', id: 'bench:' + b.id, realm: b.realm, x: a.x, y: a.y, z: a.z, reach: BENCH_REACH, obj: null, bench: b.id });
-    }
     d.scene.add(this.group);
     d.bus.on('playerHurt', () => this.stop('You flinch and drop what you were gathering.'));
     this.marks();
@@ -89,8 +86,13 @@ export class HobbyView {
   /** Lay a realm's hobbies the first time the hunter is in it (the forest about 80 ms, a realm a few):
    *  the cost falls in the realm's entry, not in the game's start. */
   private layOut(realm: Realm): void {
-    if (this.laid.has(realm)) return;
+    if (this.laid.has(realm) || !this.d.ready(realm)) return;
     this.laid.add(realm);
+    for (const b of Object.values(BENCHES)) {
+      if (b.realm !== realm) continue;
+      const a = ANCHORS[b.anchor]; if (!a) continue;
+      this.add({ kind: 'bench', id: 'bench:' + b.id, realm: b.realm, x: a.x, y: a.y, z: a.z, reach: BENCH_REACH, obj: null, bench: b.id });
+    }
     const r = layRealm(realm, this.d.routes, this.probe);
     this.nodes.push(...r.nodes); this.caches.push(...r.caches); if (r.puzzle) this.puzzles.push(r.puzzle);
     for (const n of r.nodes) this.add({ kind: 'node', id: n.id, realm: n.realm, x: n.x, y: n.y, z: n.z, reach: HARVEST_REACH, obj: this.place(nodeShape(n.kind), n.x, n.y, n.z, n.yaw), node: n });
@@ -202,9 +204,13 @@ export class HobbyView {
     switch (s.kind) {
       case 'node': this.harvesting = { spot: s, t: 0, x: this.feetX, z: this.feetZ }; this.prompt = `Gathering ${NODE_KINDS[s.node!.kind].name}…`; sfx('rope_creak', 0.4); return true;
       case 'bench': this.d.bench(s.bench!); return true;
-      case 'cache': { const got = h.openCache(s.cache!.def, p); this.tell(`You open ${the(s.cache!.def.name)}.`, got); sfx('chest_open'); this.marks(); return true; }
+      case 'cache':
+        this.chestResult(`You open ${the(s.cache!.def.name)}.`, h.openCache(s.cache!.def, p));
+        return true;
       case 'note': { h.readNote(s.puzzle!.def.id); this.d.say(s.puzzle!.def.note.lines); return true; }
-      case 'chest': { const got = h.openPuzzle(s.puzzle!.def.id, p); this.tell(`The ${s.puzzle!.def.name} give up their store.`, got); sfx('chest_open'); this.marks(); return true; }
+      case 'chest':
+        this.chestResult(`The ${s.puzzle!.def.name} give up their store.`, h.openPuzzle(s.puzzle!.def.id, p));
+        return true;
       case 'piece': {
         const pz = s.puzzle!, def = pz.def, r = h.pressPiece(def.id, s.piece!, p), st = h.puzzle(def.id);
         this.refresh();
@@ -224,6 +230,14 @@ export class HobbyView {
     this.harvesting = null;
     const g = this.d.game, got = g.hobby.harvest(s.node!, g.playTime, g.player);
     if (got.length) { sfx('loot_common', 0.7); this.tell('', got); }
+    else if (g.hobby.ready(s.id, g.playTime)) this.line('Make room in your bags to gather this.', 'warn');
+  }
+
+  private chestResult(head: string, got: Gift[]): void {
+    if (!got.length) { this.line('Make room in your bags to claim the contents.', 'warn'); return; }
+    this.tell(head, got);
+    sfx('chest_open');
+    this.marks();
   }
   private stop(why: string): void { if (!this.harvesting) return; this.harvesting = null; this.line(why, 'warn'); }
 

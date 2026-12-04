@@ -28,6 +28,8 @@ export interface WorldQuery {
   /** water surface height or -Infinity */
   waterY(x: number, z: number): number;
   loc(id: string): Vec3 | undefined;
+  /** Deferred rooms have location markers before their collision floors exist. */
+  spawnFloorReady?(loc: string): boolean;
   /**
    * Support under a creature: a disc of radius r probed down from yTop for depth m. Fills out and
    * returns true when there is something; out.walkable is false on roofs, rocks and props.

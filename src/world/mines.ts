@@ -1,3 +1,4 @@
+import { meshSignature, lightSignature } from './cavesignature';
 // Brakkenhold, the dwarven realm under the forest, and the lost deep mine below it.
 //
 // Everything underground is ONE signed-distance scene (sdf.ts): dwarven halls are crisp `room`s
@@ -14,12 +15,12 @@
 // Material ids written into the cave mesh (aCave.x): 0 natural rock, 1 masonry, 2 worked ore rock,
 // 3 crystal-lit rock. The cave shader blends triplanar texture pairs by id; see caveMaterial().
 import { workbench } from './workbench';
-import { caveLight, restoreLamp } from './cavelight';
+import { checkedLight, caveLight, restoreLamp } from './cavelight';
 import {packedCave} from './cavepack';
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { patchMaterial, shared, texPair } from '../core/gfx';
-import { bakeLampLight, Kit, kitHold, type MatId } from './kit';
+import { bakeLampLightSliced, Kit, kitHold, type MatId } from './kit';
 import type { Lamps } from './lamps';
 import { heightUnder, type SdfField, type V3 } from './sdf';
 import { meshField, chunkGeometry, lastMeshStats, type CaveChunk } from './cavemesh';
@@ -959,6 +960,9 @@ function liftHead(k: Kit, G: Glow): void {
   k.log('bronze', cx - 0.25, apex + 0.6, cz, cx + 0.25, apex + 0.6, cz, 1.9, { seg: 24 });
   k.log('rust', cx - 0.4, apex + 0.6, cz, cx + 0.4, apex + 0.6, cz, 0.22, { seg: 8 });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; k.beam('rust', cx, apex + 0.6, cz, cx, apex + 0.6 + Math.sin(a) * 1.8, cz + Math.cos(a) * 1.8, 0.06, 0.06); }
+  // The controls stay on the landings when the car is at the other stop.
+  k.anchor('ride:deep_lift', cx, cz - 11, Y);
+  k.anchor('ride:deep_lift_up', cx + 3, cz - 4, Y_L1);
   // guide rails down the shaft at the platform corners, and hoist cables
   for (const [dx, dz] of [[-1.85, -1.85], [1.85, -1.85], [-1.85, 1.85], [1.85, 1.85]]) k.beam('rust', cx + dx, Y_L1, cz + dz, cx + dx, apex - 0.6, cz + dz, 0.16, 0.16);
   for (let y = Y_L1 + 6; y < Y; y += 10) for (const s of [-1, 1]) k.beam('rust', cx - 1.85, y, cz + s * 1.85, cx + 1.85, y, cz + s * 1.85, 0.1, 0.1);
@@ -1117,7 +1121,7 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   workbench(k, -24.7, Y, 46.2, Math.PI / 2, { smith: true });
   k.anchor('bench:forge', -23.2, 46.2, Y);   // lane V: the hunter's bench, by the quench barrel (src/game/hobby)
   // the forge's hands: one at the far anvil, one at the bellows, one by the coal
-  k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -15.6, 65.2, Y);
+  k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -19.1, 65.2, Y);
   for (const [x, z, nx, nz] of [[-51.8, 50, 1, 0], [-51.8, 62, 1, 0], [-8.2, 40, -1, 0], [-8.2, 62, -1, 0], [-40, 34.2, 0, 1], [-20, 34.2, 0, 1]]) sconce(k, x, Y + 4.5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[-30, 44], [-30, 60]]) hangLamp(k, x, Y + 9, z, Y + 24, { i: 22, d: 28, size: 0.38 });
   // the hall's walls and what the work leaves by them
@@ -1550,7 +1554,8 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   BAKE = [];
   onProgress?.(0.02);
   const lighting=caveLight('minesLight');
-  const chunks = await packedCave('mines') ?? await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
+  const meshInput=meshSignature(F,CELL);
+  const chunks = await packedCave('mines',meshInput) ?? await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
   const meshMs = performance.now() - t0;
   const group = new THREE.Group(); group.name = 'mines';
   // props, one Kit per area so each area culls on its own
@@ -1585,10 +1590,15 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   onProgress?.(0.7);
   // bake every lamp (and the bake-only glows) into the rock, then build the chunk meshes
   const tb = performance.now();
-  const cache=await lighting;
+  const lights=[...kits.flatMap(k=>k.lamps),...BAKE];
+  const input=lightSignature(meshInput,lights,0.3);
+  group.userData.meshInput=meshInput;
+  group.userData.lightInput=input;
+  const cache=checkedLight(await lighting,input);
   const saved=chunks.map(c=>cache?.get('chunk:'+c.key));
-  const lit = saved.every(a=>a!==undefined) ? saved : await bakeCave(chunks, [...kits.flatMap((k) => k.lamps), ...BAKE], (f) => onProgress?.(0.7 + 0.2 * f));
-  bakeLampLight(group, [...kits.flatMap((k) => k.lamps), ...BAKE], { restored:restoreLamp(cache), wrap: 0.3, solid: (x, y, z) => F.eval(x, y, z) > 0.25 });
+  const lit = saved.every(a=>a!==undefined) ? saved : await bakeCave(chunks, lights, (f) => onProgress?.(0.7 + 0.2 * f));
+  const bakeMisses: {name:string;ms:number}[] = [];
+  const maxPropSlice = await bakeLampLightSliced(group, lights, { miss:cache ? (name,ms)=>bakeMisses.push({name,ms}) : undefined, restored:restoreLamp(cache), wrap: 0.3, solid: (x, y, z) => F.eval(x, y, z) > 0.25 }, yieldMain);
   const bakeMs = performance.now() - tb;
   const cave = new THREE.Group(); cave.name = 'mines:cave';
   const mat = caveMaterial();
@@ -1611,7 +1621,7 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; mats.add(m.material as THREE.Material); if (o.parent !== cave) { const g = m.geometry; propTris += (g.index ? g.index.count : g.getAttribute('position').count) / 3; } });
   minesStats = { triangles: tris, chunks: chunks.length, propTriangles: propTris, materials: mats.size, meshMs, bakeMs, lights: kits.reduce((a, k) => a + k.lamps.length, 0) + BAKE.length, totalMs: performance.now() - t0, cartLength: polyLen(CART_PATH), liftLength: polyLen(DEEP_LIFT_PATH) };
   (window as unknown as Record<string, unknown>).__mines = {
-    stats: minesStats, mesh: lastMeshStats, routes: mineRoutes(), locs: LOC_POS, doors: MINE_DOORS, cart: CART_PATH, lift: DEEP_LIFT_PATH, map: minesMap, field: F,
+    stats: minesStats, bakeMisses, maxPropSlice, mesh: lastMeshStats, routes: mineRoutes(), locs: LOC_POS, doors: MINE_DOORS, cart: CART_PATH, lift: DEEP_LIFT_PATH, map: minesMap, field: F,
   };
   return group;
 }
