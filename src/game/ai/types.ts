@@ -126,6 +126,17 @@ export interface DamageInfo {
   dir: Vec3;
   /** stagger weight of the hit (WeaponDef.stagger, scaled as the caller likes) */
   stagger: number;
+  /** lane F hook: who dealt it, a lodge hunter's id (src/game/life); unset = the player */
+  by?: string;
+  /** lane F hook: if this hunter's hit kills, the kill is the player's all the same */
+  forPlayer?: boolean;
+}
+
+/** lane F hook: someone other than the player an enemy may fight (a lodge hunter, src/game/life/fight.ts) */
+export interface FoeTarget {
+  pos: Vec3; radius: number; height: number; sinceShot: number;
+  /** a blow or a shot lands on them */
+  hurt(amount: number, from: Vec3, enemy: string): void;
 }
 
 export interface SpawnOpts { rare?: boolean; elite?: string; boss?: string; camp?: string; aggro?: boolean }

@@ -183,6 +183,7 @@ export class Hud {
   private listen(): void {
     const g = this.d.game;
     bus.on('enemyHit', ({ info }) => {
+      if (info.by) return; // a lodge hunter's hit (src/game/life): no marker or number for the player
       if (info.damage <= 0) { this.number(info.pos, 'Evade', ''); return; }
       this.number(info.pos, String(Math.round(info.damage)), info.crit ? 'crit' : '');
       const h = this.hit; h.className = 'ph-hit' + (info.killed ? ' kill' : info.crit ? ' crit' : ''); void h.offsetWidth; h.classList.add('go');

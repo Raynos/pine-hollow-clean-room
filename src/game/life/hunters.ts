@@ -58,6 +58,8 @@ export interface Hunter {
   sx: number; sz: number; sT: number;
   /** the happening this hunter answers, if any */
   answering: string;
+  /** seconds to stand and fight where they are (set by ./fight.ts); the day waits */
+  hold: number;
   readonly rng: () => number;
 }
 
@@ -104,7 +106,7 @@ export class HunterSim {
     for (const def of o.roster ?? HUNTERS) {
       const rng = mulberry32((seed * 2654435761 + hash(def.id)) >>> 0);
       const home = this.fire(def.home) ?? this.places[0];
-      const h: Hunter = { def, x: home.x, z: home.z, yaw: 0, speed: 0, leg: this.stay('rest', home, 0, 0), body: false, hp: 1, maxHp: 1, sx: home.x, sz: home.z, sT: 0, answering: '', rng };
+      const h: Hunter = { def, x: home.x, z: home.z, yaw: 0, speed: 0, leg: this.stay('rest', home, 0, 0), body: false, hp: 1, maxHp: 1, sx: home.x, sz: home.z, sT: 0, answering: '', hold: 0, rng };
       h.maxHp = h.hp = 60 + def.level * 22;
       h.leg.until = 20 + rng() * 80;
       this.hunters.push(h);
@@ -259,6 +261,7 @@ export class HunterSim {
 
   private advance(h: Hunter, dt: number, p: PlayerPoint): void {
     const L = h.leg;
+    if (h.hold > 0 && L.kind !== 'down') { h.hold -= dt; h.speed = 0; h.sx = h.x; h.sz = h.z; L.until += dt; return; }
     if (L.pts) {
       // on the road; one with no body to step into waits short of the player's sight
       const x0 = h.x, z0 = h.z;

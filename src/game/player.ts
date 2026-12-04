@@ -372,6 +372,7 @@ export class PlayerState {
 
   // ---------------------------------------------------------------------------------------------
   private onKill(e: GameEvents['enemyKilled']): void {
+    if (e.by) return; // a lodge hunter's kill (src/game/life): no xp or loot for the player
     const elite = e.elite ? ELITES[e.elite] : undefined;
     const boss = e.boss ? BOSSES[e.boss] : undefined;
     const def = ENEMIES[e.def] ?? (elite && ENEMIES[elite.base]) ?? (boss && ENEMIES[boss.base]);

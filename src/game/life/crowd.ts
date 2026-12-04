@@ -19,6 +19,8 @@ export const NEAR_LOD = 25;
 export const FULL = 2;
 const R = 0.34;          // a hunter's body radius
 const KEEP_PLAYER = 1.25, KEEP_EACH = 1.0;
+/** how far below the feet the seat pose's feet go, so a sitting hunter's hips rest on the ground */
+const SIT_DROP = 0.42;
 
 export interface CrowdWorld {
   sweep(x: number, y: number, z: number, r: number, y0: number, y1: number, dx: number, dz: number, dist: number): number;
@@ -195,8 +197,14 @@ export class Crowd {
       a.update(dt, _v, look + Math.PI, P, false);
       return;
     }
-    if (sit) { P.ride = 'sit'; P.face = b.yaw + Math.PI; }
-    else if (b.speed < 0.25) P.face = b.yaw + Math.PI;
+    if (sit) {
+      // seated on the ground, knees up: the rider's seat pose with the hips brought down to the ground
+      P.ride = 'sit'; P.face = b.yaw + Math.PI;
+      _v.copy(b.pos); _v.y -= SIT_DROP;
+      a.update(dt, _v, look + Math.PI, P, false);
+      return;
+    }
+    if (b.speed < 0.25) P.face = b.yaw + Math.PI;
     a.update(dt, b.pos, look + Math.PI, P, !!b.aim);
   }
 

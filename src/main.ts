@@ -165,7 +165,7 @@ async function boot(): Promise<void> {
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
-  const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires });
+  const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx } });
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
@@ -239,6 +239,7 @@ async function boot(): Promise<void> {
   hud.setMountOwned(game.mounts.size > 0);
   hud.onUse = () => {
     if (hud.talking || panels.open || going) return;
+    if (life.use()) return;
     if (mount.nearby) { mountAction(); return; }
     if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
     if (!director.focus && nearDoor) {
@@ -432,7 +433,7 @@ async function boot(): Promise<void> {
     // ---- prompt, markers, place label
     const focus = director.focus;
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
-    hud.prompt = ride || game.player.dead || going ? null : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
+    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];

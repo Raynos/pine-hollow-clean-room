@@ -8,6 +8,7 @@ import { groundNormal } from '../../world/layout';
 import type { Marker } from '../../ui/hud';
 import { HunterSim } from './hunters';
 import { settleFires } from './places';
+import { Fight, type FightDeps } from './fight';
 import { Crowd, type CrowdWorld } from './crowd';
 
 export interface LifeDeps {
@@ -18,11 +19,14 @@ export interface LifeDeps {
   seed?: number;
   /** the real campfires (world.lamps.fires): the hunters rest round them */
   fires?: readonly { x: number; y: number; z: number; size: number }[];
+  /** the enemy sim, bus, game and fx: the hunters fight (without them they only walk) */
+  fight?: Omit<FightDeps, 'los'>;
 }
 
 export class Life {
   readonly sim: HunterSim;
   readonly crowd: Crowd;
+  readonly fight: Fight | null;
   /** name plates for the hunters with a body, in the style of the NPC plates */
   readonly markers: Marker[] = [];
   private readonly cam = new THREE.Vector3();
@@ -45,7 +49,13 @@ export class Life {
     };
     this.crowd = new Crowd(this.sim, w, ground, d.phone);
     d.scene.add(this.crowd.group);
+    this.fight = d.fight ? new Fight(this.sim, this.crowd, { ...d.fight, los: (a, b, c, e, f, g) => w.los(a, b, c, e, f, g) }) : null;
   }
+
+  /** The interact prompt Life wants, if any (helping a wounded hunter up). */
+  get prompt(): string | null { return this.fight?.prompt ?? null; }
+  /** The interact key: true if Life used it. */
+  use(): boolean { return this.fight?.use() ?? false; }
 
   /** Debug and shots: gather n hunters round a point (5 to 9 m out), hunting there. */
   gather(x: number, z: number, n = 4, kind: 'hunt' | 'rest' = 'hunt'): string[] {
@@ -62,6 +72,7 @@ export class Life {
     this.last.copy(feet);
     this.sim.tick(dt, { x: feet.x, z: feet.z });
     this.crowd.update(dt, feet, cam, floor);
+    this.fight?.update(dt, feet);
     // plates for the bodies that show
     this.markers.length = 0;
     if (!floor) return;

@@ -302,6 +302,7 @@ export class QuestLog {
   }
 
   private onKill(e: GameEvents['enemyKilled']): void {
+    if (e.by) return; // a lodge hunter's kill (src/game/life) counts for nobody's quest
     this.each('kill', (o) => {
       if (o.zone && o.zone !== e.zone) return 0;
       if (o.camp && o.camp !== e.camp) return 0;

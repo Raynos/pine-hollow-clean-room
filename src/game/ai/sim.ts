@@ -6,7 +6,7 @@ import { BOSSES, CAMPS, ELITES, ENEMIES } from '../data';
 import { bus as globalBus, type EventBus } from '../events';
 import { enemyDamage, enemyHp, type EnemyOpts } from '../combat';
 import type {
-  DamageInfo, Enemy, EnemyShot, EnemyState, GroundHit, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
+  DamageInfo, Enemy, EnemyShot, EnemyState, FoeTarget, GroundHit, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
 } from './types';
 import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
@@ -128,6 +128,10 @@ export class EnemySim {
   uniqueEnabled: (id: string) => boolean = () => true;
   /** sim clock, seconds */
   time = 0;
+  /** lane F hook: who this enemy fights instead of the player, if anyone (src/game/life/fight.ts) */
+  foe: ((e: Enemy) => FoeTarget | null) | null = null;
+  private foeNow: FoeTarget | null = null;
+  private readonly foeSave = { alive: false, px: 0, py: 0, pz: 0, pr: 0, ph: 0, crouch: false, sinceShot: 0, safeIn: null as SafeZone | null, graceT: 0 };
 
   private readonly world: WorldQuery;
   private readonly rng: () => number;
@@ -237,13 +241,19 @@ export class EnemySim {
         if (m.lodAcc < SIM.lodStep) continue;
         m.step = m.lodAcc; m.lodAcc = 0;
       } else { m.step = dt; m.lodAcc = 0; }
+      const foe = this.foe ? this.foe(m) : null; // lane F hook: the foe stands in for the player while it thinks
+      if (foe) this.foeIn(foe);
       this.think(m, m.step);
+      if (foe) this.foeOut();
     }
 
     this.separate();
     for (let i = 0; i < mobs.length; i++) {
       const m = mobs[i];
+      const foe = m.step > 0 && m.state !== 'dying' && this.foe ? this.foe(m) : null; // lane F hook
+      if (foe) this.foeIn(foe);
       if (m.step > 0 && m.state !== 'dying') { this.locomote(m, m.step); if (!m.flies) this.settle(m, m.step); }
+      if (foe) this.foeOut();
     }
     this.countAttacking();
     this.updateShots(dt);
@@ -317,14 +327,14 @@ export class EnemySim {
     m.hitFlash = 1;
     if (m.state === 'return') {
       // evading: immune while it walks home
-      this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: 0, crit: false, killed: false, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
+      this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: 0, crit: false, killed: false, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part, by: info.by } }); // lane F hook: by
       return;
     }
     amount = Math.max(0, amount);
     m.hp -= amount;
     const killed = m.hp <= 0;
-    this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: amount, crit: info.crit, killed, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
-    if (killed) { this.kill(m); return; }
+    this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: amount, crit: info.crit, killed, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part, by: info.by } }); // lane F hook: by
+    if (killed) { this.kill(m, info.forPlayer ? undefined : info.by); return; } // lane F hook: the killer
 
     m.hitT = this.time; m.guarded = false; m.guardT = 0;
     if (!m.aggro) this.aggroOn(m, false, true, true);
@@ -494,7 +504,21 @@ export class EnemySim {
   }
 
   /** May start (or keep) an attack: a slot holder, a boss or a legend. */
-  private mayAttack(m: Mob): boolean { return m.slot || !!m.boss || !!m.elite; }
+  private mayAttack(m: Mob): boolean { return m.slot || !!m.boss || !!m.elite || this.foeNow !== null; } // lane F hook: foeNow
+
+  /** lane F hook: put a foe in the player's place for one enemy's think or move, and back. */
+  private foeIn(f: FoeTarget): void {
+    const s = this.foeSave;
+    s.alive = this.alive; s.px = this.px; s.py = this.py; s.pz = this.pz; s.pr = this.pr; s.ph = this.ph;
+    s.crouch = this.crouch; s.sinceShot = this.sinceShot; s.safeIn = this.safeIn; s.graceT = this.graceT;
+    this.alive = true; this.px = f.pos.x; this.py = f.pos.y; this.pz = f.pos.z; this.pr = f.radius; this.ph = f.height;
+    this.crouch = false; this.sinceShot = f.sinceShot; this.safeIn = null; this.graceT = 0; this.foeNow = f;
+  }
+  private foeOut(): void {
+    const s = this.foeSave;
+    this.alive = s.alive; this.px = s.px; this.py = s.py; this.pz = s.pz; this.pr = s.pr; this.ph = s.ph;
+    this.crouch = s.crouch; this.sinceShot = s.sinceShot; this.safeIn = s.safeIn; this.graceT = s.graceT; this.foeNow = null;
+  }
 
   // =============================================================================================
   // streaming
@@ -1508,6 +1532,7 @@ export class EnemySim {
     let dx = this.px - fx, dz = this.pz - fz;
     const l = hypot(dx, dz);
     if (l > 1e-4) { dx /= l; dz /= l; } else { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); }
+    if (this.foeNow) { this.foeNow.hurt(amount, this.from, m.def.id); return; } // lane F hook: the blow lands on the foe
     const k = KNOCK[a.kind];
     this.knock.x = dx * k[0]; this.knock.y = k[1]; this.knock.z = dz * k[0];
     this.onPlayerHit(amount, this.from, m.def.id, this.knock);
@@ -1651,7 +1676,7 @@ export class EnemySim {
   // ---------------------------------------------------------------------------------------------
   // death / removal
 
-  private kill(m: Mob): void {
+  private kill(m: Mob, by?: string): void { // lane F hook: by
     this.cancelAttack(m);
     m.hp = 0; m.aggro = false; m.alertT = -1;
     this.setState(m, 'dying', SIM.dyingDur);
@@ -1660,6 +1685,7 @@ export class EnemySim {
     if (m.elite) ev.elite = m.elite.id;
     if (m.boss) ev.boss = m.boss.id;
     if (m.camp !== undefined) ev.camp = m.camp;
+    if (by) ev.by = by; // lane F hook
     if (m.seat) { m.seat.killed = true; m.seat.respawnAt = this.time + (m.group ? m.group.respawn : 60); }
     this.bus.emit('enemyKilled', ev);
     if (m.boss) {
