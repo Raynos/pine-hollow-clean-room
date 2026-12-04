@@ -11,6 +11,7 @@ import { MOUNTS } from './data/mounts';
 import { Save, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
 import { Hobby } from './hobby/hobby';
 import type { CacheDef } from './hobby/data';
+import { Home } from './home/home';
 
 export interface GameOptions {
   bus?: EventBus;
@@ -37,6 +38,8 @@ export class Game {
   readonly happenings: Happenings;
   /** lane V: gathering, the benches, caches, puzzles, buy-back (src/game/hobby) */
   readonly hobby = new Hobby();
+  /** lane Y: the lodge as a home: stash, bed, trophies, the daily board, deeds (src/game/home) */
+  readonly home = new Home();
   readonly mounts = new Set<string>();
   readonly collected = new Set<string>();
   /** the caches on the walk opened, and the sights and hidden paths come upon (src/game/life/findsview.ts) */
@@ -62,6 +65,8 @@ export class Game {
 
     const touch = (): void => this.touch();
     this.hobby.onChange = touch;
+    this.home.onChange = touch;
+    this.offs.push(...this.home.attach(this));
     this.offs.push(
       bus.on('discover', (e) => {
         if (this.player.discovered.has(e.loc)) return;
@@ -112,6 +117,7 @@ export class Game {
     this.collected.clear();
     this.finds.clear(); this.sights.clear();
     this.hobby.reset();
+    this.home.reset();
     this.defeated.clear();
     this.playTime = 0;
     this.player.unlockWeapon(STARTER_WEAPON);
@@ -148,6 +154,7 @@ export class Game {
     this.player.update(dt);
     this.quests.update(dt, pos, look);
     this.happenings.update(dt, pos, look);
+    this.home.update(dt);
   }
 
   /** Talk to an NPC: NPC hubs are safe spots, so this also sets the respawn location. */
@@ -203,6 +210,7 @@ export class Game {
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
       at: this.player.dead ? null : this.resumeAt,
       hobby: this.hobby.toJSON(),
+      home: this.home.toJSON(),
     };
   }
 
@@ -220,6 +228,7 @@ export class Game {
     this.finds.clear(); for (const c of d.finds ?? []) this.finds.add(c);
     this.sights.clear(); for (const c of d.sights ?? []) this.sights.add(c);
     this.hobby.fromJSON(d.hobby);
+    this.home.fromJSON(d.home);
     this.defeated.clear();
     for (const [k, t] of Object.entries(d.defeated)) this.defeated.set(k, t);
     if (d.safeLoc) this.player.safeLoc = d.safeLoc;

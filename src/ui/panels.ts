@@ -22,8 +22,9 @@ import { BENCHES, RECIPE_BY_ID, type BenchId } from '../game/hobby/data';   // l
 import { buybackHtml, craftHtml, notebookHtml, notebookRow, stockHtml } from './hobbyui';
 import { HOBBY_MARKS, drawHobbyMark } from './hobbymarks';
 import { compareItem } from './compare';
+import { boardHtml, deedsHtml, homeRows, sheetHtml, stashHtml, trophiesHtml } from './homeui';   // lane Y: the lodge as a home
 
-export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt' | 'craft';
+export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt' | 'craft' | 'stash';
 type Layout = 'portrait' | 'landscape' | 'desktop';
 export interface PanelDeps {
   /** the #ui element; one `.ph-panel` container is appended to it (construct after the Hud) */
@@ -73,6 +74,7 @@ const CLS_NAME: Record<WeaponClass, string> = { bow: 'Longbow', crossbow: 'Cross
 const MODE_NAME: Record<FireMode, string> = { draw: 'Draw and loose', semi: 'Semi-automatic', auto: 'Fully automatic', charge: 'Charge and fire' };
 const QKIND: Record<QuestDef['kind'], string> = { main: 'Main quest', side: 'Side quest', hunt: 'Hunt', happening: 'Event' };
 const ROMAN = ['I', 'II', 'III', 'IV'];
+const BAG_VIEWS: [string, string][] = [['items', 'Items'], ['loadout', 'Loadout'], ['hunter', 'Hunter']];
 const ROAD_NAMES:Record<string,string>={south:'South Track',north:'North Track',east:'East Road',west:'West Road',ring:'Heartpine Ring'};
 const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
 const SANS = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif';
@@ -110,12 +112,13 @@ export class Panels {
   private readonly map: MapPane;
   private dirty = false; private closedAt = -1e9;
   // transient UI state
-  private bagView: 'items' | 'loadout' = 'items'; private selItem = -1; private selItemId = '';
+  private bagView: 'items' | 'loadout' | 'hunter' = 'items'; private selItem = -1; private selItemId = '';
   private selWeapon: WeaponId | null = null; private assigning = false; private pickCharm = -1;
   private selQuest: string | null = null; private selSet: string | null = null; private qDetail = false; private abandonArm = '';
   private vendorNpc = ''; private vendTab: 'buy' | 'sell' | 'back' = 'buy'; private sellArm = ''; private flash = ''; private vendSel = '';
   private confirmNew = false; private note = '';
   private bench: BenchId = 'lodge'; private book = false;   // lane V: the bench open, the notebook page shown
+  private homePage = ''; private stashTab: 'put' | 'take' = 'put';   // lane Y: the journal's trophies or deeds page, the stash's side
 
   constructor(d: PanelDeps) {
     this.d = d;
@@ -125,7 +128,7 @@ export class Panels {
     this.side = el.querySelector('.pp-side')!; this.body = el.querySelector('.pp-body')!;
     this.tabs.innerHTML = TABS.map((t) => `<button type="button" class="pp-tab" data-act="tab" data-arg="${t.id}">${icon(t.icon)}<span>${t.label}</span></button>`).join('');
     const mk = (id: PanelId): HTMLElement => { const s = document.createElement('section'); s.className = 'pp-sec pp-' + id; this.body.appendChild(s); return s; };
-    this.sec = { bag: mk('bag'), quests: mk('quests'), map: mk('map'), gear: mk('gear'), vendor: mk('vendor'), hunt: mk('hunt'), craft: mk('craft') };
+    this.sec = { bag: mk('bag'), quests: mk('quests'), map: mk('map'), gear: mk('gear'), vendor: mk('vendor'), hunt: mk('hunt'), craft: mk('craft'), stash: mk('stash') };
     this.map = new MapPane(d, this.sec.map);
     d.root.appendChild(el);
 
@@ -169,7 +172,7 @@ export class Panels {
       this.frame.classList.remove('in'); void this.frame.offsetWidth; this.frame.classList.add('in');
     } else if (was !== id) sfx('ui_tap');
     this.el.dataset.l = this.d.layout(); this.el.dataset.p = id;
-    this.el.classList.toggle('notabs', id === 'vendor' || id === 'hunt' || id === 'craft' || (id === 'gear' && arg === 'title'));
+    this.el.classList.toggle('notabs', id === 'vendor' || id === 'hunt' || id === 'craft' || id === 'stash' || (id === 'gear' && arg === 'title'));
     for (const k in this.sec) this.sec[k as PanelId].classList.toggle('on', k === id);
     for (const b of this.tabs.children) (b as HTMLElement).classList.toggle('on', (b as HTMLElement).dataset.arg === id);
     this.render();
@@ -201,19 +204,20 @@ export class Panels {
     const p = this.d.game.player;
     let title = '', sub = '';
     switch (id) {
-      case 'bag': title = this.bagView === 'items' ? 'Inventory' : 'Loadout'; sub = `Level ${p.level} Ranger`; break;
+      case 'bag': title = this.bagView === 'items' ? 'Inventory' : this.bagView === 'hunter' ? 'Hunter' : 'Loadout'; sub = `Level ${p.level} Ranger`; break;
       case 'quests': { const n = this.d.game.quests.active().length; title = 'Journal'; sub = `${n} active · ${this.completedCount()} completed`; break; }
       case 'map': title = 'Map'; sub = REALMS.find((r) => r.id === this.map.realm)?.name ?? ''; break;
       case 'gear': title = 'Settings'; sub = 'Controls · Graphics · Sound'; break;
       case 'vendor': { const n = NPCS[this.vendorNpc]; title = n?.name ?? 'Merchant'; sub = n?.title ?? ''; break; }
       case 'hunt': title = 'Hunting Board'; sub = 'Hollow Lodge · Aldo Fenn'; break;
       case 'craft': title = BENCHES[this.bench].name; sub = 'Crafting'; break;
+      case 'stash': title = 'Lodge Stash'; sub = 'Hollow Lodge · your chest'; break;
     }
     this.head.innerHTML = `<h1>${esc(title)}</h1><small>${esc(sub)}</small>`;
     this.side.innerHTML = `${id === 'map' ? '' : coin(p.coins, 'purse')}<button type="button" class="pp-x" data-act="close" aria-label="Close">${icon('close')}</button>`;
     if (id === 'map') { this.map.refresh(); return; }
     const sec = this.sec[id];
-    const html = id === 'bag' ? (this.bagView === 'items' ? this.bagHtml() : this.loadoutHtml()) : id === 'quests' ? this.questsHtml() : id === 'gear' ? this.gearHtml() : id === 'vendor' ? this.vendorHtml() : id === 'craft' ? craftHtml(this.d.game, this.bench) : this.huntHtml();
+    const html = id === 'stash' ? stashHtml(this.d.game, this.stashTab) : id === 'bag' ? (this.bagView === 'items' ? this.bagHtml() : this.bagView === 'hunter' ? this.seg('bagview', 'hunter', BAG_VIEWS) + sheetHtml(this.d.game) : this.loadoutHtml()) : id === 'quests' ? this.questsHtml() : id === 'gear' ? this.gearHtml() : id === 'vendor' ? this.vendorHtml() : id === 'craft' ? craftHtml(this.d.game, this.bench) : this.huntHtml();
     // keep scroll positions across rebuilds
     const keep: Record<string, number> = {};
     sec.querySelectorAll<HTMLElement>('[data-sk]').forEach((s) => { keep[s.dataset.sk!] = s.scrollTop; });
@@ -246,7 +250,7 @@ export class Panels {
       grid += `<button type="button" class="pp-slot ${rc(def?.rarity ?? 'common')}${i === this.selItem ? ' sel' : ''}" data-act="item" data-arg="${i}">${itemIcon(def)}${s.count > 1 ? `<b>${s.count}</b>` : ''}${eq ? '<i class="eq"></i>' : ''}</button>`;
     }
     const used = inv.length;
-    return this.seg('bagview', 'items', [['items', 'Items'], ['loadout', 'Loadout']])
+    return this.seg('bagview', 'items', BAG_VIEWS)
       + `<div class="pp-bagwrap"><div class="pp-gridcol"><div class="pp-gridhead"><span>Slots <b>${used}</b> / ${INVENTORY_SLOTS}</span><button type="button" class="pp-link" data-act="sort"${used < 2 ? ' disabled' : ''}>Sort</button></div>`
       + `<div class="pp-grid pp-scroll" data-sk="grid">${grid}</div></div><div class="pp-detail">${this.itemDetail()}</div></div>`;
   }
@@ -302,7 +306,7 @@ export class Panels {
     const b = bonusLines(p.bonuses);
     const owned = WEAPON_ORDER.filter((w) => p.owned.has(w));
     const list = WEAPON_ORDER.map((w) => this.weaponCard(w)).join('');
-    return this.seg('bagview', 'loadout', [['items', 'Items'], ['loadout', 'Loadout']])
+    return this.seg('bagview', 'loadout', BAG_VIEWS)
       + `<div class="pp-load pp-scroll" data-sk="load"><div class="pp-lcol">`
       + `<div class="pp-sticky"><h4 class="pp-h">Quick slots</h4><div class="pp-qs">${slots}</div><p class="pp-hint">${hint}</p></div>`
       + `<h4 class="pp-h">Charms</h4><div class="pp-cs">${charms}</div>${picker}`
@@ -365,8 +369,9 @@ export class Panels {
       list += `<button type="button" class="pp-srow2${this.selSet === k ? ' sel' : ''}" data-act="set" data-arg="${k}"><div><b>${esc(set.name)}</b><small>${REALMS.find((r) => r.id === set.realm)?.name ?? ''}</small></div><span class="n">${n}<small>/${all.length}</small></span><i class="pp-prog"><u style="width:${(n / all.length) * 100}%"></u></i></button>`;
     }
     list += notebookRow(this.d.game, this.book);
+    list += homeRows(this.d.game, this.homePage);
     list += `<div class="pp-done">${GLYPH.check}<span><b>${this.completedCount()}</b> quests completed</span></div>`;
-    const det = this.book ? notebookHtml(this.d.game) : this.selSet ? this.setDetail(this.selSet) : this.selQuest ? this.questDetail(this.selQuest) : `<div class="pp-empty"><div class="pp-orn"></div><p>Choose a quest to read its entry.</p></div>`;
+    const det = this.homePage === 'trophies' ? trophiesHtml(this.d.game) : this.homePage === 'deeds' ? deedsHtml(this.d.game) : this.book ? notebookHtml(this.d.game) : this.selSet ? this.setDetail(this.selSet) : this.selQuest ? this.questDetail(this.selQuest) : `<div class="pp-empty"><div class="pp-orn"></div><p>Choose a quest to read its entry.</p></div>`;
     return `<div class="pp-split${this.qDetail ? ' det' : ''}"><div class="pp-list pp-scroll" data-sk="qlist">${list}</div><div class="pp-det pp-scroll" data-sk="qdet"><button type="button" class="pp-back" data-act="qback">${GLYPH.back}<span>Journal</span></button>${det}</div></div>`;
   }
 
@@ -537,7 +542,7 @@ export class Panels {
         + `<p>${esc(d.summary)}</p><div class="tg"><span>Target</span><b>${esc(targets.map(enemyName).join(' or '))}</b>${count > 1 ? `<em>× ${count}</em>` : ''}</div>`
         + `${this.rewardHtml(d.reward)}${times && st !== 'done' ? `<small class="times">Claimed ${times}×</small>` : ''}<footer>${foot}</footer></article>`;
     }).join('');
-    return `<div class="pp-board pp-scroll" data-sk="board"><p class="pp-intro">“Board's fresh. Pick a notice, bring me proof.” <span>— Aldo Fenn, Huntmaster</span></p><div class="pp-notes">${notes}</div></div>`;
+    return `<div class="pp-board pp-scroll" data-sk="board"><p class="pp-intro">“Board's fresh. Pick a notice, bring me proof.” <span>— Aldo Fenn, Huntmaster</span></p>${boardHtml(this.d.game)}<div class="pp-notes">${notes}</div></div>`;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -547,7 +552,7 @@ export class Panels {
     switch (a) {
       case 'close': this.close(); return;
       case 'tab': this.show(arg as PanelId); return;
-      case 'bagview': this.bagView = arg as 'items' | 'loadout'; this.note = ''; this.assigning = false; this.pickCharm = -1; break;
+      case 'bagview': this.bagView = arg as 'items' | 'loadout' | 'hunter'; this.note = ''; this.assigning = false; this.pickCharm = -1; break;
       case 'item': { const i = Number(arg); this.selItem = this.selItem === i ? -1 : i; this.selItemId = p.inventory[i]?.item ?? ''; this.note = ''; break; }
       case 'sort': {
         const inv = p.inventory;
@@ -584,9 +589,9 @@ export class Panels {
       case 'cslot': { const i = Number(arg); this.pickCharm = this.pickCharm === i ? -1 : i; break; }
       case 'cpick': ok = p.equipCharm(this.pickCharm, arg); this.pickCharm = -1; g.touch(); break;
       case 'cremove': ok = p.equipCharm(this.pickCharm, null); this.pickCharm = -1; g.touch(); break;
-      case 'quest': this.selQuest = arg; this.selSet = null; this.book = false; this.qDetail = true; this.abandonArm = ''; break;
-      case 'set': this.selSet = arg; this.selQuest = null; this.book = false; this.qDetail = true; break;
-      case 'notebook': this.book = true; this.selSet = null; this.selQuest = null; this.qDetail = true; break;
+      case 'quest': this.selQuest = arg; this.selSet = null; this.book = false; this.homePage = ''; this.qDetail = true; this.abandonArm = ''; break;
+      case 'set': this.selSet = arg; this.selQuest = null; this.book = false; this.homePage = ''; this.qDetail = true; break;
+      case 'notebook': this.book = true; this.homePage = ''; this.selSet = null; this.selQuest = null; this.qDetail = true; break;
       case 'qback': this.qDetail = false; break;
       case 'track': g.quests.track(arg); g.touch(); break;
       case 'abandon':
@@ -622,6 +627,14 @@ export class Panels {
       case 'sellall': { let n = 0; while (g.hobby.sell(arg, p)) n++; ok = n > 0; if (ok) { g.touch(); } break; }
       case 'accept': ok = g.quests.start(arg); if (ok) { g.touch(); } break;
       case 'vsel': this.vendSel = this.vendSel === arg ? '' : arg; break;
+      // lane Y: the journal's home pages, the stash, the daily board
+      case 'hpage': this.homePage = arg; this.book = false; this.selSet = null; this.selQuest = null; this.qDetail = true; break;
+      case 'stab': this.stashTab = arg === 'take' ? 'take' : 'put'; break;
+      case 'sput': ok = g.home.deposit(arg, 1) > 0; if (ok) this.flash = arg; break;
+      case 'sputall': ok = g.home.deposit(arg, p.count(arg)) > 0; break;
+      case 'stake': ok = g.home.withdraw(arg, 1) > 0; if (ok) this.flash = arg; break;
+      case 'stakeall': ok = g.home.withdraw(arg, g.home.stashed(arg)) > 0; break;
+      case 'hclaim': ok = g.home.claim(Number(arg)) > 0; break;
       default: return;
     }
     if (a !== 'abandon') this.abandonArm = '';

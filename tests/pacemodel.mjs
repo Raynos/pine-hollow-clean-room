@@ -43,7 +43,9 @@ export async function model() {
   };
 
   /** Walk the story. Returns one row per main quest: level on taking it up and on handing it in. */
-  function walk({ K = 2.5, side = false, explore = true, curve = C.xpToNext } = {}) {
+  //   extra (lane Y, opt-in): (quest, level, killXp) => xp of the lodge's own content on the way to
+  //     that quest (src/game/home: Rested, the daily board, deeds); counted as side xp
+  function walk({ K = 2.5, side = false, explore = true, curve = C.xpToNext, extra = null } = {}) {
     let level = 1, xp = 0, coins = 0, sideXp = 0;
     const add = (n, fromSide = false) => {
       if (fromSide) sideXp += n;
@@ -71,6 +73,7 @@ export async function model() {
       const start = level;
       if (explore) { add(6 * Math.round(G.DISCOVER_XP * C.levelScale(level))); add(3 * Math.round(G.COLLECTIBLE_XP * C.levelScale(level))); }
       const f = fights(q, K, level);
+      if (extra) { const e = extra(q, level, fights(q, 1, level).xp); add(Math.round(e.xp ?? 0), true); coins += e.coins ?? 0; }
       add(f.xp); coins += f.coins;
       add(q.reward.xp); coins += q.reward.coins;
       done.add(id);

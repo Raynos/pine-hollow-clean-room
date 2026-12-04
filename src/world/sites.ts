@@ -6,6 +6,7 @@ import { Kit, kitBurn, kitHold, type MatId } from './kit';
 import { SITE_YAW, building } from './plan';
 import { logShell } from './shell';
 import { furnish } from './rooms';
+import { anchorHome } from './homeplan';
 import { crossings, groundHeight, poi, POND } from './layout';
 import type { Lamps } from './lamps';
 
@@ -109,7 +110,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   const k = new Kit(p.x, y, p.z, SITE_YAW.lodge);
   // main hall: ridge along z, 9.5 wide, 15 long, porch on +x (src/world/plan.ts)
   const fy = logShell(k, building('lodge'), { windows: { e: [-4.6, 4.6], w: [-5, 0, 5], n: [-2.2, 2.2] }, chimney: 'n', over: 0.9 }); // (the south wall is the bunk room's)
-  furnish(k, 'lodge');
+  furnish(k, 'lodge'); anchorHome(k, fy);   // lane Y: the stash, the bed, the trophy wall (src/world/homeplan.ts)
   // porch deck, posts, shed roof, steps
   k.box('planks', 3.3, fy - 0.08, 0, 3.2, 0.16, 15.4); k.box('stone', 3.3, fy / 2 - 0.3, 0, 3.0, fy + 0.3, 15.0, { solid: false });
   for (let i = 0; i < 6; i++) { const z = -7.4 + i * 2.96; k.log('logs', 4.7, fy, z, 4.7, fy + 2.75, z, 0.13, { seg: 8, solid: true }); if (i < 5 && i !== 2) k.fence('old', [[4.7, fy, z], [4.7, fy, z + 2.96]], 0.95, { solid: true }); }
