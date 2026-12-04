@@ -19,13 +19,15 @@ export interface BeastSpec {
   /** paw or hoof: half width, length, height */
   foot: [number, number, number]; hoof?: boolean;
   tail: { at: J; len: number; r: number; droop: number; tuft?: number };
-  ears: { at: [number, number, number]; h: number; w: number; out: number };
+  ears: { at: [number, number, number]; h: number; w: number; out: number; /** a round, furred ear, not a pointed one */ round?: boolean };
   eye: [number, number, number]; eyeR: number;
   /** tuft length, metres: on the body, round the neck, along the spine, on the tail */
   fur: { body: number; ruff: number; ridge: number; tail: number; /** how much longer the coat hangs under the belly: 0.6 is 60% longer */ belly?: number };
   /** the coat: how dark the back runs, the pale underside, how far it reaches, how pale the legs are */
   coat: { back: number; pale: RGB; under: number; legs: number; mask: number };
   fangs?: boolean; tusks?: number;
+  /** long claws across the front of each paw: their length, metres */
+  claws?: number;
   /** antler span, metres */
   antlers?: number;
   /** a ram's curled horns: the radius of the curl, metres */
@@ -123,19 +125,19 @@ export const KING: BeastSpec = {
 
 /** A brown bear: a metre at the shoulder, a hump, a broad skull with a short muzzle, flat feet. */
 export const BEAR: BeastSpec = {
-  trunk: [[-0.78, 0.82, 0.06, 0.08], [-0.7, 0.8, 0.2, 0.22], [-0.52, 0.78, 0.28, 0.31], [-0.3, 0.77, 0.3, 0.33], [-0.05, 0.77, 0.3, 0.34], [0.2, 0.79, 0.3, 0.37], [0.4, 0.8, 0.28, 0.36], [0.55, 0.8, 0.23, 0.3], [0.65, 0.8, 0.15, 0.2]],
-  neck: [[0.52, 0.82, 0.24, 0.3], [0.66, 0.84, 0.2, 0.24], [0.8, 0.86, 0.17, 0.19]],
-  skull: [[0.76, 0.86, 0.1, 0.12], [0.84, 0.88, 0.175, 0.17], [0.94, 0.875, 0.172, 0.16], [1.03, 0.845, 0.13, 0.12], [1.09, 0.81, 0.092, 0.092], [1.16, 0.798, 0.082, 0.08], [1.21, 0.792, 0.074, 0.07], [1.235, 0.788, 0.04, 0.04]],
-  jaw: [[0.98, 0.765, 0.11, 0.055], [1.09, 0.74, 0.07, 0.036], [1.19, 0.732, 0.05, 0.022]],
+  trunk: [[-0.8, 0.8, 0.06, 0.08], [-0.72, 0.78, 0.22, 0.24], [-0.54, 0.75, 0.31, 0.34], [-0.3, 0.74, 0.335, 0.36], [-0.05, 0.75, 0.335, 0.375], [0.18, 0.79, 0.335, 0.42], [0.36, 0.82, 0.32, 0.43], [0.52, 0.82, 0.27, 0.36], [0.64, 0.82, 0.17, 0.23]],
+  neck: [[0.5, 0.84, 0.275, 0.35], [0.66, 0.87, 0.24, 0.285], [0.8, 0.89, 0.2, 0.225]],
+  skull: [[0.74, 0.885, 0.11, 0.13], [0.83, 0.91, 0.2, 0.19], [0.94, 0.905, 0.2, 0.182], [1.04, 0.868, 0.152, 0.136], [1.11, 0.826, 0.102, 0.098], [1.19, 0.808, 0.09, 0.084], [1.25, 0.8, 0.08, 0.074], [1.276, 0.795, 0.042, 0.042]],
+  jaw: [[0.98, 0.775, 0.12, 0.06], [1.1, 0.746, 0.076, 0.038], [1.225, 0.736, 0.054, 0.024]],
   bones: { hips: [0.8, -0.55], spine: [0.78, -0.1], chest: [0.8, 0.38], neck: [0.84, 0.6], head: [0.87, 0.82], jaw: [0.76, 0.98] },
-  front: { x: 0.22, top: [0.72, 0.42], mid: [0.46, 0.38], low: [0.2, 0.4], foot: [0.06, 0.41], r: [0.165, 0.118, 0.092, 0.086], deep: 1.3 },
-  rear: { x: 0.22, top: [0.78, -0.55], mid: [0.48, -0.42], low: [0.22, -0.58], foot: [0.06, -0.55], r: [0.215, 0.138, 0.098, 0.088], deep: 1.4 },
-  foot: [0.085, 0.2, 0.07],
-  tail: { at: [0.9, -0.76], len: 0.1, r: 0.035, droop: 1.3 },
-  ears: { at: [0.13, 1.03, 0.86], h: 0.07, w: 0.085, out: 0.5 },
-  eye: [0.105, 0.905, 0.99], eyeR: 0.012,
-  fur: { body: 0.11, ruff: 0.14, ridge: 0.14, tail: 0.05 },
-  coat: { back: 0.8, pale: [0.36, 0.28, 0.2], under: 0.25, legs: -0.25, mask: 0.5 },
+  front: { x: 0.235, top: [0.72, 0.42], mid: [0.46, 0.38], low: [0.2, 0.4], foot: [0.06, 0.41], r: [0.19, 0.142, 0.112, 0.104], deep: 1.3 },
+  rear: { x: 0.235, top: [0.78, -0.55], mid: [0.48, -0.42], low: [0.22, -0.58], foot: [0.06, -0.55], r: [0.228, 0.156, 0.114, 0.104], deep: 1.45 },
+  foot: [0.115, 0.27, 0.085], claws: 0.055,
+  tail: { at: [0.9, -0.78], len: 0.1, r: 0.035, droop: 1.3 },
+  ears: { at: [0.15, 1.06, 0.86], h: 0.1, w: 0.12, out: 0.45, round: true },
+  eye: [0.116, 0.935, 1.02], eyeR: 0.014,
+  fur: { body: 0.12, ruff: 0.17, ridge: 0.2, tail: 0.05, belly: 0.5 },   // (a hump of long hair over the shoulders, a coat that hangs under the belly)
+  coat: { back: 0.72, pale: [0.5, 0.4, 0.27], under: 0.25, legs: -0.3, mask: 0.75 },
   fangs: true, tailUp: 0.3, headLow: 0.18,
 };
 
@@ -277,7 +279,8 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     }
     else {
       R.blob(n + '2', V(x, fh * 0.62, fz - fl * 0.34), V(x, fh * 0.5, fz + fl * 0.66), [[0, fw * 0.55], [0.25, fw * 0.95], [0.7, fw], [0.93, fw * 0.75], [1, fw * 0.3]], { seg: 9, sy: fh / fw / 1.7, c: legC(1) });
-      for (const tx of [-0.5, 0.5]) R.blob(n + '2', V(x + tx * fw, fh * 0.42, fz + fl * 0.52), V(x + tx * fw * 1.05, fh * 0.2, fz + fl * 0.74), [[0, 0.008], [1, 0.003]], { seg: 4, c: [0.03, 0.026, 0.022] });
+      if (s.claws) for (let ci = 0; ci < 5; ci++) { const tx = (ci - 2) / 2.3, back = Math.abs(tx) * fl * 0.1; R.blob(n + '2', V(x + tx * fw * 0.86, fh * 0.6, fz + fl * 0.56 - back), V(x + tx * fw * 0.98, fh * 0.06, fz + fl * 0.66 + s.claws - back), [[0, 0.013], [0.5, 0.01], [1, 0.003]], { seg: 5, c: [0.26, 0.22, 0.16] }); }
+      else for (const tx of [-0.5, 0.5]) R.blob(n + '2', V(x + tx * fw, fh * 0.42, fz + fl * 0.52), V(x + tx * fw * 1.05, fh * 0.2, fz + fl * 0.74), [[0, 0.008], [1, 0.003]], { seg: 4, c: [0.03, 0.026, 0.022] });
     }
   }
   // ---- trunk, neck (a sleek animal has no fur to round it off: its stations are drawn through as a curve)
@@ -300,8 +303,16 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
     // ears: a cupped triangle, dark inside
     const en = sx < 0 ? 'earl' : 'earr', E = s.ears, eb = V(sx * E.at[0], E.at[1], E.at[2]);
     const tip = eb.clone().add(V(sx * E.h * E.out, E.h, -E.h * 0.12)), fr = eb.clone().add(V(-sx * E.w * 0.3, -0.012, E.w * 0.42)), ou = eb.clone().add(V(sx * E.w * 0.62, -0.02, -E.w * 0.05)), bk = eb.clone().add(V(0, -0.012, -E.w * 0.5));
-    R.panel([[fr, 'head'], [ou, 'head'], [tip, en]], mix(pale, [0.2, 0.12, 0.1], 0.5));
-    R.panel([[ou, 'head'], [bk, 'head'], [tip, en]], mix(base, back, 0.45)); R.panel([[bk, 'head'], [fr, 'head'], [tip, en]], mix(base, back, 0.25));
+    if (E.round) {
+      // a thick round ear: a furred disc standing on the skull, a dark hollow in its face
+      const top = eb.clone().add(V(sx * E.h * E.out, E.h, -E.h * 0.1));
+      R.blob(en, eb.clone().add(V(0, -0.03, 0)), top, [[0, E.w * 0.42], [0.45, E.w * 0.56], [0.8, E.w * 0.46], [1, E.w * 0.2]], { seg: 9, sy: 0.5, c: mix(base, back, 0.4) });
+      const c0 = eb.clone().lerp(top, 0.5).add(V(0, 0, E.w * 0.2));
+      R.blob(en, c0, c0.clone().add(V(0, 0, E.w * 0.1)), [[0, E.w * 0.34], [1, E.w * 0.2]], { seg: 8, c: [0.035, 0.024, 0.02] });
+    } else {
+      R.panel([[fr, 'head'], [ou, 'head'], [tip, en]], mix(pale, [0.2, 0.12, 0.1], 0.5));
+      R.panel([[ou, 'head'], [bk, 'head'], [tip, en]], mix(base, back, 0.45)); R.panel([[bk, 'head'], [fr, 'head'], [tip, en]], mix(base, back, 0.25));
+    }
     if (s.fangs) {
       const m = at(s.skull, nose[0] - 0.07);
       R.blob('head', V(sx * m[2] * 0.62, m[1] - m[3] * 0.82, m[0]), V(sx * m[2] * 0.6, m[1] - m[3] * 0.82 - 0.03, m[0] + 0.004), [[0, 0.0062], [1, 0.0012]], { seg: 5, c: [0.82, 0.78, 0.66] });
