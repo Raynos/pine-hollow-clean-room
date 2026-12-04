@@ -37,7 +37,8 @@ import { locPos } from './world/locs';
 import { buildRig, viewRig, type RigInst, type Pose } from './world/rigs';
 import { buildMount } from './world/beasts';
 import { Hud, type Layout, type Marker } from './ui/hud';
-import { ELITES, ENEMIES, NPCS, QUESTS, ZONES } from './game/data';
+import { ELITES, ENEMIES, MAIN_QUEST_ORDER, NPCS, QUESTS, ZONES } from './game/data';
+import { calmRule } from './game/ai/calm';
 import { showEnding } from './ui/ending';
 import { DeathNote } from './ui/deathnote';
 import { realmAt, placeName, Director, RESPAWN_DELAY, RESPAWN_GRACE } from './game/director';
@@ -129,6 +130,7 @@ async function boot(): Promise<void> {
   const game = new Game({});
   const arsenal = new Arsenal(gfx, physics, rig, fx, WEAPONS, t => world.surfaceOf(t), game.player.ammo);
   arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
+  arsenal.waterY = (x, z) => world.waterY(x, z);   // a shot into a river or a pond strikes its surface (fx.impact 'water')
   game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
   if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
@@ -334,6 +336,9 @@ async function boot(): Promise<void> {
     onClose: () => { if(attract && titleEl){titleEl.style.display='';document.getElementById('ui')!.style.display='none';} },
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
+  // lane R4-B: a fair first minute: nothing attacks a new hunter before the warden's talk is over and a gun is in hand, nor anyone in a talk (ai/calm.ts)
+  { const q1 = MAIN_QUEST_ORDER[0], wi = QUESTS[q1].steps.findIndex((s) => s.objectives.some((o) => o.kind === 'talk')); let opened = false;
+    sim.calm = () => { const st = game.quests.status(q1), r = calmRule({ firstQuest: st === 'active', wardenDone: st === 'done' || game.quests.stepIndex(q1) > wi, armed: !!arsenal.current, talking: hud.talking || !!panels.open, opened }); opened = r.opened; return r.calm; }; }
   const canOpenPanel = () => !mount.changingSeat && !game.player.dead && !hud.talking && !going && !attract && !ending;
   const canUse = () => canOpenPanel() && !panels.open && !director.ride;
   hud.onMenu = m => { if (canOpenPanel()) panels.toggle(m); };

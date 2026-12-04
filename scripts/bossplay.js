@@ -45,7 +45,8 @@
   };
   const log = [], start = clock.now();
   const positions=[];
-  const phases = new Set(), adds = new Set(), attacks = new Set();
+  const phases = new Set(), adds = new Set(), attacks = new Set(), joined = new Set(), aliveAt = [];
+  let peakAlive = 0;
   p.bus.on('enemyAttack',e=>{if(e.def===def.base)attacks.add(e.attack);});
   let reloads = 0, loading = false;
   let shots = 0, hits = 0, deaths = 0, dodges = 0, first = null, done = false;
@@ -58,7 +59,9 @@
         p.sim.enemies.some(e => e.id === enemyId && e.boss?.id === def.id)) {hits++;lastHit=elapsed();}
   });
   p.bus.on('dodge', () => dodges++);
-  p.bus.on('playerDied', () => deaths++);
+  const killers = [], blows = {};
+  p.bus.on('playerDied', ({ source }) => { deaths++; killers.push(source); });
+  p.bus.on('playerHurt', ({ amount, source }) => { blows[source] = (blows[source] ?? 0) + Math.round(amount); });
   const elapsed = () => (clock.now() - start) / 1000;
   const bot = window.__bot = { log, deaths: () => deaths, clock: elapsed, stop() {
     clock.clear(timer); p.dbg.fire = p.dbg.aim = false;
@@ -67,8 +70,9 @@
   function finish(won) {
     const seconds = elapsed() - (first ?? 0);
     log.push([won ? 'DONE' : 'STUCK', def.id, weapon, 'L' + P.level, seconds.toFixed(1) + 's',
-      deaths + ' deaths', hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads'].join(' '));
-    window.__trialMetrics={phases:[...phases],adds:adds.size,attacks:[...attacks],positions};
+      deaths + ' deaths' + (killers.length ? ' (' + killers.join(',') + ')' : ''), 'hurt ' + JSON.stringify(blows), hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads',
+      'adds ' + joined.size + ' total, ' + peakAlive + ' peak', 'alive/5s ' + aliveAt.join(',')].join(' '));
+    window.__trialMetrics={phases:[...phases],adds:adds.size,joined:joined.size,peakAlive,aliveAt,attacks:[...attacks],positions};
     if (won) log.push('THE_END');
     done = true; bot.stop();
   }
@@ -90,7 +94,25 @@
     if (!e) return;
     phases.add(e.phase);
     for (const a of p.sim.enemies) if (a !== e && a.camp===e.camp) adds.add(a.id);
-    if (first === null) first = t;
+    // adds alive: every other roused creature in the fight (its summons and any camp that joins),
+    // within the arena plus its leash margin; sampled every 5 s for the report (lane R4-B)
+    let alive = 0;
+    for (const a of p.sim.enemies) {
+      if (a === e || a.state === 'dying' || a.state === 'dead' || !a.aggro) continue;
+      if (Math.hypot(a.pos.x - home.x, a.pos.z - home.z) > def.arenaRadius + 10 || Math.abs(a.pos.y - home.y) > 30) continue;
+      alive++; joined.add(a.id);
+    }
+    peakAlive = Math.max(peakAlive, alive);
+    if (Math.floor(t / 5) >= aliveAt.length) aliveAt.push(alive);
+    if (first === null) {
+      first = t;
+      // window.__rouse: every creature near the arena has heard the fight (a hunter who climbed
+      // past the lookout's landings instead of being set down on top, as the R4 review did)
+      if (window.__rouse) for (const a of p.sim.enemies.slice()) {
+        if (a === e || a.hp <= 0 || Math.hypot(a.pos.x - home.x, a.pos.z - home.z) > 45) continue;
+        p.sim.damage(a, 0, { weapon, crit: false, part: 'body', point: a.pos, dir: { x: 0, y: 0, z: 1 }, stagger: 0 });
+      }
+    }
     if (P.hp < P.maxHp * 0.45) p.hud.useTonic();
     const aim = window.__fromSave ? p.sim.weakPoint(e,{x:0,y:0,z:0}) : {x:e.pos.x,y:e.pos.y + e.def.height * 0.55 * e.scale / (e.def.scale ?? 1),z:e.pos.z};
     const cam = p.gfx.camera.position, dx = aim.x - cam.x, dz = aim.z - cam.z;

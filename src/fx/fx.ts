@@ -218,6 +218,9 @@ export class Fx {
 
   /** Bullet / arrow impact on the world. */
   impact(pos: THREE.Vector3, normal: THREE.Vector3, surface: Surface, power = 1): void {
+    // lane R4-B: a shot into a creature now reaches here as 'flesh' (point, normal back along the shot).
+    // No effect drawn for it yet (the lead's hook): the creature's own burst is hit(), from enemyHit.
+    if (surface === 'flesh') return;
     _n.copy(normal); _t.set(_n.y, _n.z, _n.x).cross(_n).normalize(); _b.crossVectors(_n, _t);
     const vel = (out: THREE.Vector3, spread: number, sp: number) => out.copy(_n).multiplyScalar(sp * (0.5 + rnd() * 0.5)).addScaledVector(_t, sr() * spread * sp).addScaledVector(_b, sr() * spread * sp);
     const col = surface === 'wood' ? [0.42, 0.3, 0.17] : surface === 'stone' ? [0.5, 0.5, 0.48] : surface === 'metal' ? [0.5, 0.5, 0.52] : surface === 'leaf' ? [0.2, 0.34, 0.12] : [0.3, 0.25, 0.17];

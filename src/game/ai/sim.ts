@@ -11,8 +11,8 @@ import type {
 import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
-import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
+import { TELLS, flankAngle, inCone, missCost, tellShape, tellWindup, type Tier } from './tells';
+import { FLINCH, MOTION, SIM, STAGGER, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -42,7 +42,11 @@ interface Slot { def: string; enemy: Mob | null; respawnAt: number; killed: bool
 interface Group {
   loc: string; radius: number; center: Vec3 | null; active: boolean; respawn: number;
   camp?: CampDef; elite?: EliteDef; boss?: BossDef; slots: Slot[];
+  /** lane R4-B: on the ground of a boss whose fight is on (SIM.bossGround): notices nothing, spawns nothing */
+  hush?: boolean;
 }
+/** lane R4-B: a boss's wave of adds on its way in (SIM.waveIn) */
+interface Wave { enemy: string; left: number; t: number; x: number; y: number; z: number }
 
 class TeleImpl implements Telegraph {
   id = 0; owner = 0; shape: 'ground' | 'line' = 'ground';
@@ -90,11 +94,17 @@ class Mob implements Enemy {
   lodAcc = 0; step = 0; floorRef = 0; retT = 0; wx = 0; wz = 0;
   prefLo = 12; prefHi = 24;
   // body (walkers): knee-high step, body-sweep radius, fall speed, whether the feet are on walkable ground
-  stepH = 0.45; rb = 0.45; vy = 0; onWalk = true; moved = 0;
+  stepH = 0.45; rb = 0.45; vy = 0; onWalk = true; moved = 0; knockY = 0;
   // attack slots: when it took its slot, last began an attack, was last hit by the hunter; its hold ring
   slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
   /** a legend's or boss's last weak-point flinch (FLINCH.bigGap) */
   bigFlinchT = -99;
+  // lane R4-B (tuning.ts FLINCH.flinch*, STAGGER): the flinch value the rigs read, the stagger's
+  // countdown and length, the time until which it cannot be staggered again, its last flinch pose,
+  // and a legend's or boss's bucket of health lost quickly
+  flinch = 0; staggerT = 0; staggerDur = 0; immuneT = -99; poseT = -99; burst = 0;
+  // lane R4-B, bosses: adds over this fight (BossDef.addBudget) and the waves on their way
+  addsTotal = 0; waves: Wave[] = [];
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
   noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
   // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
@@ -139,6 +149,15 @@ export class EnemySim {
   time = 0;
   /** lane F hook: who this enemy fights instead of the player, if anyone (src/game/life/fight.ts) */
   foe: ((e: Enemy) => FoeTarget | null) | null = null;
+  /**
+   * Lane R4-B, a fair first minute (docs/REVIEW-R4-INTERIM.md W1: wolves killed an idle new hunter in
+   * 15 s, before the warden's talk was over): true while the hunter must not be attacked (a new hunter
+   * before the warden's talk is over and a gun is in hand, or anyone in a talk). Then nothing notices
+   * the hunter, the roused hold off at their waiting ring and start no attack, a wind-up under way
+   * is called off, and no blow or shot lands. Read once a tick; src/main.ts sets it.
+   */
+  calm: () => boolean = () => false;
+  private calmNow = false;
   private foeNow: FoeTarget | null = null;
   private readonly foeSave = { alive: false, px: 0, py: 0, pz: 0, pr: 0, ph: 0, crouch: false, sinceShot: 0, safeIn: null as SafeZone | null, graceT: 0 };
 
@@ -228,6 +247,7 @@ export class EnemySim {
     this.px = player.pos.x; this.py = player.pos.y; this.pz = player.pos.z;
     this.pr = player.radius; this.ph = player.height;
     this.crouch = player.crouching; this.sinceShot = player.sinceShot;
+    this.calmNow = this.calm();
 
     this.stream();
     this.updateSafe();
@@ -374,10 +394,18 @@ export class EnemySim {
     m.canSee = true; m.seeAge = 0;
 
     m.staggerDir.x = m.lastHitDir.x; m.staggerDir.y = 0; m.staggerDir.z = m.lastHitDir.z;
+    // every hit rocks the body by the share of its health it took (tuning.ts FLINCH.flinch*)
+    m.flinch = Math.min(1, m.flinch + FLINCH.flinchBase + FLINCH.flinchShare * amount / m.maxHp + (info.part === 'weak' ? FLINCH.flinchWeak : 0));
     if (!m.boss && !m.elite) {
       m.stag += Math.max(0, info.stagger) * (info.part === 'weak' ? 2 : 1);
-      if (m.stag >= m.stagMax && m.state !== 'attack' && m.state !== 'stagger') this.enterStagger(m);
-      else if (m.state !== 'stagger' && m.state !== 'windup' && m.state !== 'attack') this.flinch(m, info.part);
+      // a weak-point hit, or the stagger meter full, cuts whatever it is doing, unless it has just
+      // come out of a stagger (STAGGER.immune): then only the flinch below
+      if ((info.part === 'weak' || m.stag >= m.stagMax) && this.time >= m.immuneT && m.staggerT <= 0) {
+        const [a, b] = SIM.staggerDur;
+        this.enterStagger(m, info.part === 'weak' ? STAGGER.common : a + this.rng() * (b - a), STAGGER.immune, STAGGER.knock);
+      } else if (m.state !== 'stagger' && m.state !== 'windup' && m.state !== 'attack' && this.time - m.poseT >= FLINCH.bodyGap) this.flinch(m, info.part);
+    } else if (this.bigStagger(m, amount)) {
+      // a legend or a boss staggers only on health lost quickly (STAGGER.bossShare, legendShare)
     } else if (info.part === 'weak' && (m.state === 'chase' || m.state === 'strafe') && this.time - m.bigFlinchT >= FLINCH.bigGap) {
       // a legend or a boss shows the weak-point hit (tuning.ts FLINCH.big) but is never held by it
       m.bigFlinchT = this.time;
@@ -503,7 +531,7 @@ export class EnemySim {
   private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
 
   /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
-  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)); }
+  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)) || !!m.group?.hush || this.calmNow; }
 
   // =============================================================================================
   // attack slots (slots.ts)
@@ -551,7 +579,7 @@ export class EnemySim {
   }
 
   /** May start (or keep) an attack: a slot holder, a boss or a legend. */
-  private mayAttack(m: Mob): boolean { return m.slot || !!m.boss || !!m.elite || this.foeNow !== null; } // lane F hook: foeNow
+  private mayAttack(m: Mob): boolean { return this.foeNow !== null || (!this.calmNow && (m.slot || !!m.boss || !!m.elite)); } // lane F hook: foeNow; lane R4-B: calm
 
   /** lane F hook: put a foe in the player's place for one enemy's think or move, and back. */
   private foeIn(f: FoeTarget): void {
@@ -609,7 +637,7 @@ export class EnemySim {
       g.active = false;
       return;
     }
-    if (!enabled) return;
+    if (!enabled || g.hush) return;   // a camp on the ground of a boss fight waits for it to end (SIM.bossGround)
     let spawned = 0;
     for (let k = 0; k < slots.length; k++) {
       const s = slots[k];
@@ -699,6 +727,9 @@ export class EnemySim {
     m.stateTime += dt;
     m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
     m.stag = Math.max(0, m.stag - SIM.staggerDecay * dt);
+    m.flinch = Math.max(0, m.flinch - FLINCH.flinchDecay * dt);
+    if (m.staggerT > 0) m.staggerT = Math.max(0, m.staggerT - dt);
+    if (m.burst > 0) m.burst = Math.max(0, m.burst - m.maxHp * (m.boss ? STAGGER.bossShare : STAGGER.legendShare) / STAGGER.drain * dt);
     for (let i = 0; i < m.cd.length; i++) if (m.cd[i] > 0) m.cd[i] -= dt;
     if (m.tokenRest > 0) m.tokenRest -= dt;
     if (m.gapT > 0) m.gapT -= dt;
@@ -736,6 +767,7 @@ export class EnemySim {
         this.fight(m, dt);
     }
     if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m, dt); } else { m.outT = 0; m.away = false; }
+    if (m.boss && m.bossActive) this.bossAdds(m, dt);
   }
 
   /**
@@ -744,7 +776,7 @@ export class EnemySim {
    * on guard (immune while it walks) and does not notice the hunter again while they stay up there.
    */
   private reachCheck(m: Mob, dt: number): void {
-    if (m.boss || m.beh === 'turret' || !m.slot || !this.alive) { m.noReachT = 0; m.bestGap = m.gap; return; }
+    if (m.boss || m.beh === 'turret' || !m.slot || !this.alive || this.calmNow) { m.noReachT = 0; m.bestGap = m.gap; return; }
     const s = m.state;
     if (s === 'windup' || s === 'attack' || s === 'recover' || s === 'stagger' || s === 'alert') { m.noReachT = 0; m.bestGap = m.gap; return; }
     if (this.canHit(m)) { m.noReachT = 0; m.bestGap = m.gap; return; }
@@ -838,7 +870,8 @@ export class EnemySim {
     if (!m.boss && m.leashR < BIG) m.leashR = Math.max(m.leashBase, hypot(this.px - m.leashC.x, this.pz - m.leashC.z) + 25);
     this.bus.emit('enemyAlert', { enemyId: m.id, def: m.def.id, pos: v3(m.pos.x, m.pos.y, m.pos.z) });
     if (m.boss && !m.bossActive) {
-      m.bossActive = true;
+      m.bossActive = true; m.addsTotal = 0;
+      this.hushGround(m, true);
       this.bus.emit('bossStart', { boss: m.boss.id });
       const p0 = m.phases[m.phase];   // a resumed fight opens at the phase it reached, adds and all
       if (p0 && p0.say) this.bus.emit('bossPhase', { boss: m.boss.id, phase: m.phase, say: p0.say });
@@ -928,8 +961,91 @@ export class EnemySim {
   private dismissAdds(m: Mob): void {
     for (let i = 0; i < this.mobs.length; i++) {
       const o = this.mobs[i];
-      if (o.master === m && o.state !== 'dying') this.fade(o);
+      if (o.master !== m || o.state === 'dying') continue;
+      // a camp creature that joined the fight goes with it, and its camp fills again in its own time
+      if (o.seat) { o.seat.killed = true; o.seat.respawnAt = this.time + (o.group ? o.group.respawn : 60); }
+      this.fade(o);
     }
+    m.waves.length = 0;
+    this.hushGround(m, false);
+  }
+
+  /** Camps on a boss's ground (SIM.bossGround) hold still while its fight is on, or wake when it ends. */
+  private hushGround(m: Mob, on: boolean): void {
+    const b = m.boss;
+    if (!b) return;
+    const c = m.leashC, R = b.arenaRadius + SIM.bossGround;
+    for (const g of this.groups) {
+      if (!g.camp || !g.center) continue;
+      if (hypot(g.center.x - c.x, g.center.z - c.z) > R || Math.abs(g.center.y - c.y) > 30) continue;
+      g.hush = on;
+      if (on) for (const o of this.mobs) if (o.group === g && !o.aggro && o.alertT >= 0) o.alertT = -1;   // a mate's call goes unanswered
+    }
+  }
+
+  /**
+   * A boss's fight, each tick: its waves come in (SIM.waveIn, waveGap), and any other
+   * roused creature in its arena joins as an add while there is room (SIM.maxBossAdds, BossDef.addBudget)
+   * or goes home (immune while it walks, and on guard after), shot or not: six at once is the most.
+   */
+  private bossAdds(m: Mob, dt: number): void {
+    const budget = m.boss?.addBudget ?? Infinity;
+    for (let i = m.waves.length - 1; i >= 0; i--) {
+      const w = m.waves[i];
+      w.t -= dt;
+      if (w.t > 0) continue;
+      if (w.left > 0 && m.adds < SIM.maxBossAdds && m.addsTotal < budget) {
+        const def = this.defs[w.enemy];
+        const a = this.rng() * TAU, d = this.rng() * 1.5;
+        this.sp.x = w.x + Math.sin(a) * d; this.sp.y = w.y; this.sp.z = w.z + Math.cos(a) * d;
+        if (def) this.makeAdd(m, w.enemy, Math.max(def.levels[0], m.level - 1));
+        w.left--; w.t = SIM.waveGap;
+      } else w.left = 0;
+      if (w.left <= 0) m.waves.splice(i, 1);
+    }
+    const c = m.leashC, R = m.boss!.arenaRadius + 10;
+    for (let i = 0; i < this.mobs.length; i++) {
+      const o = this.mobs[i];
+      if (o === m || o.master || o.boss || o.elite || !o.aggro || o.state === 'dying' || o.state === 'return') continue;
+      if (hypot(o.pos.x - c.x, o.pos.z - c.z) > R || Math.abs(o.pos.y - c.y) > 30) continue;
+      if (m.adds < SIM.maxBossAdds && m.addsTotal < budget) {
+        o.master = m; m.adds++; m.addsTotal++;
+        o.maxHp = Math.max(1, Math.round(o.maxHp * SIM.addHp)); o.hp = Math.min(o.hp, o.maxHp);
+      } else { o.guarded = true; o.guardT = SIM.guardTime; this.startReturn(o); }
+    }
+  }
+
+  /** One add for a boss at this.sp: roused, half its health (SIM.addHp), bound to the boss's arena. */
+  private makeAdd(m: Mob, enemy: string, level: number): Mob {
+    const add = this.spawn(enemy, this.sp, level, { camp: m.camp, aggro: true }) as Mob;
+    add.master = m; m.adds++; m.addsTotal++;
+    if (m.boss) add.maxHp = add.hp = Math.max(1, Math.round(add.maxHp * SIM.addHp));
+    add.leashC.x = m.leashC.x; add.leashC.y = m.leashC.y; add.leashC.z = m.leashC.z;
+    add.leashR = m.leashR + 10;
+    return add;
+  }
+
+  /**
+   * Where a boss's wave comes in → this.sp: a spot of floor in its arena on the boss's storey, on the far
+   * side of the boss from the hunter, at least 8 m from the hunter and in the hunter's sight, so the
+   * wave is seen coming; false when there is none (it comes in beside the boss, as before).
+   */
+  private waveEntry(m: Mob): boolean {
+    const c = m.leashC, R = m.boss ? m.boss.arenaRadius : 10;
+    const base = yawOf(m.pos.x - this.px, m.pos.z - this.pz);
+    for (const r of [0.75 * R, 0.55 * R, 0.35 * R, 7, 5]) {
+      for (let k = 0; k < 9; k++) {
+        const ang = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.45;
+        const x = c.x + Math.sin(ang) * r, z = c.z + Math.cos(ang) * r;
+        const fy = this.world.floorY(x, m.floorRef + 1, z);
+        if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
+        if (hypot(x - this.px, z - this.pz) < 8) continue;
+        if (!this.world.los(this.px, this.py + this.ph * 0.9, this.pz, x, fy + 1, z)) continue;
+        this.sp.x = x; this.sp.y = fy; this.sp.z = z;
+        return true;
+      }
+    }
+    return false;
   }
 
   private returning(m: Mob, dt: number): void {
@@ -1379,6 +1495,7 @@ export class EnemySim {
     const a = m.attack;
     if (!a) { this.toCombat(m); return; }
     if (m.state === 'windup') {
+      if (this.calmNow && !this.foeNow) { this.cancelAttack(m); this.toCombat(m); return; }   // calm: the wind-up is called off
       if (!m.locked) this.aimTrack(m, a);   // a big attack's shape stays where it was laid
       if (m.stateTime >= m.stateDur) this.beginActive(m, a);
       return;
@@ -1404,14 +1521,14 @@ export class EnemySim {
         const L = clamp(d - m.r - this.pr + 0.8, 1, a.range[1] + 1.5);
         m.actSpeed = Math.min(L / m.stateDur, 20);
         if (d > 1e-4) { m.hx = dx / d; m.hz = dz / d; } else { m.hx = Math.sin(m.yaw); m.hz = Math.cos(m.yaw); }
-        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);
+        m.faceYaw = yawOf(m.hx, m.hz); this.turnTo(m, m.faceYaw);
         break;
       }
       case 'charge': {
         const L = m.lockDist + 6;
         m.actSpeed = clamp(L / a.active, m.def.runSpeed * 1.5, 24);
         m.stateDur = L / m.actSpeed;
-        m.yaw = m.faceYaw = yawOf(m.hx, m.hz);   // the body squares up to its line as it goes
+        m.faceYaw = yawOf(m.hx, m.hz); this.turnTo(m, m.faceYaw);   // the body squares up to its line as it goes
         break;
       }
       case 'slam': {
@@ -1601,7 +1718,7 @@ export class EnemySim {
       m.mode = M_STRAFE; m.modeT = TELLS.relocate; m.strafeSign = this.rng() < 0.5 ? -1 : 1;
     }
     if (m.flies) m.grounded = false;
-    if (m.stag >= m.stagMax && !m.boss && !m.elite) this.enterStagger(m);
+    if (m.stag >= m.stagMax && !m.boss && !m.elite && this.time >= m.immuneT) { const [lo, hi] = SIM.staggerDur; this.enterStagger(m, lo + this.rng() * (hi - lo), STAGGER.immune, STAGGER.knock); }
     else this.toCombat(m);
   }
 
@@ -1622,18 +1739,41 @@ export class EnemySim {
     else c.dur = Math.min(c.dur, c.t);
   }
 
-  private enterStagger(m: Mob): void {
+  /**
+   * A stagger (tuning.ts STAGGER): the attack under way is cut and its tell goes, the body is knocked
+   * along the shot and held for `dur`, and it cannot be staggered again until `immune` seconds after.
+   */
+  private enterStagger(m: Mob, dur: number, immune: number, knock: number): void {
+    const cut = (m.state === 'windup' || m.state === 'attack') && m.attack ? m.attack.id : undefined;
     this.cancelAttack(m);
     m.stag = 0;
-    const [a, b] = SIM.staggerDur;
-    this.setState(m, 'stagger', a + this.rng() * (b - a));
-    m.vel.x = m.staggerDir.x * 2.5; m.vel.z = m.staggerDir.z * 2.5;
+    this.setState(m, 'stagger', dur);
+    m.staggerT = m.staggerDur = dur; m.immuneT = this.time + dur + immune; m.poseT = this.time;
+    m.flinch = 1;
+    if (m.flies) m.grounded = false;
+    m.vel.x = m.staggerDir.x * knock; m.vel.z = m.staggerDir.z * knock;
+    const ev: GameEvents['enemyStagger'] = { enemyId: m.id, def: m.def.id, pos: v3(m.pos.x, m.pos.y, m.pos.z), dir: v3(m.staggerDir.x, 0, m.staggerDir.z), dur };
+    if (cut) ev.cut = cut;
+    if (m.boss) ev.boss = m.boss.id;
+    this.bus.emit('enemyStagger', ev);
+  }
+
+  /** A legend or a boss loses health quickly enough to stagger (STAGGER.bossShare): true when it does. */
+  private bigStagger(m: Mob, amount: number): boolean {
+    m.burst += amount;
+    if (m.burst < (m.boss ? STAGGER.bossShare : STAGGER.legendShare) * m.maxHp) return false;
+    if (this.time < m.immuneT || m.state === 'return' || m.state === 'alert' || m.state === 'stagger') return false;
+    m.burst = 0;
+    const dur = m.boss ? STAGGER.boss : STAGGER.legend;
+    this.enterStagger(m, dur, STAGGER.bossImmune, STAGGER.knockBig);
+    return true;
   }
 
   /** A hit lands: a short flinch (the stagger pose), longer and harder on the weak point, knocked along the shot. Never cuts a wind-up or a strike. */
   private flinch(m: Mob, part: 'body' | 'weak'): void {
     if (m.state === 'recover') this.finishAttack(m);
     if (m.state === 'stagger') return;
+    m.poseT = this.time;
     this.setState(m, 'stagger', part === 'weak' ? FLINCH.weak : FLINCH.body);
     const k = part === 'weak' ? FLINCH.knockWeak : FLINCH.knockBody;
     m.vel.x = m.staggerDir.x * k; m.vel.z = m.staggerDir.z * k;
@@ -1685,20 +1825,29 @@ export class EnemySim {
     const def = this.defs[enemy];
     if (!def) { this.warnOnce('missing summon def ' + enemy); return; }
     const level = Math.max(def.levels[0], m.level - 1);
-    for (let i = 0; i < count && m.adds < SIM.maxBossAdds; i++) {
-      for (let k = 0; k < 5; k++) {
-        const a = this.rng() * TAU, d = 5 + this.rng() * 4;
-        const x = m.pos.x + Math.sin(a) * d, z = m.pos.z + Math.cos(a) * d;
-        const fy = this.world.floorY(x, m.floorRef + 1, z);
-        if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
-        this.sp.x = x; this.sp.y = fy; this.sp.z = z;
-        const add = this.spawn(enemy, this.sp, level, { camp: m.camp, aggro: true }) as Mob;
-        add.master = m; m.adds++;
-        add.leashC.x = m.leashC.x; add.leashC.y = m.leashC.y; add.leashC.z = m.leashC.z;
-        add.leashR = m.leashR + 10;
-        break;
-      }
+    if (m.boss) {
+      // a boss's adds come as a wave the hunter sees coming, at one spot of the arena (SIM.waveIn)
+      const room = Math.min(count, (m.boss.addBudget ?? Infinity) - m.addsTotal - m.waves.reduce((n, w) => n + w.left, 0));
+      if (room <= 0) return;
+      if (!this.waveEntry(m) && !this.besideBoss(m)) return;
+      m.waves.push({ enemy, left: room, t: SIM.waveIn, x: this.sp.x, y: this.sp.y, z: this.sp.z });
+      this.bus.emit('bossWave', { boss: m.boss.id, enemy, count: room, pos: v3(this.sp.x, this.sp.y, this.sp.z), in: SIM.waveIn });
+      return;
     }
+    for (let i = 0; i < count && m.adds < SIM.maxBossAdds; i++) if (this.besideBoss(m)) this.makeAdd(m, enemy, level);
+  }
+
+  /** A spot of floor 5 to 9 m round a boss or a legend on its storey → this.sp (false: none found in five tries). */
+  private besideBoss(m: Mob): boolean {
+    for (let k = 0; k < 5; k++) {
+      const a = this.rng() * TAU, d = 5 + this.rng() * 4;
+      const x = m.pos.x + Math.sin(a) * d, z = m.pos.z + Math.cos(a) * d;
+      const fy = this.world.floorY(x, m.floorRef + 1, z);
+      if (fy === null || Math.abs(fy - m.floorRef) > 3) continue;
+      this.sp.x = x; this.sp.y = fy; this.sp.z = z;
+      return true;
+    }
+    return false;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1731,12 +1880,14 @@ export class EnemySim {
 
   private hurt(m: Mob, a: AttackDef, fx: number, fy: number, fz: number): void {
     if (!this.alive) return;
-    const amount = enemyDamage(a, m.def, m.level, m.copts);
+    // a strike shown coming costs more when it lands (tells.ts missCost): the price of a missed dodge
+    const amount = Math.round(enemyDamage(a, m.def, m.level, m.copts) * missCost(a, m.boss ? 'boss' : m.elite ? 'legend' : 'common'));
     this.from.x = fx; this.from.y = fy; this.from.z = fz;
     let dx = this.px - fx, dz = this.pz - fz;
     const l = hypot(dx, dz);
     if (l > 1e-4) { dx /= l; dz /= l; } else { dx = Math.sin(m.yaw); dz = Math.cos(m.yaw); }
     if (this.foeNow) { this.foeNow.hurt(amount, this.from, m.def.id); return; } // lane F hook: the blow lands on the foe
+    if (this.calmNow) return;   // lane R4-B: nothing lands on a hunter who must not be attacked (EnemySim.calm)
     const k = KNOCK[a.kind];
     this.knock.x = dx * k[0]; this.knock.y = k[1]; this.knock.z = dz * k[0];
     this.onPlayerHit(amount, this.from, m.def.id, this.knock);
@@ -1924,7 +2075,7 @@ export class EnemySim {
   // =============================================================================================
   // locomotion
 
-  private setState(m: Mob, s: EnemyState, dur: number): void { m.state = s; m.stateTime = 0; m.stateDur = dur; }
+  private setState(m: Mob, s: EnemyState, dur: number): void { if ((s === 'stagger' || s === 'dying') && m.state !== 'stagger' && m.state !== 'dying') m.knockY = m.floorRef; m.state = s; m.stateTime = 0; m.stateDur = dur; }
   private moveState(m: Mob, s: EnemyState): void { if (m.state !== s) this.setState(m, s, 0); }
   private toCombat(m: Mob): void { this.setState(m, 'chase', 0); }
   private facePlayer(m: Mob): void { m.faceYaw = yawOf(m.pdx, m.pdz); m.hasFace = true; }
@@ -2040,13 +2191,13 @@ export class EnemySim {
     if (!mo.strafes && want > 0.3 && !fixed) {
       // beasts move where they face: turn toward the heading, slow down in tight turns
       const wy = yawOf(tvx, tvz);
-      m.yaw = approachAngle(m.yaw, wy, turn * dt);
+      this.turnTo(m, approachAngle(m.yaw, wy, turn * dt));
       const f = clamp(Math.cos(wrapAngle(wy - m.yaw)), 0.15, 1);
       tvx = Math.sin(m.yaw) * ts * f; tvz = Math.cos(m.yaw) * ts * f;
     } else if (m.hasFace) {
-      m.yaw = approachAngle(m.yaw, m.faceYaw, turn * dt);
+      this.turnTo(m, approachAngle(m.yaw, m.faceYaw, turn * dt));
     } else if (want > 0.3) {
-      m.yaw = approachAngle(m.yaw, yawOf(tvx, tvz), turn * dt);
+      this.turnTo(m, approachAngle(m.yaw, yawOf(tvx, tvz), turn * dt));
     }
 
     if (fixed) { m.vel.x = m.vel.z = 0; m.moveSpeed = 0; return; }
@@ -2291,12 +2442,17 @@ export class EnemySim {
       const y0 = m.stepH, y1 = Math.max(m.h, y0 + 2 * m.rb + 0.05);
       const free = w.sweep(m.pos.x, base, m.pos.z, m.rb, y0, y1, dx / L, dz / L, L + SIM.skin);
       if (free < L + SIM.skin - 1e-4) return false;
+      if (!this.endsClear(m, x, z, base, y0, y1)) return false;
     }
     if (!w.ground!(x, base + m.stepH, z, m.stepH + SIM.maxDrop, m.r, gh)) return false;
     if (gh.y > base + m.stepH + 0.02) return false;
     // never onto a roof, a rock top or a prop; a body caught on one may only step down off it
     if (!gh.walkable && (m.onWalk || gh.y > base - 0.05)) return false;
     if (gh.ny < SLOPE_COS && gh.y > base + 0.02) return false;
+    // lane R4-B: knocked back (a stagger or a flinch) or sliding dead, a body keeps to the floor it was
+    // on: walkable ground no more than a step below where the blow found it (knockY), never off a
+    // landing, a deck or a bank, nor down a flight of stairs
+    if ((m.state === 'stagger' || m.state === 'dying') && (gh.y < m.knockY - m.stepH || !gh.walkable)) return false;
     // stepping down: the body must clear the edge it drops past (it may not slide down through a deck or a bank)
     if (gh.y < base - 0.1 && w.clear && !w.clear(x, gh.y, z, m.rb * 0.95, m.stepH, Math.max(m.h, m.stepH + 2 * m.rb + 0.05))) return false;
     if (m.boss) {
@@ -2312,6 +2468,50 @@ export class EnemySim {
     }
     this.standY = gh.y; this.standNx = gh.nx; this.standNy = gh.ny; this.standNz = gh.nz; this.standWalk = gh.walkable;
     return true;
+  }
+
+  /**
+   * Lane R4-B (docs/REVIEW-R4-INTERIM.md P4: "the stag ran through a signpost"): a beast's drawn body
+   * is longer than the capsule the sweep moves (a stag's muzzle 1.7 m ahead of its centre, tuning.ts
+   * Body), so its chest and its haunches are each a ball of its half-width that must stay out of posts,
+   * fences and trunks at the new spot. A ball already caught (it spawned or was knocked there) does
+   * not hold the body: it may move as long as it does not push that end deeper into another one.
+   */
+  private endsClear(m: Mob, x: number, z: number, base: number, y0: number, y1: number): boolean {
+    if (m.motion.strafes || m.flies || m.boss || !this.world.clear) return true;   // a boss's arena is kept clear; among its stones a long body would pin itself turning
+    const now = this.endsBlocked(m, x, z, m.yaw, base, y0, y1);
+    if (!now) return true;
+    const was = this.endsBlocked(m, m.pos.x, m.pos.z, m.yaw, base, y0, y1);
+    if (now & ~was) return false;   // an end newly in a post
+    // an end caught already may back out or slide, never press on into it
+    const along = (x - m.pos.x) * Math.sin(m.yaw) + (z - m.pos.z) * Math.cos(m.yaw);
+    return !((now & 1 && along > 1e-4) || (now & 2 && along < -1e-4));
+  }
+
+  /** Which ends of a beast's body (1 the chest, 2 the haunches) would stand in something at (x, z) facing yaw. */
+  private endsBlocked(m: Mob, x: number, z: number, yaw: number, base: number, y0: number, y1: number): number {
+    const w = this.world, ux = Math.sin(yaw), uz = Math.cos(yaw), r = m.half * 0.95, top = Math.max(y1, y0 + 2 * r + 0.05);
+    let out = 0;
+    for (let k = 0; k < 2; k++) {
+      const end = k === 0 ? m.front - m.half : -(m.back - m.half), n = Math.ceil(Math.abs(end) / r);
+      // balls a half-width apart from the end in to the swept capsule: a post between the chest and the
+      // middle is as much inside the body as one at the muzzle
+      for (let j = n; j >= 1; j--) {
+        const off = (end * j) / n;
+        if (Math.abs(off) + r <= m.rb + 0.05) break;   // the rest is inside the swept capsule already
+        if (!w.clear!(x + ux * off, base, z + uz * off, r, y0, top)) { out |= 1 << k; break; }
+      }
+    }
+    return out;
+  }
+
+  /** A beast turns toward ny unless the turn would swing an end of its body into a post or a trunk (endsBlocked). */
+  private turnTo(m: Mob, ny: number): void {
+    if (m.motion.strafes || m.flies || m.boss || !this.world.clear || ny === m.yaw || m.state === 'dying') { m.yaw = ny; return; }
+    const base = Math.max(m.pos.y, m.floorRef), y0 = m.stepH, y1 = Math.max(m.h, y0 + 2 * m.rb + 0.05);
+    const now = this.endsBlocked(m, m.pos.x, m.pos.z, ny, base, y0, y1);
+    if (now && now & ~this.endsBlocked(m, m.pos.x, m.pos.z, m.yaw, base, y0, y1)) return;
+    m.yaw = ny;
   }
 
   private commit(m: Mob, x: number, z: number): void {

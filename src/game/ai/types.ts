@@ -94,6 +94,15 @@ export interface Enemy {
   readonly moveSpeed: number;
   /** 1 on hit, decays ~8/s */
   readonly hitFlash: number;
+  /**
+   * Lane R4-B, for the rigs: how hard the last hits rocked the body, 0..1 (tuning.ts FLINCH.flinch*):
+   * a small hit about 0.3, a weak-point hit or a big share of its health up to 1; decays 4/s. Its
+   * direction is lastHitDir (the way the shot travelled, flat).
+   */
+  readonly flinch: number;
+  /** Lane R4-B: seconds left of a stagger (an attack cut short, tuning.ts STAGGER), 0 when none; staggerDur is its full length */
+  readonly staggerT: number;
+  readonly staggerDur: number;
   readonly lastHitDir: Vec3;
   readonly staggerDir: Vec3;
   readonly aggro: boolean;

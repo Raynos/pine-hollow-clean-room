@@ -27,6 +27,7 @@ for (const id of process.argv.slice(2).length ? process.argv.slice(2) : Object.k
     })`);
     browser('eval', 'import("/scripts/bot-clock.js")');
     browser('eval', 'window.__boss=' + JSON.stringify(id));
+    if (process.env.PH_ROUSE) browser('eval', 'window.__rouse=1');   // rouse the camps round the arena (bossplay.js)
     browser('eval', 'window.__ph.gfx.render = () => window.__ph.gfx.camera.updateMatrixWorld()');
     browser('eval', code);
     let finished = false;
