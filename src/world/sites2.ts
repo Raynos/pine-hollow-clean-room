@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { Kit, ANCHORS } from './kit';
-import { groundHeight, poi, CRAG } from './layout';
+import { crossings, groundHeight, poi, CRAG } from './layout';
 import type { Lamps } from './lamps';
 import { cabin, crate, barrel, woodpile, bench, lampPost, hideRack, bridge } from './sites';
 
@@ -88,7 +88,7 @@ function sawmill(physics: Physics, lamps: Lamps): THREE.Group {
   // yard: log decks, lumber stacks, a wagon, the foreman's cabin
   for (let d = 0; d < 2; d++) for (let row = 0; row < 3; row++) for (let i = 0; i < 5 - row; i++) { const z = 14 + d * 8 + (rnd() - 0.5) * 0.5; const x = -6 + i * 0.95 + row * 0.47 + d * 9; k.log('bark', x, 0.45 + row * 0.82, z - 3.2, x + (rnd() - 0.5) * 0.2, 0.45 + row * 0.82, z + 3.2, 0.44, { seg: 9 }); }
   k.collider(-4, 1.2, 14, 5, 2.4, 6.6); k.collider(5, 1.2, 22, 5, 2.4, 6.6);
-  for (let s = 0; s < 3; s++) { const x = 8 + s * 0.1, z = -8 + s * 4.4; for (let l = 0; l < 5; l++) for (let b = 0; b < 4; b++) k.box('pale', x - 0.57 + b * 0.38, 0.2 + l * 0.24, z + (rnd() - 0.5) * 0.25, 0.34, 0.07, 3.6, { yaw: (rnd() - 0.5) * 0.03, solid: false }); for (let l = 0; l < 5; l++) for (const sz of [-1.2, 1.2]) k.box('dark', x, 0.1 + l * 0.24, z + sz, 1.5, 0.06, 0.08, { solid: false }); k.collider(x, 0.65, z, 1.5, 1.3, 3.6); }
+  for (let s = 0; s < 3; s++) { const x = 9.5 + s * 0.1, z = -3.6 + s * 4.4; /* lumber stacks, clear of the trail in */ for (let l = 0; l < 5; l++) for (let b = 0; b < 4; b++) k.box('pale', x - 0.57 + b * 0.38, 0.2 + l * 0.24, z + (rnd() - 0.5) * 0.25, 0.34, 0.07, 3.6, { yaw: (rnd() - 0.5) * 0.03, solid: false }); for (let l = 0; l < 5; l++) for (const sz of [-1.2, 1.2]) k.box('dark', x, 0.1 + l * 0.24, z + sz, 1.5, 0.06, 0.08, { solid: false }); k.collider(x, 0.65, z, 1.5, 1.3, 3.6); }
   // wagon
   k.box('old', 12.5, 0.95, 6, 1.7, 0.14, 3.6); for (const sx of [-1, 1]) { k.box('old', 12.5 + sx * 0.85, 1.25, 6, 0.08, 0.5, 3.6, { solid: false }); for (const sz of [-1.2, 1.2]) k.log('dark', 12.5 + sx * 0.95, 0.55, 6 + sz, 12.5 + sx * 1.05, 0.55, 6 + sz, 0.55, { seg: 14 }); }
   k.beam('old', 12.5, 0.8, 7.8, 12.5, 0.35, 10.6, 0.1); k.collider(12.5, 0.7, 6, 2, 1.4, 3.8);
@@ -218,6 +218,8 @@ export function buildSites2(physics: Physics, lamps: Lamps, spinners: Spinner[])
   g.add(blind(physics, lamps, 124, 152, 2.2), blind(physics, lamps, -146, 150, 0.6, false), blind(physics, lamps, -60, 52, -1.2));
   g.add(beaverDam(physics, 110, 85, 0.66, 2.75));
   // where tracks meet the river: east track below the mill, the ring road twice
-  g.add(bridge(physics, lamps, 168, -2, 147, 1.5), bridge(physics, lamps, -150.5, 187, -148.5, 207, 3.2, true));
+  // (each track bridge runs from the track's own graded ground on one bank to the other, on its line)
+  for (const c of crossings('east')) g.add(bridge(physics, lamps, c.a[0], c.a[1], c.b[0], c.b[1]));
+  g.add(bridge(physics, lamps, -150.5, 187, -148.5, 207, 3.2, true));
   return g;
 }

@@ -11,10 +11,11 @@ import { Scatter } from './scatter';
 import { Heartpine, HEART, trunkShell } from './heartpine';
 import { buildHeartwood } from './heartwood';
 import { Atmos } from './atmos';
-import { MANA, Species, groundHeight, waterLevel } from './layout';
+import { MANA, Species, groundHeight, groundNormal, waterLevel } from './layout';
 import { locPos } from './locs';
 import type { Vec3 } from '../game/types';
 import { Lamps } from './lamps';
+import { solidHulls } from './solids';
 import { buildSites } from './sites';
 import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
@@ -69,7 +70,7 @@ export class World {
     const ph = this.physics;
     const t = Terrain.collider();
     ph.label = 'terrain';
-    ph.addTrimesh(t.vertices, t.indices, 'ground');
+    ph.ground = { handle: ph.addTrimesh(t.vertices, t.indices, 'ground'), height: Terrain.heightAt, normal: groundNormal };
     for (const tr of this.forest.all) {
       if (tr.r < 0.1) continue;
       ph.label = tr.sp === Species.Giant ? 'giant' : 'tree';
@@ -77,7 +78,13 @@ export class World {
       const hh = tr.s * 0.42;
       ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
     }
-    for (const b of this.scatter.blockers) { ph.label = b.kind; ph.addCylinder(b.x, b.y + b.h * 0.5 - 0.2, b.z, b.h * 0.5 + 0.2, b.r, 'stone', Layer.World); }
+    // Rocks, stumps and logs collide as what is drawn: convex hulls of the mesh at its instance
+    // matrix (a log in pieces along its length, so the hull hugs it). Anything that stands lower than
+    // knee height is walked over with no collider at all.
+    for (const s of this.scatter.solids) {
+      ph.label = s.kind;
+      for (const pts of solidHulls(s)) ph.addHull(pts, s.kind === 'rock' ? 'stone' : 'wood', Layer.World);
+    }
     // Heartpine: a hollow trimesh of the bark (the Heartwood is inside), plus the great roots.
     ph.label = 'heartpine';
     { const s = trunkShell(); ph.addTrimesh(s.vertices, s.indices, 'wood'); }

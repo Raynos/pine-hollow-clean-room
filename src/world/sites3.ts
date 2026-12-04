@@ -28,8 +28,9 @@ function rocks(physics: Physics, list: Rock[], name: string): THREE.Mesh {
       pos.push(v.x + r.x, v.y + r.y, v.z + r.z); idx.push(base + i);
     }
     g.dispose();
+    // collide as drawn: the hull of this boulder's own points (it was a box 0.8 its size, with corners)
     const was = physics.label; physics.label = name;
-    physics.addBox(r.x, r.y, r.z, r.sx * 0.78, r.sy * 0.82, r.sz * 0.78, { x: q.x, y: q.y, z: q.z, w: q.w }, 'stone');
+    physics.addHull(new Float32Array(pos.slice(base * 3)), 'stone');
     physics.label = was;
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -83,7 +84,7 @@ function gate(physics: Physics, lamps: Lamps): THREE.Object3D[] {
 
 /** The Maw: a sinkhole ringed by broken rock, a hoist frame and a rope going down into the dark. */
 function maw(physics: Physics, lamps: Lamps): THREE.Object3D[] {
-  const p = poi('maw'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, 0.5);
+  const p = poi('maw'); const y = groundHeight(p.x, p.z); const k = new Kit(p.x, y, p.z, -0.65); // the gap in the rocks faces the trail in
   const R: Rock[] = [];
   for (let i = 0; i < 11; i++) { if (i === 2 || i === 3) continue; const a = (i / 11) * 6.283; const r = 7.2 + rnd() * 1.2; const w = W(k, Math.sin(a) * r, 0, Math.cos(a) * r); const s = 1.8 + rnd() * 1.6; R.push({ x: w.x, y: groundHeight(w.x, w.z) + s * 0.35, z: w.z, sx: s * 1.2, sy: s, sz: s * 1.1 }); }
   k.log('black', 0, -0.4, 0, 0, 0.1, 0, 5.6, { seg: 22, solid: false }); k.log('stone', 0, -0.3, 0, 0, 0.16, 0, 6.4, { seg: 22, r2: 5.7, solid: false });

@@ -12,7 +12,7 @@ export const MANA = { x: 0, z: 0, trunkR: 21, rootR: 50, top: 250 };
 export const CRAG = { x: -152, z: -146, h: 76, topR: 15 };
 export const POND = { x: -88, z: 168, r: 34 };
 
-export interface PathDef { id: string; pts: [number, number][]; w: number; closed?: boolean; kind: 'track' | 'trail' }
+export interface PathDef { id: string; pts: [number, number][]; w: number; closed?: boolean; kind: 'track' | 'trail'; /** graded height the last point must meet (a landing stage on the water) */ endY?: number }
 export interface Poi { id: string; name: string; x: number; z: number; r: number; flatten?: boolean; clear?: boolean }
 
 const ring: [number, number][] = [];
@@ -29,13 +29,14 @@ export const PATHS: PathDef[] = [
   { id: 'west', kind: 'track', w: 2.6, pts: [[-330, 0], [-262, 0], [-228, 5], [-195, -3], [-160, 4], [-125, -2], [-98, 2], [-80, 0]] },
   { id: 'ring', kind: 'track', w: 2.4, pts: ring, closed: true },
   { id: 'lodge', kind: 'trail', w: 1.5, pts: [[-2, 136], [-22, 131], [-42, 124], [-54, 121]] },
-  { id: 'dock', kind: 'trail', w: 1.1, pts: [[-54, 124], [-60, 134], [-64, 141]] },
+  { id: 'dock', kind: 'trail', w: 1.1, pts: [[-54, 124], [-60, 134], [-64, 141]], endY: 0.62 },
   { id: 'camp1', kind: 'trail', w: 1.0, pts: [[4, 182], [30, 196], [52, 203], [72, 198]] },
   { id: 'cabin', kind: 'trail', w: 1.0, pts: [[3, 110], [28, 104], [48, 96], [62, 92]] },
   { id: 'sawmill', kind: 'trail', w: 1.8, pts: [[-160, 4], [-166, 18], [-174, 32]] },
   { id: 'mill', kind: 'trail', w: 1.4, pts: [[125, 4], [130, 12], [133, 22]] },
-  { id: 'falls', kind: 'trail', w: 1.0, pts: [[142, 2], [138, -40], [132, -88], [136, -128], [142, -148]] },
-  { id: 'cragfoot', kind: 'trail', w: 1.2, pts: [[-125, -2], [-120, -36], [-112, -66], [-104, -98]] },
+  // (falls and cragfoot go round the Brakkenhold crag and the Ashcloak palisade, past its gate, not through them)
+  { id: 'falls', kind: 'trail', w: 1.0, pts: [[142, 2], [138, -40], [137, -80], [143.5, -100], [144, -116], [141, -132], [142, -148]] },
+  { id: 'cragfoot', kind: 'trail', w: 1.2, pts: [[-125, -2], [-120, -36], [-101, -48], [-93, -64], [-97, -84], [-104, -98]] },
   // Spiral ramp up the crag to the lookout.
   { id: 'crag', kind: 'trail', w: 1.5, pts: cragSpiral() },
   { id: 'maw', kind: 'trail', w: 1.0, pts: [[-3, -150], [-22, -164], [-44, -176]] },
@@ -160,6 +161,63 @@ export function rawHeight(x: number, z: number): number {
   return h;
 }
 
+/** Paths are graded from samples this far apart (m). */
+const PATH_STEP = 1.2;
+/** Ground this close to a river bank (or in it) is left to the river: a bridge spans it. */
+export const BRIDGE_DIST = 2.5;
+/** A path's steepest grade, rise over run (0.6 is 31 degrees: well inside the 46 degree walk limit). */
+export const MAX_GRADE = 0.6;
+/** Metres over which a trail is brought to the height of the path it joins. */
+const JOIN_BLEND = 14;
+
+/** Samples over water take the straight line between the dry samples either side (the bridge line). */
+function bridgeWater(hs: number[], wet: boolean[]): void {
+  for (let i = 0; i < hs.length; i++) {
+    if (!wet[i]) continue;
+    let j = i; while (j < hs.length && wet[j]) j++;
+    const a = i - 1, b = j;
+    for (let k = i; k < j; k++) {
+      if (a >= 0 && b < hs.length) hs[k] = hs[a] + (hs[b] - hs[a]) * ((k - a) / (b - a));
+      else if (a >= 0) hs[k] = hs[a];
+      else if (b < hs.length) hs[k] = hs[b];
+    }
+    i = j;
+  }
+}
+
+/** Hold the rise between consecutive samples to `grade` times their distance. `fixed` are the indices
+ *  that keep their height (the ends where a trail joins another path); none for a free path or a loop. */
+export function limitGrade(sm: number[], pts: number[][], grade: number, fixed: number[], closed = false): void {
+  const n = sm.length;
+  // the rise allowed between sample i - 1 and i
+  const st = pts.map((q, i) => grade * Math.hypot(q[0] - pts[(i + n - 1) % n][0], q[1] - pts[(i + n - 1) % n][1]));
+  const keep = new Set(fixed);
+  const fwd = (): void => { for (let i = 1; i < n; i++) if (!keep.has(i)) sm[i] = clamp(sm[i], sm[i - 1] - st[i], sm[i - 1] + st[i]); if (closed) sm[0] = clamp(sm[0], sm[n - 1] - st[0], sm[n - 1] + st[0]); };
+  const back = (): void => { for (let i = n - 2; i >= 0; i--) if (!keep.has(i)) sm[i] = clamp(sm[i], sm[i + 1] - st[i + 1], sm[i + 1] + st[i + 1]); };
+  // alternate until both directions hold (a pinned end is never moved; the other end gives way)
+  for (let k = 0; k < 6; k++) { if (keep.has(n - 1) && !keep.has(0)) { back(); fwd(); } else { fwd(); back(); } }
+  if (keep.has(0)) fwd(); else if (keep.has(n - 1)) back();
+  else fwd();
+}
+
+/** Where a path crosses water: the dry, graded points either side, a bridge's two ends. */
+export function crossings(id: string): { a: [number, number]; b: [number, number] }[] {
+  const p = PATHS.find((q) => q.id === id);
+  if (!p) return [];
+  const s = resample(p.pts, PATH_STEP, p.closed), out: { a: [number, number]; b: [number, number] }[] = [];
+  const wet = s.map(([x, z]) => riverDistance(x, z) < BRIDGE_DIST);
+  for (let i = 1; i < s.length; i++) {
+    if (!wet[i] || wet[i - 1]) continue;
+    let j = i; while (j < s.length && wet[j]) j++;
+    if (j >= s.length) break;
+    // one more sample onto the graded road at each end
+    const a = s[Math.max(0, i - 2)], b = s[Math.min(s.length - 1, j + 1)];
+    out.push({ a: [a[0], a[1]], b: [b[0], b[1]] });
+    i = j;
+  }
+  return out;
+}
+
 export interface Heightfield {
   n: number; half: number;
   h: Float32Array;        // final ground height
@@ -223,13 +281,15 @@ function bake(): Heightfield {
     });
   }
 
-  // Paths: graded cut-and-fill so trails stay walkable on steep ground.
+  // Paths: graded cut-and-fill so trails stay walkable on steep ground. Each path is smoothed along
+  // its arc, carried level over water (the bridge line, so the bed does not drag the banks down),
+  // joined to the path it starts or ends on at that path's height, and held to a walkable grade.
+  const graded: { p: PathDef; s: number[][]; sm: number[] }[] = [];
   for (const p of PATHS) {
-    const s = resample(p.pts, 1.2, p.closed);
-    const hs = s.map(([x, z]) => {
-      const i = clamp(Math.round(x + half), 0, n - 1), j = clamp(Math.round(z + half), 0, n - 1);
-      return h[j * n + i];
-    });
+    const s = resample(p.pts, PATH_STEP, p.closed);
+    const at = (x: number, z: number): number => clamp(Math.round(z + half), 0, n - 1) * n + clamp(Math.round(x + half), 0, n - 1);
+    const hs = s.map(([x, z]) => h[at(x, z)]);
+    bridgeWater(hs, s.map(([x, z]) => riverDist[at(x, z)] < BRIDGE_DIST));
     // smooth along the arc
     const win = p.id === 'crag' ? 9 : 7;
     let sm = hs.slice();
@@ -245,16 +305,48 @@ function bake(): Heightfield {
       }
       sm = next;
     }
-    s.forEach(([x, z], i) => {
-      const ph = sm[i];
-      stamp(x, z, p.w + 7, (idx, d) => {
-        const dd = d - p.w;
-        if (dd < pathDist[idx]) pathDist[idx] = dd;
-        if (riverDist[idx] < 2.5) return; // bridges span the water; leave the bed alone
-        const m = smoothstep(5.5, 0.2, dd);
-        h[idx] = lerp(h[idx], ph - 0.06 * smoothstep(1, -0.5, dd), m * m);
-      });
-    });
+    // junctions: an end on an earlier path takes that path's graded height there, blended in
+    const pins: [number, number][] = [];
+    if (!p.closed) for (const end of [0, s.length - 1]) {
+      let best = Infinity, pin = 0;
+      if (end > 0 && p.endY !== undefined) { best = 0; pin = p.endY; }
+      else for (const g of graded) {
+        const reach = g.p.w + 1.5;
+        for (let i = 0; i < g.s.length; i++) { const d = Math.hypot(g.s[i][0] - s[end][0], g.s[i][1] - s[end][1]); if (d < reach && d < best) { best = d; pin = g.sm[i]; } }
+      }
+      if (best < Infinity) {
+        const dh = pin - sm[end];
+        for (let i = 0; i < s.length; i++) sm[i] += dh * (1 - smoothstep(0, JOIN_BLEND, Math.abs(i - end) * PATH_STEP));
+        pins.push([end, pin]);
+      }
+    }
+    limitGrade(sm, s, MAX_GRADE, pins.map((q) => q[0]), p.closed);
+    graded.push({ p, s, sm });
+  }
+  // Cut and fill toward the nearest path: each cell takes the graded height of the nearest point on
+  // the nearest path (along its segment, so the grade is smooth), never a blend of two paths.
+  const pathPh = new Float32Array(n * n);
+  for (const { p, s, sm } of graded) {
+    const segs = p.closed ? s.length : s.length - 1, R = p.w + 7;
+    for (let i = 0; i < segs; i++) {
+      const j = (i + 1) % s.length, ax = s[i][0], az = s[i][1], bx = s[j][0], bz = s[j][1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1e-9;
+      const i0 = Math.max(0, Math.floor(Math.min(ax, bx) - R + half)), i1 = Math.min(n - 1, Math.ceil(Math.max(ax, bx) + R + half));
+      const j0 = Math.max(0, Math.floor(Math.min(az, bz) - R + half)), j1 = Math.min(n - 1, Math.ceil(Math.max(az, bz) + R + half));
+      for (let gj = j0; gj <= j1; gj++) for (let gi = i0; gi <= i1; gi++) {
+        const x = gi - half, z = gj - half, t = clamp(((x - ax) * ex + (z - az) * ez) / l2, 0, 1);
+        const d = Math.hypot(x - ax - ex * t, z - az - ez * t);
+        if (d > R) continue;
+        const idx = gj * n + gi, dd = d - p.w;
+        if (dd < pathDist[idx]) { pathDist[idx] = dd; pathPh[idx] = sm[i] + (sm[j] - sm[i]) * t; }
+      }
+    }
+  }
+  for (let idx = 0; idx < n * n; idx++) {
+    const dd = pathDist[idx];
+    if (dd > 5.5) continue;
+    const m = smoothstep(5.5, 0.2, dd), v = lerp(h[idx], pathPh[idx] - 0.06 * smoothstep(1, -0.5, dd), m * m);
+    // at the water a path only cuts the bank down to its line, never fills: bridges span the bed
+    h[idx] = riverDist[idx] < BRIDGE_DIST ? Math.min(h[idx], v) : v;
   }
   return { n, half, h, pathDist, riverDist, waterY, clear };
 }
