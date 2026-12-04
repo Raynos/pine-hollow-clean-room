@@ -16,6 +16,7 @@
 //  - Interaction groups: (membership << 16) | filter, both 16 bit.
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { footingY } from '../game/footing';
 
 /** Collision membership bits (16 available). */
 export const enum Layer { World = 1, Enemy = 2, Player = 4, Trigger = 8, Prop = 16 }
@@ -56,6 +57,9 @@ export class Physics {
   readonly labels = new Map<number, string>();
   /** Label given to colliders added from now on (set by whoever is building them). */
   label = '';
+  /** The terrain: its collider, its exact surface height and its smooth normal (set by World).
+   *  The character judges footing on it by the smooth normal, not the facet it touches. */
+  ground: { handle: number; height: (x: number, z: number) => number; normal: (x: number, z: number, out: { x: number; y: number; z: number }) => void } | null = null;
   private acc = 0;
   /** Layers whose colliders were added/moved/toggled since the last step. */
   private dirtyLayers = 0;
@@ -116,6 +120,13 @@ export class Physics {
   addCylinder(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
     tag?: unknown, layer: Layer = Layer.World): number {
     return this.add(RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(cx, cy, cz), tag, layer);
+  }
+
+  /** Convex hull of world-space xyz points (a boulder, a stump, a piece of a log): -1 when the
+   *  points are degenerate (flat or too few). */
+  addHull(points: Float32Array, tag?: unknown, layer: Layer = Layer.World): number {
+    const d = RAPIER.ColliderDesc.convexHull(points);
+    return d ? this.add(d, tag, layer) : -1;
   }
 
   addBall(cx: number, cy: number, cz: number, radius: number, tag?: unknown, layer: Layer = Layer.World): number {
@@ -229,16 +240,17 @@ export class Physics {
    * `point`/`normal` are the contact on the hit collider (world space); `dist` is how far the
    * sphere centre travelled. Returns a shared object (see `raycast`).
    * Extra optional `exclude` handle (not in the original spec).
+   * `filter(handle)` returning false skips a collider (the character uses it to look past the terrain).
    */
   sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number,
-    mask: number = DEFAULT_QUERY_MASK, exclude?: number): RayHit | null {
+    mask: number = DEFAULT_QUERY_MASK, exclude?: number, filter?: (handle: number) => boolean): RayHit | null {
     this.refresh(mask);
     const w = this.world;
     const p = this.v0; p.x = origin.x; p.y = origin.y; p.z = origin.z;
     const v = this.v1; v.x = dir.x; v.y = dir.y; v.z = dir.z;
     this.ball.radius = radius;
     const res = w.broadPhase.castShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, v, this.ball,
-      0, maxDist, true, undefined, queryGroups(mask), exclude, undefined, undefined, this.castTarget);
+      0, maxDist, true, undefined, queryGroups(mask), exclude, undefined, filter, this.castTarget);
     if (!res) return null;
     const h = this.sweepHit;
     h.dist = res.time_of_impact;
@@ -319,6 +331,8 @@ export class CharacterBody {
   groundCollider = -1;
   /** Height snapped up by a step this move (> 0 on step-up) — lets the camera smooth it. (addition) */
   stepUp = 0;
+  /** What the capsule ran into on the last move, other than the terrain (collider handle), else -1. */
+  blockedBy = -1;
   /** The capsule's collider handle — useful as `exclude` in queries. (addition) */
   readonly collider: number;
   readonly radius: number;
@@ -342,6 +356,7 @@ export class CharacterBody {
   private readonly probeO = new THREE.Vector3();
   private readonly probeO2 = new THREE.Vector3();
   private readonly down = new THREE.Vector3(0, -1, 0);
+  private readonly coll = new RAPIER.CharacterCollision();
 
   constructor(physics: Physics, radius: number, height: number) {
     this.physics = physics;
@@ -372,6 +387,45 @@ export class CharacterBody {
 
   /** Enable/disable snap-to-ground (the controller turns it off while swimming). */
   setSnap(on: boolean): void { this.snapOn = on; }
+
+  private readonly snap0 = { x: 0, y: 0, z: 0, g: false, s: false, n: new THREE.Vector3(), c: -1, up: 0 };
+  /** Remember where the body is and what it stands on (to try a move again another way). */
+  save(): void {
+    const s = this.snap0, p = this.position;
+    s.x = p.x; s.y = p.y; s.z = p.z; s.g = this.grounded; s.s = this.sliding; s.n.copy(this.groundNormal); s.c = this.groundCollider; s.up = this.stepUp;
+  }
+  /** Go back to what `save` remembered. */
+  restore(): void {
+    const s = this.snap0;
+    this.setFeet(s.x, s.y, s.z); this.grounded = s.g; this.sliding = s.s; this.groundNormal.copy(s.n); this.groundCollider = s.c; this.stepUp = s.up;
+  }
+
+  private readonly roomO = new THREE.Vector3();
+  private readonly roomD = new THREE.Vector3();
+  private readonly notGround = (h: number): boolean => h !== this.physics.ground?.handle;
+  /** Clear distance from `o` along the level direction (dx, dz), up to `max`, at knee-to-waist and
+   *  chest height (the capsule's band; anything lower is stepped onto). The terrain is looked past:
+   *  a hillside is walked up, not gone round. */
+  private clearAlong(ox: number, oy: number, oz: number, dx: number, dz: number, max: number): number {
+    const r = this.radius * 0.9, d = this.roomD.set(dx, 0, dz);
+    let best = max;
+    for (const h of [this.stepH + r + 0.04, this.height - r - 0.1]) {
+      const hit = this.physics.sphereCast(this.roomO.set(ox, oy + h, oz), d, r, best, Layer.World | Layer.Prop, this.collider, this.notGround);
+      if (hit) best = Math.min(best, hit.dist);
+    }
+    return best;
+  }
+  /**
+   * What lies past one side of something that stopped a move along the unit level direction
+   * (dx, dz): side = +1 looks left (toward (-dz, dx)), -1 right. Feeds `pickSide` (game/footing).
+   */
+  sideRoom(dx: number, dz: number, side: 1 | -1, lateral: number, ahead: number, spot: (side: number) => number): { side: number; ahead: number } {
+    const p = this.position, sx = -dz * side, sz = dx * side;
+    const s = this.clearAlong(p.x, p.y, p.z, sx, sz, lateral);
+    const o = spot(s);
+    if (o <= 0) return { side: s, ahead: 0 };
+    return { side: s, ahead: this.clearAlong(p.x + sx * o, p.y, p.z + sz * o, dx, dz, ahead) };
+  }
 
   /** Collide-and-slide the capsule by (x, y, z); returns the applied displacement in `computed`. */
   private sweep(x: number, y: number, z: number): { x: number; y: number; z: number } {
@@ -423,7 +477,16 @@ export class CharacterBody {
     const p = this.position;
     this.stepUp = 0;
     // 1) horizontal collide-and-slide (the capsule may also ride over edges / sloped contacts).
-    if (dx !== 0 || dz !== 0) this.sweep(dx, 0, dz);
+    this.blockedBy = -1;
+    if (dx !== 0 || dz !== 0) {
+      this.sweep(dx, 0, dz);
+      // what the capsule ran into, other than the terrain (a hillside is a slope, not an obstacle)
+      const gh = this.physics.ground?.handle ?? -1, k = this.kcc;
+      for (let i = 0, n = k.numComputedCollisions(); i < n; i++) {
+        const c = k.computedCollision(i, this.coll);
+        if (c && c.collider && c.collider.handle !== gh) { this.blockedBy = c.collider.handle; break; }
+      }
+    }
 
     // 2) vertical.
     this.grounded = this.sliding = false;
@@ -468,6 +531,13 @@ export class CharacterBody {
         if (rh && Math.abs((o.y - rh.dist) - groundY) < 0.15) {
           groundY = o.y - rh.dist;
           if (rh.normal.y > ny) { ny = rh.normal.y; this.groundNormal.copy(rh.normal); handle = rh.collider; }
+        }
+        // On the terrain, footing is judged by the hillside's smooth normal, not by the 2 m facet
+        // (or facet edge) the probe touched: facets kink, and a kink read as a cliff is a false slide.
+        const gr = this.physics.ground;
+        if (gr && handle === gr.handle && Math.abs(groundY - gr.height(p.x, p.z)) < 0.15) {
+          gr.normal(p.x, p.z, this.groundNormal);
+          ny = footingY(true, ny, this.groundNormal.y);
         }
       }
       const target = p.y + dy;

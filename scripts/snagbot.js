@@ -101,6 +101,7 @@
     const p = window.__ph, ph = p.world.physics, body = p.player.body, out = [], seen = new Set();
     O ??= v3(); D ??= v3();
     const add = (h, why) => { if (h < 0 || seen.has(h)) return; seen.add(h); const d = describe(h); if (d) { d.why = why; out.push(d); } };
+    if (body.blockedBy >= 0) add(body.blockedBy, 'blocked');
     const l = Math.hypot(dx, dz) || 1; D.set(dx / l, 0, dz / l);
     for (const hy of [0.55, 1.0, 1.45]) {
       O.set(pos.x, pos.y + hy, pos.z);

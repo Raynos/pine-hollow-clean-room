@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../core/noise';
 import { CHARACTER, type CharacterBody, type Physics } from '../core/physics';
+import { ROUND, blocked, chooseSide, roundStep, sideSpot, tickHold, type RoundHold } from './footing';
 
 export interface MoveIntent {
   /** -1..1 strafe (right +) and forward (+); analog magnitude picks walk vs run. */
@@ -119,6 +120,9 @@ export class PlayerController {
   slopeK = 1;
   /** Ground speed the controller is asking for this frame (m/s), before collision: what a snag is measured against. */
   wishSpeed = 0;
+  /** Stepping round something: +1 left, -1 right, 0 not. */
+  rounding: -1 | 0 | 1 = 0;
+  private readonly round: RoundHold = { side: 0, t: 0 };
 
   constructor(physics: Physics, waterLevel: (x: number, z: number) => number) {
     this.physics = physics;
@@ -273,7 +277,29 @@ export class PlayerController {
       clamp(pos.x + v.x * dt, -B, B) - pos.x,
       v.y * dt,
       clamp(pos.z + v.z * dt, -B, B) - pos.z);
-    const a = body.move(this.disp);
+    body.save();
+    let a = body.move(this.disp);
+    // Stopped by something narrow (a trunk, a post, a boulder, a corner): step round it, the way a
+    // walker would, holding the chosen side for a moment (game/footing.ts).
+    tickHold(this.round, dt);
+    if (wasGrounded && !this.swimming && mag > 0.3 && speed > 0.5) {
+      const asked = Math.hypot(this.disp.x, this.disp.z), made = Math.hypot(a.x, a.z);
+      // Asked is what the velocity tried this frame; after a stop the velocity has been cut to
+      // what was made, so the wish (wx, wz) sets the way round, at the speed wanted.
+      if (blocked(asked, made) && body.blockedBy >= 0) {
+        const left = body.sideRoom(wx, wz, 1, ROUND.lateral, ROUND.ahead, sideSpot);
+        const right = body.sideRoom(wx, wz, -1, ROUND.lateral, ROUND.ahead, sideSpot);
+        const side = chooseSide(this.round, left, right);
+        if (side !== 0) {
+          const r = roundStep(wx, wz, side, Math.max(asked, speed * dt));
+          body.restore();
+          this.disp.set(r.x, this.disp.y, r.z);
+          a = body.move(this.disp);
+          this.rounding = side;
+        }
+      }
+    }
+    if (this.round.t === 0) this.rounding = 0;
     if (Math.abs(pos.x) > B + 0.05 || Math.abs(pos.z) > B + 0.05) { // slid past the hard clamp
       body.teleport(clamp(pos.x, -B, B), pos.y, clamp(pos.z, -B, B));
     }

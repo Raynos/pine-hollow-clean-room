@@ -1,0 +1,103 @@
+// Footing decisions, pure (no three.js, no physics): going round what stops the hunter, and which
+// ground normal judges whether ground can be stood on. The casts that feed these live in
+// CharacterBody (src/core/physics.ts); the controller (src/game/controller.ts) calls both.
+//
+// Going round, after brasscap's stride-logic: when a move makes under 45 % of what was asked (a
+// trunk, a post, a boulder, a corner) a walker steps round it. Each side is probed: how far it is
+// clear sideways, then how far it is clear straight on from the side-stepped spot. A side counts
+// when both are clear; a wall (neither side) is not gone round. The chosen side is held for half a
+// second so the choice does not flicker while the body works its way past.
+
+/** What a body found looking past one side of what stopped it. */
+export interface SideRoom {
+  /** Metres clear sideways from where it stands (up to `ROUND.lateral`). */
+  side: number;
+  /** Metres clear straight on, from the side-stepped spot (up to `ROUND.ahead`). */
+  ahead: number;
+}
+
+export const ROUND = {
+  /** How far to the side to look for a way round. */
+  lateral: 1.3,
+  /** How much of it must be clear for the side to count at all. */
+  sideNeed: 0.6,
+  /** The side-stepped spot the ahead probe starts from is at most this far over. */
+  offset: 1.2,
+  /** How far on, from the side-stepped spot, to look, and how much must be clear. */
+  ahead: 1.2,
+  aheadNeed: 1.0,
+  /** Below this share of the wanted step actually made, the body counts as stopped. */
+  stopped: 0.45,
+  /** How long a chosen side is held (s). */
+  hold: 0.5,
+  /** The step round: this much of it still goes forward (the rest is sideways). */
+  forward: 0.35,
+} as const;
+
+/** True when the move made under `ROUND.stopped` of what was asked. */
+export function blocked(asked: number, made: number): boolean {
+  return asked > 1e-4 && made < asked * ROUND.stopped;
+}
+
+/** Where the ahead probe of one side starts: as far over as is clear, capped at `ROUND.offset`. */
+export function sideSpot(side: number): number {
+  return Math.max(0, Math.min(side - 0.05, ROUND.offset));
+}
+
+export function open(r: SideRoom): boolean {
+  return r.side >= ROUND.sideNeed && r.ahead >= ROUND.aheadNeed;
+}
+
+/**
+ * +1 (toward the perpendicular (-dz, dx) of travel, the left), -1 (the right), or 0 when neither
+ * side is open: a wall, not something to go round. `lean` (-1..1) breaks a tie toward the side
+ * chosen a moment ago, so the choice does not flicker.
+ */
+export function pickSide(left: SideRoom, right: SideRoom, lean = 0): -1 | 0 | 1 {
+  const l = open(left), r = open(right);
+  if (l && !r) return 1;
+  if (r && !l) return -1;
+  if (!l && !r) return 0;
+  if (lean > 0.05) return 1;
+  if (lean < -0.05) return -1;
+  // both open, square on: the side with more room
+  return left.ahead + left.side >= right.ahead + right.side ? 1 : -1;
+}
+
+/**
+ * The step to take instead: mostly sideways round the obstacle, still a little forward, `len`
+ * long. (dx, dz) is the unit direction of travel.
+ */
+export function roundStep(dx: number, dz: number, side: -1 | 1, len: number): { x: number; z: number } {
+  const f = ROUND.forward, s = Math.sqrt(1 - f * f);
+  const x = dx * f - dz * side * s;
+  const z = dz * f + dx * side * s;
+  const l = Math.hypot(x, z) || 1;
+  return { x: (x / l) * len, z: (z / l) * len };
+}
+
+/** The held choice: which side, and for how much longer. */
+export interface RoundHold { side: -1 | 0 | 1; t: number }
+
+/** Count the hold down by dt. */
+export function tickHold(h: RoundHold, dt: number): void {
+  h.t = Math.max(0, h.t - dt);
+  if (h.t === 0) h.side = 0;
+}
+
+/** Pick a side with the hold as the lean, and hold a new choice for `ROUND.hold`. */
+export function chooseSide(h: RoundHold, left: SideRoom, right: SideRoom): -1 | 0 | 1 {
+  const s = pickSide(left, right, h.t > 0 ? h.side : 0);
+  if (s !== 0) { h.side = s; h.t = ROUND.hold; }
+  return s;
+}
+
+/**
+ * The normal's y that judges footing. On the terrain the smooth surface normal is used, not the
+ * facet the probe hit: the ground is a 2 m mesh whose facets kink across a slope, so a facet can
+ * read steeper (a false slide) or flatter than the hillside it is part of. Built things keep the
+ * normal of what was hit. `onTerrain` is whether the probe's hit lies on the terrain surface.
+ */
+export function footingY(onTerrain: boolean, hitY: number, smoothY: number): number {
+  return onTerrain ? smoothY : hitY;
+}
