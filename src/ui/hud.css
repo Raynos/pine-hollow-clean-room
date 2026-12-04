@@ -227,7 +227,7 @@
 .ph-hint kbd { font-family: var(--sans); font-size: 11px; font-weight: 600; padding: 1px 7px; min-width: 22px; border-radius: 4px; border: 1px solid var(--gold-dim); border-bottom-width: 2px; background: rgba(40, 36, 26, 0.9); color: var(--gold); text-shadow: none; display: inline-block; text-align: center; }
 .ph-hint .ic { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--gold-dim); color: var(--gold); }
 .ph-hint .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-#ui[data-layout="desktop"] .ph-hint { bottom: 196px; font-size: 15px; }
+#ui[data-layout="desktop"] .ph-hint { bottom: auto; top: calc(12% + var(--st)); font-size: 15px; }   /* above the hunter, who stands in the lower middle */
 #ui[data-layout="portrait"] .ph-hint { bottom: auto; top: calc(36% + var(--st)); }
 #ui[data-layout="landscape"] .ph-hint { bottom: auto; top: calc(62% + var(--st)); max-width: 52vw; }   /* under the waypoint, between the thumbs */
 
