@@ -3,11 +3,12 @@ import { Gfx, shared, setMaxAnisotropy } from './core/gfx';
 import { Physics } from './core/physics';
 import { Input } from './core/input';
 import { World } from './world/world';
-import { groundHeight, waterLevel } from './world/layout';
+import { groundHeight, groundNormal, waterLevel } from './world/layout';
 import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
 import { Avatar } from './game/avatar';
+import { HunterZoo } from './game/hunterzoo';
 import { audio } from './audio/audio';
 import { Fx } from './fx/fx';
 import { Arsenal } from './game/arsenal';
@@ -55,10 +56,14 @@ async function boot(): Promise<void> {
   input.onAnyInput = () => audio.unlock();
   const player = new PlayerController(physics, waterLevel);
   const rig = new CameraRig(gfx.camera, physics);
-  const avatar = new Avatar();
-  gfx.scene.add(avatar.group);
-
   const q = new URLSearchParams(location.search);
+  // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
+  const avatar = new Avatar({ phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {
+    const g = groundHeight(x, z), f = world.floorY(x, yHint - 0.9, z) ?? g;
+    if (n) { if (Math.abs(f - g) < 0.08) groundNormal(x, z, n); else n.set(0, 1, 0); }
+    return f;
+  } });
+  gfx.scene.add(avatar.group);
   // debug: ?cam=x,y,z,yaw,pitch = fixed camera; ?at=x,z,yaw = spawn point
   let free = q.has('cam') ? q.get('cam')!.split(',').map(Number) : null;
   // debug: ?look=tx,tz,dist,azimuth,height[,targetHeight] = camera orbiting a ground point
@@ -215,12 +220,13 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop };
+  (window as unknown as Record<string, unknown>).__ph = { avatar, gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   // debug: ?zoo=state[,attack] lines every creature rig up along the track
   const zoo: { rig: RigInst; pose: Pose }[] = [];
-  if (q.has('zoo')) {
+  const hz = q.get('zoo') === 'hunter' ? new HunterZoo(q, avatar, groundHeight, [at[0], at[1], Number(q.get('at')?.split(',')[2] ?? 0)]) : null;
+  if (q.has('zoo') && !hz) {
     const [state, atk] = q.get('zoo')!.split(',');
     const kinds: [Archetype, number][] = [['wolf', 0x6b6052], ['boar', 0x4a3c30], ['stag', 0x6e5236], ['bear', 0x4a3a2c], ['human', 0x4a4038], ['crawler', 0x3a3028], ['bat', 0x40342c], ['owl', 0x5a5248], ['automaton', 0x8a6a3a], ['sentinel', 0xb9b49a], ['wisp', 0x66ddff], ['treant', 0x5a4a38], ['engine', 0x7a5a30], ['king', 0xd8d2bc]];
     const off = Number(q.get('zi') ?? 0);
@@ -277,7 +283,9 @@ async function boot(): Promise<void> {
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
-    avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
+    avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
+    if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
+    if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
@@ -321,7 +329,7 @@ async function boot(): Promise<void> {
     } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
     fx.update(dt, gfx.fog.far);
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
-    avatar.setHidden(rig.fp > 0.55); avatar.setFill(0.2 * gfx.hemi.intensity, gfx.hemi.color);
+    if (!hz) avatar.setHidden(rig.fp > 0.55);
     if (attract) {
       // title shot: a slow drift over the Stillwater toward the lodge lights
       attractT += dt; const az = -2.3 + Math.sin(attractT * 0.05) * 0.1, dist = 14.5 - Math.sin(attractT * 0.07) * 1.2; const tx = -72, tz = 150;
@@ -334,6 +342,7 @@ async function boot(): Promise<void> {
       c.rotation.set(free[4], free[3], 0, 'YXZ');
       if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
     }
+    if (hz) hz.camera(gfx.camera);
     // ---- prompt, markers, place label
     const focus = director.focus;
     hud.prompt = ride || game.player.dead || going ? null : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
