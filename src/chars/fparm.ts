@@ -19,14 +19,3 @@ export function fpOutfit(look: Look): FpOutfit {
 }
 /** The hunter's. */
 export const HUNTER_FP: FpOutfit = fpOutfit(HUNTER);
-/** Roughness and metalness that go with each slot on a plain standard material (the body's own material sets the same). */
-export const FP_SURFACE: Record<keyof FpOutfit, { roughness: number; metalness: number }> = {
-  sleeve: { roughness: 0.95, metalness: 0 }, leather: { roughness: 0.66, metalness: 0 }, hide: { roughness: 0.6, metalness: 0 },
-  dark: { roughness: 0.66, metalness: 0 }, brass: { roughness: 0.42, metalness: 0.92 }, skin: { roughness: 0.6, metalness: 0 },
-};
-/** Standard materials for those slots, ready to hand to the first-person arm builder. */
-export function fpMaterials(o: FpOutfit = HUNTER_FP): Record<keyof FpOutfit, THREE.MeshStandardMaterial> {
-  const out = {} as Record<keyof FpOutfit, THREE.MeshStandardMaterial>;
-  for (const k of Object.keys(o) as (keyof FpOutfit)[]) out[k] = new THREE.MeshStandardMaterial({ color: o[k], ...FP_SURFACE[k] });
-  return out;
-}

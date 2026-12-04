@@ -29,7 +29,5 @@ export const HUNTERS: HunterDef[] = [
   { id: 'bryn', name: 'Bryn Oakes', title: 'Packrunner', level: 4, weapon: 'revolver', home: 'lodge', look: 'bryn', rides: true, voice: 'young' },
 ];
 
-export const HUNTER_BY_ID: Record<string, HunterDef> = Object.fromEntries(HUNTERS.map((h) => [h.id, h]));
-
 /** Walking and running speeds on foot and on horseback, m/s. */
 export const SPEED = { walk: 1.45, run: 3.6, ride: 3.4, gallop: 6.2 };

@@ -10,13 +10,6 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-export function hash2(x: number, y: number, seed = 0): number {
-  let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 1442695041)) | 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
 const PERM = new Uint8Array(512);
 {
   const r = mulberry32(1337);
@@ -44,36 +37,9 @@ export function noise2(x: number, y: number): number {
   const x2 = grad2(ab, xf, yf - 1) + u * (grad2(bb, xf - 1, yf - 1) - grad2(ab, xf, yf - 1));
   return (x1 + v * (x2 - x1)) * 0.9;
 }
-const grad3 = (h: number, x: number, y: number, z: number) => {
-  const g = h & 15;
-  const u = g < 8 ? x : y;
-  const v = g < 4 ? y : g === 12 || g === 14 ? x : z;
-  return ((g & 1) === 0 ? u : -u) + ((g & 2) === 0 ? v : -v);
-};
-/** 3D gradient noise, roughly in [-1, 1]. */
-export function noise3(x: number, y: number, z: number): number {
-  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
-  const xf = x - xi, yf = y - yi, zf = z - zi;
-  const X = xi & 255, Y = yi & 255, Z = zi & 255;
-  const u = fade(xf), v = fade(yf), w = fade(zf);
-  const A = PERM[X] + Y, AA = PERM[A] + Z, AB = PERM[A + 1] + Z;
-  const B = PERM[X + 1] + Y, BA = PERM[B] + Z, BB = PERM[B + 1] + Z;
-  const l = (a: number, b: number, t: number) => a + t * (b - a);
-  return l(
-    l(l(grad3(PERM[AA], xf, yf, zf), grad3(PERM[BA], xf - 1, yf, zf), u),
-      l(grad3(PERM[AB], xf, yf - 1, zf), grad3(PERM[BB], xf - 1, yf - 1, zf), u), v),
-    l(l(grad3(PERM[AA + 1], xf, yf, zf - 1), grad3(PERM[BA + 1], xf - 1, yf, zf - 1), u),
-      l(grad3(PERM[AB + 1], xf, yf - 1, zf - 1), grad3(PERM[BB + 1], xf - 1, yf - 1, zf - 1), u), v),
-    w);
-}
 export function fbm2(x: number, y: number, oct = 4, lac = 2.03, gain = 0.5): number {
   let a = 1, f = 1, s = 0, n = 0;
   for (let i = 0; i < oct; i++) { s += a * noise2(x * f + i * 17.3, y * f - i * 9.1); n += a; a *= gain; f *= lac; }
-  return s / n;
-}
-export function fbm3(x: number, y: number, z: number, oct = 3, lac = 2.03, gain = 0.5): number {
-  let a = 1, f = 1, s = 0, n = 0;
-  for (let i = 0; i < oct; i++) { s += a * noise3(x * f + i * 17.3, y * f - i * 9.1, z * f + i * 5.7); n += a; a *= gain; f *= lac; }
   return s / n;
 }
 export function ridged2(x: number, y: number, oct = 4): number {

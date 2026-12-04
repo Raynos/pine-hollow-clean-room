@@ -21,7 +21,6 @@ export const BUY_MARKUP = 4;
 export const DEFAULT_STACK = 99;
 export const DEFAULT_SAFE_LOC: LocId = 'start';
 export const COIN = 'coin';
-export const weaponItemId = (w: WeaponId): string => `w_${w}`;
 
 export interface Stack { item: string; count: number }
 
