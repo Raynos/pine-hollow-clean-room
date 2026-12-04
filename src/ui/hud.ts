@@ -40,6 +40,8 @@ interface Plate { el: HTMLDivElement; nm: HTMLDivElement; ttl: HTMLDivElement; h
 export class Hud {
   layout: Layout = 'desktop';
   private readonly mkXY = new Float32Array(32);
+  /** this frame's foe plates: x, y, half width */
+  private readonly epXY = new Float32Array(72);
   /** context action shown above the controls; tap / E runs `onUse` */
   prompt: string | null = null;
   onUse?: () => void;
@@ -370,6 +372,7 @@ export class Hud {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     if (this.frame % 15 === 1) this.readKeepOut();
     const em = this.layout === 'desktop' ? 4.1 : 3.4;   // px per letter of a plate's name, about
+    let ep = 0;
     for (const e of sim.enemies) {
       if (e.state === 'dying' || e.state === 'dead') continue;
       if (e === boss && e.boss) continue;
@@ -386,8 +389,17 @@ export class Hud {
       if (!this.project(_v.x, _v.y, _v.z)) continue;
       if (_v.x < -60 || _v.x > this.w + 60 || _v.y < -20 || _v.y > this.h + 20) continue;
       const name = e.elite ? e.elite.name : e.rare && e.def.rareName ? e.def.rareName : e.def.name;
-      const sc = Math.max(0.72, Math.min(1.1, 14 / dist));
-      if (this.covered(_v.x, _v.y, Math.min(60, 8 + (name.length + 3) * em) * sc, (e.elite ? 48 : 36) * sc)) continue;
+      const sc = Math.max(0.72, Math.min(1.1, 14 / dist)), hw = Math.min(60, 8 + (name.length + 3) * em) * sc;
+      // two foes on one spot: the later plate steps up a line, so the names never print over each other
+      const lh = (this.layout === 'desktop' ? 22 : 18) * sc;
+      for (let n = 0; n < 3; n++) {
+        let clash = false;
+        for (let k = 0; k < ep; k += 3) if (Math.abs(this.epXY[k] - _v.x) < this.epXY[k + 2] + hw && Math.abs(this.epXY[k + 1] - _v.y) < lh) { clash = true; break; }
+        if (!clash) break;
+        _v.y -= lh;
+      }
+      if (this.covered(_v.x, _v.y, hw, (e.elite ? 48 : 36) * sc)) continue;
+      if (ep < this.epXY.length) { this.epXY[ep++] = _v.x; this.epXY[ep++] = _v.y; this.epXY[ep++] = hw; }
       const pl = this.plate(pi++); this.plateN++;
       const key = 'e' + e.id;
       if (pl.key !== key) {
