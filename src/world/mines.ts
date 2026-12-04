@@ -873,6 +873,7 @@ function stairAndCourt(k: Kit): void {
 export const HALL_BUILT: { kind: string; x: number; z: number; left: string }[] = [];
 /** the market street's stalls, for the tests */
 export const HALL_STALLS: [number, number][] = [];
+const HALL_RNG = rng(8813);
 function hallMiddle(k: Kit, Y: number, stood: readonly [number, number][]): void {
   HALL_BUILT.length = 0; HALL_STALLS.length = 0; HALL_STALLS.push(...stood);   // (the market street's and the ring's stalls)
   for (const q of HALL_MIDDLE) {
@@ -884,20 +885,9 @@ function hallMiddle(k: Kit, Y: number, stood: readonly [number, number][]): void
     HALL_BUILT.push({ kind: q.kind, x, z, left });
     if (left) continue;
     const P = (lx: number, lz: number): [number, number] => at(x, z, yaw, lx, lz);
-    if (q.kind === 'well') {
-      // a round stone curb, two posts and a windlass, a bucket on the rim
-      k.log('blocks', x, Y, z, x, Y + 0.8, z, 1.05, { seg: 16, solid: true });
-      k.log('dark', x, Y + 0.78, z, x, Y + 0.82, z, 0.85, { seg: 16 });
-      for (const s of [-1, 1]) { const [px, pz] = P(s * 0.95, 0); k.log('dark', px, Y + 0.8, pz, px, Y + 2.1, pz, 0.07, { seg: 6 }); }
-      { const [ax, az] = P(-1.0, 0), [bx, bz] = P(1.0, 0); k.log('planks', ax, Y + 1.75, az, bx, Y + 1.75, bz, 0.08, { seg: 6 }); }
-      { const [px, pz] = P(0.55, 0.62); k.log('planks', px, Y + 0.82, pz, px, Y + 1.1, pz, 0.15, { seg: 8, r2: 0.18 }); }
-    } else if (q.kind === 'table') {
-      // a trestle table with a bench each side; one collider over the lot (nothing to walk through)
-      { const [px, pz] = P(0, 0); k.box('planks', px, Y + 0.76, pz, 2.1, 0.08, 0.86, { yaw, solid: false }); }
-      for (const [lx, lz] of [[-0.85, -0.3], [0.85, -0.3], [-0.85, 0.3], [0.85, 0.3]]) { const [px, pz] = P(lx, lz); k.box('dark', px, Y + 0.36, pz, 0.08, 0.72, 0.08, { yaw, solid: false }); }
-      for (const s of [-1, 1]) { const [px, pz] = P(0, s * 0.85); k.box('planks', px, Y + 0.44, pz, 2.0, 0.07, 0.32, { yaw, solid: false }); for (const e of [-0.8, 0.8]) { const [lx, lz] = P(e, s * 0.85); k.box('dark', lx, Y + 0.2, lz, 0.07, 0.4, 0.28, { yaw, solid: false }); } }
-      k.collider(x, Y + 0.45, z, 2.2, 0.9, 2.1, 'wood', yaw);
-    } else if (q.kind === 'cart') {
+    if (q.kind === 'well') well(k, x, Y, z);
+    else if (q.kind === 'table') { trestle(k, x, Y, z, yaw, HALL_RNG, 2.2); k.collider(x, Y + 0.45, z, 2.2, 0.9, 2.1, 'wood', yaw); }
+    else if (q.kind === 'cart') {
       mineCart(k, x, Y, z, yaw, true);
       k.collider(x, Y + 0.65, z, 1.2, 1.3, 1.85, 'metal', yaw);
     } else if (q.kind === 'store') {
@@ -949,13 +939,11 @@ function market(k: Kit, G: Glow): void {
   // them, a barrel or a crate by each. (The middle was thirty metres of bare cobbles: the review's "empty hub".)
   { const D = rng(5521), put: [number, number][] = [];
     const free = (x: number, z: number, r: number): boolean => routeDist(x, Y, z) > r && Math.abs(floorAt(x, Y, z) - Y) < 0.12 && Math.hypot(x - HX, z - HZ) > 8 && Math.hypot(x - 31, z + 22) > 10
-      && !stalls.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.6) && !stood.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.6) && !put.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.4) && !poles.some((q) => Math.hypot(q[0] - x, q[2] - z) < 2);
-    let dug = false;
-    for (let ring = 0; ring < 5 && put.length < 8; ring++) for (let i = 0; i < 10 && put.length < 8; i++) {
+      && !stalls.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.6) && !stood.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.6) && !put.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.4) && !HALL_MIDDLE.some((q) => Math.hypot(q.x - x, q.z - z) < 5) && !poles.some((q) => Math.hypot(q[0] - x, q[2] - z) < 2);
+    for (let ring = 0; ring < 5 && put.length < 5; ring++) for (let i = 0; i < 10 && put.length < 5; i++) {
       const a = ring * 0.9 + (i / 10) * 6.283, r = 3 + ring * 2.6, x = 59 + Math.cos(a) * r * 1.25, z = -20 + Math.sin(a) * r;
       if (!free(x, z, 2.5)) continue;
       put.push([x, z]);
-      if (!dug && routeDist(x, Y, z) > 3.4) { dug = true; well(k, x, Y, z); continue; }
       const yaw = D() * 3.14; trestle(k, x, Y, z, yaw, D);
       if (D() < 0.7) { const [bx, bz] = at(x, z, yaw, 1.9, 0.9); if (routeDist(bx, Y, bz) > 1.4) barrel(k, bx, Y, bz, 0.9); }
       if (D() < 0.5) { const [bx, bz] = at(x, z, yaw, -1.9, -0.8); if (routeDist(bx, Y, bz) > 1.4) crate(k, bx, Y, bz, 0.6, D() * 3); }
