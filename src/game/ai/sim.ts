@@ -80,6 +80,8 @@ class Mob implements Enemy {
   cd: Float64Array; home = v3(); leashC = v3(); leashR = 40; leashBase = 0; /** fraction of full health a return heals back to (a boss keeps some of its wounds when the hunter falls) */ healTo = 1; /** times the hunter has fallen to this boss since it last healed in full */ wipes = 0;
   group: Group | null = null; seat: Slot | null = null; master: Mob | null = null; adds = 0;
   atkIdx = -1; intent = -1; commitT = 0; token = 0; tokenRest = 0; gapT = 0;
+  /** backing off for room to shoot: seconds without ground won, and the gap it is measured from (SIM.cornerT) */
+  backT = 0; backGap = 0;
   tele: TeleImpl | null = null; hitDone = false; shotsLeft = 0; shotT = 0; shotI = 0; sweepSign = 1;
   actSpeed = 0; dx = 0; dy = 0; dz = 1; hx = 0; hz = 1; travel = 0; travel1 = 0; lockDist = 0;
   alertT = -1; senseT = 0; canSee = false; seeAge = 99;
@@ -1183,9 +1185,13 @@ export class EnemySim {
       return;
     }
     if (m.gap < lo) {
-      if (!fixed) { this.away(m, m.def.speed * 1.3); this.moveState(m, 'flee'); }
-      return;
-    }
+      if (fixed) return;
+      // a boss or a legend backs off for its gun's room only while that wins ground: cornered (a small
+      // deck, a rail, a hunter on its heels) it shoots from where it stands, or gives up a lob (SIM.cornerT)
+      if ((m.boss || m.elite) && this.cornered(m, dt)) {
+        if (a.kind !== 'shot' && a.kind !== 'burst') { this.abandon(m); return; }
+      } else { this.away(m, m.def.speed * 1.3); this.moveState(m, 'flee'); return; }
+    } else m.backT = 0;
     // beasts (and anything charging) square up first, so the windup visibly points at the player
     if ((!m.motion.strafes || a.kind === 'charge') && !fixed && Math.abs(wrapAngle(yawOf(m.pdx, m.pdz) - m.yaw)) > 0.45) {
       this.moveState(m, 'strafe');
@@ -1194,8 +1200,16 @@ export class EnemySim {
     this.startAttack(m, m.intent);
   }
 
+  /** backing off for room: true once SIM.cornerT seconds pass without SIM.cornerGain metres of gap won */
+  private cornered(m: Mob, dt: number): boolean {
+    if (m.backT === 0 || m.gap > m.backGap + SIM.cornerGain) { m.backGap = m.gap; m.backT = dt; return false; }
+    m.backT += dt;
+    return m.backT >= SIM.cornerT;
+  }
+
   private abandon(m: Mob): void {
     this.release(m);
+    m.backT = 0;
     m.intent = -1;
     m.gapT = 0.4 + this.rng() * 0.5;
   }
@@ -1205,7 +1219,7 @@ export class EnemySim {
 
   private startAttack(m: Mob, i: number): void {
     const a = m.def.attacks[i];
-    m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false; m.attackAt = this.time;
+    m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false; m.attackAt = this.time; m.backT = 0;
     const tier: Tier = m.boss ? 'boss' : m.elite ? 'legend' : 'common';
     const fixed = tellWindup(a, tier);   // a big attack always shows for the same time (tells.ts)
     this.setState(m, 'windup', fixed ?? Math.max(0.15, a.windup * this.windMult(m)));

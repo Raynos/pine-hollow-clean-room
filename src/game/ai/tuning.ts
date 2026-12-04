@@ -100,6 +100,14 @@ export const SIM = {
    * a short step out does not clear its adds. The hunter falling ends the fight at once (same rule).
    */
   bossOut: 30,
+  /**
+   * A boss or a legend whose gun wants more room than the hunter gives it backs off while that wins
+   * ground; once this many seconds pass without cornerGain metres won (a small deck, a rail, a wall,
+   * a hunter who keeps on its heels) it stands and shoots from where it is, and gives up a lob
+   * (Garrick Vane on the lookout's top deck, tests/bosses.test.mjs).
+   */
+  cornerT: 0.6,
+  cornerGain: 0.4,
   maxBossAdds: 6,
   bossRespawn: 300,
   shotGravity: 12,

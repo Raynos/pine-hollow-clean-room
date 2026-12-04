@@ -105,6 +105,49 @@ test('every boss arena\'s floor is ground a creature may walk on', async () => {
   assert.deepEqual(bad, []);
 });
 
+// Lane Q's note: on the lookout's small top deck Garrick Vane mostly backed away, his rifle and his
+// firepots wanting 6 m the deck does not give. Cornered (no ground won for SIM.cornerT) he now shoots
+// from where he stands and gives up a lob. On a deck the size of the top one (no floor past the rail),
+// the hunter standing at four spots for a minute in each of his first two phases: before, he backed
+// off for up to 37% of the time and began as few as 8 attacks; now at most 20% and 11 or more, some
+// of them shots from inside his rifle's least range.
+test('Garrick Vane on the lookout\'s small top deck stands and fights', async () => {
+  const D = await data();
+  const { EventBus } = await load('/src/game/events.ts');
+  const { EnemySim } = await load('/src/game/ai/sim.ts');
+  const B = D.BOSSES.bs_chief, H = 4.9, lo = D.ENEMIES[B.base].attacks.find((a) => a.id === 'vane_shot').range[0];
+  const deck = { floorY: (x, _y, z) => (Math.abs(x) <= H && Math.abs(z) <= H ? 0 : null), los: () => true, waterY: () => -Infinity, loc: () => ({ x: 0, y: 0, z: 0 }) };
+  const bad = [];
+  let close = 0;
+  for (const [px, pz] of [[2.5, 1], [3.5, -3], [-3, 3.5], [1.5, 0]]) {
+    for (const phase of [0, 1]) {
+      const sim = new EnemySim(deck, { bus: new EventBus(), rng: mulberry(11 + px * 7 + phase), camps: [] });
+      sim.uniqueEnabled = () => false;
+      let hits = 0; sim.onPlayerHit = () => { hits++; };
+      const m = sim.spawn(B.base, { x: -2, y: 0, z: 0 }, B.level, { boss: 'bs_chief' });
+      if (phase) m.hp = m.maxHp * 0.5;
+      const probe = { pos: { x: px, y: 0, z: pz }, vel: { x: 0, y: 0, z: 0 }, alive: true, radius: 0.35, height: 1.8, level: B.level, crouching: false, sinceShot: 0 };
+      sim.update(1 / 30, probe);
+      sim.damage(m, 1, { weapon: 'rifle', crit: false, part: 'body', point: { x: 0, y: 1, z: 0 }, dir: { x: -1, y: 0, z: 0 }, stagger: 0 });
+      let flee = 0, n = 0, atk = 0, last = '';
+      for (let t = 0; t < 60; t += 1 / 30) {
+        sim.update(1 / 30, probe);
+        for (const e of sim.enemies) if (e.boss) {
+          n++; if (e.state === 'flee') flee++;
+          if (e.state === 'windup' && last !== 'windup') { atk++; if (e.attack?.id === 'vane_shot' && e.gap < lo) close++; }
+          last = e.state;
+        }
+      }
+      const at = `hunter at ${px},${pz}, phase ${phase + 1}`;
+      if (flee / n > 0.2) bad.push(`${at}: backing off ${(100 * flee / n).toFixed(0)}% of the time`);
+      if (atk < 11) bad.push(`${at}: ${atk} attacks in a minute`);
+      if (hits < 10) bad.push(`${at}: ${hits} blows landed`);
+    }
+  }
+  assert.deepEqual(bad, []);
+  assert.ok(close >= 4, `rifle shots from inside ${lo} m when cornered: ${close}`);
+});
+
 function mulberry(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
