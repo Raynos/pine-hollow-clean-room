@@ -57,6 +57,7 @@ async function boot(): Promise<void> {
   const physics = await Physics.create();
   const world = new World(gfx, physics);
   { const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); L.boot = Math.round(bootT); L.world = Math.round(performance.now() - bootT); }
+  (globalThis as unknown as { __stage?: (n: string) => void }).__stage?.('start');
   await world.build();
   (globalThis as unknown as { __load: Record<string, number> }).__load.built = Math.round(performance.now());
 

@@ -53,6 +53,28 @@ before its first light or atmosphere change.
 One block per lane and area: the bible entry, the API, the values it
 starts from.
 
+### Main session, the loading screen
+
+Read 2026-12-03: bible §10.8 (the loading screen) and §9.5 (the
+composed first frame).
+
+- **Entry.** The backdrop is a capture of the running game from the
+  title camera, one landscape and one portrait, behind a dark
+  gradient. Trap named there: a painted promise the renderer cannot
+  keep. So the frame is the real one and the live view dissolves in
+  from the same camera.
+- **How the frames are shot.** `?attract=0` holds the title camera
+  at its first moment with the title hidden. Landscape: 1980x900,
+  desktop tier. Portrait: 900x1200 with `tier=phone`. Saved as
+  `public/ui/title-land.webp` and `title-port.webp` at quality 88
+  (130 KB and 87 KB). Both are wider than the screens they meet, so
+  CSS `cover` fits them by height, as the camera's fixed vertical
+  field of view does. Move the title camera in `src/main.ts` and
+  both must be shot again.
+- **Progress.** The bar is the world build's own stages
+  (`world.build` calls `__stage` and yields one frame); shares
+  follow the measured stage times in `__load`.
+
 ### Main session, the wolf and the boar
 
 - **§7.2 silhouette rings where a close-up sees a curve.** The trunk
