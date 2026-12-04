@@ -1,9 +1,19 @@
 // Generative adaptive score: per-state modal harmony, pads, plucked motifs, ostinati and drums.
 // One step scheduler (16th notes) with look-ahead; each state renders into its own gain so state
 // changes are slow crossfades rather than cuts.
+//
+// The calm music changes with the place (place.ts): the lodge and the settlements, Stillwater,
+// Ashridge, the Eastern Woods, the Greywood (the Hush) and the Heartpine each have a theme, and
+// moving between them is a slow crossfade. A fight ends on a resolving cadence (a major chord over
+// a timpani roll) that rings out before the calm theme comes back in, never on a cut.
+import { TRIMS } from './mix-trims';
 import { bq, click, env, gain, modal, mtof, noise, osc, pick, rand, shaper, type Bank, type Ctx } from './dsp';
 import { bell, brass, pluck, taiko, timpani } from './inst';
+import type { Calm } from './place';
 import type { MusicState } from './types';
+
+/** What the score can play: a music state, or one of the calm themes by place. */
+export type StyleKey = Exclude<MusicState, 'none' | 'explore'> | Calm | 'none';
 
 type PadKind = 'strings' | 'brass' | 'shimmer';
 interface Style {
@@ -23,9 +33,46 @@ const PHRYGIAN = [0, 1, 3, 5, 7, 8, 10];
 const PHRYG_DOM = [0, 1, 4, 5, 7, 8, 10];
 const LYDIAN = [0, 2, 4, 6, 7, 9, 11];
 const IONIAN = [0, 2, 4, 5, 7, 9, 11];
+const MIXOLYDIAN = [0, 2, 4, 5, 7, 9, 10];
 
-const STYLES: Record<Exclude<MusicState, 'none'>, Style> = {
-  explore: {
+const STYLES: Record<Exclude<StyleKey, 'none'>, Style> = {
+  // the lodge and the settlements: warm, slow, sparse; a major key and a few harp notes
+  lodge: {
+    bpm: 60, root: 50, scale: IONIAN, prog: [0, 3, 0, 4, 5, 3, 0, 4], bars: 2, gain: 0.75,
+    pad: { kind: 'strings', g: 0.034, oct: 0, bright: 0.7 },
+    pluck: { p: 0.08, oct: 2, g: 0.045, kind: 'harp' },
+    bass: { g: 0.04, oct: -1 },
+  },
+  // Ashridge: the crag and the burnt woods; a darker minor over open fifths
+  ashridge: {
+    bpm: 72, root: 45, scale: AEOLIAN, prog: [0, 6, 5, 6, 0, 3, 4, 4], bars: 2, gain: 0.85, fifths: true,
+    pad: { kind: 'strings', g: 0.04, oct: 0, bright: 0.75 },
+    pluck: { p: 0.11, oct: 2, g: 0.045, kind: 'pluck' },
+    bass: { g: 0.05, oct: -1 },
+  },
+  // the Eastern Woods: the mill race and the falls; airy, bells, a lifted seventh
+  east: {
+    bpm: 66, root: 52, scale: MIXOLYDIAN, prog: [0, 6, 3, 0, 4, 6, 3, 0], bars: 2, gain: 0.8,
+    pad: { kind: 'shimmer', g: 0.032, oct: 0, bright: 0.8 },
+    pluck: { p: 0.12, oct: 2, g: 0.04, kind: 'bell' },
+    bass: { g: 0.035, oct: -1 },
+  },
+  // the Greywood: grey, very slow, few notes
+  hush: {
+    bpm: 56, root: 48, scale: PHRYGIAN, prog: [0, 1, 0, 6, 0, 1, 5, 0], bars: 2, gain: 0.8,
+    pad: { kind: 'strings', g: 0.038, oct: 0, bright: 0.5 },
+    pluck: { p: 0.05, oct: 2, g: 0.035, kind: 'bell' },
+    bass: { g: 0.04, oct: -1 },
+  },
+  // the Heartpine: vast and old; a shimmering lydian pad, bells, a deep root
+  heartpine: {
+    bpm: 54, root: 46, scale: LYDIAN, prog: [0, 1, 0, 6, 0, 1, 4, 0], bars: 2, gain: 0.85,
+    pad: { kind: 'shimmer', g: 0.042, oct: 0, bright: 0.9 },
+    pluck: { p: 0.07, oct: 2, g: 0.04, kind: 'bell' },
+    bass: { g: 0.05, oct: -2 },
+  },
+  // Stillwater Woods (and the default calm)
+  stillwater: {
     bpm: 68, root: 50, scale: DORIAN, prog: [0, 3, 6, 0, 0, 5, 3, 4], bars: 2, gain: 0.9,
     pad: { kind: 'strings', g: 0.045, oct: 0, bright: 1 },
     pluck: { p: 0.16, oct: 2, g: 0.05, kind: 'pluck' },
@@ -83,9 +130,9 @@ const AHEAD = 0.25;
 
 export class Music {
   private out: GainNode;
-  private gains: Partial<Record<MusicState, GainNode>> = {};
+  private gains: Partial<Record<StyleKey, GainNode>> = {};
   private lanes = new Map<Style, Lane>();
-  private state: MusicState = 'none';
+  private state: StyleKey = 'none';
   private style: Style | null = null;
   private next = 0;
   private step = 0;
@@ -99,7 +146,7 @@ export class Music {
   private ends = new Float64Array(MAX_NOTES);
   private c: Ctx;
 
-  constructor(private ac: AudioContext, bank: Bank, dest: AudioNode, ir: AudioBuffer) {
+  constructor(private ac: BaseAudioContext, bank: Bank, dest: AudioNode, ir: AudioBuffer) {
     this.out = gain({ ac }, 1, dest);
     const conv = ac.createConvolver();
     conv.buffer = ir;
@@ -109,12 +156,30 @@ export class Music {
     this.c = { ac, bank, out: this.out, t: 0, p: 1, env: 'forest', tail: 1, srcs: [] };
   }
 
-  set(state: MusicState, now: number): void {
+  get current(): StyleKey { return this.state; }
+
+  set(state: StyleKey, now: number): void {
     if (state === this.state) return;
-    const prev = this.gains[this.state];
+    const was = this.state;
+    const fight = (k: StyleKey): boolean => k === 'combat' || k === 'boss';
+    const calm = (k: StyleKey): boolean => k in STYLES && !fight(k) && k !== 'victory';
+    const prev = this.gains[was];
+    let start = now + 0.1; // when the new state starts to sound
+    let tc = fight(state) ? 0.4 : 0.8;
     if (prev) {
       prev.gain.cancelScheduledValues(now);
-      prev.gain.setTargetAtTime(0, now, 0.9);
+      if (fight(was) && this.style && state !== 'victory' && !fight(state)) {
+        // a fight ends on a resolving cadence that rings out, then the calm theme returns
+        const at = Math.max(now + 0.05, this.next);
+        this.resolve(this.style, at, prev);
+        prev.gain.setValueAtTime(prev.gain.value, now);
+        prev.gain.setTargetAtTime(0, at + 2.6, 1.0);
+        start = at + 2.2; tc = 1.6;
+      } else if (calm(was) && calm(state)) {
+        // one place's theme into the next: a long, calm crossfade
+        prev.gain.setTargetAtTime(0, now, 2.2);
+        start = now + 1.5; tc = 2.4;
+      } else prev.gain.setTargetAtTime(0, now, 0.9);
     }
     this.state = state;
     if (state === 'none') { this.style = null; return; }
@@ -122,14 +187,28 @@ export class Music {
     let g = this.gains[state];
     if (!g) { g = gain({ ac: this.ac }, 0, this.out); this.gains[state] = g; }
     g.gain.cancelScheduledValues(now);
-    g.gain.setTargetAtTime(st.gain, now + 0.1, state === 'combat' || state === 'boss' ? 0.5 : 0.8);
+    g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.setTargetAtTime(st.gain * Math.pow(10, (TRIMS[`music:${state}`] ?? 0) / 20), start, tc);
     if (!this.lanes.has(st) && st.drums) this.lanes.set(st, { lo: pat(st.drums.lo), hi: pat(st.drums.hi), clk: pat(st.drums.clk) });
     this.style = st;
     this.step = 0;
     this.chordIdx = -1;
     this.barInChord = 0;
     this.forceChord = true;
-    if (this.next < now) this.next = now + 0.05;
+    if (this.next < start - 0.1) this.next = start - 0.1;
+  }
+
+  /** The end of a fight: a major chord on the style's root (a picardy third), timpani and low brass. */
+  private resolve(st: Style, t: number, out: GainNode): void {
+    const c = this.c;
+    c.out = out; c.t = t; c.srcs.length = 0;
+    const root = st.root;
+    const notes = [root - 12, root, root + 4, root + 7, root + 12];
+    for (let i = 0; i < notes.length; i++) brass(c, 0.02 * i, mtof(notes[i]), 3.2, 0.05 * (i === 0 ? 1.2 : 0.8), 0.25);
+    for (let i = 0; i < 6; i++) timpani(c, i * 0.06, mtof(root - 24), 0.08 + i * 0.03, 0.6);
+    timpani(c, 0.4, mtof(root - 24), 0.35, 2.6);
+    osc(c, { t: 0.4, type: 'triangle', f: mtof(root - 24), dur: 2.4, a: 0.05, hold: 0.6, g: 0.06, lp: 400 });
+    bell(c, 0.42, mtof(root + 24), 0.05, 2.8);
   }
 
   update(now: number): void {

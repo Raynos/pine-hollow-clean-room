@@ -6,8 +6,6 @@ import type { EnemySim } from '../game/ai/sim';
 import type { Enemy } from '../game/ai/types';
 import { bus } from '../game/events';
 import type { Fx } from '../fx/fx';
-import { audio } from '../audio/audio';
-import type { SfxId } from '../audio/types';
 import { buildRig, type Pose, type RigInst } from './rigs';
 
 interface View { rig: RigInst; pose: Pose; key: string; enemy: Enemy | null; seen: number; glow: THREE.Color; tint: [number, number, number] }
@@ -55,21 +53,16 @@ export class Creatures {
       const v = this.views.get(enemyId);
       _v.set(info.pos.x, info.pos.y, info.pos.z);
       this.fx.hit(_v, _v.clone().set(info.dir.x, info.dir.y, info.dir.z), info.crit, v ? [v.glow.r, v.glow.g, v.glow.b] : undefined);
-      const metal = v?.enemy?.def.archetype === 'automaton' || v?.enemy?.def.archetype === 'engine';
-      audio.play(metal ? 'bullet_hit_metal' : info.weapon === 'bow' || info.weapon === 'crossbow' || info.weapon === 'starstring' ? 'arrow_hit_flesh' : 'bullet_hit_flesh', { pos: info.pos, volume: 0.7 });
-      if (v?.enemy?.def.sfx.hurt && Math.random() < 0.3) audio.play(v.enemy.def.sfx.hurt as SfxId, { pos: info.pos, volume: 0.5, pitch: 0.95 + Math.random() * 0.15 });
+      // impacts, hit feedback and creature voices: src/audio/combat.ts (audio.watch)
     });
     bus.on('enemyKilled', ({ enemyId, pos }) => {
       const v = this.views.get(enemyId);
       const r = v ? v.rig.radius * (v.enemy?.scale ?? 1) : 0.6, h = v ? v.rig.height * (v.enemy?.scale ?? 1) : 1;
       this.fx.dissolve(_v.set(pos.x, pos.y, pos.z), r, h, v ? [v.glow.r, v.glow.g, v.glow.b] : undefined);
-      audio.play((v?.enemy?.def.sfx.death ?? 'enemy_death_dissolve') as SfxId, { pos, volume: 0.9 });
     });
-    bus.on('enemyAlert', ({ enemyId, pos }) => { const s = this.views.get(enemyId)?.enemy?.def.sfx.alert; if (s) audio.play(s as SfxId, { pos, volume: 0.8, pitch: 0.92 + Math.random() * 0.16 }); });
     bus.on('enemyAttack', ({ enemyId, attack, pos }) => {
       const e = this.views.get(enemyId)?.enemy; if (!e) return;
       const a = e.def.attacks.find((x) => x.id === attack);
-      const s = a?.sfx ?? e.def.sfx.attack; if (s) audio.play(s as SfxId, { pos, volume: 0.85, pitch: 0.94 + Math.random() * 0.12 });
       if (a && (a.kind === 'slam' || a.kind === 'nova')) {
         _v.set(e.attackTarget.x, e.attackTarget.y, e.attackTarget.z);
         this.fx.dust(_v, 4 + (a.radius ?? 3)); this.fx.burst(_v, 22, 7, 0.5, 0.1, [3, 1.2, 0.4], 2.5, 9); this.fx.glow(_v, 1, (a.radius ?? 3) * 2.2, 0.25, [1.6, 0.6, 0.2]);

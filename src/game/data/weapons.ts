@@ -24,7 +24,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     recoil: { kick: 3.0, rise: 1.5, side: 0.3, recover: 9 },
     adsZoom: 0.7, adsTime: 0.2, critMult: 2.0, stagger: 0.5,
     falloff: [50, 120],
-    sfx: { fire: 'lever_fire', reload: 'reload_mag_in', cycle: 'reload_bolt' },
+    sfx: { fire: 'rifle_fire', reload: 'rifle_reload_close', cycle: 'rifle_bolt' },
   },
   bow: {
     id: 'bow', name: 'Ashwood Hunting Bow', cls: 'bow', mode: 'draw', rarity: 'common',
