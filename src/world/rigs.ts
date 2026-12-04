@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { envMap, patchMaterial, texPair } from '../core/gfx';
 import type { Archetype } from '../game/types';
+import { BOAR, WOLF, buildBeast } from './beasts';
 
-type RGB = [number, number, number];
-interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1: number; sx: number; sy: number; c?: RGB; g?: number }
+export type RGB = [number, number, number];
+export interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1: number; sx: number; sy: number; c?: RGB; g?: number }
 const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0);
 const _t = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _p = new THREE.Vector3();
 export const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -32,7 +33,7 @@ export class RigBuilder {
   private bi(name: string): number { return this.bones.indexOf(this.by[name]); }
 
   /** Loft a skin through rings. */
-  rings(rs: Ring[], seg = 8, o: { capStart?: boolean; capEnd?: boolean; vScale?: number; flat?: boolean } = {}): void {
+  rings(rs: Ring[], seg = 8, o: { capStart?: boolean; capEnd?: boolean; vScale?: number; flat?: boolean; /** colour by side: up is 1 on the ring's dorsal side, -1 on its underside */ shade?: (up: number, ring: number) => RGB } = {}): void {
     const start = this.pos.length / 3;
     let vv = 0;
     for (let i = 0; i < rs.length; i++) {
@@ -46,7 +47,8 @@ export class RigBuilder {
         const a = (k / seg) * Math.PI * 2;
         _p.copy(r.p).addScaledVector(_s, Math.cos(a) * r.r * r.sx).addScaledVector(_u, Math.sin(a) * r.r * r.sy);
         this.pos.push(_p.x, _p.y, _p.z); this.uv.push((k / seg) * (o.flat ? 1 : 2), vv * (o.vScale ?? 1.6));
-        this.col.push(c[0], c[1], c[2]); this.glow.push(r.g ?? 0);
+        const cc = o.shade ? o.shade(Math.sin(a), i) : c;
+        this.col.push(cc[0], cc[1], cc[2]); this.glow.push(r.g ?? 0);
         this.si.push(r.b0, r.b1, 0, 0); this.sw.push(1 - r.w1, r.w1, 0, 0);
       }
     }
@@ -119,14 +121,14 @@ export class RigBuilder {
 // ---------------------------------------------------------------------------------------------
 // Material: bark / cloth / bronze skins with mana veins, hit flash and dissolve.
 export type Skin = 'bark' | 'fur' | 'cloth' | 'bronze' | 'pale' | 'spirit';
-export interface SkinUniforms { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; uVein: { value: number }; uH: { value: number } }
+export interface SkinUniforms { uGlow: { value: THREE.Color }; uGlowAmt: { value: number }; uFlash: { value: number }; uDissolve: { value: number }; uVein: { value: number }; uH: { value: number }; /** rest z beyond which no bark grows: a beast keeps its face */ uFace: { value: number } }
 const GLSL_NOISE = /* glsl */ `
   float phH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
   float phN( vec3 x ) { vec3 i = floor( x ); vec3 f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
     return mix( mix( mix( phH( i ), phH( i + vec3( 1, 0, 0 ) ), f.x ), mix( phH( i + vec3( 0, 1, 0 ) ), phH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
                 mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
 export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: SkinUniforms } {
-  const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 } };
+  const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 }, uFace: { value: 1e3 } };
   const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'bronze' ? texPair('metal_plate') : null;
   const mat = new THREE.MeshStandardMaterial({
     map: tp ? tp.map : null, normalMap: tp ? tp.nra : null, vertexColors: true,
@@ -134,10 +136,10 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin3-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin4-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
-    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
+    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
     fragmentColor: /* glsl */ `
       float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
@@ -147,7 +149,7 @@ ${skin === 'fur' ? `
         float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.42 + phN( vRest * 90.0 ) * 0.28 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.3;
         float mott = phN( vRest * 4.0 + 5.0 );
         vec3 fur = diffuseColor.rgb * ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott );
-        phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 );
+        phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 ) * ( 1.0 - smoothstep( uFace - 0.12, uFace + 0.04, vRest.z ) );
         vec3 bark = vec3( 0.15, 0.115, 0.085 ) * ( 0.3 + 1.25 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) ) * ( 0.55 + 0.75 * phN( vec3( vRest.x * 120.0, vRest.y * 14.0, vRest.z * 120.0 ) ) );
         diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
@@ -569,13 +571,13 @@ export function buildWisp(base: RGB): RigInst {
 
 /** Pick and build the rig for an enemy archetype. */
 export function buildRig(a: Archetype, tint: number, boss: boolean): RigInst {
-  const r = buildRig0(a, tint, boss); r.u.uH.value = r.height; return r;
+  const r = buildRig0(a, tint, boss); r.u.uH.value = r.height * ((r.mesh.userData.barkH as number | undefined) ?? 1); return r;
 }
 function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
   const c = hex(tint, 1.9); const f = hex(tint, 1.0);
   switch (a) {
-    case 'wolf': return buildQuad(QUADS.wolf, f, 'fur');
-    case 'boar': return buildQuad(QUADS.boar, f, 'fur');
+    case 'wolf': return buildBeast(WOLF, f);
+    case 'boar': return buildBeast(BOAR, f);
     case 'bear': return buildQuad(QUADS.bear, f, 'fur');
     case 'stag': return buildQuad(QUADS.stag, f, 'fur');
     case 'king': return buildQuad(QUADS.king, c, 'pale');

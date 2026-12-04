@@ -1,0 +1,260 @@
+// Four-legged beasts built from anatomy, not from one tube: a trunk lofted through measured stations,
+// a shaped skull and jaw, legs with real joints and paws or hooves, and a coat of lying tufts that
+// breaks the outline. Modelled facing +Z, metres, feet on y = 0. Poses come from the same Pose the
+// simulation gives every rig.
+import * as THREE from 'three';
+import { RigBuilder, V, skinMaterial, type Pose, type RGB, type RigInst, type Ring } from './rigs';
+
+/** One cross-section: z along the body, the centre's height, half the width, half the height. */
+type St = [z: number, cy: number, hw: number, hh: number];
+/** A joint in the side view: height, z. */
+type J = [y: number, z: number];
+interface Leg { x: number; top: J; mid: J; low: J; foot: J; r: [number, number, number, number]; /** how much deeper than wide the top is */ deep: number }
+export interface BeastSpec {
+  trunk: St[]; neck: St[]; skull: St[]; jaw: St[];
+  bones: { hips: J; spine: J; chest: J; neck: J; head: J; jaw: J };
+  front: Leg; rear: Leg;
+  /** paw or hoof: half width, length, height */
+  foot: [number, number, number]; hoof?: boolean;
+  tail: { at: J; len: number; r: number; droop: number; tuft?: number };
+  ears: { at: [number, number, number]; h: number; w: number; out: number };
+  eye: [number, number, number]; eyeR: number;
+  /** tuft length, metres: on the body, round the neck, along the spine, on the tail */
+  fur: { body: number; ruff: number; ridge: number; tail: number };
+  /** the coat: how dark the back runs, the pale underside, how far it reaches, how pale the legs are */
+  coat: { back: number; pale: RGB; under: number; legs: number; mask: number };
+  fangs?: boolean; tusks?: number;
+  /** how high the tail lifts at a run, and how far the head hangs at rest */
+  tailUp: number; headLow: number;
+}
+
+/** A grey wolf: 0.8 m at the shoulder, deep chest, tucked waist, long legs, a brush of a tail. */
+export const WOLF: BeastSpec = {
+  trunk: [[-0.57, 0.66, 0.04, 0.055], [-0.51, 0.652, 0.1, 0.112], [-0.4, 0.636, 0.132, 0.15], [-0.25, 0.63, 0.13, 0.146], [-0.1, 0.624, 0.126, 0.144], [0.08, 0.61, 0.142, 0.17], [0.25, 0.59, 0.152, 0.2], [0.38, 0.592, 0.143, 0.196], [0.47, 0.61, 0.112, 0.16], [0.53, 0.628, 0.066, 0.104]],
+  neck: [[0.4, 0.655, 0.118, 0.166], [0.5, 0.705, 0.11, 0.148], [0.6, 0.76, 0.096, 0.122], [0.69, 0.806, 0.082, 0.098]],
+  skull: [[0.66, 0.8, 0.05, 0.06], [0.71, 0.822, 0.074, 0.074], [0.775, 0.832, 0.077, 0.07], [0.835, 0.824, 0.064, 0.056], [0.875, 0.802, 0.042, 0.04], [0.95, 0.792, 0.035, 0.034], [1.015, 0.786, 0.029, 0.029], [1.04, 0.782, 0.014, 0.016]],
+  jaw: [[0.76, 0.782, 0.05, 0.03], [0.86, 0.766, 0.034, 0.019], [0.96, 0.758, 0.026, 0.014], [1.012, 0.757, 0.016, 0.01]],
+  bones: { hips: [0.66, -0.4], spine: [0.64, -0.08], chest: [0.62, 0.3], neck: [0.67, 0.44], head: [0.81, 0.7], jaw: [0.778, 0.79] },
+  front: { x: 0.098, top: [0.64, 0.37], mid: [0.43, 0.3], low: [0.19, 0.325], foot: [0.045, 0.335], r: [0.08, 0.052, 0.036, 0.032], deep: 1.5 },
+  rear: { x: 0.1, top: [0.66, -0.42], mid: [0.42, -0.3], low: [0.24, -0.5], foot: [0.045, -0.47], r: [0.11, 0.064, 0.036, 0.03], deep: 1.7 },
+  foot: [0.046, 0.11, 0.044],
+  tail: { at: [0.69, -0.55], len: 0.5, r: 0.074, droop: 1.05 },
+  ears: { at: [0.052, 0.885, 0.745], h: 0.105, w: 0.07, out: 0.25 },
+  eye: [0.052, 0.846, 0.838], eyeR: 0.0125,
+  fur: { body: 0.085, ruff: 0.12, ridge: 0.1, tail: 0.13 },
+  coat: { back: 0.5, pale: [0.56, 0.5, 0.42], under: 0.75, legs: 0.32, mask: 0.6 },
+  fangs: true, tailUp: 0.9, headLow: 0.25,
+};
+
+/** A wild boar: a wedge of a head carried low, a bristled hump over the shoulders, short legs on hooves. */
+export const BOAR: BeastSpec = {
+  trunk: [[-0.57, 0.5, 0.04, 0.06], [-0.5, 0.5, 0.12, 0.15], [-0.38, 0.5, 0.168, 0.2], [-0.2, 0.502, 0.18, 0.216], [0, 0.512, 0.186, 0.236], [0.18, 0.53, 0.184, 0.262], [0.32, 0.53, 0.17, 0.254], [0.42, 0.52, 0.14, 0.21], [0.48, 0.51, 0.09, 0.14]],
+  neck: [[0.38, 0.52, 0.152, 0.225], [0.48, 0.505, 0.136, 0.192], [0.57, 0.485, 0.12, 0.16]],
+  skull: [[0.54, 0.48, 0.08, 0.1], [0.6, 0.48, 0.116, 0.148], [0.68, 0.468, 0.104, 0.13], [0.78, 0.438, 0.078, 0.096], [0.89, 0.4, 0.054, 0.066], [0.985, 0.376, 0.045, 0.051], [1.022, 0.37, 0.046, 0.05], [1.03, 0.37, 0.03, 0.034]],
+  jaw: [[0.64, 0.375, 0.078, 0.048], [0.8, 0.347, 0.054, 0.034], [0.97, 0.33, 0.036, 0.021]],
+  bones: { hips: [0.52, -0.38], spine: [0.52, -0.05], chest: [0.52, 0.22], neck: [0.5, 0.42], head: [0.48, 0.58], jaw: [0.4, 0.66] },
+  front: { x: 0.128, top: [0.46, 0.25], mid: [0.3, 0.215], low: [0.15, 0.24], foot: [0.045, 0.245], r: [0.09, 0.052, 0.034, 0.032], deep: 1.45 },
+  rear: { x: 0.138, top: [0.5, -0.4], mid: [0.32, -0.3], low: [0.17, -0.46], foot: [0.045, -0.435], r: [0.125, 0.062, 0.034, 0.03], deep: 1.6 },
+  foot: [0.034, 0.07, 0.05], hoof: true,
+  tail: { at: [0.63, -0.55], len: 0.24, r: 0.016, droop: 1.25, tuft: 0.07 },
+  ears: { at: [0.086, 0.615, 0.62], h: 0.095, w: 0.075, out: 0.5 },
+  eye: [0.088, 0.508, 0.715], eyeR: 0.0105,
+  fur: { body: 0.062, ruff: 0.08, ridge: 0.15, tail: 0 },
+  coat: { back: 0.5, pale: [0.3, 0.25, 0.2], under: 0.35, legs: -0.55, mask: 0.2 },
+  tusks: 0.085, tailUp: 1.6, headLow: 0.12,
+};
+
+const S = Math.sin, C = Math.cos, PI = Math.PI;
+const c01 = (x: number): number => Math.max(0, Math.min(1, x));
+const ease = (x: number): number => { x = c01(x); return x * x * (3 - 2 * x); };
+const sm = (x: number, a: number, b: number): number => ease((x - a) / (b - a));
+const mul = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/** a station between the listed ones, by z */
+function at(sts: St[], z: number): St {
+  if (z <= sts[0][0]) return sts[0];
+  for (let i = 1; i < sts.length; i++) if (z <= sts[i][0]) { const a = sts[i - 1], b = sts[i], t = (z - a[0]) / (b[0] - a[0]); return [z, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; }
+  return sts[sts.length - 1];
+}
+
+export function buildBeast(s: BeastSpec, base: RGB): RigInst {
+  const R = new RigBuilder(); R.color = base;
+  const bi = (n: string): number => R.bones.indexOf(R.by[n]);
+  const B = s.bones;
+  let seed = 11; const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // ---- bones
+  R.bone('root', null, 0, B.spine[0], 0);
+  R.bone('hips', 'root', 0, B.hips[0], B.hips[1]); R.bone('spine', 'root', 0, B.spine[0], B.spine[1]); R.bone('chest', 'spine', 0, B.chest[0], B.chest[1]);
+  R.bone('neck', 'chest', 0, B.neck[0], B.neck[1]); R.bone('head', 'neck', 0, B.head[0], B.head[1]); R.bone('jaw', 'head', 0, B.jaw[0], B.jaw[1]);
+  for (const sx of [-1, 1]) R.bone(sx < 0 ? 'earl' : 'earr', 'head', sx * s.ears.at[0], s.ears.at[1], s.ears.at[2]);
+  const T = s.tail, td = V(0, -S(T.droop), -C(T.droop)), t0 = V(0, T.at[0], T.at[1]);
+  const tp = [0, 1, 2, 3].map((i) => t0.clone().addScaledVector(td, (T.len * i) / 3));
+  R.bone('tail', 'hips', tp[0].x, tp[0].y, tp[0].z); R.bone('tail2', 'tail', tp[1].x, tp[1].y, tp[1].z); R.bone('tail3', 'tail2', tp[2].x, tp[2].y, tp[2].z);
+  const legs: [string, Leg, number, string][] = [['fl', s.front, 1, 'chest'], ['fr', s.front, -1, 'chest'], ['rl', s.rear, 1, 'hips'], ['rr', s.rear, -1, 'hips']];
+  for (const [n, L, sx, par] of legs) { R.bone(n + '0', par, sx * L.x, L.top[0], L.top[1]); R.bone(n + '1', n + '0', sx * L.x, L.mid[0], L.mid[1]); R.bone(n + '2', n + '1', sx * L.x, L.low[0], L.low[1]); }
+
+  // ---- the coat: a dark back, a pale underside
+  const back = mul(base, s.coat.back), pale = s.coat.pale;
+  const coat = (up: number): RGB => up > 0 ? mix(base, back, sm(up, 0.2, 0.9)) : mix(base, pale, sm(-up, 0.05, 0.75) * s.coat.under);
+  const legC = (t: number): RGB => s.coat.legs >= 0 ? mix(base, pale, s.coat.legs * (0.45 + 0.55 * t)) : mul(base, 1 + s.coat.legs * (0.4 + 0.6 * t));
+  const ring = (st: St, b0: string, b1 = b0, w1 = 0): Ring => ({ p: V(0, st[1], st[0]), r: 1, sx: st[2], sy: st[3], b0: bi(b0), b1: bi(b1), w1 });
+  /** the trunk bends between hips, spine and chest */
+  const trunkW = (z: number): [string, string, number] => z < B.spine[1] ? ['hips', 'spine', c01((z - B.hips[1]) / (B.spine[1] - B.hips[1]))] : ['spine', 'chest', c01((z - B.spine[1]) / (B.chest[1] - B.spine[1]))];
+
+  // ---- legs first, so the trunk's skin lies over their tops
+  for (const [n, L, sx] of legs) {
+    const x = sx * L.x, pts = [V(x, L.top[0], L.top[1]), V(x, L.mid[0], L.mid[1]), V(x, L.low[0], L.low[1]), V(x, L.foot[0], L.foot[1])];
+    const rs: Ring[] = [], sub = 5, cols: RGB[] = [];
+    for (let i = 0; i < 3; i++) for (let k = 0; k < sub; k++) {
+      const t = k / sub, p = pts[i].clone().lerp(pts[i + 1], t), r = L.r[i] + (L.r[i + 1] - L.r[i]) * t;
+      const deep = i === 0 ? L.deep + (1 - L.deep) * t : 1, flat = i === 0 ? 0.82 + 0.18 * t : 1;
+      rs.push({ p, r: 1, sx: r * flat, sy: r * deep, b0: bi(n + i), b1: bi(n + Math.max(0, i - 1)), w1: k === 0 && i > 0 ? 0.5 : 0 });
+      cols.push(legC((i + t) / 3));
+    }
+    rs.push({ p: pts[3].clone(), r: 1, sx: L.r[3], sy: L.r[3], b0: bi(n + '2'), b1: bi(n + '2'), w1: 0 }); cols.push(legC(1));
+    R.rings(rs, 10, { shade: (_up, i) => cols[i] });
+    // paw or hoof
+    const [fw, fl, fh] = s.foot, fz = L.foot[1];
+    if (s.hoof) R.blob(n + '2', V(x, L.foot[0] + 0.01, fz), V(x, 0, fz + 0.012), [[0, fw * 0.95], [0.5, fw * 1.1], [1, fw * 1.2]], { seg: 8, sy: fl / fw / 1.6, c: [0.02, 0.017, 0.014] });
+    else {
+      R.blob(n + '2', V(x, fh * 0.62, fz - fl * 0.34), V(x, fh * 0.5, fz + fl * 0.66), [[0, fw * 0.55], [0.25, fw * 0.95], [0.7, fw], [0.93, fw * 0.75], [1, fw * 0.3]], { seg: 9, sy: fh / fw / 1.7, c: legC(1) });
+      for (const tx of [-0.5, 0.5]) R.blob(n + '2', V(x + tx * fw, fh * 0.42, fz + fl * 0.52), V(x + tx * fw * 1.05, fh * 0.2, fz + fl * 0.74), [[0, 0.008], [1, 0.003]], { seg: 4, c: [0.03, 0.026, 0.022] });
+    }
+  }
+  // ---- trunk, neck
+  R.rings(s.trunk.map((st) => { const [a, b, w] = trunkW(st[0]); return ring(st, a, b, w); }), 20, { shade: (up) => coat(up) });
+  R.rings(s.neck.map((st, i) => { const t = i / (s.neck.length - 1); return t < 0.5 ? ring(st, 'chest', 'neck', t * 2) : ring(st, 'neck', 'head', (t - 0.5) * 1.2); }), 16, { shade: (up) => coat(up), capStart: false, capEnd: false });
+  // ---- skull: a darker bridge to the muzzle, pale cheeks; the jaw under it
+  const face = (up: number, i: number): RGB => { const m = i / (s.skull.length - 1); return up > 0 ? mix(base, back, sm(up, 0.3, 0.95) * (0.5 + 0.5 * m)) : mix(base, pale, sm(-up, -0.2, 0.6) * s.coat.mask); };
+  R.rings(s.skull.map((st) => ring(st, 'head')), 16, { shade: face });
+  R.rings(s.jaw.map((st) => ring(st, 'jaw')), 10, { shade: (up) => up > 0.2 ? [0.05, 0.03, 0.03] : mix(base, pale, s.coat.mask) });
+  // the throat: skin from the neck to the jaw that rides with the head, so a lifted head opens no gap
+  { const j = s.jaw[0], z0 = s.neck[s.neck.length - 1][0] - 0.05, n0 = at(s.neck, z0); R.rings([[z0, n0[1] - n0[3] * 0.45, n0[2] * 0.8, n0[3] * 0.5], [(z0 + j[0]) / 2, j[1] + j[3] * 0.3, j[2] * 1.12, j[3] * 1.25], [j[0] + 0.05, j[1] + j[3] * 0.45, j[2] * 0.9, j[3] * 0.7]].map((st) => ring(st as St, 'head')), 10, { shade: () => mix(base, pale, s.coat.mask) }); }
+  const nose = s.skull[s.skull.length - 1];
+  R.blob('head', V(0, nose[1] + 0.006, nose[0] - 0.03), V(0, nose[1] - 0.002, nose[0] + 0.012), [[0, nose[2] * 1.0], [0.5, nose[2] * 1.5], [1, nose[2] * 0.9]], { seg: 8, sy: 0.85, c: [0.015, 0.012, 0.012] });
+  for (const sx of [-1, 1]) {
+    // eyes: a dark socket with a lit iris
+    const e = V(sx * s.eye[0], s.eye[1], s.eye[2]);
+    R.blob('head', e.clone().add(V(-sx * 0.006, 0, -0.016)), e.clone().add(V(sx * 0.007, 0, 0.014)), [[0, s.eyeR * 0.9], [0.5, s.eyeR * 1.35], [1, s.eyeR * 0.5]], { seg: 7, c: [0.02, 0.016, 0.014] });
+    R.blob('head', e.clone().add(V(sx * 0.002, 0.001, -0.008)), e.clone().add(V(sx * 0.011, 0.001, 0.012)), [[0, s.eyeR * 0.5], [0.5, s.eyeR * 0.82], [1, s.eyeR * 0.3]], { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
+    // ears: a cupped triangle, dark inside
+    const en = sx < 0 ? 'earl' : 'earr', E = s.ears, eb = V(sx * E.at[0], E.at[1], E.at[2]);
+    const tip = eb.clone().add(V(sx * E.h * E.out, E.h, -E.h * 0.12)), fr = eb.clone().add(V(-sx * E.w * 0.3, -0.012, E.w * 0.42)), ou = eb.clone().add(V(sx * E.w * 0.62, -0.02, -E.w * 0.05)), bk = eb.clone().add(V(0, -0.012, -E.w * 0.5));
+    R.panel([[fr, 'head'], [ou, 'head'], [tip, en]], mix(pale, [0.2, 0.12, 0.1], 0.5));
+    R.panel([[ou, 'head'], [bk, 'head'], [tip, en]], back); R.panel([[bk, 'head'], [fr, 'head'], [tip, en]], mix(base, back, 0.5));
+    if (s.fangs) {
+      const m = at(s.skull, nose[0] - 0.07);
+      R.blob('head', V(sx * m[2] * 0.62, m[1] - m[3] * 0.82, m[0]), V(sx * m[2] * 0.6, m[1] - m[3] * 0.82 - 0.03, m[0] + 0.004), [[0, 0.0062], [1, 0.0012]], { seg: 5, c: [0.82, 0.78, 0.66] });
+      const j = at(s.jaw, nose[0] - 0.095);
+      R.blob('jaw', V(sx * j[2] * 0.7, j[1] + j[3] * 0.6, j[0]), V(sx * j[2] * 0.68, j[1] + j[3] * 0.6 + 0.024, j[0] + 0.002), [[0, 0.0055], [1, 0.0012]], { seg: 5, c: [0.82, 0.78, 0.66] });
+    }
+    if (s.tusks) {
+      const j = at(s.jaw, nose[0] - 0.13), k = s.tusks;
+      R.blob('jaw', V(sx * j[2] * 0.85, j[1] + j[3] * 0.4, j[0]), V(sx * (j[2] + k * 0.42), j[1] + k * 0.55, j[0] + k * 0.2), [[0, 0.015], [0.5, 0.012], [1, 0.002]], { seg: 6, c: [0.78, 0.74, 0.6] });
+      R.blob('jaw', V(sx * (j[2] + k * 0.42), j[1] + k * 0.55, j[0] + k * 0.2), V(sx * (j[2] + k * 0.5), j[1] + k * 1.05, j[0] - k * 0.05), [[0, 0.011], [1, 0.002]], { seg: 6, c: [0.84, 0.8, 0.66] });
+    }
+  }
+  // ---- tail
+  { const rs: Ring[] = []; const prof = T.tuft ? [1, 1, 0.8, 0.7, 0.6, 0.2] : [0.5, 0.95, 1.1, 1.05, 0.8, 0.22];
+    for (let i = 0; i < prof.length; i++) { const t = i / (prof.length - 1), seg = Math.min(2, Math.floor(t * 3)), w = t * 3 - seg; const r = T.r * prof[i]; rs.push({ p: t0.clone().addScaledVector(td, T.len * t), r: 1, sx: r, sy: r, b0: bi(['tail', 'tail2', 'tail3'][seg]), b1: bi(['hips', 'tail', 'tail2'][seg]), w1: w < 0.01 ? 0.5 : 0 }); }
+    R.rings(rs, 9, { shade: (up) => mix(coat(up * 0.6), back, 0.3) }); }
+
+  // ---- fur: lying tufts over the back, flanks, neck and tail. Each is one triangle rooted in the skin.
+  const _n = V(0, 0, 0), _f = V(0, 0, 0), _x = V(0, 0, 0);
+  const tuft = (p: THREE.Vector3, n: THREE.Vector3, flow: THREE.Vector3, len: number, wid: number, bone: string, c: RGB, lift = 0.2): void => {
+    _x.crossVectors(n, flow).normalize().multiplyScalar(wid * 0.5);
+    const a = p.clone().sub(_x).addScaledVector(n, -0.006), b = p.clone().add(_x).addScaledVector(n, -0.006);
+    const tip = p.clone().addScaledVector(flow, len).addScaledVector(n, len * lift); tip.y -= len * 0.1;
+    R.panel([[a, bone], [b, bone], [tip, bone]], mul(c, 0.74 + 0.5 * rnd()));
+  };
+  const cover = (sts: St[], z0: number, z1: number, step: number, around: number, len: (up: number, z: number) => number, bone: (z: number) => string, down: number): void => {
+    for (let z = z0; z < z1; z += step) for (let k = 0; k < around; k++) {
+      const zz = z + (rnd() - 0.5) * step, st = at(sts, zz), a = ((k + rnd() * 0.9) / around) * PI * 2, up = S(a);
+      if (up < -0.94) continue;
+      const L = len(up, zz) * (0.75 + 0.5 * rnd()); if (L <= 0.005) continue;
+      _n.set(C(a) / st[2], S(a) / st[3], 0).normalize();
+      _f.set(0, -down * (1 - Math.max(0, up)), -1).normalize();
+      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.028 + L * 0.42, bone(zz), coat(up));
+    }
+  };
+  const F = s.fur;
+  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], 0.05, 15, (up) => F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98), (z) => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; }, 0.45);
+  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], 0.042, 14, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => z < (s.neck[0][0] + s.neck[s.neck.length - 1][0]) / 2 ? 'chest' : 'neck', 0.7);
+  // cheek ruff
+  cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
+  if (F.tail > 0) for (let i = 0; i < 46; i++) {
+    const t = 0.12 + 0.86 * rnd(), a = rnd() * PI * 2, seg = Math.min(2, Math.floor(t * 3)), r = T.r * (0.6 + 0.5 * S(t * PI));
+    _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize();
+    tuft(t0.clone().addScaledVector(td, T.len * t).addScaledVector(_n, r), _n, td, F.tail * (0.7 + 0.5 * rnd()), 0.045, ['tail', 'tail2', 'tail3'][seg], mix(base, back, 0.4 + 0.5 * t), 0.3);
+  }
+  if (T.tuft) for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; _n.set(C(a), -S(a) * td.z, S(a) * td.y).normalize(); tuft(tp[3].clone().addScaledVector(td, -0.02), _n, td, T.tuft, 0.03, 'tail3', back, 0.12); }
+
+  const { mat, u } = skinMaterial('fur');
+  const mesh = R.build(mat);
+  const Bn = R.by, h = B.spine[0];
+  mesh.userData.barkH = 1.6; u.uFace.value = s.neck[s.neck.length - 1][0] - 0.06;
+  const phase = [PI / 2, PI * 1.5, 0, PI]; // a walk: left hind, left fore, right hind, right fore
+  const top = Math.max(s.ears.at[1] + s.ears.h, s.trunk.reduce((m, st) => Math.max(m, st[1] + st[3]), 0));
+  return {
+    mesh, u, height: top, radius: (s.skull[s.skull.length - 1][0] - s.trunk[0][0]) * 0.34, head: Bn.head, kind: 'quad',
+    pose(p: Pose) {
+      const gallop = c01((p.pace - 0.55) * 3), trot = c01((p.pace - 0.18) * 5), amp = Math.min(1.25, p.pace * 1.6), g = p.gait;
+      let pitch = 0, headP = 0, headY = 0, jaw = 0, crouch = 0, roll = 0, lungeZ = 0, rear = 0, ears = 0;
+      const k = p.dur > 0 ? c01(p.t / p.dur) : c01(p.t * 2);
+      const breathe = S(p.time * 1.8);
+      if (p.state === 'windup') {
+        ears = -0.7;
+        if (p.atk === 'slam') rear = ease(k) * 0.75;
+        else if (p.atk === 'charge') { crouch = 0.16 * ease(k * 2); headP = 0.5 * ease(k * 2); }
+        else { crouch = 0.26 * ease(k * 1.5); headP = 0.16; jaw = 0.3 * k; lungeZ = -0.14 * ease(k); }
+      } else if (p.state === 'attack') {
+        ears = -0.7;
+        if (p.atk === 'slam') { rear = 0.75 * (1 - ease(k * 3)); crouch = 0.2 * S(Math.min(1, k * 3) * PI); }
+        else if (p.atk === 'charge') headP = 0.45;
+        else { lungeZ = 0.32 * S(Math.min(1, k * 1.6) * PI); jaw = 0.75; headP = -0.25; pitch = -0.12; }
+      } else if (p.state === 'recover') { jaw = 0.2 * (1 - k); headP = 0.22 * (1 - k); crouch = 0.08 * (1 - k); ears = -0.4 * (1 - k); }
+      else if (p.state === 'stagger') { const q = S(k * PI); pitch = -0.26 * q; headP = -0.45 * q; roll = 0.2 * q; crouch = 0.12 * q; ears = -0.8 * q; }
+      else if (p.state === 'alert') { headP = -0.16 * ease(k * 3); ears = 0.25; }
+      else if (p.state === 'idle' || p.state === 'wander') {
+        // the head rides low, lifts to look round, and now and then goes down to the ground scent
+        const scent = sm(S(p.time * 0.23 + 1.7), 0.72, 0.95) * (1 - trot);
+        headP = s.headLow + S(p.time * 0.6) * 0.1 + scent * 0.75; headY = S(p.time * 0.37) * 0.4 * (1 - scent) * (1 - trot);
+      } else if (p.aggro) ears = -0.35;
+      if (p.dying > 0) { const d = ease(p.dying * 1.6); roll = d * 1.38; crouch = d * 0.5; headP = d * 0.6; jaw = 0.4 * d; ears = -0.6 * d; }
+      const bounce = (gallop * S(g * 2) * 0.05 + (1 - gallop) * Math.abs(S(g + PI / 4)) * 0.014) * amp * h;
+      Bn.root.position.set(S(p.time * 0.43) * 0.006 * (1 - trot), h - crouch * h + bounce, lungeZ);
+      const lope = gallop * S(g * 2 + 1) * 0.08 * amp;
+      Bn.root.rotation.set(pitch - rear + lope, 0, roll + S(g) * 0.025 * amp * (1 - gallop));
+      Bn.spine.rotation.x = gallop * S(g * 2) * 0.12 * amp;
+      const br = 1 + breathe * 0.012; Bn.spine.scale.set(br, br, 1);
+      Bn.chest.rotation.set(-gallop * S(g * 2) * 0.14 * amp + rear * 0.2, S(g) * 0.06 * amp * (1 - gallop), 0);
+      Bn.hips.rotation.set(gallop * S(g * 2 + 0.6) * 0.16 * amp, -S(g) * 0.07 * amp * (1 - gallop), 0);
+      // the head stays level while the body lopes under it
+      Bn.neck.rotation.set(headP * 0.65 + rear * 0.5 - lope * 0.8 - gallop * S(g * 2) * 0.06 * amp, headY * 0.45, 0);
+      Bn.head.rotation.set(headP * 0.45 - lope * 0.3 + (p.aggro ? 0 : S(p.time * 0.9) * 0.04), headY * 0.55, 0);
+      Bn.jaw.rotation.x = jaw + (p.aggro && gallop > 0.5 ? 0.12 + 0.06 * S(g * 2) : 0);
+      const flick = (o: number): number => Math.max(0, S(p.time * 0.9 + o) - 0.94) * 9;
+      Bn.earl.rotation.set(ears + flick(0.4), 0, ears * 0.35 - flick(0.4) * 0.5); Bn.earr.rotation.set(ears + flick(2.9), 0, -ears * 0.35 + flick(2.9) * 0.5);
+      const wag = S(p.time * 2.2 + g) * (0.1 + 0.12 * trot);
+      Bn.tail.rotation.set(-0.12 + (gallop * 0.75 + (p.aggro ? 0.3 : 0)) * s.tailUp + S(p.time * 1.3) * 0.05, wag, 0);
+      Bn.tail2.rotation.set(0.1 - gallop * 0.2 * s.tailUp, wag * 0.8, 0); Bn.tail3.rotation.set(0.12, wag * 0.7, 0);
+      for (let i = 0; i < 4; i++) {
+        const n = legs[i][0], rearL = i > 1;
+        // walk in four beats, trot in diagonal pairs, gallop fore then hind
+        const ph = g + (gallop > 0.5 ? (rearL ? PI * 0.9 : 0) + (i % 2) * 0.5 : phase[i] - (rearL ? (PI / 2) * trot : 0));
+        const sw = S(ph), lift = Math.max(0, C(ph));
+        const stride = (0.5 + gallop * 0.45) * amp;
+        let up = -sw * stride, lo = lift * (0.85 + gallop * 0.55) * amp, ft = -lift * 0.55 * amp;
+        if (rearL) lo = -lo * 0.9;
+        if (rear > 0 && !rearL) { up = -1.3 * rear + S(p.time * 14 + i) * 0.1 * rear; lo = 1.1 * rear; }
+        if (p.state === 'windup' && p.atk === 'charge' && i === 0) { const paw = S(p.t * 13); up = -0.5 + paw * 0.35; lo = 0.8 - paw * 0.4; }
+        if (p.state === 'attack' && p.atk !== 'slam' && p.atk !== 'charge' && !rearL) up = -0.9 * S(Math.min(1, k * 1.6) * PI);
+        const cr = crouch * 1.6;
+        if (p.dying > 0) { const d = ease(p.dying * 1.6); up = up * (1 - d) + (rearL ? 0.5 : -0.5) * d; lo = lo * (1 - d) + (rearL ? -0.9 : 0.9) * d; }
+        Bn[n + '0'].rotation.x = up + (rearL ? cr * 0.5 : -cr * 0.5) + (rearL ? -rear * 0.2 : 0);
+        Bn[n + '1'].rotation.x = (rearL ? -1 : 1) * (Math.abs(lo) + cr);
+        Bn[n + '2'].rotation.x = ft + (rearL ? cr * 0.6 : -cr * 0.6);
+      }
+    },
+  };
+}

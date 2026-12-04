@@ -53,6 +53,24 @@ before its first light or atmosphere change.
 One block per lane and area: the bible entry, the API, the values it
 starts from.
 
+### Main session, the wolf and the boar
+
+- **§7.2 silhouette rings where a close-up sees a curve.** The trunk
+  is lofted through 9 or 10 measured stations at 20 sides, the neck
+  and skull at 16, legs at 10 (the old tube was 18, 14 and 10 on one
+  radius). Starting values: a wolf 0.80 m at the shoulder, chest
+  0.40 deep, a boar 0.79 at the hump.
+- **§7.3 fix the skin weights before any pose.** The trunk blends
+  hips, spine and chest by z; each leg joint ring is half its
+  parent; a throat strip rides with the head so a lifted head opens
+  no gap.
+- **§7.9 / §2.10 wrap light.** Unchanged: the fur shader's sky rim
+  stays (0.34, less on bark).
+- **No entry: fur.** The bible has no fur. Built here as lying
+  tufts, one triangle each (about 400 a beast), over a coat shaded
+  dark on the back and pale under; bark is kept off the face by a
+  rest-space z limit (`uFace`).
+
 ### Main session, the first-person weapon and hands
 
 - **§2.10 / §7.9 wrap light and a grey fill for cloth and skin.** The
