@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { Game } from '../game';
 import type { EventBus } from '../events';
 import { ITEMS } from '../data';
+import { audio } from '../../audio/audio';
 import { CACHE_PAY, SIGHT_TEXT, TRAIL_PAY, layFinds, type Find, type SightKind } from './finds';
 
 const SHOW = 70, OPEN_R = 2.2, SEE_R = 10, TRAIL_SEE = 5;
@@ -93,6 +94,7 @@ export class FindsView {
     const it = pay.items[Math.floor(r(2) * pay.items.length)];
     if (ITEMS[it]) this.game.player.give(it, 1, pos);
     if (n.trail && r(3) < 0.5) this.game.player.give('tonic', 1, pos);
+    audio.play('chest_open', { pos, volume: 0.8 });
     this.lid(n.obj, true); this.near = null;
     return true;
   }
@@ -109,7 +111,7 @@ export class FindsView {
       if (f.kind === 'cache') this.reach(f.id, f.x, f.z, d, p.obj, false);
       else if (!p.seen && d < (f.kind === 'path' ? TRAIL_SEE : SEE_R)) {
         p.seen = true;
-        if (f.kind === 'path') { if (p.stones) p.stones.visible = true; this.bus.emit('toast', { text: 'A hidden path leads off into the trees from this cairn.', kind: 'area' }); }
+        if (f.kind === 'path') { if (p.stones) p.stones.visible = true; audio.play('discover', { volume: 0.5 }); this.bus.emit('toast', { text: 'A hidden path leads off into the trees from this cairn.', kind: 'area' }); }
         else { const t = SIGHT_TEXT[f.kind as SightKind]; this.bus.emit('toast', { text: t[f.seed % t.length], kind: 'info' }); this.game.player.addXp(8, 'a find'); }
       }
     }
