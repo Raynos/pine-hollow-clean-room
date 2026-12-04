@@ -194,7 +194,12 @@ export class Scatter {
       const pd = at(hf.pathDist, px, pz), rd = at(hf.riverDist, px, pz);
       const open = inClear(px, pz) * 0.75 + smoothstep(5, 0.6, pd) * 0.5 + smoothstep(7, 0.5, rd) * 0.6 + Math.max(0, noise2(px * 0.05, pz * 0.05)) * 0.5;
       if (open < 0.3 + rnd() * 0.5 || pd < 0.2 || rd < 0.2) continue;
-      push('grass', px, pz, rnd() * 6.283, 0.55 + rnd() * 0.8, 0.03, 1);
+      const yaw = rnd() * 6.283, sc = 0.55 + rnd() * 0.8;
+      // one tuft in three off the trodden line is a fern: a forest verge is bracken and grass together, not a
+      // lawn of tufts. Decided by place, so the shared dice fall as they did and nothing else moves.
+      const fh = Math.sin(px * 12.9898 + pz * 78.233) * 43758.5453, ff = fh - Math.floor(fh);
+      if (ff < 0.34 && pd > 1.1 && inClear(px, pz) < 0.6) push(ferns[Math.floor(ff * 97) % ferns.length], px, pz, yaw, 0.8 + sc * 0.9, 0.02, 0.6);
+      else push('grass', px, pz, yaw, sc, 0.03, 1);
     }
     // --- rocks ------------------------------------------------------------------------------
     const rockParts = [...rocksA, ...rocksB];
@@ -286,7 +291,10 @@ export class Scatter {
         const drift = noise2(px * 0.06 + 20, pz * 0.06 + 9) * 0.6 + noise2(px * 0.19 - 4, pz * 0.19 + 31) * 0.3;
         const grow = 0.34 + drift + smoothstep(6, 1, pd) * 0.25 + inClear(px, pz) * 0.2;
         if (grow < dice || pd < 0.35 || rd < 0.3) continue;
-        push('grass', px, pz, yaw, sc, 0.02, 1);
+        // one in four is a young fern: bracken comes up through the grass (by place, so the dice are as they were)
+        const fh = Math.sin(px * 91.7 + pz * 37.3) * 43758.5453, ff = fh - Math.floor(fh);
+        if (ff < 0.26 && pd > 1.0) push(ferns[Math.floor(ff * 131) % ferns.length], px, pz, yaw, 0.55 + sc * 1.3, 0.02, 0.6);
+        else push('grass', px, pz, yaw, sc, 0.02, 1);
       }
     }
     for (const [key, list] of lists) {
