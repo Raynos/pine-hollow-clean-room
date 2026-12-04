@@ -900,20 +900,74 @@ function statue(k: Kit, x: number, y: number, z: number, yaw: number, s = 1): vo
   k.box('bronze', mx, y + 1.5 * s, mz, 1.3 * s, 0.6 * s, 0.6 * s, { yaw, solid: false });
   for (const e of [-1, 1]) { const [ax, az] = P(e * 1.05, 0.2), [cx, cz] = P(e * 0.3, 1.15); k.beam('blocks', ax, y + 4.1 * s, az, cx, y + 3.9 * s, cz, 0.42 * s, 0.42 * s); }
 }
-/** market stall with a canvas awning; front (customer side) faces yaw */
-function stall(k: Kit, x: number, y: number, z: number, yaw: number, w = 3.2, d = 2.2): void {
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+type Goods = 'ore' | 'food' | 'tools' | 'lamps' | 'cloth';
+const DYES: MatId[] = ['dyeR', 'dyeT', 'dyeY'];
+/** market stall under a dyed awning with a cut valance; front (customer side) faces yaw. `goods`: what it sells. */
+function stall(k: Kit, x: number, y: number, z: number, yaw: number, w = 3.2, d = 2.2, o: { awn?: MatId; goods?: Goods } = {}): void {
   const P = (lx: number, ly: number, lz: number): number[] => { const [px, pz] = at(x, z, yaw, lx, lz); return [px, y + ly, pz]; };
-  for (const [lx, lz, h] of [[-w / 2, d / 2, 2.4], [w / 2, d / 2, 2.4], [-w / 2, -d / 2, 2.95], [w / 2, -d / 2, 2.95]]) { const p = P(lx, 0, lz); k.log('dark', p[0], y - 0.1, p[2], p[0], y + h, p[2], 0.08, { seg: 6, solid: true }); }
+  const awn = o.awn ?? DYES[Math.floor(R() * 3)], goods = o.goods ?? (['ore', 'food', 'tools', 'lamps', 'cloth'] as Goods[])[Math.floor(R() * 5)];
+  for (const [lx, lz, h] of [[-w / 2, d / 2, 2.4], [w / 2, d / 2, 2.4], [-w / 2, -d / 2, 2.95], [w / 2, -d / 2, 2.95]]) { const q = P(lx, 0, lz); k.log('dark', q[0], y - 0.1, q[2], q[0], y + h, q[2], 0.08, { seg: 6, solid: true }); }
   const c = P(0, 0.5, d / 2 - 0.35); k.box('planks', c[0], c[1], c[2], w - 0.2, 1.0, 0.6, { yaw });
   const t = P(0, 1.03, d / 2 - 0.35); k.box('dark', t[0], t[1], t[2], w + 0.05, 0.07, 0.74, { yaw, solid: false });
   const sh = P(0, 1.35, -d / 2 + 0.25); k.box('planks', sh[0], sh[1], sh[2], w - 0.3, 0.06, 0.42, { yaw, solid: false });
   const sh2 = P(0, 1.9, -d / 2 + 0.25); k.box('planks', sh2[0], sh2[1], sh2[2], w - 0.3, 0.06, 0.42, { yaw, solid: false });
-  k.quad('canvas', [P(-w / 2 - 0.25, 3.0, -d / 2 - 0.1), P(w / 2 + 0.25, 3.0, -d / 2 - 0.1), P(w / 2 + 0.25, 2.35, d / 2 + 0.75), P(-w / 2 - 0.25, 2.35, d / 2 + 0.75)], true);
-  for (const lx of [-w / 2 - 0.25, w / 2 + 0.25]) k.tri('canvas', [P(lx, 3.0, -d / 2 - 0.1), P(lx, 2.35, d / 2 + 0.75), P(lx, 2.05, d / 2 + 0.75)]);
-  // goods
-  for (let i = 0; i < 5; i++) { const g = P(-w / 2 + 0.4 + i * (w - 0.8) / 4, 1.13 + R() * 0.05, d / 2 - 0.35 + (R() - 0.5) * 0.3); const m: MatId = R() < 0.3 ? 'bronze' : R() < 0.5 ? 'rust' : R() < 0.7 ? 'canvas' : 'planks'; k.box(m, g[0], g[1], g[2], 0.22 + R() * 0.2, 0.16 + R() * 0.18, 0.2 + R() * 0.15, { yaw: yaw + R(), solid: false }); }
-  for (let i = 0; i < 4; i++) { const g = P(-w / 2 + 0.5 + i * (w - 1) / 3, 1.5, -d / 2 + 0.25); k.box(R() < 0.5 ? 'bronze' : 'rust', g[0], g[1], g[2], 0.2, 0.28, 0.2, { yaw, solid: false }); }
+  // the awning sags between its poles, a valance cut to points hangs from its front edge, a rail carries what is hung up
+  const X0 = -w / 2 - 0.25, X1 = w / 2 + 0.25, ZB = -d / 2 - 0.1, ZF = d / 2 + 0.75, NS = 6;
+  for (let i = 0; i < NS; i++) {
+    const u0 = i / NS, u1 = (i + 1) / NS, sag = (u: number): number => 0.09 * Math.sin(u * Math.PI);
+    k.quad(awn, [P(lerp(X0, X1, u0), 3.0 - sag(u0) * 0.4, ZB), P(lerp(X0, X1, u1), 3.0 - sag(u1) * 0.4, ZB), P(lerp(X0, X1, u1), 2.35 - sag(u1), ZF), P(lerp(X0, X1, u0), 2.35 - sag(u0), ZF)], true);
+  }
+  for (let i = 0; i < 9; i++) { const u0 = i / 9, u1 = (i + 1) / 9, sg = (u: number): number => 0.09 * Math.sin(u * Math.PI); k.tri(awn, [P(lerp(X0, X1, u0), 2.35 - sg(u0), ZF), P(lerp(X0, X1, u1), 2.35 - sg(u1), ZF), P(lerp(X0, X1, (u0 + u1) / 2), 2.02 - sg((u0 + u1) / 2), ZF + 0.02)]); }
+  for (const lx of [X0, X1]) k.tri(awn, [P(lx, 3.0, ZB), P(lx, 2.35, ZF), P(lx, 2.05, ZF)]);
+  { const a0 = P(-w / 2, 2.32, d / 2), a1 = P(w / 2, 2.32, d / 2); k.log('dark', a0[0], a0[1], a0[2], a1[0], a1[1], a1[2], 0.035, { seg: 5 }); }
+  const top = (i: number, n: number, jz = 0.3): number[] => P(-w / 2 + 0.35 + i * (w - 0.7) / Math.max(1, n - 1), 1.07, d / 2 - 0.35 + (R() - 0.5) * jz);
+  const hang = (i: number, n: number, drop: number): number[] => P(-w / 2 + 0.4 + i * (w - 0.8) / Math.max(1, n - 1), 2.3 - drop, d / 2);
+  const cord = (q: number[], drop: number): void => { k.log('black', q[0], q[1] + drop, q[2], q[0], q[1], q[2], 0.006, { seg: 3 }); };
+  if (goods === 'ore') {
+    // ore in lumps on the counter, ingots stacked on the shelves, a pan of bright samples
+    for (let i = 0; i < 7; i++) { const g = top(i, 7), sz = 0.14 + R() * 0.14; k.stone((['bronze', 'rust', 'black', 'silver', 'rock'] as MatId[])[Math.floor(R() * 5)], g[0], g[1] + sz * 0.3, g[2], sz, sz * 0.75, sz * 0.9, R() * 6); }
+    for (const [ly, m] of [[1.38, 'bronze'], [1.93, 'steel']] as [number, MatId][]) for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) { const g = P(-w / 2 + 0.6 + (i + r * 0.5) * 0.36, ly + 0.045 + r * 0.085, -d / 2 + 0.25); k.box(m, g[0], g[1], g[2], 0.32, 0.08, 0.13, { yaw, solid: false }); }
+    for (let i = 0; i < 4; i++) { const g = P(w / 2 - 1.2 + i * 0.26, 1.38 + 0.1, -d / 2 + 0.25); k.stone(i % 2 ? 'silver' : 'bronze', g[0], g[1], g[2], 0.2, 0.2, 0.2, R() * 6); }
+  } else if (goods === 'food') {
+    // loaves, wheels of cheese, a row of jugs, hams and sausages hung from the rail
+    for (let i = 0; i < 4; i++) { const g = top(i, 7); k.stone('hide', g[0], g[1] + 0.06, g[2], 0.3 + R() * 0.08, 0.15, 0.19, yaw + (R() - 0.5)); }
+    for (let i = 4; i < 7; i++) { const g = top(i, 7, 0.1); for (let n = 0; n < 1 + (i % 2); n++) k.log('canvas', g[0], g[1] + n * 0.1, g[2], g[0], g[1] + 0.095 + n * 0.1, g[2], 0.17 - n * 0.02, { seg: 12 }); }
+    for (let i = 0; i < 6; i++) { const g = P(-w / 2 + 0.5 + i * (w - 1) / 5, 1.38, -d / 2 + 0.25), r = 0.07 + R() * 0.02; k.log('bronze', g[0], g[1], g[2], g[0], g[1] + 0.17, g[2], r, { seg: 8, r2: r * 1.25 }); k.log('bronze', g[0], g[1] + 0.17, g[2], g[0], g[1] + 0.27, g[2], r * 1.25, { seg: 8, r2: r * 0.5 }); }
+    for (let i = 0; i < 5; i++) { const dr = 0.3 + R() * 0.12, g = hang(i, 5, dr); cord(g, dr); if (i % 2) k.stone('hide', g[0], g[1] - 0.2, g[2], 0.2, 0.42, 0.16, yaw); else k.log('rust', g[0], g[1], g[2], g[0], g[1] - 0.34, g[2], 0.035, { seg: 6 }); }
+    for (let i = 0; i < 5; i++) { const g = P(-w / 2 + 0.5 + i * (w - 1) / 4, 1.93, -d / 2 + 0.25); k.stone('canvas', g[0], g[1] + 0.12, g[2], 0.26, 0.26, 0.24, R() * 6); }
+  } else if (goods === 'tools') {
+    // hammers and chisels laid out, coiled rope, picks hung from the rail, pails on the shelf
+    for (let i = 0; i < 5; i++) { const g = top(i, 5, 0.1), a = yaw + 1.2 + (R() - 0.5) * 0.5, L = 0.3 + R() * 0.1; k.log('planks', g[0] - Math.sin(a) * L / 2, g[1] + 0.03, g[2] - Math.cos(a) * L / 2, g[0] + Math.sin(a) * L / 2, g[1] + 0.03, g[2] + Math.cos(a) * L / 2, 0.016, { seg: 5 }); k.box('steel', g[0] + Math.sin(a) * L / 2, g[1] + 0.035, g[2] + Math.cos(a) * L / 2, 0.07, 0.07, 0.17, { yaw: a, solid: false }); }
+    for (let i = 0; i < 4; i++) { const g = hang(i, 4, 0.12); cord(g, 0.12); k.log('planks', g[0], g[1], g[2], g[0], g[1] - 0.72, g[2], 0.02, { seg: 5 }); const e = at(0, 0, yaw, 0.26, 0); k.log('steel', g[0] - e[0], g[1] - 0.03, g[2] - e[1], g[0] + e[0], g[1] - 0.03, g[2] + e[1], 0.028, { seg: 5, r2: 0.008 }); }
+    for (let i = 0; i < 4; i++) { const g = P(-w / 2 + 0.6 + i * (w - 1.2) / 3, 1.38, -d / 2 + 0.25); k.log('rust', g[0], g[1], g[2], g[0], g[1] + 0.26, g[2], 0.1, { seg: 9, r2: 0.13 }); }
+    for (let i = 0; i < 3; i++) { const g = P(-w / 2 + 0.7 + i * 0.5, 1.93 + 0.05, -d / 2 + 0.25); for (let n = 0; n < 3; n++) k.log('rope', g[0], g[1] + n * 0.045, g[2], g[0], g[1] + 0.045 + n * 0.045, g[2], 0.15, { seg: 10 }); }
+  } else if (goods === 'lamps') {
+    // lanterns lit on the counter and strung from the rail: the brightest stall in the hall
+    const lit = (q: number[], sz: number): void => { k.box('glow', q[0], q[1], q[2], sz * 0.7, sz * 1.1, sz * 0.7, { yaw, solid: false }); k.box('black', q[0], q[1] + sz * 0.68, q[2], sz * 1.15, sz * 0.18, sz * 1.15, { yaw, solid: false }); k.box('black', q[0], q[1] - sz * 0.62, q[2], sz, sz * 0.12, sz, { yaw, solid: false }); };
+    for (let i = 0; i < 6; i++) { const g = top(i, 6), sz = 0.13 + R() * 0.07; lit([g[0], g[1] + sz * 0.7, g[2]], sz); }
+    for (let i = 0; i < 6; i++) { const dr = 0.2 + R() * 0.25, g = hang(i, 6, dr); cord(g, dr); lit([g[0], g[1] - 0.12, g[2]], 0.15); }
+    for (let i = 0; i < 5; i++) { const g = P(-w / 2 + 0.5 + i * (w - 1) / 4, 1.38 + 0.12, -d / 2 + 0.25); k.box('rust', g[0], g[1], g[2], 0.14, 0.22, 0.14, { yaw, solid: false }); }
+    const lp = P(0, 1.9, d / 2 + 0.2); k.lamp(lp[0], lp[1], lp[2], 0xffb050, 16, 12, 0.1);
+  } else {
+    // bolts of dyed cloth stacked on the counter and the shelves, a length thrown over the front
+    for (let i = 0; i < 7; i++) { const g = top(i % 4, 4, 0.05), up = Math.floor(i / 4) * 0.17, e = at(0, 0, yaw, 0, 0.3); k.log(DYES[(i + 1) % 3], g[0] - e[0], g[1] + 0.09 + up, g[2] - e[1], g[0] + e[0], g[1] + 0.09 + up, g[2] + e[1], 0.09, { seg: 9 }); }
+    for (const ly of [1.38, 1.93]) for (let i = 0; i < 5; i++) { const g = P(-w / 2 + 0.55 + i * (w - 1.1) / 4, ly + 0.085, -d / 2 + 0.25), e = at(0, 0, yaw, 0, 0.19); k.log(i % 2 ? 'canvas' : DYES[i % 3], g[0] - e[0], g[1], g[2] - e[1], g[0] + e[0], g[1], g[2] + e[1], 0.085, { seg: 9 }); }
+    k.quad(DYES[Math.floor(R() * 3)], [P(-0.5, 1.08, d / 2 - 0.6), P(0.4, 1.08, d / 2 - 0.6), P(0.45, 1.08, d / 2 + 0.03), P(-0.55, 1.08, d / 2 + 0.03)], true);
+    k.quad(DYES[Math.floor(R() * 3)], [P(-0.55, 1.08, d / 2 + 0.03), P(0.45, 1.08, d / 2 + 0.03), P(0.5, 0.42, d / 2 + 0.06), P(-0.6, 0.5, d / 2 + 0.06)], true);
+  }
   const l = P(w / 2 - 0.2, 2.0, d / 2 + 0.55); k.log('rust', l[0], l[1] + 0.35, l[2], l[0], l[1] + 0.15, l[2], 0.012, { seg: 3 }); lantern(k, l[0], l[1], l[2], { size: 0.17, intensity: 6, dist: 9 });
+}
+/** A line strung between two points: it sags, and carries pennants and here and there a small lit lantern. */
+function pennantLine(k: Kit, a: P3, b: P3, sag = 0.9): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.round(len / 0.8)), dx = (b[0] - a[0]) / len, dz = (b[2] - a[2]) / len;
+  const at2 = (u: number): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u];
+  for (let i = 0; i < n; i++) {
+    const p0 = at2(i / n), p1 = at2((i + 1) / n);
+    k.log('black', p0[0], p0[1], p0[2], p1[0], p1[1], p1[2], 0.012, { seg: 3 });
+    if (i % 5 === 2) { const m = at2((i + 0.5) / n); k.box('glow', m[0], m[1] - 0.16, m[2], 0.1, 0.15, 0.1, { solid: false }); k.box('black', m[0], m[1] - 0.07, m[2], 0.14, 0.03, 0.14, { solid: false }); }
+    else { const w = 0.13, h = 0.34 + R() * 0.1; k.tri(DYES[i % 3], [[p0[0] + dx * (0.4 - w) , p0[1] - 0.01, p0[2] + dz * (0.4 - w)], [p0[0] + dx * (0.4 + w), p0[1] - 0.01, p0[2] + dz * (0.4 + w)], [p0[0] + dx * 0.4 + (R() - 0.5) * 0.05, p0[1] - h, p0[2] + dz * 0.4 + (R() - 0.5) * 0.05]]); }
+  }
 }
 function webQuad(W: Webs, x: number, y: number, z: number, size: number): void {
   // a web stretched across a corner: face it away from the nearest rock
@@ -1030,8 +1084,37 @@ function market(k: Kit, G: Glow): void {
   k.fires.push({ x: HX, y: Y + 1.7, z: HZ, size: 1.7 }); k.lamp(HX, Y + 3.5, HZ, BRAZIER, 60, 42, 0.3);
   // stalls round the hall and along the terrace
   const stalls: [number, number][] = [[40, -12], [44, -3], [66, -5], [75, -6], [77, -27], [83, -18], [78, -34], [36, -14]];
-  for (const [x, z] of stalls) { const yaw = Math.atan2(64 - x, -20 - z); stall(k, x, Y, z, yaw); { const [cx, cz] = at(x, z, yaw, 2.4, -0.5); clutter(k, cx, Y, cz, 2); } }
-  for (const x of [52, 58, 64]) stall(k, x, Y + 6, -48.5, 0, 3.4, 2.2);
+  const SELL: Goods[] = ['food', 'ore', 'food', 'tools', 'lamps', 'cloth', 'ore', 'food'];
+  stalls.forEach(([x, z], i) => { const yaw = Math.atan2(64 - x, -20 - z); stall(k, x, Y, z, yaw, 3.2, 2.2, { goods: SELL[i], awn: DYES[i % 3] }); { const [cx, cz] = at(x, z, yaw, 2.4, -0.5); clutter(k, cx, Y, cz, 3); } });
+  [52, 58, 64].forEach((x, i) => stall(k, x, Y + 6, -48.5, 0, 3.4, 2.2, { goods: (['cloth', 'lamps', 'tools'] as Goods[])[i], awn: DYES[(i + 1) % 3] }));
+  // a market street across the middle of the floor, kept off the ways through the hall
+  // (wherever the floor is level and clear of the ways through, the hearth, the dais, the ramps and the other stalls)
+  const stood: [number, number][] = [], SG: Goods[] = ['food', 'cloth', 'lamps', 'ore', 'tools', 'food', 'cloth', 'ore', 'tools'];
+  for (let gz = -9; gz >= -31 && stood.length < 9; gz -= 5.5) for (let gx = 43 + (Math.round(-gz) % 2) * 3; gx <= 79 && stood.length < 9; gx += 6.5) {
+    if (routeDist(gx, Y, gz) < 3.3 || Math.abs(floorAt(gx, Y, gz) - Y) > 0.12) continue;
+    if (Math.hypot(gx - HX, gz - HZ) < 8.5 || Math.hypot(gx - 31, gz + 22) < 10 || (gz < -26 && (Math.abs(gx - 46) < 4.5 || Math.abs(gx - 70) < 4.5))) continue;
+    if (stalls.some(([sx, sz]) => Math.hypot(sx - gx, sz - gz) < 5.5) || stood.some(([sx, sz]) => Math.hypot(sx - gx, sz - gz) < 5.5)) continue;
+    let ok = true; for (const [ox, oz] of [[1.8, 1.4], [-1.8, 1.4], [1.8, -1.4], [-1.8, -1.4]]) if (Math.abs(floorAt(gx + ox, Y, gz + oz) - Y) > 0.12 || routeDist(gx + ox, Y, gz + oz) < 1.6) ok = false;
+    if (!ok) continue;
+    const i = stood.length, yaw = Math.atan2(59 - gx, -20 - gz) + (i % 2 ? 0.25 : -0.2), goods = SG[i];
+    stall(k, gx, Y, gz, yaw, 3.0, 2.1, { goods, awn: DYES[(i + 2) % 3] }); stood.push([gx, gz]);
+    const [cx, cz] = at(gx, gz, yaw, -2.4, -0.3); clutter(k, cx, Y, cz, 3);
+    if (goods === 'ore') { const [mx, mz] = at(gx, gz, yaw, 2.7, -0.2); if (routeDist(mx, Y, mz) > 1.8) mineCart(k, mx, Y, mz, yaw + 0.5, true); }
+  }
+  // lines of pennants and small lanterns from tall poles round the middle of the hall
+  const poles: P3[] = [];
+  for (let i = 0; i < 7; i++) { const a = 0.3 + (i / 7) * 6.283, x = 59 + Math.cos(a) * 15, z = -20 + Math.sin(a) * 12; if (routeDist(x, Y, z) < 2.2 || stood.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) continue; const h = 5.6 + R() * 0.8; k.log('dark', x, Y - 0.2, z, x, Y + h, z, 0.11, { seg: 7, r2: 0.07, solid: true }); k.log('bronze', x, Y + h, z, x, Y + h + 0.16, z, 0.1, { seg: 7, r2: 0.02 }); poles.push([x, Y + h - 0.1, z]); }
+  for (let i = 0; i < poles.length; i++) { pennantLine(k, poles[i], poles[(i + 1) % poles.length], 0.7); if (poles.length > 3 && i % 2 === 0) pennantLine(k, poles[i], poles[(i + Math.floor(poles.length / 2)) % poles.length], 1.3); }
+  // the wheel of candles over the middle: the hall's key light
+  { const wx = 59, wz = -20, top = ceilAt(wx, Y + 2, wz), wy = Math.min(top - 3, Y + 8.4), r = 2.7;
+    for (let i = 0; i < 16; i++) { const a0 = (i / 16) * 6.283, a1 = ((i + 1) / 16) * 6.283; k.log('bronze', wx + Math.cos(a0) * r, wy, wz + Math.sin(a0) * r, wx + Math.cos(a1) * r, wy, wz + Math.sin(a1) * r, 0.09, { seg: 6 }); k.box('glow', wx + Math.cos(a0) * r, wy + 0.24, wz + Math.sin(a0) * r, 0.09, 0.3, 0.09, { solid: false }); k.log('bronze', wx + Math.cos(a0) * r, wy + 0.05, wz + Math.sin(a0) * r, wx + Math.cos(a0) * r, wy + 0.1, wz + Math.sin(a0) * r, 0.11, { seg: 6 }); }
+    for (let i = 0; i < 4; i++) { const a = (i / 4) * 6.283 + 0.4; k.log('bronze', wx + Math.cos(a) * r, wy, wz + Math.sin(a) * r, wx - Math.cos(a) * r, wy, wz - Math.sin(a) * r, 0.05, { seg: 5 }); k.log('rust', wx + Math.cos(a) * r, wy, wz + Math.sin(a) * r, wx, wy + 3.2, wz, 0.025, { seg: 3 }); }
+    k.log('rust', wx, wy + 3.2, wz, wx, top + 0.3, wz, 0.04, { seg: 4 });
+    k.lamp(wx, wy - 0.8, wz, 0xffb468, 620, 75, 0.05); }
+  // the hall's people, each at their own stall or by the fire
+  { const keep = (id: string, i: number): void => { const [x, z] = stalls[i], yaw = Math.atan2(64 - x, -20 - z), [px, pz] = at(x, z, yaw, -2.3, 1.1); k.anchor('npc:' + id, px, pz, Y); };   // beside the stall: a dwarf behind its counter is only a hat
+    keep('fishwife', 0); keep('orefactor', 1); keep('brewer', 2); keep('lampwright', 4);
+    k.anchor('npc:porter', HX + 6.6, HZ + 2.2, Y); k.anchor('npc:oldminer', HX - 6.2, HZ + 2.8, Y); }
   // the terrace balustrade (gaps for the two ramps) and its ramps
   balustrade(k, [[38.5, Y + 6, -40.3], [43.2, Y + 6, -40.3]]); balustrade(k, [[48.8, Y + 6, -40.3], [67.2, Y + 6, -40.3]]); balustrade(k, [[72.8, Y + 6, -40.3], [77.5, Y + 6, -40.3]]);
   for (const x of [46, 70]) treads(k, [x, Y + 6, -40.2], [x, Y, -29], 4.8);

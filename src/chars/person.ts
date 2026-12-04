@@ -49,6 +49,8 @@ export const NPC_LOOKS: Record<string, NpcLook> = {
   sawyer: { look: { ...TOWN, hairStyle: 'crop', beard: 0.45, hair: 0x20140c, tunic: 0x6e4a38, jerkin: 0x4e2c20, trousers: 0x33291f }, cloak: false },
   dwarf_miner: { look: { ...DWARF, tunic: 0x5c4a3a, jerkin: 0x3a2c20, trousers: 0x2e2822 }, cloak: false, scale: [1.2, 0.76] },
   dwarf_smith: { look: { ...DWARF, hairStyle: 'crop', beard: 0.7, hair: 0x2a1a10, tunic: 0x6a3e28, jerkin: 0x2e2420, trousers: 0x2a2420 }, cloak: false, scale: [1.24, 0.76] },
+  dwarf_trader: { look: { ...DWARF, hairStyle: 'tied', beard: 0.85, tunic: 0x7a5a26, jerkin: 0x2c4a4e, trousers: 0x33281f, belt: 0x3a2412 }, cloak: false, scale: [1.22, 0.76] },
+  dwarf_keeper: { look: { ...DWARF, hairStyle: 'long', beard: 0, hair: 0x7a4a22, tunic: 0x8a8068, jerkin: 0x6e2c22, trousers: 0x3a2e26 }, cloak: false, scale: [1.14, 0.74] },
   dwarf_thane: { look: { ...DWARF, hairStyle: 'tied', hair: 0x9a8a70, tunic: 0x6a4a24, jerkin: 0x7a5a2a, trousers: 0x33281c, metal: 0xc09a40, cloak: 0x4a1e18 }, cloak: true, scale: [1.2, 0.78] },
   elf_archer: { look: { ...ELF, cloak: 0x4a6052, tunic: 0x8a9a88, jerkin: 0x4e5a48, trousers: 0x3a4238 }, cloak: true, scale: [0.93, 1.05] },
   elf_keeper: { look: { ...ELF, cloak: 0x6a7480, tunic: 0x9aa6b0, jerkin: 0x5a6470, trousers: 0x40464e }, cloak: true, scale: [0.93, 1.05] },

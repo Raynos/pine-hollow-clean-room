@@ -146,6 +146,55 @@ export const NPCS: Record<string, NpcDef> = {
       'You shoot well for someone who lives on the ground.',
     ],
   },
+  // ---------------------------------------------------------------- The Market Hall's own
+  brewer: {
+    id: 'brewer', name: 'Hilde Stoutcask', title: 'Brewer of the Deep Kettle', people: 'dwarf', loc: 'market', look: 'dwarf_keeper',
+    barks: [
+      'Black loaf, hard cheese, small beer. A delver wants nothing else, and I sell nothing else.',
+      'The amber got into a cask last spring. We poured it down the Long Drop and did not look.',
+      'Eat before the Deep Lift, not after. Trust me on that.',
+    ],
+  },
+  orefactor: {
+    id: 'orefactor', name: 'Garn Ironvein', title: 'Ore Factor', people: 'dwarf', loc: 'market', look: 'dwarf_trader',
+    barks: [
+      'Copper from the Gallery, tin from under the Tarn. Silver when the crawlers let us at it.',
+      'Weigh it yourself if you doubt me. The scales were my grandmother\'s.',
+      'With the forge cold I am selling stones to people who cannot melt them.',
+    ],
+  },
+  lampwright: {
+    id: 'lampwright', name: 'Tova Wickbright', title: 'Lampwright', people: 'dwarf', loc: 'market', look: 'dwarf_keeper',
+    barks: [
+      'A lamp is the only friend you take below. Buy a good one.',
+      'The crystals in Glimmerdeep give light for nothing. Bad for trade, that cavern.',
+      'If your flame leans with no wind, walk back the way you came.',
+    ],
+  },
+  fishwife: {
+    id: 'fishwife', name: 'Odda Tarnhand', title: 'Blindfish Seller', people: 'dwarf', loc: 'market', look: 'dwarf_trader',
+    barks: [
+      'Blindfish, smoked this morning. They never saw it coming.',
+      'Nobody nets the Undertarn since the Mother woke. These are from the shallows.',
+      'You surface folk salt everything. Taste it first.',
+    ],
+  },
+  porter: {
+    id: 'porter', name: 'Bram Cobbleback', title: 'Market Porter', people: 'dwarf', loc: 'market', look: 'dwarf_miner',
+    barks: [
+      'Forty years carrying other folk\'s goods up the Thanes\' Stair. My knees have opinions.',
+      'The carts run to Glimmerdeep again. Thank whoever cleared the line.',
+      'Warm yourself. The fire bowl has not gone out since my father was a boy.',
+    ],
+  },
+  oldminer: {
+    id: 'oldminer', name: 'Old Durn Halfpick', title: 'Delver, Retired', people: 'dwarf', loc: 'market', look: 'dwarf_miner',
+    barks: [
+      'I broke my pick on the seal door the day they shut the deep mine. Kept the half.',
+      'You hear the pumps? No? That is the trouble. They used to sing.',
+      'The engine down there was built to dig. Nobody told it to stop.',
+    ],
+  },
 };
 
 /** Short names used as `who` in dialogue lines. */

@@ -468,6 +468,8 @@ MEDIA_SHOTS.push(
     ['Brakkenhold\'s gatehouse at the end of the trail between birches, the sun behind it.', 'Lens at (110, 2, -86).', 'The way down to the dwarves (src/world/doors.ts).']),
   GD('the-old-bridge', 'The Old Bridge', [-162, 2, 212], [-150, 2, 197], { p: { at: [-147.5, 1.2, 199.4] } },
     ['The Old Bridge over the river at the south-west, pine boughs hanging over the near bank.', 'Lens at (-162, 2, 212); in portrait it turns a little east, onto the bridge.', 'The canoe run ends here (src/game/data/rides.ts).']),
+  GD('the-market-stalls', 'The Market Hall: a stall and its keeper', [5.5, 1.7, 9.5], [2.5, 1.2, 16], { loc: 'market', realm: 'mines' },
+    ['A stall of the Market Hall under its dyed awning, its keeper behind the counter.', 'Lens 11 m north-east of the Market Hall\'s centre, at eye height.', 'Checks goods, cloth and the hall\'s people (src/world/mines.ts stall).']),
   GD('the-market-hall', 'The Market Hall', [10, 3, -3], [-4, 1, 1], { loc: 'market', realm: 'mines' },
     ['Brakkenhold\'s Market Hall: a wide stone floor under hanging lamps, stalls along the walls, a brazier on a raised ring.', 'Lens 10 m east of the Market Hall\'s centre, 3 m up.', 'The dwarves\' city under the forest (src/world/locs.ts).']),
   GD('glimmerdeep', 'Glimmerdeep', [-9, 3, -6], [3, 0, 2], { loc: 'glimmer', realm: 'mines' },

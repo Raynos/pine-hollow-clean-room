@@ -48,7 +48,7 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign' | 'dyeR' | 'dyeT' | 'dyeY';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -105,6 +105,8 @@ function moonWater(): THREE.Material {
       vec3 deep = vec3( 0.006, 0.05, 0.075 ), lit = vec3( 0.07, 0.5, 0.6 );
       outgoingLight = outgoingLight * 0.3 + deep + lit * ( 0.04 + 0.1 * swell + 0.7 * net ) * ( 1.0 - 0.5 * fr ) + vec3( 0.5, 0.66, 0.78 ) * fr * 0.16; }` });
 }
+/** Thin dyed cloth lets a little light through: its unlit side is never black. */
+function lit(m: THREE.Material, hex: number): THREE.Material { (m as THREE.MeshStandardMaterial).emissive = new THREE.Color(hex).multiplyScalar(0.16); return m; }
 /** Painted signboards. Every board's words are a row of one sheet, drawn as the boards are built (in a browser;
  *  headless, for the tests, the boards are plain wood). */
 const SIGN_ROWS = 10, SIGN_W = 512, SIGN_H = 1024;
@@ -193,6 +195,10 @@ const SPECS: Record<MatId, MatSpec> = {
   bronze: { make: () => pbr('metal_plate', { metalness: 1, color: 0xb9853e, roughness: 0.75 }), uv: 2.0, tag: 'metal' },
   canvas: { make: () => clothMaterial(0xc4b494, 1, 'cv'), uv: 1, tag: 'leaf' },
   hide: { make: () => clothMaterial(0x86644a, 0.3, 'hd'), uv: 1, tag: 'leaf' },
+  // dyed cloth: madder red, a deep teal, ochre (awnings, pennants, bolts on a stall)
+  dyeR: { make: () => lit(clothMaterial(0x8e3122, 0.7, 'dr'), 0x8e3122), uv: 1, tag: 'leaf' },
+  dyeT: { make: () => lit(clothMaterial(0x2a5f66, 0.7, 'dt'), 0x2a5f66), uv: 1, tag: 'leaf' },
+  dyeY: { make: () => lit(clothMaterial(0xb0842c, 0.7, 'dy'), 0xb0842c), uv: 1, tag: 'leaf' },
   rope: { make: ropeMaterial, uv: 1, tag: 'wood' },
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
   // worked steel that takes the daylight (the photo plate is near black without a sky to mirror)
