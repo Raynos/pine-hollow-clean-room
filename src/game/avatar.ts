@@ -9,7 +9,7 @@ import { Cloak, type Cap } from '../chars/cloth';
 import { buildGear, holdOf, type Carry } from '../chars/gear';
 import { charMaterial, syncCharLight } from '../chars/material';
 import { Animator, type Ride } from '../chars/motion';
-import { HUNTER, buildPerson, type Person } from '../chars/person';
+import { HUNTER, buildPerson, type Look, type Person } from '../chars/person';
 import { ITEMS } from './data/items';
 
 export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; /** on a mount: legs either side of the saddle */ astride?: boolean; ride?: 'hang' | 'paddle' | 'sit'; /** 0 to 1 through a climb over a log or low wall (controller.climbing); absent or negative otherwise */ climb?: number }
@@ -35,8 +35,9 @@ export class Avatar {
   private wasGround = true; private lastVy = 0; private readonly vel = v3(); private started = false; private readonly lastFeet = v3();
   private readonly ground: GroundProbe;
 
-  constructor(o: { phone?: boolean; ground?: GroundProbe } = {}) {
-    const P = this.person = buildPerson(HUNTER, o.phone ? 0.5 : 1); this.anim = new Animator(P);
+  /** `look`: another person on the same rig (the lodge's hunters, src/game/life/crowd.ts) */
+  constructor(o: { phone?: boolean; ground?: GroundProbe; look?: Look } = {}) {
+    const P = this.person = buildPerson(o.look ?? HUNTER, o.phone ? 0.5 : 1); this.anim = new Animator(P);
     this.ground = o.ground ?? ((_x, _z, y, n) => { n?.set(0, 1, 0); return y; });
     this.group.add(P.root);
     const cm = charMaterial({ double: true });

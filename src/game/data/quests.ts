@@ -573,6 +573,9 @@ function happeningQuest(id: string, name: string, level: number, zone: QuestDef[
 }
 
 const HAPPENING_QUESTS: QuestDef[] = [
+  // lane F: the first happening, on the way from Hollow Lodge to the first hunt (src/game/life/herald.ts)
+  happeningQuest('hq_first_howl', 'Wolves at the Reed Turn', 1, 'stillwater', 'A hollowed pack has come up from the reeds onto the lodge road.',
+    defend('reed_turn', [['sw_wolf', 2, 1], ['sw_wolf', 3, 1]], 'Hold the reed turn with the lodge\'s hunters'), 'reed_turn', 90, 20),
   happeningQuest('hq_dock_howl', 'Howl over Stillwater', 2, 'stillwater', 'A hollowed pack is closing on the dock.',
     defend('dock', [['sw_wolf', 3, 2], ['sw_wolf', 4, 2], ['sw_wolf', 4, 3]], 'Hold the dock against the pack'), 'dock', 140, 30),
   happeningQuest('hq_tanner_raid', 'Tanner\'s Camp Raid', 3, 'stillwater', 'Boars and wolves are tearing through the drying racks.',
@@ -592,6 +595,7 @@ const HAPPENING_QUESTS: QuestDef[] = [
 ];
 
 export const HAPPENINGS: HappeningDef[] = [
+  { id: 'hp_first_howl', name: 'Wolves at the Reed Turn', zone: 'stillwater', loc: 'reed_turn', radius: 25, minLevel: 1, duration: 150, cooldown: 900, quest: 'hq_first_howl', announce: 'The pack is on the road at the reed turn. The lodge\'s hunters are coming.', scripted: true },
   { id: 'hp_dock_howl', name: 'Howl over Stillwater', zone: 'stillwater', loc: 'dock', radius: 30, minLevel: 2, duration: 150, cooldown: 600, quest: 'hq_dock_howl', announce: 'Howling on the pond! A hollowed pack is closing on the dock.' },
   { id: 'hp_tanner_raid', name: 'Tanner\'s Camp Raid', zone: 'stillwater', loc: 'camp1', radius: 30, minLevel: 3, duration: 180, cooldown: 700, quest: 'hq_tanner_raid', announce: 'Willem is shouting for help. Tanner\'s Camp is overrun!' },
   { id: 'hp_sawmill_raid', name: 'Ashcloak Raid', zone: 'ashridge', loc: 'sawmill', radius: 35, minLevel: 5, duration: 210, cooldown: 780, quest: 'hq_sawmill_raid', announce: 'Smoke at Barrow! The Ashcloaks are raiding the sawmill again.' },

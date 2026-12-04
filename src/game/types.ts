@@ -118,16 +118,16 @@ export interface QuestDef {
   requires?: string[];       // quest ids that must be complete
   steps: QuestStep[]; reward: QuestReward; repeatable?: boolean;
 }
-export interface HappeningDef { id: string; name: string; zone: ZoneId; loc: LocId; radius: number; minLevel: number; duration: number; cooldown: number; quest: string; announce: string }
+export interface HappeningDef { id: string; name: string; zone: ZoneId; loc: LocId; radius: number; minLevel: number; duration: number; cooldown: number; quest: string; announce: string; /** lane F: never scheduled by chance, only by its own rule (src/game/life/herald.ts) */ scripted?: boolean }
 export interface CollectibleDef { id: string; name: string; set: string; loc: LocId; text: string }
 
 // ------------------------------------------------------------------------------------------------
 // Runtime events (typed bus lives in game/events.ts)
-export interface HitInfo { weapon: WeaponId; damage: number; crit: boolean; killed: boolean; pos: Vec3; dir: Vec3; part: 'body' | 'weak' }
+export interface HitInfo { weapon: WeaponId; damage: number; crit: boolean; killed: boolean; pos: Vec3; dir: Vec3; part: 'body' | 'weak'; /** lane F: a lodge hunter's hit (their id); unset = the player's */ by?: string }
 /** A shot that landed (or nearly): where, on what part, for how much. `missNear` with counted: true is the near-miss allowance turning a miss into a body hit; counted: false is a clean miss that passed close by (a whiz). */
 export interface ShotEvent { enemyId: number; pos: Vec3; part: 'body' | 'weak'; damage: number; weapon: WeaponId | null; dir: Vec3 }
 export interface GameEvents {
-  enemyKilled: { enemyId: number; def: string; level: number; rare: boolean; elite?: string; boss?: string; pos: Vec3; zone: ZoneId; camp?: string };
+  enemyKilled: { enemyId: number; def: string; level: number; rare: boolean; elite?: string; boss?: string; pos: Vec3; zone: ZoneId; camp?: string; /** lane F: killed by a lodge hunter (their id): counts for no quest, xp or loot */ by?: string };
   enemyHit: { enemyId: number; info: HitInfo };
   enemyAlert: { enemyId: number; def: string; pos: Vec3 };
   enemyAttack: { enemyId: number; def: string; attack: string; pos: Vec3 };
@@ -151,4 +151,13 @@ export interface GameEvents {
   legendEntrance: { enemyId: number; name: string; title: string };
   /** a legend sets off its one trick */
   legendTrick: { enemyId: number; kind: 'howl' | 'frenzy'; say: string };
+  // lane F, the living zone (src/game/life): the lodge's hunters and the herald of happenings
+  /** a lodge hunter fired (weapon: their WeaponId, for the shot's sound) */
+  hunterShot: { id: string; weapon: WeaponId; pos: Vec3 };
+  /** a lodge hunter fell wounded, or was helped up by the player */
+  hunterDown: { id: string; pos: Vec3 }; hunterHelped: { id: string; pos: Vec3 };
+  /** a hunter calls out (src/game/life/chat.ts): who, the words, where they are */
+  hunterCall: { id: string; text: string; pos: Vec3 };
+  /** a happening's warning, before it starts: where, how long until it starts */
+  happeningHerald: { id: string; pos: Vec3; inS: number };
 }

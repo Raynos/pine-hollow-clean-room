@@ -27,7 +27,7 @@ export class Fight {
 
   constructor(private readonly bus: EventBus, private readonly sim: EnemySim, private readonly weapon: () => WeaponId | null, private readonly nearShot: () => boolean = () => false) {
     bus.on('enemyHit', ({ enemyId, info }) => {
-      if (info.damage <= 0) return;
+      if (info.damage <= 0 || info.by) return;   // a lodge hunter's hit (lane F) is not the player's: no marker, no held breath
       const e = this.byId(enemyId);
       const ev: ShotEvent = { enemyId, pos: info.pos, part: info.part, damage: info.damage, weapon: info.weapon, dir: info.dir };
       bus.emit(info.part === 'weak' ? 'hitWeak' : 'hitBody', ev);

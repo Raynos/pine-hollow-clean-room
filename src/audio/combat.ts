@@ -104,7 +104,7 @@ export class CombatAudio {
     this.out.play(surf === 'bullet_hit_flesh' && BOW.has(info.weapon) ? 'arrow_hit_flesh' : surf, { pos, volume: 0.75 });
     if (info.crit && info.damage > 0) this.out.play('impact_crit', { pos, volume: 0.8 });
     // the confirmation, in your ear
-    this.out.play(info.damage <= 0 ? 'hit_armor' : info.killed ? 'hit_kill' : info.crit ? 'hit_crit' : 'hit_confirm');
+    if (!info.by) this.out.play(info.damage <= 0 ? 'hit_armor' : info.killed ? 'hit_kill' : info.crit ? 'hit_crit' : 'hit_confirm');
     // the creature answers
     if (a && m && !info.killed && info.damage > 0 && this.now - m.lastHurt > 0.6 && Math.random() < 0.55) {
       m.lastHurt = this.now;

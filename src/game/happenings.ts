@@ -19,7 +19,7 @@ export interface HappeningHost {
 
 export interface ActiveHappening { id: string; name: string; loc: LocId; timeLeft: number; duration: number; wave: number; waves: number; alive: number }
 export interface DefenseStatus { running: boolean; quest: string; wave: number; waves: number; alive: number }
-export interface HappeningsJSON { cooldowns: Record<string, number>; gap: number }
+export interface HappeningsJSON { cooldowns: Record<string, number>; gap: number; /** lane F: happenings lost and not yet won back */ scars?: string[] }
 
 /** Seconds after (re)loading before the first happening may start. */
 export const FIRST_GAP = 45;
@@ -33,6 +33,8 @@ export const DEFEND_TRIGGER = 30;
 export const WAVE_GAP = 4;
 /** Happenings stop popping up once the player is this many levels past their zone (they'd give ~0 xp). */
 export const OUTGROWN = 4;
+/** lane F: a happening is heralded this long before it starts (a horn, smoke, a HUD line, a map mark). */
+export const HERALD = 30;
 
 const NONE: number[] = [];
 
@@ -55,6 +57,11 @@ export class Happenings {
   private dWaves: DefendRef['waves'] = [];
   private ids: number[] = NONE;
   private pause = 0;
+  /** lane F: the happening being heralded (index), the seconds to its start, and where it is */
+  private hI = -1; private hT = 0; private readonly hPos = { x: 0, y: 0, z: 0 };
+  private readonly hInfo = { id: '', name: '', loc: '' as LocId, inS: 0, pos: this.hPos };
+  /** lane F: happenings lost and not yet won back: the place stays changed (src/game/life/scars.ts) */
+  readonly scars = new Set<string>();
 
   private readonly bus: EventBus;
   private readonly rng: Rng;
@@ -80,6 +87,7 @@ export class Happenings {
     this.gap = FIRST_GAP;
     this.cur = -1;
     this.inBoss = false;
+    this.hI = -1; this.scars.clear();
     this.stopDefense();
   }
 
@@ -93,6 +101,23 @@ export class Happenings {
     return a;
   }
 
+  /** lane F: the happening being heralded (a reused object), or null. */
+  get heralding(): { id: string; name: string; loc: LocId; inS: number; pos: Vec3 } | null {
+    if (this.hI < 0) return null;
+    const d = HAPPENINGS[this.hI], h = this.hInfo;
+    h.id = d.id; h.name = d.name; h.loc = d.loc; h.inS = Math.max(0, this.hT);
+    return h;
+  }
+
+  /** lane F: herald a happening now; it begins `inS` seconds later. False if one is running or heralded. */
+  warn(i: number, pos: Vec3, inS = HERALD): boolean {
+    const d = HAPPENINGS[i];
+    if (!d || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest]) return false;
+    this.hI = i; this.hT = inS; this.hPos.x = pos.x; this.hPos.y = pos.y; this.hPos.z = pos.z;
+    this.bus.emit('happeningHerald', { id: d.id, pos: { x: pos.x, y: pos.y, z: pos.z }, inS });
+    return true;
+  }
+
   cooldown(id: string): number {
     const i = HAPPENINGS.findIndex((h) => h.id === id);
     return i < 0 ? 0 : this.cooldowns[i];
@@ -101,7 +126,13 @@ export class Happenings {
   /** Per frame. Allocation-free except when a wave spawns. */
   update(dt: number, pos: Vec3, look: LocLookup): void {
     for (let i = 0; i < this.cooldowns.length; i++) if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
-    if (this.cur >= 0) {
+    if (this.hI >= 0) {
+      // lane F: the herald runs out and the happening begins; one left far behind passes by
+      const dx = this.hPos.x - pos.x, dz = this.hPos.z - pos.z;
+      if (dx * dx + dz * dz > 220 * 220 || this.player.dead) { this.hI = -1; this.gap = GAP[0]; }
+      else if ((this.hT -= dt) <= 0) { const i = this.hI; this.hI = -1; this.begin(i); }
+    }
+    else if (this.cur >= 0) {
       // left far behind (another level, the far side of the zone): the happening passes without the hunter
       const lp = look(HAPPENINGS[this.cur].loc);
       if (lp && (Math.abs(lp.y - pos.y) > 45 || (lp.x - pos.x) ** 2 + (lp.z - pos.z) ** 2 > 150 * 150)) { if ((this.gone += dt) > 10) { this.gone = 0; this.quests.abandon(HAPPENINGS[this.cur].quest); this.end(false); return; } } else this.gone = 0;
@@ -131,7 +162,7 @@ export class Happenings {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < HAPPENINGS.length; i++) {
       const d = HAPPENINGS[i];
-      if (this.cooldowns[i] > 0 || this.player.level < d.minLevel) continue;
+      if (this.cooldowns[i] > 0 || this.player.level < d.minLevel || d.scripted) continue;
       const z = ZONES[d.zone];
       if (z && (this.player.level < z.levels[0] || this.player.level > z.levels[1] + OUTGROWN)) continue;
       if (this.quests.status(d.quest) === 'active') continue;
@@ -141,7 +172,7 @@ export class Happenings {
       const d2 = dx * dx + dy * dy + dz * dz;
       if (Math.abs(dy) < 30 && d2 <= r * r && d2 < bestD) { best = i; bestD = d2; }
     }
-    if (best >= 0) this.begin(best);
+    if (best >= 0) { const p = look(HAPPENINGS[best].loc)!; this.warn(best, p); } // lane F: heralded, not sprung
   }
 
   private tickActive(dt: number): void {
@@ -157,6 +188,7 @@ export class Happenings {
     this.cur = -1;
     this.gap = GAP[0] + this.rng() * (GAP[1] - GAP[0]);
     if (this.defense.quest === d.quest) this.stopDefense();
+    if (success) this.scars.delete(d.id); else this.scars.add(d.id); // lane F: a loss marks the place till won back
     this.bus.emit('happeningEnd', { id: d.id, success });
     this.bus.emit('toast', { text: success ? `${d.name}: success!` : `${d.name}: failed`, kind: success ? 'good' : 'warn' });
   }
@@ -226,13 +258,14 @@ export class Happenings {
   toJSON(): HappeningsJSON {
     const cooldowns: Record<string, number> = {};
     for (let i = 0; i < HAPPENINGS.length; i++) if (this.cooldowns[i] > 0) cooldowns[HAPPENINGS[i].id] = Math.round(this.cooldowns[i]);
-    return { cooldowns, gap: Math.round(Math.max(this.gap, 0)) };
+    return { cooldowns, gap: Math.round(Math.max(this.gap, 0)), scars: [...this.scars] };
   }
 
   fromJSON(raw: unknown): void {
     this.reset();
     if (!raw || typeof raw !== 'object') return;
-    const j = raw as { cooldowns?: unknown; gap?: unknown };
+    const j = raw as { cooldowns?: unknown; gap?: unknown; scars?: unknown };
+    if (Array.isArray(j.scars)) for (const id of j.scars) if (typeof id === 'string' && HAPPENINGS.some((h) => h.id === id)) this.scars.add(id);
     if (j.cooldowns && typeof j.cooldowns === 'object') {
       const c = j.cooldowns as Record<string, unknown>;
       for (let i = 0; i < HAPPENINGS.length; i++) {
