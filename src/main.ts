@@ -451,7 +451,7 @@ async function boot(): Promise<void> {
     director.view = rig; director.update(sdt, feet);
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
-    talkFace = stage.update(dt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    talkFace = stage.update(dt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }

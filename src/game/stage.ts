@@ -31,6 +31,23 @@ export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 1.8, letGo: 2.6 } as
  *  clearYaw), for `time` seconds, at `rate` (1/s) but never faster than `max` radians a second. */
 export const LAND_SHOT = { time: 1.6, rate: 3.5, max: 1.8, pitch: 0.02 } as const;
 
+/**
+ * Lane U: where the leaves' sight line ends (shared.uSight): the hunter's chest (in the saddle the
+ * rider's, 2 m over the body's feet), carried ahead along her way. The fade (src/core/gfx.ts nearFade)
+ * thins leaves in a cone from the lens to this point but spares the end of it (from 0.82 of the way
+ * on), and at a gallop the arm is 5.6 m long, so a metre of leaves right by the rider was never
+ * thinned; with the point ahead of her she sits in the cone's thinned part, and leaves she is about
+ * to pass are thinned before they cross her. Standing still, the point is her chest as before.
+ */
+export const SIGHT = { chest: 1.2, saddle: 2.0, ahead: 0.25, far: 3 } as const;
+export function sightPoint(out: { x: number; y: number; z: number }, feet: V3, vel: V3 | undefined, mounted: boolean): typeof out {
+  let ax = vel ? vel.x * SIGHT.ahead : 0, az = vel ? vel.z * SIGHT.ahead : 0;
+  const l = Math.hypot(ax, az); if (l > SIGHT.far) { ax *= SIGHT.far / l; az *= SIGHT.far / l; }
+  out.x = feet.x + ax; out.y = feet.y + (mounted ? SIGHT.saddle : SIGHT.chest); out.z = feet.z + az;
+  return out;
+}
+const _sp = { x: 0, y: 0, z: 0 };
+
 export class Stage {
   /** the person being talked to: their live position (the director's interactable) and ref */
   talk: { ref: string; pos: V3 } | null = null;
@@ -48,12 +65,13 @@ export class Stage {
    * Per frame, after the rig has updated. `look`: the turn the player gave the view this frame (radians).
    * `dest`: a ride's end, for its shot's bearing. Returns the yaw the hunter should face (talk), or null.
    */
-  update(dt: number, o: { ride: RideState | null; feet: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined; clearYaw?: (prefer: number) => number }): number | null {
+  update(dt: number, o: { ride: RideState | null; feet: V3; vel?: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined; clearYaw?: (prefer: number) => number }): number | null {
     const rig = this.rig;
     if (Math.abs(o.look) > 1e-4) { this.hand = 0; this.grip = 0; } else this.hand += dt;
     if (!o.talking) this.talk = null;
-    // the leaves' sight line: the hunter's chest, while the third-person view sees her
-    this.sight?.value.set(o.feet.x, o.feet.y + (o.mounted ? 2.0 : 1.2), o.feet.z, rig.fp < 0.5 && rig.heroAlpha > 0.5 && !o.ride ? 1 : rig.fp < 0.5 && o.ride ? 0.8 : 0);
+    // the leaves' sight line: the hunter's middle, ahead along her way, while the third-person view sees her
+    const sp = sightPoint(_sp, o.feet, o.ride ? undefined : o.vel, o.mounted);
+    this.sight?.value.set(sp.x, sp.y, sp.z, rig.fp < 0.5 && rig.heroAlpha > 0.5 && !o.ride ? 1 : rig.fp < 0.5 && o.ride ? 0.8 : 0);
     let scale = 1, face: number | null = null;
     const r = o.ride;
     if (r) {
