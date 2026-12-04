@@ -32,6 +32,9 @@ export const ROUND = {
   hold: 0.5,
   /** The step round: this much of it still goes forward (the rest is sideways). */
   forward: 0.35,
+  /** Along a face too big to see past, the wish must lean at least this much along it (sin of the
+   *  angle off square on) to be carried along it at speed. */
+  slideLean: 0.25,
 } as const;
 
 /** True when the move made under `ROUND.stopped` of what was asked. */
@@ -74,6 +77,20 @@ export function roundStep(dx: number, dz: number, side: -1 | 1, len: number): { 
   const z = dz * f + dx * side * s;
   const l = Math.hypot(x, z) || 1;
   return { x: (x / l) * len, z: (z / l) * len };
+}
+
+/**
+ * Round something too big to see past (a giant trunk, a boulder's flank): walk along its face at the
+ * speed wanted, the way the wish already leans, instead of grinding slowly round it. (dx, dz) is the
+ * unit wish, (nx, nz) the level unit normal of the face. Null when the wish is nearly square on (a
+ * wall met head-on is stood at, not run along).
+ */
+export function slideStep(dx: number, dz: number, nx: number, nz: number, len: number): { x: number; z: number } | null {
+  const d = dx * nx + dz * nz;
+  if (d >= 0) return null; // not pressing into it
+  const tx = dx - d * nx, tz = dz - d * nz, l = Math.hypot(tx, tz);
+  if (l < ROUND.slideLean) return null;
+  return { x: (tx / l) * len, z: (tz / l) * len };
 }
 
 /** The held choice: which side, and for how much longer. */

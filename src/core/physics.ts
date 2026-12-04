@@ -427,6 +427,21 @@ export class CharacterBody {
     return { side: s, ahead: this.clearAlong(p.x + sx * o, p.y, p.z + sz * o, dx, dz, ahead) };
   }
 
+  /** The level unit normal of the rounded thing (a trunk, a rock, a root: not a box or a built
+   *  mesh, whose flat faces are walls) standing straight on along (dx, dz) within `max`, into `out`;
+   *  false when there is none. */
+  faceNormal(dx: number, dz: number, max: number, out: THREE.Vector3): boolean {
+    const p = this.position, r = this.radius * 0.9;
+    const hit = this.physics.sphereCast(this.roomO.set(p.x, p.y + this.stepH + r + 0.04, p.z), this.roomD.set(dx, 0, dz), r, max, Layer.World | Layer.Prop, this.collider, this.notGround);
+    if (!hit) return false;
+    const st = this.physics.world.getCollider(hit.collider)?.shapeType();
+    if (st === RAPIER.ShapeType.Cuboid || st === RAPIER.ShapeType.TriMesh) return false;
+    const l = Math.hypot(hit.normal.x, hit.normal.z);
+    if (l < 1e-3) return false;
+    out.set(hit.normal.x / l, 0, hit.normal.z / l);
+    return true;
+  }
+
   private readonly upV = new THREE.Vector3(0, 1, 0);
   /** How far on the top found by the last `ledge` lies (m from the body's centre). */
   ledgeReach = 0;

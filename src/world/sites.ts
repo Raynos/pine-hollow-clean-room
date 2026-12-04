@@ -167,7 +167,7 @@ export function hideRack(k: Kit, x: number, y: number, z: number, yaw: number): 
 }
 function tannerCamp(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('camp1'); const k = new Kit(p.x, groundHeight(p.x, p.z), p.z, 0.4);
-  k.campfire(0, 0, 0, 1); bench(k, 0.2, 0, 2.4, 0, 2); bench(k, -2.4, 0, -0.3, Math.PI / 2, 1.8);
+  k.campfire(0, 0, 0, 1); bench(k, 0.2, 0, 2.4, 0, 2); bench(k, -0.3, 0, -2.4, 0, 1.8); // (the second bench stood across the trail in)
   k.tent(4.2, 0, 2.5, 3, 3.6, 2.1, 0.5); k.tent(3.2, 0, -4.2, 2.8, 3.4, 1.9, -0.5); k.tent(-4.6, 0, -3.4, 2.6, 3.2, 1.9, 2.3, 'hide');
   hideRack(k, -3.6, 0, 4.2, 0.6); hideRack(k, -5.6, 0, 1.4, 1.3); hideRack(k, 0.6, 0, -6.2, 0.1);
   // a rack knocked flat (the boars came through)

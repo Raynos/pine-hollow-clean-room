@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../core/noise';
 import { CHARACTER, type CharacterBody, type Physics } from '../core/physics';
-import { CLAMBER, ROUND, blocked, chooseSide, clamberAt, clamberable, roundStep, sideSpot, tickHold, type RoundHold } from './footing';
+import { CLAMBER, ROUND, blocked, chooseSide, clamberAt, clamberable, roundStep, sideSpot, slideStep, tickHold, type RoundHold } from './footing';
 
 export interface MoveIntent {
   /** -1..1 strafe (right +) and forward (+); analog magnitude picks walk vs run. */
@@ -123,6 +123,7 @@ export class PlayerController {
   /** Stepping round something: +1 left, -1 right, 0 not. */
   rounding: -1 | 0 | 1 = 0;
   private readonly round: RoundHold = { side: 0, t: 0 };
+  private readonly face = new THREE.Vector3();
   /** Climbing over a log or a low wall (0..1 of the way; -1 when not): the rig may show a clamber. */
   climbing = -1;
   private readonly climb = { x: 0, y: 0, z: 0, dx: 0, dz: 0, up: 0, fwd: 0, speed: 0 };
@@ -292,10 +293,16 @@ export class PlayerController {
       // Asked is what the velocity tried this frame; after a stop the velocity has been cut to
       // what was made, so the wish (wx, wz) sets the way round, at the speed wanted.
       let side: -1 | 0 | 1 = 0;
-      if (blocked(asked, made) && body.blockedBy >= 0) {
-        const left = body.sideRoom(wx, wz, 1, ROUND.lateral, ROUND.ahead, sideSpot);
-        const right = body.sideRoom(wx, wz, -1, ROUND.lateral, ROUND.ahead, sideSpot);
-        side = chooseSide(this.round, left, right);
+      const want = speed * dt;
+      if (body.blockedBy >= 0 && (blocked(asked, made) || (this.round.t > 0 && blocked(want, made)))) {
+        // a fresh stop is probed; while a side is held, a body still grinding against the same thing
+        // (sliding along it under what is wanted) keeps stepping round on that side
+        if (this.round.t > 0 && !blocked(asked, made)) side = this.round.side;
+        else {
+          const left = body.sideRoom(wx, wz, 1, ROUND.lateral, ROUND.ahead, sideSpot);
+          const right = body.sideRoom(wx, wz, -1, ROUND.lateral, ROUND.ahead, sideSpot);
+          side = chooseSide(this.round, left, right);
+        }
         if (side !== 0) {
           const r = roundStep(wx, wz, side, Math.max(asked, speed * dt));
           body.restore();
@@ -311,6 +318,11 @@ export class PlayerController {
         if (clamberable(up)) {
           const c = this.climb; c.x = pos.x; c.y = pos.y; c.z = pos.z; c.dx = wx; c.dz = wz; c.up = up; c.fwd = body.ledgeReach; c.speed = speed;
           this.climbing = 0;
+        } else if (body.blockedBy >= 0 && body.faceNormal(wx, wz, MOVE.radius, this.face)) {
+          // too big to see past and too high to climb (a giant's trunk, a boulder): carry the wish
+          // along its face at the speed wanted, instead of grinding slowly round it
+          const s = slideStep(wx, wz, this.face.x, this.face.z, want);
+          if (s) { body.restore(); this.disp.set(s.x, this.disp.y, s.z); a = body.move(this.disp); }
         }
       }
     }

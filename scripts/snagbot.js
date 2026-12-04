@@ -26,7 +26,7 @@
     const { realmAt } = await import('/src/game/director.ts');
     S.L = L; S.realmAt = realmAt;
     const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, water: 40, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true }, opts));
-    S.routes = []; S.done = 0; S.events = []; S.stats = [];
+    S.routes = []; S.done = 0; S.events = []; S.stats = []; S.climbs = [];
     const B = o.bound, inB = (x, z) => Math.abs(x) <= B && Math.abs(z) <= B;
     // (a) every road and track, both directions, at a run
     const roadPts = [];
@@ -95,6 +95,14 @@
         for (let d = 0; d < len; d += 1) pts.push([sx + (g.x - sx) * d / len, sz + (g.z - sz) * d / len]);
         pts.push([g.x, g.z]);
         S.routes.push({ kind: 'visit', id: g.id, pts, mode: 'run', dt: 1 / 60, goal: g });
+      }
+      // and each door straight on from 12 m out along the line it faces, from both sides (which side
+      // is its front depends on the door: one of the two is the way in)
+      for (const d of DOORS) for (const [side, sg] of [['~a', 1], ['~b', -1]]) {
+        if (realmAt(d.x, d.y + 1, d.z) !== 'forest' || !inB(d.x, d.z)) continue;
+        const fx = Math.sin(d.yaw ?? 0) * sg, fz = Math.cos(d.yaw ?? 0) * sg, pts = [];
+        for (let k = 12; k >= 0; k -= 1) pts.push([d.x + fx * k, d.z + fz * k]);
+        S.routes.push({ kind: 'visit', id: 'door:' + d.id + side, pts, mode: 'walk', dt: 1 / 60, goal: { id: d.id, x: d.x, y: d.y, z: d.z, reach: Math.min(2.2, d.r) } });
       }
     }
     const count = {}; for (const r of S.routes) count[r.kind] = (count[r.kind] || 0) + 1;
@@ -183,7 +191,7 @@
       const hs = Math.hypot(pos.x - x0, pos.z - z0) / dt, wish = pl.wishSpeed;
       // a climb over a log or low wall is a way past, not a snag: counted, not judged
       const climbing = (pl.climbing ?? -1) >= 0;
-      if (climbing && !wasClimbing) res.climb = (res.climb || 0) + 1;
+      if (climbing && !wasClimbing) { res.climb = (res.climb || 0) + 1; S.climbs.push({ route: r.id, rk: r.kind, x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), z: +pos.z.toFixed(2), touch: touching(pos, dirx, dirz) }); }
       wasClimbing = climbing;
       // bobbing: in and out of swimming three times inside four seconds
       if (pl.swimming !== wasSwim) { wasSwim = pl.swimming; flips.push(t); while (flips.length && t - flips[0] > 4) flips.shift(); if (flips.length >= 3) { res.bob = (res.bob || 0) + 1; ev('bob', pos, { flips: flips.length }); flips.length = 0; } }
@@ -243,6 +251,7 @@
     return JSON.stringify({
       opts: S.opts, when: new Date().toISOString(),
       summary: sum,
+      climbs: S.climbs,
       roads: { routes: S.stats.filter((s) => s.kind === 'road').length, events: S.events.filter((e) => e.rk === 'road').length },
       lines: { routes: lines.length, clean: lines.filter((s) => s.end === 'end' && !s.slow && !s.slide && !s.pop).length, stopped: lines.filter((s) => s.end === 'stuck').length },
       water: (() => { const w = S.stats.filter((s) => s.kind === 'water'); return { routes: w.length, crossed: w.filter((s) => s.end === 'end').length, stopped: w.filter((s) => s.end === 'stuck').map((s) => s.id), bobs: w.reduce((n, s) => n + (s.bob || 0), 0) }; })(),

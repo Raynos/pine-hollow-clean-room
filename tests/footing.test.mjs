@@ -74,6 +74,16 @@ test('footingY: the terrain is judged by its smooth normal, built things by the 
   assert.equal(footingY(false, 0.55, 0.8), 0.55);
 });
 
+test('slideStep: along a round face at the speed wanted, never head-on or away from it', async () => {
+  const { slideStep } = await F();
+  // face points back at -z (we walk +z into it); the wish leans left (+x) by 30 degrees
+  const s = slideStep(Math.sin(0.52), Math.cos(0.52), 0, -1, 0.1);
+  assert.ok(s && Math.abs(s.x - 0.1) < 1e-9 && Math.abs(s.z) < 1e-9, 'all of the step goes along the face');
+  assert.equal(slideStep(0, 1, 0, -1, 0.1), null, 'square on: stood at');
+  assert.equal(slideStep(Math.sin(0.1), Math.cos(0.1), 0, -1, 0.1), null, 'nearly square on: stood at');
+  assert.equal(slideStep(0, -1, 0, -1, 0.1), null, 'walking away is not sliding');
+});
+
 test('clamber: a step is stepped, a log to the chest is climbed, a wall is not', async () => {
   const { clamberable, CLAMBER } = await F();
   assert.equal(clamberable(0.3), false, 'the body steps up this itself');
