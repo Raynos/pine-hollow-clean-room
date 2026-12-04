@@ -312,6 +312,41 @@ export class Physics {
 
   /** @internal used by CharacterBody */
   _touch(layer: Layer): void { this.dirtyLayers |= layer; }
+
+  // ---------------------------------------------------------------- creature bodies (lane D)
+  private bodyCap: RAPIER.Capsule | null = null;
+  private readonly bodyHit: RayHit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), tag: undefined, collider: -1 };
+
+  /**
+   * Sweep a Y-axis capsule (centre cx, cy, cz; `halfHeight` of the straight part, `radius`) along
+   * normalized (dx, dy, dz) up to `maxDist`. Shapes it starts inside are ignored (it can always
+   * move out of a contact). `dist` is how far the capsule travelled. Shared result (see `raycast`).
+   */
+  capsuleCast(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
+    dx: number, dy: number, dz: number, maxDist: number, mask: number = Layer.World): RayHit | null {
+    this.refresh(mask);
+    const w = this.world;
+    const cap = (this.bodyCap ??= new RAPIER.Capsule(halfHeight, radius));
+    cap.halfHeight = halfHeight; cap.radius = radius;
+    const p = this.v0; p.x = cx; p.y = cy; p.z = cz;
+    const v = this.v1; v.x = dx; v.y = dy; v.z = dz;
+    const res = w.broadPhase.castShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, v, cap,
+      0, maxDist, false, undefined, queryGroups(mask), undefined, undefined, undefined, this.castTarget);
+    if (!res) return null;
+    const h = this.bodyHit;
+    h.dist = res.time_of_impact;
+    h.point.set(res.witness1.x, res.witness1.y, res.witness1.z);
+    h.normal.set(res.normal1.x, res.normal1.y, res.normal1.z);
+    h.collider = res.collider.handle;
+    h.tag = this.tags.get(h.collider);
+    return h;
+  }
+
+  /** True when the collider is a triangle mesh (terrain, mine and Heartwood shells). */
+  isMesh(handle: number): boolean {
+    const c = this.world.getCollider(handle);
+    return !!c && c.shapeType() === RAPIER.ShapeType.TriMesh;
+  }
 }
 
 // ------------------------------------------------------------------ character

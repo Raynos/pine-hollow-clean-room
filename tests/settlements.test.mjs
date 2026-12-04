@@ -1,17 +1,18 @@
 // Settlements are safe: no hostile camp can notice the hunter from where an NPC stands.
-// docs/V2-PLAN.md, lane D steps 3 and 4. At 037a0a6 this fails for 14 of 16 NPCs, so it is marked
-// `todo` (reported, not fatal). Whoever re-sites the camps removes the `todo`.
+// docs/V2-PLAN.md, lane D steps 3 and 4. Positions are the built world's: the canopy, mine and
+// Heartwood locations are moved onto their decks and floors first (tests/camps.mjs).
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, unload } from './load.mjs';
+import { zone } from './camps.mjs';
 
 after(unload);
 
 /** A camp's enemies wander `radius` from its centre and notice from `aggro`; keep this much more clear. */
 const MARGIN = 15;
 
-test('no hostile camp can notice the hunter from an NPC', { todo: 'lane D re-sites the camps' }, async () => {
-  const { loc } = await load('/src/world/locs.ts');
+test('no hostile camp can notice the hunter from an NPC', async () => {
+  const { loc } = (await zone()).locs;
   const { CAMPS, ENEMIES } = await load('/src/game/data/enemies.ts');
   const { NPCS } = await load('/src/game/data/npcs.ts');
   const npcs = Array.isArray(NPCS) ? NPCS : Object.values(NPCS);

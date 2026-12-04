@@ -115,7 +115,7 @@ async function boot(): Promise<void> {
   let hurtFx = 0;
   const director = new Director({ game, sim, world });
   director.onPlayerHit = (dealt) => { if (dealt > 0) { hurtFx = Math.min(1, hurtFx + 0.35 + dealt / game.player.maxHp * 2); rig.shake(0.35 + dealt / game.player.maxHp * 1.5); audio.play('hurt', { volume: 0.8 }); } };
-  director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
+  director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); { const lk = director.respawnLook; if (director.respawnLoc) { rig.yaw = Math.atan2(-(lk.x - p.x), -(lk.z - p.z)); rig.pitch = 0; } } rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
   director.onRideEnd = (id, p0) => {
     // step off onto solid ground: the car itself is not a floor
     let p = p0; const fy = world.floorY(p.x, p.y + 0.6, p.z); if (fy === null || p.y - fy > 1.2) p = director.rideDest(id) ?? p0;

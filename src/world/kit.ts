@@ -63,6 +63,9 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
+/** Collider handles of authored walk surfaces (decks, bridges, invisible floors): creatures may stand on these, never on roofs, rocks or props. */
+export const DECKS = new Set<number>();
+
 /** Standing spots named by the sites, applied to the director at boot. */
 export const ANCHORS: Record<string, { x: number; y: number; z: number; ground: boolean }> = {};
 /** Read-only record of every roof and tent built, in world space, for the maps (src/ui/mapview.ts):
@@ -75,7 +78,7 @@ export class Kit {
   readonly fires: Fire[] = [];
   readonly smokes: Fire[] = [];
   private readonly acc = new Map<MatId, Acc>();
-  private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string }[] = [];
+  private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string; deck?: boolean }[] = [];
   private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string }[] = [];
   private readonly base = new THREE.Matrix4();
   private readonly baseQ = new THREE.Quaternion();
@@ -112,7 +115,7 @@ export class Kit {
     const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.pitch ?? 0, o.yaw ?? 0, o.roll ?? 0, 'YXZ')), _s.set(1, 1, 1));
     this.push(mat, g, local);
     if (mat === 'roof' && sx * sz > 4) { const c = this.world(x, y, z); FOOTPRINTS.push({ kind: 'lean', x: c.x, y: c.y, z: c.z, yaw: this.yaw + (o.yaw ?? 0), hw: sx / 2, hd: sz / 2, tilt: o.roll ?? 0 }); }
-    if (o.solid !== false && SPECS[mat].shadow !== false) this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag: SPECS[mat].tag });
+    if (o.solid !== false && SPECS[mat].shadow !== false) this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag: SPECS[mat].tag, deck: !!o.walk });
     return this;
   }
   /** Box-section beam from a to b (local points). */
@@ -250,7 +253,7 @@ export class Kit {
   }
   /** Extra collider with no geometry (invisible floor, blocker). */
   collider(x: number, y: number, z: number, sx: number, sy: number, sz: number, tag = 'wood', yaw = 0, pitch = 0): this {
-    const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag }); return this;
+    const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag, deck: sy <= 0.65 && Math.abs(pitch) <= 0.7 }); return this;
   }
 
   /** Merge into meshes (one per material) and register colliders. */
@@ -266,7 +269,7 @@ export class Kit {
     if (physics) {
       const was = physics.label;
       physics.label = name + ':box';
-      for (const b of this.boxes) { b.m.decompose(_p, _q, _s); physics.addBox(_p.x, _p.y, _p.z, b.hx, b.hy, b.hz, { x: _q.x, y: _q.y, z: _q.z, w: _q.w }, b.tag, Layer.World); }
+      for (const b of this.boxes) { b.m.decompose(_p, _q, _s); const h = physics.addBox(_p.x, _p.y, _p.z, b.hx, b.hy, b.hz, { x: _q.x, y: _q.y, z: _q.z, w: _q.w }, b.tag, Layer.World); if (b.deck) DECKS.add(h); }
       physics.label = name + ':post';
       for (const c of this.cyls) physics.addCylinder(c.x, c.y, c.z, c.hh, c.r, c.tag);
       physics.label = was;

@@ -32,7 +32,8 @@ export const MOTION: Record<Archetype, Motion> = {
 export const SIM = {
   populateDist: 110,
   despawnDist: 150,
-  respawnMinDist: 40,
+  /** nothing (re)appears closer than this to the hunter (measured at the spawn point; bosses excepted) */
+  respawnMinDist: 26,
   lodDist: 70,
   lodStep: 0.2,
   maxDt: 0.1,
@@ -45,7 +46,24 @@ export const SIM = {
   gunfireBoost: 0.8,
   gunfireFade: 4,
   alertDelay: [0.2, 0.8] as [number, number],
+  /** flyers: the most the floor under them may change in one step */
   maxStep: 1.2,
+  /** walkers: step height for a wolf; scales with the square root of body height, clamped */
+  stepWolf: 0.45,
+  stepMin: 0.3,
+  stepMax: 0.6,
+  /** walkers: gap kept to walls by the body sweep */
+  skin: 0.04,
+  /** walkers: deepest drop they will walk off (a deck edge or a cliff is a wall) */
+  maxDrop: 2.5,
+  /** walkers: the most the feet move up or down in one tick (no pops) */
+  maxDy: 0.45,
+  /** walkers: how fast the feet ease up a step, m/s */
+  riseRate: 3,
+  /** a slot holder that cannot reach the hunter this long goes home on guard */
+  cantReach: 3,
+  /** ...and does not notice them again for this long (nor while they stay up out of reach) */
+  guardTime: 10,
   deepWater: 0.8,
   stuckTime: 1,
   /** a detour lasts at least this long, then ends as soon as the way to the goal is open */
@@ -55,9 +73,7 @@ export const SIM = {
   detourDist: 40,
   /** aggro is dropped after this long without seeing the player */
   loseSight: 15,
-  meleeTokens: 2,
-  rangedTokens: 2,
-  /** after releasing a token an enemy waits this long before asking again (turn taking) */
+  /** attack slots (slots.ts) cap the attackers; after an attack a holder rests this long before the next while others wait */
   tokenRest: [1.0, 2.2] as [number, number],
   commitTimeout: 4,
   staggerMax: 1,

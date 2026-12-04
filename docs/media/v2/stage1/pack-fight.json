@@ -1,0 +1,904 @@
+{
+ "done": true,
+ "cap": 1,
+ "ticks": 4504,
+ "maxAttacking": 1,
+ "maxSlotted": 1,
+ "overCap": 0,
+ "hits": 25,
+ "hurt": 11,
+ "perSecond": [
+  {
+   "t": 8,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 166,
+    "flee": 30,
+    "chase": 19
+   }
+  },
+  {
+   "t": 9,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 41,
+    "strafe": 240,
+    "windup": 19
+   }
+  },
+  {
+   "t": 10,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 5,
+    "strafe": 249,
+    "attack": 9,
+    "recover": 36,
+    "chase": 1
+   }
+  },
+  {
+   "t": 11,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 12,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 245,
+    "windup": 37,
+    "attack": 18
+   }
+  },
+  {
+   "t": 13,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "attack": 3,
+    "strafe": 241,
+    "recover": 55,
+    "chase": 1
+   }
+  },
+  {
+   "t": 14,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 15,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 235,
+    "chase": 44,
+    "flee": 14,
+    "windup": 7
+   }
+  },
+  {
+   "t": 16,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 18,
+    "strafe": 180,
+    "flee": 60,
+    "attack": 9,
+    "recover": 33
+   }
+  },
+  {
+   "t": 17,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 3,
+    "strafe": 296,
+    "chase": 1
+   }
+  },
+  {
+   "t": 18,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 19,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 261,
+    "windup": 37,
+    "attack": 2
+   }
+  },
+  {
+   "t": 20,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "attack": 19,
+    "strafe": 240,
+    "recover": 41
+   }
+  },
+  {
+   "t": 21,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 14,
+    "strafe": 285,
+    "chase": 1
+   }
+  },
+  {
+   "t": 22,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 292,
+    "chase": 8
+   }
+  },
+  {
+   "t": 23,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 39,
+    "strafe": 240,
+    "windup": 21
+   }
+  },
+  {
+   "t": 24,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 4,
+    "strafe": 249,
+    "attack": 9,
+    "recover": 37,
+    "chase": 1
+   }
+  },
+  {
+   "t": 25,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 26,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 293,
+    "windup": 7
+   }
+  },
+  {
+   "t": 27,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 30,
+    "strafe": 240,
+    "attack": 21,
+    "recover": 9
+   }
+  },
+  {
+   "t": 28,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 46,
+    "strafe": 253,
+    "chase": 1
+   }
+  },
+  {
+   "t": 29,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 30,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 288,
+    "flee": 4,
+    "chase": 8
+   }
+  },
+  {
+   "t": 31,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 56,
+    "strafe": 240,
+    "windup": 4
+   }
+  },
+  {
+   "t": 32,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 20,
+    "strafe": 240,
+    "attack": 9,
+    "recover": 31
+   }
+  },
+  {
+   "t": 33,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 5,
+    "strafe": 294,
+    "chase": 1
+   }
+  },
+  {
+   "t": 34,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 35,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 241,
+    "chase": 48,
+    "windup": 11
+   }
+  },
+  {
+   "t": 36,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 13,
+    "strafe": 240,
+    "attack": 9,
+    "recover": 37,
+    "chase": 1
+   }
+  },
+  {
+   "t": 37,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 38,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 39,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 245,
+    "windup": 36,
+    "attack": 19
+   }
+  },
+  {
+   "t": 40,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "attack": 2,
+    "strafe": 242,
+    "recover": 55,
+    "chase": 1
+   }
+  },
+  {
+   "t": 41,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 42,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 43,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 243,
+    "chase": 49,
+    "windup": 8
+   }
+  },
+  {
+   "t": 44,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 17,
+    "strafe": 240,
+    "attack": 9,
+    "recover": 34
+   }
+  },
+  {
+   "t": 45,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 2,
+    "strafe": 297,
+    "chase": 1
+   }
+  },
+  {
+   "t": 46,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 279,
+    "chase": 21
+   }
+  },
+  {
+   "t": 47,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 26,
+    "strafe": 240,
+    "windup": 24,
+    "attack": 10
+   }
+  },
+  {
+   "t": 48,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 36,
+    "strafe": 263,
+    "chase": 1
+   }
+  },
+  {
+   "t": 49,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 50,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 259,
+    "windup": 36,
+    "attack": 5
+   }
+  },
+  {
+   "t": 51,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "attack": 17,
+    "strafe": 240,
+    "recover": 43
+   }
+  },
+  {
+   "t": 52,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 12,
+    "strafe": 287,
+    "chase": 1
+   }
+  },
+  {
+   "t": 53,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 54,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 254,
+    "chase": 46
+   }
+  },
+  {
+   "t": 55,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 2,
+    "strafe": 240,
+    "windup": 24,
+    "attack": 9,
+    "recover": 25
+   }
+  },
+  {
+   "t": 56,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 12,
+    "strafe": 287,
+    "chase": 1
+   }
+  },
+  {
+   "t": 57,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 58,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 248,
+    "windup": 36,
+    "attack": 16
+   }
+  },
+  {
+   "t": 59,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "attack": 6,
+    "strafe": 240,
+    "recover": 54
+   }
+  },
+  {
+   "t": 60,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 1,
+    "strafe": 298,
+    "chase": 1
+   }
+  },
+  {
+   "t": 61,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 265,
+    "chase": 35
+   }
+  },
+  {
+   "t": 62,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 11,
+    "strafe": 240,
+    "windup": 24,
+    "attack": 10,
+    "recover": 15
+   }
+  },
+  {
+   "t": 63,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 21,
+    "strafe": 278,
+    "chase": 1
+   }
+  },
+  {
+   "t": 64,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 65,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 244,
+    "windup": 36,
+    "attack": 20
+   }
+  },
+  {
+   "t": 66,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "attack": 1,
+    "strafe": 243,
+    "recover": 55,
+    "chase": 1
+   }
+  },
+  {
+   "t": 67,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 68,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 256,
+    "chase": 44
+   }
+  },
+  {
+   "t": 69,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 1,
+    "strafe": 240,
+    "windup": 24,
+    "attack": 10,
+    "recover": 25
+   }
+  },
+  {
+   "t": 70,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 11,
+    "strafe": 288,
+    "chase": 1
+   }
+  },
+  {
+   "t": 71,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 72,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 274,
+    "windup": 26
+   }
+  },
+  {
+   "t": 73,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 10,
+    "strafe": 240,
+    "attack": 22,
+    "recover": 28
+   }
+  },
+  {
+   "t": 74,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 27,
+    "strafe": 272,
+    "chase": 1
+   }
+  },
+  {
+   "t": 75,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 76,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 279,
+    "chase": 21
+   }
+  },
+  {
+   "t": 77,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "chase": 36,
+    "strafe": 240,
+    "windup": 24
+   }
+  },
+  {
+   "t": 78,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 1,
+    "strafe": 251,
+    "attack": 10,
+    "recover": 37,
+    "chase": 1
+   }
+  },
+  {
+   "t": 79,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 300
+   }
+  },
+  {
+   "t": 80,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "strafe": 273,
+    "windup": 27
+   }
+  },
+  {
+   "t": 81,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 1,
+   "states": {
+    "windup": 9,
+    "strafe": 240,
+    "attack": 22,
+    "recover": 29
+   }
+  },
+  {
+   "t": 82,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "recover": 26,
+    "strafe": 264,
+    "chase": 1,
+    "flee": 9
+   }
+  },
+  {
+   "t": 83,
+   "alive": 5,
+   "roused": 5,
+   "slotted": 1,
+   "attacking": 0,
+   "states": {
+    "strafe": 105
+   }
+  }
+ ]
+}

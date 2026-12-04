@@ -1,0 +1,191 @@
+{
+ "simSeconds": 646.1,
+ "ticks": 38760,
+ "walkerTicks": 857683,
+ "counts": {
+  "jump": 0,
+  "offwalk": 2,
+  "wall": 6
+ },
+ "maxDyPerTick": 0.464,
+ "teleportsHome": 1,
+ "legs": [
+  {
+   "x": 14,
+   "z": 176,
+   "simSeconds": 215.3
+  },
+  {
+   "x": 80,
+   "z": 28,
+   "simSeconds": 215.3
+  },
+  {
+   "x": -19,
+   "z": 178,
+   "simSeconds": 215.3
+  }
+ ],
+ "campSeconds": {
+  "c_sw_start": 427.9,
+  "c_sw_birch": 646.1,
+  "c_sw_dock": 1293,
+  "c_sw_wolfden": 1292.3,
+  "c_sw_den_trail": 861.6,
+  "c_sw_camp1": 1866.8,
+  "c_sw_cabin": 1407.5,
+  "c_sw_beaverdam": 540.4,
+  "c_sw_blind": 1252.8,
+  "c_bk_foundry": 1141.2,
+  "c_bk_foundry_guns": 1141.2,
+  "c_sw_pond_n": 636.6,
+  "c_sw_weir_boars": 430.7,
+  "c_sw_river_bend": 106.7,
+  "c_sw_mill": 646.7,
+  "c_sw_boarwallow": 117.2
+ },
+ "defs": {
+  "sw_wolf": 490873,
+  "sw_boar": 204862,
+  "sw_stag": 25052,
+  "bk_auto": 91264,
+  "bk_turret": 45632
+ },
+ "slots": {
+  "peakAttacking": 1,
+  "overCap": 0,
+  "peakRoused": 8
+ },
+ "events": [
+  {
+   "t": 31.73,
+   "type": "offwalk",
+   "id": 4,
+   "def": "sw_wolf",
+   "camp": "c_sw_dock",
+   "state": "strafe",
+   "pos": [
+    -8.97,
+    3.12,
+    174.93
+   ],
+   "groundY": 3.35
+  },
+  {
+   "t": 31.77,
+   "type": "offwalk",
+   "id": 4,
+   "def": "sw_wolf",
+   "camp": "c_sw_dock",
+   "state": "strafe",
+   "pos": [
+    -8.98,
+    3.11,
+    174.93
+   ],
+   "groundY": 3.28
+  },
+  {
+   "t": 60.16,
+   "type": "wall",
+   "id": 1,
+   "def": "sw_wolf",
+   "camp": "c_sw_start",
+   "state": "chase",
+   "pos": [
+    4.74,
+    1.31,
+    167.19
+   ],
+   "hit": "",
+   "floor": 1.31,
+   "stepH": 0.45,
+   "rb": 0.45
+  },
+  {
+   "t": 60.18,
+   "type": "wall",
+   "id": 1,
+   "def": "sw_wolf",
+   "camp": "c_sw_start",
+   "state": "chase",
+   "pos": [
+    4.79,
+    1.34,
+    167.22
+   ],
+   "hit": "",
+   "floor": 1.34,
+   "stepH": 0.45,
+   "rb": 0.45
+  },
+  {
+   "t": 60.2,
+   "type": "wall",
+   "id": 1,
+   "def": "sw_wolf",
+   "camp": "c_sw_start",
+   "state": "chase",
+   "pos": [
+    4.85,
+    1.37,
+    167.26
+   ],
+   "hit": "",
+   "floor": 1.37,
+   "stepH": 0.45,
+   "rb": 0.45
+  },
+  {
+   "t": 60.21,
+   "type": "wall",
+   "id": 1,
+   "def": "sw_wolf",
+   "camp": "c_sw_start",
+   "state": "chase",
+   "pos": [
+    4.89,
+    1.4,
+    167.29
+   ],
+   "hit": "",
+   "floor": 1.4,
+   "stepH": 0.45,
+   "rb": 0.45
+  },
+  {
+   "t": 60.23,
+   "type": "wall",
+   "id": 1,
+   "def": "sw_wolf",
+   "camp": "c_sw_start",
+   "state": "chase",
+   "pos": [
+    4.94,
+    1.44,
+    167.34
+   ],
+   "hit": "",
+   "floor": 1.44,
+   "stepH": 0.45,
+   "rb": 0.45
+  },
+  {
+   "t": 60.25,
+   "type": "wall",
+   "id": 1,
+   "def": "sw_wolf",
+   "camp": "c_sw_start",
+   "state": "chase",
+   "pos": [
+    4.98,
+    1.47,
+    167.38
+   ],
+   "hit": "",
+   "floor": 1.47,
+   "stepH": 0.45,
+   "rb": 0.45
+  }
+ ]
+}

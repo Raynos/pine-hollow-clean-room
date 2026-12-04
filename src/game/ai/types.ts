@@ -10,7 +10,19 @@ export interface WorldQuery {
   /** water surface height or -Infinity */
   waterY(x: number, z: number): number;
   loc(id: string): Vec3 | undefined;
+  /**
+   * Support under a creature: a disc of radius r probed down from yTop for depth m. Fills out and
+   * returns true when there is something; out.walkable is false on roofs, rocks and props.
+   * Optional: a headless stub world without it falls back to floorY (everything walkable).
+   */
+  ground?(x: number, yTop: number, z: number, depth: number, r: number, out: GroundHit): boolean;
+  /** How far a creature body (capsule of radius r spanning y0..y1 above the feet) can move along unit (dx, dz), up to dist. Optional. */
+  sweep?(x: number, y: number, z: number, r: number, y0: number, y1: number, dx: number, dz: number, dist: number): number;
+  /** True when a creature body (radius r, y0..y1 above the feet at x, y, z) overlaps nothing. Optional. */
+  clear?(x: number, y: number, z: number, r: number, y0: number, y1: number): boolean;
 }
+
+export interface GroundHit { y: number; nx: number; ny: number; nz: number; walkable: boolean }
 
 export interface PlayerProbe {
   /** feet */
@@ -66,6 +78,10 @@ export interface Enemy {
   readonly staggerDir: Vec3;
   readonly aggro: boolean;
   readonly grounded: boolean;
+  /** unit normal of the ground under a walker (up for flyers): pitch the body to the slope with it */
+  readonly groundNormal: Vec3;
+  /** holds one of the attack slots (only slot holders start attacks; bosses always may) */
+  readonly slot: boolean;
   /** bosses: current BossPhase index; brutes: 1 when enraged; else 0 */
   readonly phase: number;
 }
