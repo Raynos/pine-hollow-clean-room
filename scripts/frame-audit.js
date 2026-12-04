@@ -1,6 +1,6 @@
 // Installed before navigation by play-audit.mjs. Timings are exclusive wall ms.
 (() => {
-  const frames=[], intervals=[], saves={}, counts={frames:0, presented:0, browserTicks:0};
+  const frames=[], intervals=[], resizes=[], saves={}, counts={frames:0, presented:0, browserTicks:0};
   let installed=false, active=false, phases={}, events=[], tag='startup', depth=0;
   let previousTick, tickPhases={}, tickEvents=new Set();
   const timed=(name,fn,ctx,args)=>{
@@ -45,6 +45,12 @@
   function install() {
     installed=true;
     const p=window.__ph;
+    const resize=p.gfx.resize;
+    p.gfx.resize=function(...args){
+      const start=performance.now();
+      try { return resize.apply(this,args); }
+      finally { resizes.push({start,ms:performance.now()-start}); }
+    };
     for (const [object,key,label] of [
       [p.gfx,'render','render'],[p.gfx,'resize','drawing buffer resize'],
       [p.gfx,'afterWorld','canopy visibility'],[p.world.physics,'step','physics'],[p.actors,'update','actors'],
@@ -61,7 +67,7 @@
     for(const k of ['discover','enemyKilled','saved','rideStart','rideEnd','playerDied','weaponUnlocked'])
       p.bus.on(k,e=>{if(active)events.push(k+' '+(e.loc??e.def??e.ride??e.weapon??''));});
   }
-  window.__audit={frame,frames,intervals,saves,counts,start(){
+  window.__audit={frame,frames,intervals,resizes,saves,counts,start(){
     if (!installed) install();
     const p=window.__ph;
     const checkpoint=()=>{

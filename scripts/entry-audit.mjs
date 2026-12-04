@@ -58,7 +58,7 @@ for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone
             const t=await b.evaluate(first?'entryClick':`(()=>{const p=${JSON.stringify(position)};__ph.player.teleport(p.x,p.y+0.1,p.z);__ph.rig.snap(__ph.player.body.position);return performance.now();})()`);
             const duration=first?30000:10000;
             await b.wait('performance.now()>'+String(t+duration));
-            const data=await b.evaluate(`({realm:__ph.director.area.realm,frames:__audit.frames.filter(f=>f.start>=${t}&&f.start<${t+duration}),intervals:__audit.intervals.filter(f=>f.start>=${t}&&f.start<${t+duration})})`);
+            const data=await b.evaluate(`({realm:__ph.director.area.realm,frames:__audit.frames.filter(f=>f.start>=${t}&&f.start<${t+duration}),resizes:__audit.resizes.filter(f=>f.start>=${t}&&f.start<${t+duration}),intervals:__audit.intervals.filter(f=>f.start>=${t}&&f.start<${t+duration})})`);
             row.windows.push({...data,expected:name,duration});
             console.log(tier,name,data.realm,'over50',data.frames.filter(f=>f.ms>50).length);
           }

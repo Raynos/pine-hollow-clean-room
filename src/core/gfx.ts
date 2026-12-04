@@ -254,6 +254,9 @@ export class Gfx {
   private postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mRays: THREE.ShaderMaterial; private mFinal: THREE.ShaderMaterial;
   private frameMs = 16; private scaleTimer = 0;
+  private nextScale: number | null = null;
+  private scaleFence: WebGLSync | null = null;
+  private pollScale: ReturnType<typeof setTimeout> | undefined;
   private sunScreen = new THREE.Vector3();
 
   constructor(canvas: HTMLCanvasElement) {
@@ -475,6 +478,26 @@ export class Gfx {
 
   afterWorld?: (renderer: THREE.WebGLRenderer,camera: THREE.Camera) => void;
 
+  // Resizing a canvas while the GPU owns its previous frame makes Chromium
+  // synchronously drain the queue. Keep drawing and resize between frames
+  // when the fence for the latest submission is signalled.
+  private finishScale = (): void => {
+    this.pollScale = undefined;
+    if (this.nextScale === null || !this.scaleFence) return;
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    const status = gl.clientWaitSync(this.scaleFence, 0, 0);
+    if (status === gl.TIMEOUT_EXPIRED) {
+      this.pollScale = setTimeout(this.finishScale, 4);
+      return;
+    }
+    gl.deleteSync(this.scaleFence); this.scaleFence = null;
+    if (status !== gl.WAIT_FAILED) {
+      this.resScale = this.nextScale;
+      this.resize();
+    }
+    this.nextScale = null;
+  };
+
   render(dt: number): void {
     const r = this.renderer;
     r.info.reset();
@@ -483,10 +506,10 @@ export class Gfx {
     this.scaleTimer += dt;
     if (this.scaleTimer > 1.5) {
       this.scaleTimer = 0;
-      const prev = this.resScale;
-      if (this.frameMs > 19.5) this.resScale = Math.max(0.55, this.resScale - 0.08);
-      else if (this.frameMs < 17.2 && this.resScale < 1) this.resScale = Math.min(1, this.resScale + 0.04);
-      if (prev !== this.resScale) this.resize();
+      let scale = this.resScale;
+      if (this.frameMs > 19.5) scale = Math.max(0.55, scale - 0.08);
+      else if (this.frameMs < 17.2) scale = Math.min(1, scale + 0.04);
+      this.nextScale = scale === this.resScale ? null : scale;
     }
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x000000, 1);
@@ -534,6 +557,15 @@ export class Gfx {
     u.uExposure.value = this.exposure; u.uBloom.value = 0.085 * this.fx.bloom; u.uVignette.value = this.fx.vignette; u.uSat.value = this.fx.saturation;
     u.uDamage.value = this.fx.damage; u.uChroma.value = this.fx.chroma; u.uFade.value = this.fx.fade;
     this.pass(this.mFinal, null);
+    if (this.nextScale !== null || this.scaleFence) {
+      const gl = r.getContext() as WebGL2RenderingContext;
+      if (this.scaleFence) gl.deleteSync(this.scaleFence);
+      this.scaleFence = this.nextScale !== null ? gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) : null;
+      if (this.scaleFence) {
+        gl.flush();
+        if (!this.pollScale) this.pollScale = setTimeout(this.finishScale, 4);
+      }
+    }
   }
   viewVisible = false;
 }
