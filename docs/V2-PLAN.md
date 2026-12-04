@@ -743,3 +743,29 @@ the build keeps going.
 - Owed from lane P's list (`docs/PERF.md`): a far LOD for the
   giant firs; the canopy town culled in pieces; site meshes merged
   per material (what gets desktop under 450 calls); phone ranges.
+- 2026-12-04, after review R3: the lead rebuilt what it named,
+  all pushed: owl (`220cd05`), stag (`db46065`), bear
+  (`e768190`), automaton and Engine (`ae27836`), dwarf and
+  elf frames and clothes (`1e4fd1b`, `Look.frame`,
+  `Look.garb`), the mines first pass (`2d38f9f`: `dressHall`
+  pilasters and courses in the Great Forge and the Foundry, ore
+  heaps, a cool fill in `caveMaterial`, hot molten metal),
+  drawn gathering nodes (`5b7b04b`, `src/game/hobby/shapes.ts`)
+  and a workbench (`3626528`, `src/world/workbench.ts`).
+- Merged: lane V (`e0c3c5e`: gathering, crafting, caches,
+  puzzles, shops, a new XP curve), lane W (`05e3fe0`: thin
+  posts fade, talk two-shot, roofs, mounts indoors, bridges),
+  Astra batch 6 (`25bc5e2`). Main has 271 tests.
+- Running: lane X (bosses, HUD overlaps, events underground),
+  lane Y (stash, bed, trophies, a daily board, deeds, a character
+  sheet; the lead draws what it lists), Astra batch 7
+  (`astra-brief7.md` in the scratchpad: story bot with no
+  skips, pace on foot, hobbies played, the first hour walked).
+- Owed by the lead, in order: the forge hearth's props and a
+  floor that catches light; the Gate Hall, market and station
+  walls; canopy decks; the Heart Chamber's seed and the Crown's
+  trees; rain and the hit flash; fingers on the view hands; a
+  two-segment cloak fitted to frames; caches, puzzle pieces and
+  the lit mark drawn; drawn poses for town activities; a lunge
+  with weight for bear and boar; reversed smoothsteps in the
+  creature material. Then review R4 once lane X is merged.
