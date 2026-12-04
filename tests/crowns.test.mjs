@@ -12,7 +12,7 @@ const tree = (sp, x, z, s) => ({ x, y: 0, z, s, rot: 0, sp, r: 0.1, variant: 0 }
 test('crown volumes: a spruce from its drooping lowest boughs to its tip, a pine high up', async () => {
   const { crownOf, inCrown, CrownField } = await load('/src/world/crowns.ts');
   const sp = crownOf(tree(SPRUCE, 0, 0, 10));
-  assert.ok(Math.abs(sp.y0 - 1.3) < 1e-9 && sp.r === 2);
+  assert.ok(Math.abs(sp.y0 - 1.3) < 1e-9 && Math.abs(sp.r - 1.55) < 1e-9);
   assert.ok(inCrown(sp, 1, 2, 0), 'among the lower boughs');
   assert.ok(!inCrown(sp, 1, 9.5, 0), 'beside the narrow top');
   assert.ok(!inCrown(sp, 0.5, 1, 0), 'under the lowest boughs');
@@ -25,8 +25,35 @@ test('crown volumes: a spruce from its drooping lowest boughs to its tip, a pine
   assert.equal(f.count, 2);
   const o = { x: 0, y: 1.8, z: 0 }, d = { x: 0, y: 0, z: 1 };
   const e = f.enter(o, d, 5);
-  assert.ok(e > 2 && e < 3, `meets the spruce's boughs ${e.toFixed(2)} m along`);
+  assert.ok(e > 2 && e < 3.3, `meets the spruce's boughs ${e.toFixed(2)} m along`);
   assert.equal(f.enter(o, { x: 0, y: 0, z: -1 }, 5), 5, 'nothing the other way');
+});
+
+// lane R: the volumes fit the leaves treegen.ts builds now, for every species and variant forest.ts draws
+test('crown volumes hold the models\' leaves, and not much air', async () => {
+  const T = await load('/src/world/treegen.ts');
+  const { crownOf, inCrown } = await load('/src/world/crowns.ts');
+  const builders = [T.buildPine, T.buildSpruce, T.buildBirch];
+  for (let sp = 0; sp < 3; sp++) for (let v = 0; v < 2; v++) {
+    const m = builders[sp](sp * 31 + v * 7 + 3, 0), H = m.height, p = m.leaf.attributes.position.array;
+    for (const rot of [0, 1.9]) {
+      const c = crownOf({ x: 0, y: 0, z: 0, s: H, rot, sp, r: 0.3, variant: v }), cs = Math.cos(rot), sn = Math.sin(rot);
+      let inside = 0, n = 0;
+      const pts = [];
+      for (let i = 0; i < p.length; i += 3) {
+        const x = p[i] * cs + p[i + 2] * sn, y = p[i + 1], z = -p[i] * sn + p[i + 2] * cs;
+        n++; pts.push([x, y, z]); if (inCrown(c, x, y, z, 0.25)) inside++;
+      }
+      assert.ok(inside / n >= 0.85, `species ${sp} variant ${v}: ${(100 * inside / n).toFixed(0)} % of the leaves inside`);
+      // air: points of the volume farther than 1.5 m from any leaf
+      let vol = 0, air = 0;
+      for (let y = c.y0; y <= c.y1; y += H / 24) for (let x = c.x - c.r; x <= c.x + c.r; x += c.r / 5) for (let z = c.z - c.r; z <= c.z + c.r; z += c.r / 5) {
+        if (!inCrown(c, x, y, z)) continue;
+        vol++; if (!pts.some((q) => Math.hypot(q[0] - x, q[1] - y, q[2] - z) < 1.5)) air++;
+      }
+      assert.ok(air / vol <= 0.25, `species ${sp} variant ${v}: ${(100 * air / vol).toFixed(0)} % of the volume is air`);
+    }
+  }
 });
 
 async function rig(crowns) {

@@ -495,10 +495,26 @@ export class CharacterBody {
   /** The level unit normal of the rounded thing (a trunk, a rock, a root: not a box or a built
    *  mesh, whose flat faces are walls) standing straight on along (dx, dz) within `max`, into `out`;
    *  false when there is none. */
+  /** The last faceNormal was a giant's trunk, read as round (lane R). */
+  faceRound = false;
   faceNormal(dx: number, dz: number, max: number, out: THREE.Vector3): boolean {
     const p = this.position, r = this.radius * 0.9;
+    this.faceRound = false;
     const hit = this.physics.sphereCast(this.roomO.set(p.x, p.y + this.stepH + r + 0.04, p.z), this.roomD.set(dx, 0, dz), r, max, Layer.World | Layer.Prop, this.collider, this.notGround);
     if (!hit) return false;
+    if (this.physics.labels.get(hit.collider) === 'giant') {
+      // a giant (lane R): its buttressed flare is broad lobes and notches that stop a body pushed
+      // into them; the face is read as the trunk's round one, out from its core, so the body is
+      // carried round the trunk (and the controller picks a side when it comes at it head on)
+      let best = Infinity, cx = 0, cz = 0;
+      this.physics.overlapSphere(this.roomO, 14, Layer.World, (_t, h) => {
+        const c = this.physics.world.getCollider(h);
+        if (!c || c.shapeType() !== RAPIER.ShapeType.Cylinder || this.physics.labels.get(h) !== 'giant') return;
+        const t = c.translation(), d = Math.hypot(t.x - p.x, t.z - p.z);
+        if (d < best) { best = d; cx = t.x; cz = t.z; }
+      });
+      if (best < Infinity && best > 1e-3) { out.set((p.x - cx) / best, 0, (p.z - cz) / best); this.faceRound = true; return true; }
+    }
     const st = this.physics.world.getCollider(hit.collider)?.shapeType();
     if (st === RAPIER.ShapeType.Cuboid || st === RAPIER.ShapeType.TriMesh) return false;
     const l = Math.hypot(hit.normal.x, hit.normal.z);

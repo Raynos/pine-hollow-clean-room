@@ -4,6 +4,7 @@
 //
 // Per frame: director.update(dt, feet, realmHint?) after game.update(). It is allocation-free after
 // the first call except when a game event fires (discover, zone change, use()).
+import { pickCost, type View } from './talkpick';
 import type { CampDef, DialogueLine, LocId, NpcDef, Realm, Vec3, ZoneId } from './types';
 import {
   BOSSES, COLLECTIBLES, DEEP_MINE_Y, DISCOVER_RADIUS, ELITES, FOREST_ZONES, HAPPENINGS, HUNT_BOARD,
@@ -181,6 +182,8 @@ export class Director {
   private placeT = 0;
   private colT = 0;
   private focusE: Entry | null = null;
+  /** lane R: the view, for picking what E acts on (set per frame by the game; null: nearest) */
+  view: View | null = null;
   private dead = 0;
   private riding: RideSlot | null = null;
   private readonly rs: RideState = { id: '', kind: 'cart', t: 0, dur: 0, pos: { x: 0, y: 0, z: 0 }, yaw: 0, pitch: 0, dir: { x: 0, y: 0, z: -1 } };
@@ -645,7 +648,10 @@ export class Director {
         const e = this.entries[i], it = e.it;
         if (!it.active) continue;
         const d = this.d2(it.pos);
-        if (d <= e.r2! && d < bd) { bd = d; best = e; }
+        if (d > e.r2!) continue;
+        // lane R: in front, nearest the view's middle, quest marks first (talkpick.ts), not just the nearest
+        const c = pickCost(it.pos.x - this.pp.x, it.pos.z - this.pp.z, Math.sqrt(d), REACH[it.kind], it.mark, this.view);
+        if (c < bd) { bd = c; best = e; }
       }
     }
     this.focusE = best;

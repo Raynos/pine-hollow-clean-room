@@ -1,0 +1,96 @@
+// Staging (lane R): where the third-person view looks when the game, not the player, has the best idea.
+//  - Rides: each kind of ride has its own shot. The lift orbits slowly round the cage from outside it,
+//    looking up as it leaves the ground and out over the forest as it nears the top; the cart looks past
+//    its lantern pole from a quarter behind and above; the canoe and the zipline follow the way ahead.
+//  - A conversation: the view swings round, gently, to look past the hunter's shoulder at the person
+//    she talks to, and comes in a little, so both are in the picture.
+//  - The foliage's sight line (shared.uSight): leaves on the line from the lens to the hunter thin out.
+// The player can always look away: any turn of the view by hand lets go of the shot for a few seconds,
+// after which it eases back. All moves are eased (never a cut); the camera rig keeps the lens out of
+// walls as always. No three.js scene objects: it writes the rig's yaw, pitch and stageScale.
+import type { CameraRig } from './rig';
+import type { RideState } from './director';
+
+interface V3 { x: number; y: number; z: number }
+
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+const yawTo = (dx: number, dz: number): number => Math.atan2(-dx, -dz);
+
+/** How each kind of ride is shot. `side`: the yaw off the way ahead (radians); `pitch` from start to end;
+ *  `scale` the arm; `orbit` a slow swing either side (radians) and its speed (radians of phase a second). */
+export const RIDE_SHOT = {
+  lift: { scale: 1.9, pitch: [0.16, -0.24], orbit: 0.45, speed: 0.22, rate: 1.1 },
+  cart: { scale: 1.05, side: 0.62, pitch: [-0.24, -0.24], rate: 1.6 },
+  canoe: { scale: 1.15, side: 0.18, pitch: [-0.14, -0.14], rate: 1.2 },
+  zip: { scale: 1.1, side: 0.28, pitch: [-0.3, -0.3], rate: 2.6 },
+} as const;
+
+/** A conversation's shot: the arm's scale, the look's pitch, how fast the view swings round (1/s). */
+export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 1.8, letGo: 2.6 } as const;
+
+export class Stage {
+  /** the person being talked to: their live position (the director's interactable) and ref */
+  talk: { ref: string; pos: V3 } | null = null;
+  private rideId = ''; private base = 0; private side = 1;
+  /** seconds since the player last turned the view by hand */
+  private hand = 99;
+  /** 0..1: how firmly the shot holds the view (eases up after the player lets go) */
+  private grip = 0;
+
+  constructor(private readonly rig: CameraRig, private readonly sight?: { value: { set(x: number, y: number, z: number, w: number): unknown } }) {}
+
+  /**
+   * Per frame, after the rig has updated. `look`: the turn the player gave the view this frame (radians).
+   * `dest`: a ride's end, for its shot's bearing. Returns the yaw the hunter should face (talk), or null.
+   */
+  update(dt: number, o: { ride: RideState | null; feet: V3; look: number; mounted: boolean; talking: boolean; dest?: (id: string) => V3 | null | undefined }): number | null {
+    const rig = this.rig;
+    if (Math.abs(o.look) > 1e-4) { this.hand = 0; this.grip = 0; } else this.hand += dt;
+    if (!o.talking) this.talk = null;
+    // the leaves' sight line: the hunter's chest, while the third-person view sees her
+    this.sight?.value.set(o.feet.x, o.feet.y + (o.mounted ? 2.0 : 1.2), o.feet.z, rig.fp < 0.5 && rig.heroAlpha > 0.5 && !o.ride ? 1 : rig.fp < 0.5 && o.ride ? 0.8 : 0);
+    let scale = 1, face: number | null = null;
+    const r = o.ride;
+    if (r) {
+      const k = r.kind as keyof typeof RIDE_SHOT, s = RIDE_SHOT[k] ?? RIDE_SHOT.canoe;
+      if (r.id !== this.rideId) {
+        this.rideId = r.id; this.hand = 99; this.grip = 0;
+        // the lift: shot across its way, so the giant it climbs is on one side and the open forest on the other
+        const d = o.dest?.(r.id);
+        this.base = d && Math.hypot(d.x - r.pos.x, d.z - r.pos.z) > 1 ? yawTo(d.x - r.pos.x, d.z - r.pos.z) + Math.PI / 2 : rig.yaw;
+        this.side = 1;
+      }
+      const u = r.dur > 0 ? Math.min(1, r.t / r.dur) : 0;
+      let yaw: number;
+      if (k === 'lift') yaw = this.base + RIDE_SHOT.lift.orbit * Math.sin(r.t * RIDE_SHOT.lift.speed);
+      else {
+        // the side the shot sits on follows the bend ahead: on the outside of a turn the way stays in view
+        yaw = r.yaw + this.side * ('side' in s ? s.side : 0);
+      }
+      const pitch = s.pitch[0] + (s.pitch[1] - s.pitch[0]) * u;
+      this.pull(dt, yaw, pitch, s.rate);
+      scale = s.scale;
+    } else {
+      this.rideId = '';
+      if (this.talk) {
+        const p = this.talk.pos, f = o.feet;
+        face = yawTo(p.x - f.x, p.z - f.z);
+        // from about where the lens sits (over the right shoulder, behind), toward the person
+        const lx = f.x + Math.cos(rig.yaw) * 0.62 + Math.sin(rig.yaw) * 3.0, lz = f.z - Math.sin(rig.yaw) * 0.62 + Math.cos(rig.yaw) * 3.0;
+        this.pull(dt, yawTo(p.x - lx, p.z - lz) - 0.05, TALK_SHOT.pitch, TALK_SHOT.rate);
+        scale = TALK_SHOT.scale;
+      }
+    }
+    rig.stageScale = scale;
+    return face;
+  }
+
+  /** Ease the view toward (yaw, pitch), letting go while the player turns it by hand. */
+  private pull(dt: number, yaw: number, pitch: number, rate: number): void {
+    const rig = this.rig;
+    this.grip = this.hand < TALK_SHOT.letGo ? 0 : Math.min(1, this.grip + dt * 0.8);
+    const k = Math.min(1, dt * rate) * this.grip * this.grip * (3 - 2 * this.grip);
+    rig.yaw += wrap(yaw - rig.yaw) * k;
+    rig.pitch += (pitch - rig.pitch) * k;
+  }
+}

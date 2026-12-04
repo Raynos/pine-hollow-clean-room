@@ -10,6 +10,7 @@ import { trees } from './world/layout'; // lane N hook
 import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
+import { Stage } from './game/stage'; // lane R: ride shots, talk framing, the leaves' sight line
 import { Avatar } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { LIFE_LOOKS, NPC_LOOKS, varyLook } from './chars/person';
@@ -84,6 +85,7 @@ async function boot(): Promise<void> {
   player.surfaceTagHook = (t) => footSurfaceOf(world.surfaceOf(t)); // footsteps by what is underfoot
   const rig = new CameraRig(gfx.camera, physics);
   rig.crowns = new CrownField(trees()); // lane N hook: the lens keeps out of the boughs
+  const stage = new Stage(rig, shared.uSight); let talkFace: number | null = null;
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
   // the turntable can wear anyone's look: ?zoo=hunter&zl=<a trade in NPC_LOOKS or a lodge hunter>&zs=<seed>
@@ -279,7 +281,7 @@ async function boot(): Promise<void> {
     }
     { const f = player.body.position, hg = director.focus ? null : nearestHinge(f.x, f.y, f.z); if (hg) { toggleHinge(hg, f.x, f.z); return; } }
     const f = director.focus; const r = director.use(); if (!r) return;
-    if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) hud.say(r.lines, true); }
+    if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) { hud.say(r.lines, true); if (f) stage.talk = { ref: r.npc, pos: f.pos }; } }
     else if (r.kind === 'vendor') { arsenal.equip(null); panels.show('vendor', r.npc); }
     else if (r.kind === 'board') { arsenal.equip(null); panels.show('hunt'); }
     else if (r.kind === 'ride') { arsenal.equip(null); const k = director.ride?.kind; audio.play(k === 'cart' ? 'lever_pull' : k === 'lift' ? 'lift_start' : k === 'zip' ? 'zipline_attach' : 'canoe_paddle'); if (k && k !== 'canoe') audio.loop(k === 'cart' ? 'cart_run' : k === 'lift' ? 'lift_run' : 'zipline_run', 'ride', { volume: 0.7 }); }
@@ -432,9 +434,9 @@ async function boot(): Promise<void> {
     rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
-    if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard
+    if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard && mount.seatK > 0.45   // lane R: on foot to the flank, then astride
       ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }
-      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP || rig.tpAim);
+      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed: mount.aboard ? 1.6 : speed, moveYaw: mount.aboard ? mount.yaw : moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing, face: talkFace ?? (mount.aboard ? mount.yaw : undefined) }, rig.wantFP || rig.tpAim);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
     probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
@@ -443,9 +445,10 @@ async function boot(): Promise<void> {
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const min = armsLength(e.def.radius * e.scale / (e.def.scale ?? 1));   /* src/game/ai/tuning.ts: the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
     game.update(sdt, feet, locPos);
-    director.update(sdt, feet);
+    director.view = rig; director.update(sdt, feet);
     const ride = director.ride;
-    if (ride) { player.teleport(ride.pos.x, ride.pos.y, ride.pos.z); if (ride.kind !== 'lift') { let dy = ride.yaw - rig.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); rig.yaw += dy * Math.min(1, dt * (ride.kind === 'zip' ? 2.6 : 1.2)); if (ride.kind === 'zip') rig.pitch += (-0.3 - rig.pitch) * Math.min(1, dt * 1.6); } }
+    if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
+    talkFace = stage.update(dt, { ride, feet, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }

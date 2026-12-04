@@ -57,6 +57,8 @@ export interface TownCtx {
   tracked?: string;
   /** other people to keep out of (the player first) */
   people?: readonly Person[];
+  /** lane R: the townsperson the player is talking with: they stop, face the player and hold until it ends */
+  talkWith?: string | null;
 }
 
 /** Per townsperson: the tasks at their posts (the first post is their home, where they meet the player). */
@@ -78,6 +80,8 @@ export const WALK = 1.15;
 /** A townsperson's body radius, for keeping out of others. */
 export const BODY_R = 0.3;
 const LOOK_R = 6, THREAT_R = 24, TALK_R = 4.5, BUSINESS_R = 30;
+/** lane R: a giver with business waits where they stand for a player this near them */
+export const WAIT_R = 9;
 /** A giver with business is home when the player is this near home (or tracks them)... */
 export const HOME_R = 10;
 /** ...and otherwise keeps to posts this near home while the player is about. */
@@ -170,10 +174,15 @@ export class Town {
     }
     if (f.calm < 4) { f.calm += dt; if (f.pose === 'cover') { f.speed = 0; return; } } else f.calm += dt;   // a while in cover after
     const pd = Math.hypot(ctx.player.x - f.x, ctx.player.z - f.z);
+    // lane R: spoken to: stop, face the player, hold; the round resumes where it was when the talk ends
+    if (ctx.talkWith === f.id) { f.speed = 0; f.pose = 'talk'; f.with = ''; f.say = ''; f.yaw = Math.atan2(ctx.player.x - f.x, ctx.player.z - f.z); f.t = Math.max(f.t, 4); return; }
     // business with the player: home when the player is near home or tracks them; else short rounds
     let short = false;
     if (ctx.business.has(f.id)) {
       const ph = Math.hypot(ctx.player.x - home.x, ctx.player.z - home.z);
+      // lane R: the player coming up to them where they are: they wait there, facing the player (walking home
+      // then would turn their back on the player and take them out of reach)
+      if (pd < WAIT_R) { f.speed = 0; f.with = ''; f.pose = 'look'; f.yaw = Math.atan2(ctx.player.x - f.x, ctx.player.z - f.z); f.t = Math.max(f.t, 6); return; }
       if (ph < HOME_R || ctx.tracked === f.id) {
         f.with = ''; f.target = 0; f.task = home.task;
         if (!this.walkTo(f, home.x, home.z, dt, WALK * 1.3, ctx)) { f.pose = 'walk'; return; }

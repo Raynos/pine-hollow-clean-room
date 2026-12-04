@@ -58,6 +58,7 @@ export class Hud {
   private readonly hit: HTMLElement; private readonly dmgDir: HTMLElement; private readonly plates: HTMLElement;
   private readonly boss: HTMLElement; private readonly bossName: HTMLElement; private readonly bossSub: HTMLElement; private readonly bossFill: HTMLElement; private readonly bossLag: HTMLElement;
   private readonly banner: HTMLElement; private readonly feed: HTMLElement; private readonly promptEl: HTMLElement; private readonly promptText: HTMLElement;
+  private readonly more: HTMLElement;
   private readonly talk: HTMLElement; private readonly talkWho: HTMLElement; private readonly talkText: HTMLElement; private readonly sub: HTMLElement; private readonly catcher: HTMLElement;
   private readonly weap: HTMLElement; private readonly slots: HTMLElement[] = []; private readonly ammo: HTMLElement; private readonly reload: HTMLElement; private readonly reloadFill: HTMLElement;
   private readonly stick: HTMLElement; private readonly knob: HTMLElement; private readonly way: HTMLElement; private readonly wayText: HTMLElement;
@@ -81,7 +82,7 @@ export class Hud {
   }
   private readonly caption: HTMLElement; private captionT = 0; private readonly vit: HTMLElement;
   // vitals shown only when they matter: health in a fight or when hurt, experience when it moves
-  private combatT = 0; private xpT = 0; private xpSeen = -1; private playT = 0; private moved = 0; private armedT = 0; private lastX = 0; private lastZ = 0;
+  private hurtT = 0; private combatT = 0; private xpT = 0; private xpSeen = -1; private playT = 0; private moved = 0; private armedT = 0; private lastX = 0; private lastZ = 0;
   // one toast at a time, the rest wait their turn
   private readonly toasts: { text: string; cls: string; n: number }[] = []; private toastT = 0; private toastCur: { text: string; cls: string; n: number } | null = null;
 
@@ -137,8 +138,8 @@ export class Hud {
     // prompt + talk
     this.promptEl = el('div', 'ph-prompt hide', '<kbd>E</kbd><span></span>', r); this.promptText = this.promptEl.querySelector('span')!;
     this.tap(this.promptEl, () => { this.hints.done('interact'); this.onUse?.(); });
-    this.catcher = el('div', 'ph-catch hide', '', r); this.tap(this.catcher, () => this.advance());
-    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!;
+    this.catcher = el('div', 'ph-catch hide', '', r); this.catch(this.catcher);
+    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
     this.tap(this.talk, () => this.advance());
     this.caption = el('div', 'ph-caption', '', r);
     this.hints = new Hints(r, (id) => hintText(id, this.layout !== 'desktop', d.input.toggles, this.fireKind()));
@@ -162,6 +163,19 @@ export class Hud {
   private tap(e: HTMLElement, fn: () => void): void {
     e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); e.classList.add('down'); fn(); });
     const up = () => e.classList.remove('down'); e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up); e.addEventListener('pointerleave', up);
+  }
+  /** Lane R: the screen while someone talks: a tap goes on to the next line, a drag turns the view. */
+  private catch(e: HTMLElement): void {
+    let id = -1, x0 = 0, y0 = 0, lx = 0, ly = 0, lt = 0, moved = false;
+    e.addEventListener('pointerdown', (ev) => { ev.preventDefault(); ev.stopPropagation(); if (id >= 0) return; id = ev.pointerId; try { e.setPointerCapture(id); } catch { /* */ } x0 = lx = ev.clientX; y0 = ly = ev.clientY; lt = ev.timeStamp; moved = false; });
+    e.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== id) return;
+      if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 12) moved = true;
+      if (moved && ev.pointerType !== 'mouse') this.d.input.addLook(ev.clientX - lx, ev.clientY - ly, ev.timeStamp - lt);
+      lx = ev.clientX; ly = ev.clientY; lt = ev.timeStamp;
+    });
+    const up = (ev: PointerEvent): void => { if (ev.pointerId !== id) return; id = -1; if (!moved && ev.type === 'pointerup' && ev.pointerType !== 'mouse') this.advance(); };
+    e.addEventListener('pointerup', up); e.addEventListener('pointercancel', up);
   }
   useTonic(): void {
     const p = this.d.game.player;
@@ -190,8 +204,8 @@ export class Hud {
       const h = this.hit; h.className = 'ph-hit' + (info.killed ? ' kill' : info.part === 'weak' ? ' crit weak' : ' body');   // the crosshair hit marker: body, weak point, kill (hud.css .ph-hit) void h.offsetWidth; h.classList.add('go');
     });
     bus.on('xp', ({ amount, pos }) => { if (pos && amount > 0) this.number({ x: pos.x, y: pos.y + 1.4, z: pos.z }, `+${Math.round(amount)} XP`, 'xp', 1.5); });
-    bus.on('playerHurt', ({ from }) => { this.combatT = 8; if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
-    bus.on('discover', () => this.hints.want('map'));
+    bus.on('playerHurt', ({ from }) => { this.combatT = 8; this.hurtT = 10; if (from) { this.dmgFrom = { x: from.x, y: from.y, z: from.z }; this.dmgT = 1.1; } });
+    bus.on('discover', () => { if (this.playT > 3) this.hints.want('map'); });   // lane R: walking first
     // Safe ground (lane D's bus event 'safe', payload a boolean; also read { safe } / { on }). Until the
     // bus carries it this listener simply never fires.
     (bus as unknown as { on(k: string, f: (p: unknown) => void): void }).on('safe', (p) => {
@@ -205,7 +219,7 @@ export class Hud {
     bus.on('questStarted', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, q.kind === 'main' ? 'Main quest' : q.kind === 'hunt' ? 'Hunt accepted' : 'Quest accepted'); });
     bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, 'Quest complete'); });
     bus.on('zoneEntered', ({ zone }) => { const z = ZONES[zone]; this.announce(z.name, `Levels ${z.levels[0]} – ${z.levels[1]}`); });
-    bus.on('discover', ({ name }) => this.line(`Discovered: ${name}`, 'good'));
+    bus.on('discover', ({ name }) => { if (this.playT > 3) this.line(`Discovered: ${name}`, 'good'); });   // lane R: the first frame has the place title
     bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
     bus.on('bossPhase', ({ boss, say }) => { if (say) this.say([{ who: BOSSES[boss]?.name ?? '', text: say }], false); });
     bus.on('weaponUnlocked', ({ weapon }) => { this.line(`New weapon: ${WEAPONS[weapon].name}`, WEAPONS[weapon].rarity); if (weapon === 'bow' && g.playTime > 1) this.hints.want('bow'); });
@@ -242,7 +256,9 @@ export class Hud {
   private show(): void {
     const l = this.lines[this.lineI]; this.lineT = 0; this.typed = 0;
     if (this.modal) {
-      this.talking = true; this.d.input.uiMode = true; this.root.classList.add('cine');
+      // lane R: the hunter stands still, but the view still turns (input.still, not uiMode): the player may look away
+      this.talking = true; this.d.input.still = true; this.root.classList.add('cine');
+      this.more.textContent = this.layout === 'desktop' ? 'E' : 'Tap';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
     } else {
@@ -255,7 +271,7 @@ export class Hud {
     if (this.modal && this.typed < l.text.length) { this.typed = l.text.length; this.talkText.textContent = l.text; return; }
     if (++this.lineI >= this.lines.length) {
       this.lines = []; this.talk.classList.add('hide'); this.catcher.classList.add('hide'); this.sub.classList.add('hide'); this.root.classList.remove('cine');
-      if (this.talking) { this.talking = false; this.d.input.uiMode = false; }
+      if (this.talking) { this.talking = false; this.d.input.still = false; }
     } else this.show();
   }
 
@@ -278,10 +294,10 @@ export class Hud {
     if (this.set('xp', Math.round(xpK * 300))) this.xpFill.style.transform = `scaleX(${Math.min(1, xpK).toFixed(3)})`;
     if (this.set('lvl', p.level)) this.lvl.textContent = String(p.level);
     // health shows in a fight or when hurt and fades at rest; experience shows when it moves
-    this.playT += dt; this.combatT = Math.max(0, this.combatT - dt); this.xpT = Math.max(0, this.xpT - dt);
+    this.playT += dt; this.combatT = Math.max(0, this.combatT - dt); this.hurtT = Math.max(0, this.hurtT - dt); this.xpT = Math.max(0, this.xpT - dt);
     if (arsenal.sinceShot < 0.3) this.combatT = Math.max(this.combatT, 6);
     if ((this.frame & 7) === 0) for (const e of sim.enemies) if (e.aggro && e.state !== 'dying' && e.state !== 'dead' && Math.abs(e.pos.x - pos.x) + Math.abs(e.pos.z - pos.z) < 60) { this.combatT = Math.max(this.combatT, 5); break; }
-    const xpKey = p.level * 1e7 + p.xp; if (xpKey !== this.xpSeen) { if (this.xpSeen >= 0) this.xpT = 4.5; this.xpSeen = xpKey; }
+    const xpKey = p.level * 1e7 + p.xp; if (xpKey !== this.xpSeen) { if (this.xpSeen >= 0 && this.playT > 3) this.xpT = 4.5; this.xpSeen = xpKey; }
     const hpOn = this.combatT > 0 || p.hp < p.maxHp - 0.5 || p.dead, xpOn = this.xpT > 0;
     if (this.set('vit', (hpOn ? 1 : 0) + (xpOn ? 2 : 0))) { this.vit.classList.toggle('hp-off', !hpOn); this.vit.classList.toggle('xp-off', !xpOn); }
 
@@ -428,7 +444,7 @@ export class Hud {
 
     // ---- prompt
     const pk = this.talking || p.dead ? '' : this.prompt ?? '';
-    if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; if (pk) this.hints.want('interact'); }
+    if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; }
     // the prompt's glyph fits the device: a key cap on desktop, the hand on touch
     if (this.set('pglyph', this.layout)) { const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = this.layout === 'desktop' ? 'E' : icon('use'); kb.classList.toggle('touch', this.layout !== 'desktop'); }
 
@@ -457,7 +473,8 @@ export class Hud {
     if (armed) { const def = WEAPONS[arsenal.current!]; const mag = arsenal.ammo[arsenal.current!] ?? def.mag; if (def.mag > 1 && mag <= Math.ceil(def.mag * 0.34)) H.want('reload'); }
     if (arsenal.reloading) H.done('reload');
     if (this.playT > 150) H.want('map');
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode);
+    // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || !!pk || this.lineI < this.lines.length || this.hurtT > 0);
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;

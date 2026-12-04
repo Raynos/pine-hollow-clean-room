@@ -156,7 +156,7 @@ export class Scatter {
     const fernMat = new THREE.MeshStandardMaterial({ map: fernTex, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.7, metalness: 0, vertexColors: true, color: new THREE.Color(0.56, 0.62, 0.42) });
     fernMat.alphaToCoverage = true;
     // lit as the ground under it is (a frond's underside would go black), its depth from the vertex shade; greyed like the grass
-    patchMaterial(fernMat, { softAlpha: true, canopy: true, key: 'fern3', vertexMain: PLANT_WIND,
+    patchMaterial(fernMat, { softAlpha: true, canopy: true, nearFade: 1.6, key: 'fern3', vertexMain: PLANT_WIND,
       fragmentColor: '{ float fl = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ); diffuseColor.rgb = mix( vec3( fl ) * vec3( 0.98, 1.0, 0.8 ), diffuseColor.rgb, 0.62 ); }',
       fragmentNormal: 'normal = normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) );' });
     const ferns = [fernPart(3, fernMat), fernPart(11, fernMat), fernPart(29, fernMat)];
@@ -316,7 +316,7 @@ export class Scatter {
       const gt = tex('tex/grass.webp', true, false);
       const gm = new THREE.MeshStandardMaterial({ map: gt, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.8, color: new THREE.Color(0.42, 0.455, 0.31) });
       gm.alphaToCoverage = true;
-      patchMaterial(gm, { softAlpha: true, canopy: true, key: 'grass4', vertexMain: PLANT_WIND,
+      patchMaterial(gm, { softAlpha: true, canopy: true, nearFade: 1.1, key: 'grass4', vertexMain: PLANT_WIND,
         // dark where the blades crowd at the root, pale at the tips; one tuft in a few is dry
         fragmentColor: `{ float gv = fract( vMapUv.y * 2.0 ); float gh = fract( sin( dot( floor( vPhWorld.xz * 0.7 ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
           diffuseColor.rgb *= mix( vec3( 0.6, 0.66, 0.44 ), mix( vec3( 1.08, 1.14, 0.8 ), vec3( 1.34, 1.2, 0.72 ), gh * gh * gh ), smoothstep( 0.04, 0.8, gv ) );
