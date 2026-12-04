@@ -1,6 +1,6 @@
 # How to make a three.js world look top tier
 
-> **State:** this room's copy, made at `f99ff825` of its source. Never
+> **State:** this room's copy, made at `fe0b3e7f` of its source. Never
 > edit it here; when it is wrong, say what failed in `NEXT.md`.
 > This room's starting point is `docs/REMASTER.md`; the notes it
 > cites are beside it in `docs/reference/`.
@@ -15,12 +15,26 @@ its WebGL2 path, desktop and an iPhone 17 Pro at 60 fps.
 
 1. Read **the ten laws** below. They are the whole of the lesson in
    one screen.
-2. Before building an area, read **that area's section whole**, then
-   write a read receipt at the top of the room's `docs/LOOK.md`: for
-   each technique you will build, the entry name, the API and the
-   values you start from. No receipt, no build.
-3. A lane brief carries its area's section pasted in, not a link.
-4. For depth beyond an entry, its *Source* line points into
+2. This file is longer than one `Read` (it stops at 2000 lines). Find
+   a section with `grep -n '^## \|^### ' <this file>` and read it by
+   offset. Cite entries by § number, never by line number: a room's
+   copy sits some 40 lines off this one.
+3. Before the first commit in an area, read **that area's section
+   whole**, then add one line per technique to the receipt at the top
+   of the room's `docs/LOOK.md`: `§2.8 | API | starting values`. No
+   receipt, no build. A new area needs a new receipt, and a target
+   image or a review list never stands in for one: they say what is
+   wrong, the section says how it was fixed last time.
+4. Every look commit names its entry in the subject: `look(§6.10): …`,
+   or `look(no entry): …` when the bible has nothing. The subject line
+   survives a compaction; a receipt read hours ago does not.
+5. A lane brief names the entries to read, by § and heading, and
+   pastes in only the laws and those entries' *Values* and *Trap*
+   lines. Never paste a whole section: the lanes that got one ran out
+   of context reading it. A lane that changes what is drawn, culled or
+   seen through the lens gets its entries even when it is an engine
+   lane (§11.3).
+6. For depth beyond an entry, its *Source* line points into
    `reference/` (the ladders, the three.js notes, the games).
 
 Every entry says where it stands in our rooms:
@@ -28,8 +42,12 @@ Every entry says where it stands in our rooms:
 - **Proven**: built in a room, kept at head, and the frames, the
   critic and the blind re-review agree it helped. Code is from the
   room at the cited SHA.
+- **Built**: built in a room and kept at head, with code at its SHA,
+  but no blind critic has judged it yet. Start from it; judge it.
 - **Failed**: built and it did not help, or made things worse. The
-  entry says why, so you build the thing that works instead.
+  entry says why, so you build the thing that works instead. A failed
+  value is never listed under *Values* without the word "failed"
+  beside it: a lane copies values, not status lines.
 - **Untried**: no room has built it. API, rung and cost only; no code
   until a room proves it.
 
@@ -37,6 +55,17 @@ The evidence: the Western room (`55cc218`, a sunset Western, moved to
 `WebGPURenderer`) and the industrial town room (`f565b75`, a wet
 industrial town on `WebGLRenderer`), remastered overnight 2026-12-02.
 Their full ledgers are kept with the source.
+
+The first two rooms remastered **from this file**, overnight
+2026-12-03/04, revised it: the moss room (`f985a3c`, an ink-and-wash
+storybook on 25 hand-written WebGL `ShaderMaterial`s) and Pine Hollow
+(`035c546`, a photoreal boreal forest on `WebGLRenderer` whose
+WebGPU spike passed). Each ran a Fable lead, Opus engine lanes and one
+Codex (gpt-6.2-astra) worker. What they proved, broke and had to
+invent is in
+review-2026-12-04;
+the entries below cite their SHAs. Neither room's look has Jake's
+verdict yet.
 
 ## The ten laws
 
@@ -56,7 +85,10 @@ Their full ledgers are kept with the source.
    Western room's shade colour swung violet to warm over eight commits
    because the ambient was eleven ad hoc terms tuned frame by frame. Set
    the key, the sky and the fill as physical light; grade once at the
-   end.
+   end. The same holds for a generated target (§11.9): Pine Hollow
+   matched its frame-mean RGB to targets, and in six hours its fog went
+   0.0044 → 0.0035 → 0.0047 and its saturation 1 → 0.8 → 0.96, with no
+   score gain (`a2b7478`, `92a42cd`, `665d8da`).
 4. **Construct, don't hope noise finds a shape.** Clouds read only
    when built as lobes on a level base, lit by thickness toward the
    sun, after eight commits of noise. Value noise and hashed grids show
@@ -66,10 +98,16 @@ Their full ledgers are kept with the source.
    game's cameras and moved nothing. The industrial town room's ground
    zones at 10 to 100 m worked where 150 flat floor props showed
    nothing.
-6. **On `WebGPURenderer` the lever is draw count.** A draw costs two to
-   three times the processor time of the old renderer. Every frame- time
-   win in the Western room came from fewer draws: batching, far blocks,
-   shadow tiers redrawn only when they must be.
+6. **Know your lever, and count the shadow pass apart.** On
+   `WebGPURenderer` it is draw count: a draw costs about 7 µs of
+   processor time against about 3 µs on WebGL (Pine Hollow's spike: 911
+   draws, 6.4 ms against 2.7 ms). Every frame-time win in the Western
+   room came from fewer draws. On WebGL with dense instanced grass or
+   forest it is triangles: the moss room drew 78 to 469 draws but 2.6 M
+   triangles, half of them grass; Pine Hollow's first frame was 4.53 M,
+   and 2.35 M of it was the sun's two cascades drawing streamed batches
+   whole. Count draws and triangles per pass at the worst view before
+   choosing a cut.
 7. **Bake what does not move.** Lamp pools baked into the existing
    lamp map cost zero draws and made night yards tell apart; sky
    visibility and vertex AO are bakes. Spend the frame on what moves.
@@ -79,11 +117,21 @@ Their full ledgers are kept with the source.
    mixed into all of it is mud.
 9. **Emitters are lamps, not neon.** Bloom tight and high (threshold
    1.15, strength 0.22 in the Western room); emitter colours bounded; a
-   brightest point in every frame.
+   brightest point in every frame. Those numbers are the Western room's
+   exposure: in a bright, low-contrast picture a sunlit pale wall
+   reaches a flame's linear value (the moss room), and no threshold
+   parts them; mark the emitters (a mask, or scene alpha) and bloom what
+   is marked. Most washed-out heroes were flame cards, not bloom
+   (§10.5).
 10. **Every tier shows every read.** the Western room's phone drew no
     rock for five commits because a pass asked for a target the phone
     tier does not have, and the phone has no GTAO, so no contact shadow.
-    Shoot the phone tier with every change, not only desktop.
+    Shoot the phone tier with every change, not only desktop. A headless
+    browser has a mouse: at 402×874 it still picks the desktop tier, and
+    grass and draw distance are fixed when the world is built. Both new
+    rooms shot "phone" frames on the desktop tier all night. Force the
+    tier in the URL (`?tier=phone`, read before the world is built) and
+    check the frame reports it.
 
 ## An entry
 
@@ -114,7 +162,7 @@ Each technique has these parts, in this order:
 | Characters | [7](#7-characters) | F |
 | Motion | [8](#8-motion) | G |
 | Effects and camera | [9](#9-effects-and-camera) | H, I |
-| The image and the HUD | [10](#10-the-image-and-the-hud) | K, J |
+| The image, the HUD, a stylised look | [10](#10-the-image-and-the-hud) | K, J |
 | Running a remaster | [11](#11-running-a-remaster) | A, §6 |
 
 ## 1. Render base, budget and the phone
@@ -226,6 +274,22 @@ export function pickTier(): Tier {
   the phone has no GTAO, so it has no contact shadow (section 2.4).
   Guard every MRT output with the tier and shoot the phone with every
   change.
+- **Trap**: `isTouch && small` is false in a headless browser, so a
+  402×874 shot is the desktop tier; and grass density and draw distance
+  are fixed when the world is built, so switching tier after load
+  changes neither. Read `?tier=` before the world is built, and have
+  every shot script pass it (the moss room `game.ts:102`, Pine Hollow
+  `c9a8633`).
+- **Trap**: the phone ceiling stays at or under the one measured
+  iPhone reading (671k triangles, 184 draws) until a phone measures
+  more. Pine Hollow's frame lane raised its phone target to fit its
+  frame (600k / 250 → 1.0M / 300, ceiling 1.4M / 330); at the close
+  the lodge drew 677 calls and nobody had a "before". A lane never
+  raises a phone ceiling; hub interiors are in the camera set.
+- **Second room**: Pine Hollow's frame lane, never shown this entry,
+  set a phone budget of 1.0M triangles / 300 draws on its own, which
+  is this entry's ceiling found again. Copy the ceilings into the
+  room note and run the check with every look commit (§11.2).
 
 ### 1.3 Materials as node materials
 
@@ -282,7 +346,79 @@ geo.setDrawRange(0, Infinity);
 - **Trap**: a block drawn whole is drawn even when half is off
   screen, so draws halve and triangles rise. On `WebGPURenderer` that
   trade is right; on the WebGL path, measure.
+- **Trap**: a cull sphere taken before the object has a world matrix
+  sits at the origin. The moss room's mill wheel never drew all night
+  (`f00e398`). Call `updateWorldMatrix(true, false)` first.
+- **Trap**: an `InstancedMesh` streamed with `frustumCulled = false`
+  is drawn whole in the main pass and again in every shadow cascade,
+  and a skinned rig with `frustumCulled = false` is never culled.
+  Pine Hollow's first frame paid 4.53M triangles for this (1.4b).
 - **Source**: `reference/max-ladders.md` §20.
+
+### 1.4b Per-instance and per-cascade culling on WebGL
+
+- **Look**: none; on a WebGL forest it is most of the frame.
+- **API**: plain `InstancedMesh`; each frame, rewrite the instance
+  matrices in the order [in view | casters whose shadow reaches the
+  view | the rest] and set `mesh.count` to the prefix a pass needs.
+  Shadows test a sphere swept along the light against the view's
+  planes. Per-cascade shadow-only copies live on a reserved layer
+  (30), drawn by three's `SunLight` cascades (§2.1).
+- **Code** (Pine Hollow `src/world/lod.ts:83`, at `035c546`):
+
+```ts
+// the sphere swept SHADOW_RUN metres along the light touches region pl
+function shadowSeen(x, y, z, r, pl = seen) {
+  let t0 = 0, t1 = 1;   // clip the segment by each plane pushed out by r
+  for (let i = 0; i < 8; i++) {
+    const n = pl[i].normal, d0 = n.x * x + n.y * y + n.z * z + pl[i].constant + r;
+    const dd = SHADOW_RUN * (n.x * LIGHT.x + n.y * LIGHT.y + n.z * LIGHT.z);
+    if (d0 < 0 && d0 + dd < 0) return false;
+    if (d0 < 0) t0 = Math.max(t0, -d0 / dd);
+    else if (d0 + dd < 0) t1 = Math.min(t1, -d0 / dd);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+// cullBatch: view set first in the owner's order (a still camera keeps a
+// still buffer), then casters, then the rest; rewrite only on a change
+```
+
+- **Values**: spheres grown 1.5 m for sway; `SHADOW_RUN` 500 m; tall
+  trees tested in 8 height bands, not one sphere (the loose sphere
+  is paid twice, once per cascade); rigs by a pose-proof sphere (the
+  rest shape's sphere grown by half plus 1.5 m, §7.10); fur thinned
+  past 35 m (§7.12).
+- **Cost**: first frame, desktop 767 draws / 4.53M triangles → 339 /
+  1.90M; phone 576 / 3.50M → 300 / 1.25M. Per cut: batches −1.60M,
+  rig spheres −310k, exact per-cascade sweep −130k, height bands
+  −211k on the phone. Every cut was proven by a same-frame pixel A/B
+  at the noise floor (`9e6c190`, `f713c4c`, `f646964`, `59ac506`).
+- **Status**: built (Pine Hollow); no picture change by design.
+- **Trap**: the cascade slices come from three's private
+  `SunLightShadow._cascadeData`; pin the three version. Swaying tips
+  at the screen edge need the sway margin. A `?nocull=<cut>` switch
+  per cut is how each saving was measured.
+
+### 1.4c `BatchedMesh` per material, and terrain that slides between levels
+
+- **Look**: none; it cuts draws where 1.4's blocks would raise
+  triangles.
+- **API**: `THREE.BatchedMesh`, one per material, filled with 24 m
+  chunks of static dressing, each chunk still culled in the view and
+  per cascade. Terrain: 60 m chunks at full and half density in one
+  `BatchedMesh`; between 120 and 160 m the full-density vertices
+  slide onto the half-density surface in the vertex shader, half
+  density beyond, with a 0.6 m skirt.
+- **Cost**: canopy town 610 / 2.35M → 555 / 2.09M (`f0b2e3e`); sites
+  555 → 361 draws (`77e0b42`); terrain 157k triangles in 26 draws →
+  60k in 1 (`31a3d2e`). All at the pixel noise floor.
+- **Status**: built (Pine Hollow).
+- **Trap**: figures far off stand on the physics ground, not the
+  drawn one: 883 seam vertices sat up to 86.5 cm off the collider.
+  Offset a grounded figure, render only, by the same three morphed
+  vertices the terrain shader reads (`a54846c`; error at 200 m went
+  from ±0.87 m to 0.000004 m).
 
 ### 1.5 Warm-up that compiles what the frame uses
 
@@ -300,10 +436,39 @@ renderer.compileAsync = async () => {
 };
 ```
 
-- **Status**: proven (the Western room).
+- **Status**: proven (the Western room). The WebGL form is built (Pine
+  Hollow): the renderer's first draw went from 3,025 ms to 38.5 ms,
+  and a new game had no frame over 50 ms in its first 30 s.
+- **Code**, WebGL (Pine Hollow `src/core/gfx.ts`, `f35a2cc`):
+
+```ts
+async warm(): Promise<void> {
+  const r = this.renderer, t = r.getRenderTarget(), sh = r.shadowMap.enabled;
+  let world, weapons;
+  try {
+    r.setRenderTarget(this.rtScene);          // the pass's own target
+    world = r.compileAsync(this.scene, this.camera);
+    r.shadowMap.enabled = false;              // the view-model pass has none
+    weapons = r.compileAsync(this.viewScene, this.viewCamera);
+  } finally { r.shadowMap.enabled = sh; r.setRenderTarget(t); }
+  await Promise.all([world, weapons]);
+  this.render(0); // composite, bloom, shadow maps, buffer uploads
+}
+```
+
 - **Trap**: with a `RenderPipeline`, three's own `compileAsync`
   compiles for the wrong target and the first real frame still
   stalls.
+- **Trap**: the renderer is not the only first-use stall. Pine
+  Hollow's census by phase found the HUD (327 ms), first-use rigs
+  (233 ms) and a minimap repaint (`3139135`). Log the peak ms and the
+  count of frames over 33 ms per phase, warm again behind every
+  realm or door fade, and keep the loading still up until warm-up
+  ends (§10.8). Interiors prebaked at build time cut realm entry from
+  6.3–9.9 s to 3.8–4.7 s (`4a4a5d3`).
+- **Trap**: the frame loop asks for its next frame first and guards each
+  system; one throw in a system stopped the moss room's loop for good on
+  a phone (`5763475`).
 
 ### 1.6 Old `ShaderMaterial`s: a bridge, never a home
 
@@ -339,8 +504,15 @@ class ShaderPort extends THREE.NodeMaterial {
   still frame. Port each effect into its own file as nodes and delete
   its GLSL in the same commit; make an unknown shader an error, not
   an empty draw.
+- **Second room**: Pine Hollow's spike lifted `ShaderPort` almost
+  verbatim and covered 41 of 59 material keys in 45 minutes. For a
+  patched `MeshStandardMaterial`, node slots set on it
+  (`colorNode`, `normalNode`, …) are copied across by
+  `NodeLibrary.fromMaterial`, which bridges it without touching the
+  call sites. `Points` need a real twin (§9.2); a bridge cannot do
+  them.
 
-### 1.7 Porting traps, from both rooms
+### 1.7 Porting traps, from three rooms
 
 Each cost a room hours; each has a fix.
 
@@ -352,8 +524,30 @@ Each cost a room hours; each has a fix.
   the normal under it and GTAO drew each puff as a dark disc.
 - **`positionLocal` on an `InstancedMesh`** already includes the
   instance matrix; use `positionGeometry` for the raw shape.
-- **Reversed `smoothstep` edges are undefined in WGSL.** Write
-  `1 - smoothstep(a, b, x)`.
+- **Reversed `smoothstep` edges are undefined in GLSL and WGSL.**
+  Write `1 - smoothstep(a, b, x)`. Pine Hollow fixed 31 of them in ten
+  WebGL shaders (`800a91c`); grep for them before any port, on either
+  renderer.
+- **`onBeforeCompile` never runs on `WebGPURenderer`, and nothing
+  errors** (Pine Hollow spike). Patched materials draw plain, a packed
+  normal/roughness/AO map is read as an RGB normal, and `ShaderChunk`
+  rewrites (fog, shadow) are ignored. Count the patches before the
+  spike; each is a port row.
+- **`renderer.capabilities` throws** on WebGPU; use
+  `renderer.getMaxAnisotropy()`.
+- **`info.render.calls` is a running total** on WebGPU; read
+  `info.render.drawCalls` (three 0.187 `Info.js:61`).
+- **PMREM** needs the node `PMREMGenerator`, after `await
+  renderer.init()`.
+- **`positionNode` on an `InstancedMesh` runs after the instance
+  matrix**; take a wind phase from `instanceIndex`, not the world
+  position.
+- **Wrapping the sun's shadow node from outside fails** ("No stack
+  defined for assign operation"); subclass `SunShadowNode` and
+  override `_setupCascades` (Pine Hollow spike `d891042`,
+  `src/core/gpu-sites.ts`).
+- **The spike leaves `tsc` errors** (24 in Pine Hollow); its branch
+  is not mergeable until they are gone.
 - **Screen-derivative flat shading** loses precision 30 km out on the
   phone; give the far mesh its normal.
 - **Instanced counts are sized on first draw.** Keep a fixed count
@@ -393,19 +587,122 @@ Each cost a room hours; each has a fix.
 - **Cost**: desktop CPU of the render call on the branch was the same
   or lower than WebGL (town 2.0 against 2.2 ms; gate 5.6 against
   5.8 ms). GPU time and the phone were never measured.
+- **Size a port by what reaches into three's lighting**, never by the
+  room note's guess. A `.replace()` at an include point that maps to a
+  node slot (`colorNode`, `normalNode`, `positionNode`, `emissiveNode`,
+  `opacityNode`) ports in minutes; one spliced inside the lighting
+  chunks is the cost. Pine Hollow: 24 replaces, one in lighting, sized
+  at 2 to 3 sessions, though its room note said 18 to 22 "for a port of
+  this shape". The industrial town room: about 600 lines in lighting, 18
+  to 22. Run the spike (§11.4).
+- **Every named patch asserts its anchor.** A `.replace()` aimed at a
+  chunk an earlier patch already replaced does nothing, silently:
+  Pine Hollow's bark relief never ran from V1 until `8147ab0`. Make
+  the patch helper throw when nothing matched, and prove each patch
+  runs on every material kind that takes it with a debug view.
+- **While the room stays on WebGL, new shading goes only into the
+  named module.** Pine Hollow deferred its swap and the debt grew all
+  night: `onBeforeCompile` uses 8 → 13, `ShaderMaterial`s 11 → 15,
+  `patchMaterial` calls 21 → 29. Count them at the start and the end
+  of the night, in `NEXT.md`.
+
+### 1.8b A room whose look is hand-written `ShaderMaterial`s
+
+The moss room had 25 hand-written `ShaderMaterial`s, no
+`onBeforeCompile` and its own `Pass` chain; 1.8's recipe did not fit it,
+and every TSL block in this file had to be translated by hand.
+
+- **What worked** (the moss room `src/render/look.ts`, `715babe`,
+  `0eb627f`): every term of the new look in one module, as GLSL
+  strings spliced into the shared chunks (`glsl.ts`'s `shade()` and
+  `applyFog()`) as their first line. Each string is empty when the
+  look is off, so `?look=old` compiles the old shader text byte for
+  byte; the old picture was proven unchanged by diffing the shader
+  text with the strings emptied. Zero added draws (450 against 450).
+- **Porting entries**: only renderer-free code (the §2.8 bake, the
+  culling, the governor) goes across unchanged. Where a proven entry
+  has only TSL, write its GLSL from the *Values* and say so in the
+  receipt.
+- **Skip the renderer spike** when a room has more than about 15
+  hand-written shaders and no phone reading is possible tonight, and
+  log it as a departure. The moss room did, rightly (`c3c62f2`).
+
+### 1.8c A frame-time governor that waits for the GPU (old L91)
+
+- **Look**: none; it holds the frame rate in the worst view.
+- **API**: a moving average of frame time; a render scale and, where
+  triangles are the bill, a share of the grass; a `fenceSync` after
+  the last pass.
+- **Code** (the moss room `src/render/engine.ts:362`, `f91cd65`): steps
+  resolution first, then grass, then resolution again.
+
+```ts
+if (this.frameAvg > 21) {          // EMA, weight 0.05, decided each 1.5 s
+  if (s > 0.8) s = Math.max(0.8, s - 0.1);
+  else if (this.detail > 0.5) this.detail = Math.max(0.5, this.detail - 0.125);
+  else if (s > 0.6) s = Math.max(0.6, s - 0.1);
+} else if (this.frameAvg < 17.2) {
+  if (s < 0.8) s = Math.min(0.8, s + 0.05);
+  else if (this.detail < 1) this.detail = Math.min(1, this.detail + 0.0625);
+  else if (s < 1) s = Math.min(1, s + 0.05);
+}
+grass.instanceCount = Math.round(n * Math.min(1, Math.max(0.4, k)));
+```
+
+- **Values** (Pine Hollow `src/core/resolution.ts`, `4895ee1`): down
+  0.08 after 1.25 s over 19.5 ms; up 0.13 after 0.35 s at or under;
+  floor 0.55 on the phone, 0.75 on desktop. Asymmetric, so one late
+  frame never drops quality.
+- **Status**: built in both rooms; never measured on a phone. Older
+  forms predate the remasters, also unmeasured on a phone: the
+  industrial town room's `Renderer.tickPerf` (render scale 0.55 to 1,
+  and `src/core/autotier.ts` drops a tier when that is not enough) and
+  the sky room's `src/render/governor.ts`.
+- **Trap**: resizing a busy drawing buffer stalls 56 to 118 ms against
+  2.9 to 3.9 ms idle. Put a `fenceSync` after the final pass, poll
+  `clientWaitSync(fence, 0, 0)` every 4 ms, and resize only once it
+  signals, at most 250 ms later (`825ad0a`).
+- **Trap**: shuffle the grass instances once at build, so drawing a
+  share thins the field evenly instead of dropping a corner.
+- **Trap**: a governor in a shared headless browser reads other
+  agents' load as the game's. Pine Hollow's third review was scored
+  on frames at scale 0.55 and called the image soft. Pin the scale
+  (`?res=1`) for every capture, critic and review.
+
+### 1.8d Measuring cost honestly
+
+- On desktop the requestAnimationFrame gap sits at the display's vsync
+  (16.7 ms), so every option "costs" the same. The moss room's spike
+  said its frame table showed "nothing about a phone's fill rate".
+- Report draws and triangles per pass from `renderer.info` (on
+  WebGPU, `drawCalls`), render ms as `render()` plus `gl.finish()`,
+  and GPU ms from `EXT_disjoint_timer_query_webgl2` where the browser
+  has it. A difference under about 0.3 ms is noise. Label any ms
+  *desktop, capped* or *desktop, uncapped*.
+- For a post pass, count texture reads per pixel; mark the phone's
+  fill rate as owed.
+- Wrap `renderBufferDirect` and the shadow `render` to attribute
+  every draw to its pass (Pine Hollow `perf.js`); a `?nocull=` switch
+  per cut takes each saving back out.
+- Prove a perf change changed no picture: a fixed 60 Hz clock, a
+  seeded `Math.random`, the frame frozen at a set count, a pixel diff
+  ×8, and a noise floor from two runs of the base (Pine Hollow
+  `perf-shots.sh`, `perf-diff.mjs`; "1,405,392 RGB pixels matched").
+- Never time frames while another lane shoots or builds: one
+  the moss room run during another lane's shoot read seven frames over
+  33 ms.
 
 ### 1.9 Untried here
 
-- **Measure on the phone** (old L92): no number in either room came
-  from a phone. The phone queue is
-  `src/scripts/memory/iphone/phone-queue.mjs` in the engine checkout;
-  without it, label every number "desktop viewport".
-- **A frame-time governor** (old L91): built but never judged. The
-  industrial town room's `Renderer.tickPerf` moves the render scale
-  between 0.55 and 1 from measured frame time, and
-  `src/core/autotier.ts` drops a tier when that is not enough; the sky
-  room has `src/render/governor.ts`. Both predate the remasters; no run
-  measured them on a phone. See 10.7.
+- **Measure on the phone** (old L92): no number in any of four rooms
+  came from a phone. A clean room has no phone queue of its own: say
+  so in `NEXT.md`, label every number "desktop viewport, `?tier=`",
+  and the phone reading is Jake's (§11.2).
+- **Occlusion queries for a canopy** (WebGL): Pine Hollow's four
+  reusable `ANY_SAMPLES_PASSED_CONSERVATIVE` queries over 6 m cells
+  took about 4% off a still frame and nothing while moving, since they
+  run only with the camera still (`ffac71c`). Measure a walking census
+  before counting it.
 
 ## 2. Light
 
@@ -422,8 +719,12 @@ Build light before any surface work, and set it as light, not as paint.
 - **API**: a `THREE.ShadowBaseNode` subclass holding several
   `DirectionalLight` shadow cameras, `shadow.autoUpdate = false`,
   `shadow.needsUpdate` on a cadence; on the WebGL path,
-  `DirectionalLight.shadow` the same way. (three's `CSMShadowNode` is
-  the stock alternative; neither room used it.)
+  `DirectionalLight.shadow` the same way. Stock alternatives:
+  three's `CSMShadowNode`, and three 0.187's `SunLight` addon
+  (`SunLight`, `SunLightShadow`, `SunLightNode`, `SunShadowNode`),
+  which runs on both renderers (`SunLight.registerNode(SunLightNode)`
+  on WebGPU). Pine Hollow ships `SunLight`: two cascades, phone 1024 px
+  over 70 m, desktop 2048 px over 110 m.
 - **Code** (the Western room `src/base/light.ts:197`):
 
 ```ts
@@ -447,8 +748,28 @@ _c.y = Math.round(_c.y / texel) * texel;
 - **Status**: proven (the Western room; r4 measured lit-to-shadow 0.70
   against the target's 0.68; re-review: "long raking late sun throws
   long shadows down the street").
-- **Trap**: a static sun is what makes "draw the zone map once"
-  legal. With a moving sun, redraw the far tier on a slow cadence.
+- **Trap**: a static sun is what makes "draw the zone map once" legal.
+  With a moving sun, redraw the far tier on a slow cadence. The moss
+  room's 26-minute day kept one 2048 map over 70 m redrawn every frame.
+- **Trap**: with a fixed sun, the far cascade redrawn every frame is
+  the first draw cut. In Pine Hollow's worst view the cascades were
+  447 of 911 draws, and its plan row for this was never begun; 1.4b
+  culled the casters instead.
+- **Trap**: any material that discards in its colour pass (hair
+  strands, alpha cards) needs a `customDepthMaterial` and
+  `customDistanceMaterial` with the same discard, or its thin tips
+  cast solid shadows (Pine Hollow, open at head).
+- **Grazing banks** (the moss room `b77efb3`, built): a "flight of steps
+  down every steep bank" where the sun only grazes went when the
+  filter widened and doubled its taps there:
+
+```glsl
+float graze = 1.0 - smoothstep(0.08, 0.5, dot(N, uSunDir));
+float t = uShadow.x * mix(0.75, 2.1, graze);   // filter radius
+// if graze > 0.02: 4 more axial taps at 0.62 t
+s = mix(s, s * 0.5 + s2 * 0.125, graze);
+```
+
 - **Source**: `reference/max-ladders.md` §1.
 
 ### 2.2 A near map that holds only near casters (old B7)
@@ -536,10 +857,26 @@ m.opacityNode = float(1).sub(smoothstep(0.05, 1,
 k.setX(n, 0.78 * (1 - 0.55 * skyAtPoint(_footP.set(x, fy + 1, z))));
 ```
 
-- **Values**: GTAO radius 1.2, thickness 1.5, half resolution,
-  temporal filter on; fades out between luma 0.35 and 1.6. Disc radius
-  `clamp(half * 1.3 + 0.2, 0.42, 1.8)` m, opacity 0.78 under rock and
-  0.35 under open sky, gone by 2.5 m off the ground.
+- **Values**: GTAO radius 1.2, thickness 1.5, half resolution, temporal
+  filter on; fades out between luma 0.35 and 1.6. Disc radius
+  `clamp(half * 1.3 + 0.2, 0.42, 1.8)` m, opacity 0.78 under rock; under
+  open sky 0.35 **failed** (invisible on the phone), so start from the
+  moss room's multiplied disc below. Gone by 2.5 m off the ground.
+- **Second room, no GTAO** (the moss room, built): the disc as a
+  multiply (`DstColor × src`, destination alpha kept), 0.62 under open
+  sky and 0.8 under the hills, radius
+  `clamp(girth * 1.25 + 0.16, 0.4, 1.9) * (1 + 0.22 * lift)`, with a
+  darker core under the soles, `1 - smoothstep(0.04, 0.5, r)`
+  (`4ddae6e`). Grass blades hid the disc, so the eight nearest bodies go
+  to the grass and terrain shaders and darken the ground there
+  (`a94f5bb`):
+
+```glsl
+uniform vec4 uBodies[8]; // x, z, reach, strength
+bsh = max(bsh, uBodies[i].w * (1.0 - smoothstep(uBodies[i].z * 0.5,
+      uBodies[i].z * 2.4, distance(base, uBodies[i].xy))));
+vCol *= mix(vec3(1.0), vec3(0.4, 0.46, 0.62), bsh * (1.0 - 0.5 * t));
+```
 - **Cost**: GTAO in the one scene pass: 944 against 1,674 draws for a
   prepass (9.0 against 15.8 ms). The discs: one draw.
 - **Status**: proven on desktop (r8 measured lum 0.203 under the boots
@@ -552,6 +889,16 @@ k.setX(n, 0.78 * (1 - 0.55 * skyAtPoint(_footP.set(x, fy + 1, z))));
   matrix; the first disc was invisible until it used
   `positionGeometry`. On the phone, make the disc stronger or use
   capsule shadows (untried).
+- **Trap**: on WebGL with hand-written shaders, `GTAOPass` needs a
+  normal pass that an override material cannot draw for grass or for
+  anything moved in the vertex shader (the moss room). Use the disc, or
+  a depth-only ink line (§10.12), for contact.
+- **Trap**: on a forest of alpha-cut cards, GTAO outlines every card
+  (Pine Hollow spike, `&full`: 914 draws, 9.6 ms). Crowns need
+  geometry or alpha-to-coverage first (§10.1).
+- **Trap**: pool the per-frame records; the moss room's disc update
+  allocated every frame until a critic's code read found it
+  (`03b1628`).
 - **Source**: `reference/max-ladders.md` §3.
 
 ### 2.5 Fill light as a light, not a pile of terms (old B10)
@@ -586,6 +933,17 @@ builder.context.irradiance.addAssign(a.mul(skyEff)
 - **Trap**: law 3. Build one sky term (from a probe or
   `LightProbeGrid`) and one bounce term (baked), and tune two numbers,
   not eleven. Never tune shade to a painting's RGB frame by frame.
+- **Second room** (the moss room, built): two numbers held all night on
+  the land: sky `mix(ground, sky, up) * 1.55`, shade 40% toward a tinted
+  grey, sun ×(0.99, 0.9, 0.74). What swung instead was the subject: the
+  living gained special cases one frame at a time in ten commits (a
+  lilac page with a pink hero at dawn, an amber hood going brown).
+- **Trap**: decide the subject's term once, in the receipt: a floor on
+  its shade and its share of the night, cave and mist washes. The moss
+  room's final values: shade floor `luma(sun) * 0.62 + luma(sky) * 0.6`
+  times (0.70, 0.67, 0.64); the living take 45% of the night wash; mist
+  on them is cut 62% between 38 and 110 m. Never patch the hero frame by
+  frame.
 - **Source**: `reference/max-ladders.md` §2.
 
 ### 2.6 Baked sky visibility: one switch for "underground" (old B10)
@@ -613,6 +971,32 @@ export const skyVis = mix(float(1), probe.sample(probeAt).r, probeIn);
   tower. A cave fill with direction (violet, stronger from below and
   one side) let lamps read; a warm cave fill made every mine one
   orange.
+
+### 2.6b Indoors: one eased switch
+
+- **Look**: a hall or house reads as inside: dimmer sky, warm fill,
+  lamps doing the work, glass clear from within.
+- **API**: one uniform `iw`, eased 0 → 1 while the camera is under a
+  roof, read by the light rig, the fog, the weather and the window
+  material (`uIndoors`).
+- **Values** (Pine Hollow `bdc85c7`): hemisphere ×(1 − 0.74 iw); sky
+  colour toward (0.62, 0.5, 0.36); fill ×(1 − 0.8 iw); exposure ×(1 +
+  0.3 iw); rain and mist off and fog thinned 75% indoors; the room's
+  lamps take the light pool; windows glow only from outside.
+- **Status**: built (Pine Hollow); unjudged. The Market Hall was still
+  "black above lantern height" at the close.
+- **Trap**: a top-down or per-vertex lamp bake has no walls; the porch
+  lantern lit the floor inside (2.8).
+
+### 2.6c Characters in the dark: a fill that grows as the sky dims
+
+- **Look**: people underground are people, not black cut-outs.
+- **Values** (Pine Hollow `3da2114`, built): `uCharLift = (1.0, 0.8,
+  0.58) × max(0, 1 − hemi.intensity) × 0.9`, weighted `0.6 + 0.4 ·
+  normal.y`; a belt lantern on the hero underground (`e6bfc27`).
+  "The dwarves read as black silhouettes underground" was the fault.
+- **Status**: built; the light score rose 6 → 7 in the fourth review,
+  with the lamp work beside it.
 
 ### 2.7 Many lamps: a fixed pool, clustered (old B12)
 
@@ -685,6 +1069,28 @@ return t.rgb.mul(near).mul(facing).mul(poolsOn).mul(inside);
   m out along the normal) was barely visible. Pools wider than about
   twice their height read as a wash: more, smaller pools. Warm pools
   against a blue moon; white pools drowned.
+- **Third room** (the moss room `26e8b9c`, proven: "Lanterns light
+  nothing" left the list, and the critic wrote "Flame changed the yard's
+  value and colour"): the Western room's falloff as written, in a 512²
+  RGBA8 `DataTexture` over 500 m with no height layers. Decay 1.6 ("a
+  square law burns the lamp's own post"); reach 12 m for lamps, 15 for
+  fires, 40 for the beacon. Stored at half strength through a soft
+  shoulder, `v / (1 + 0.25 v) * 127.5`, so a pool never clips to a flat
+  disc in 8 bits. Rebaked whenever the set of lit fires changes; the
+  live point light keeps only the flicker, at about 43% of its old
+  power.
+- **Per-vertex form** (Pine Hollow, built): lamp light baked into a
+  vertex attribute (`aLampLit`); sap light and cave key lights baked
+  into the rock (`636c786`, `c22611f`); window daylight baked only,
+  never in the live pool (`986eb90`).
+- **Trap**: a prop placed after the bake draws black underground: Pine
+  Hollow's trophy wall, then every quest prop and cache. Bake at
+  placement, in world space (`40fba4c`).
+- **Trap**: a bake has no walls; mask it by room or bake per room, or
+  porch light lands on the floor inside.
+- **Trap**: a 40 m pool on grass at night turns the field chartreuse
+  (the moss room); end it sooner, or lay it in broken strokes
+  (`b5bc56b`).
 
 ### 2.9 The sun desaturated, the colour put in the sky (old B11)
 
@@ -726,6 +1132,9 @@ glow = glow.add(base.mul(air.sunCol.mul(round).mul(0.35)
   0.128, left the fault list).
 - **Trap**: a saturated complementary fill (violet on green) has
   nothing to multiply and gives black. Grey the fill.
+- **Trap**: ×1.7 is a desert's number. Pine Hollow's forest held at
+  grey mix 0.7, fill ×0.75, sqrt lift 0.22 ("a quieter grey fill",
+  `3412522`, `chars/material.ts:191`). Start at ×1 and judge.
 
 ### 2.11 Hero light for one prop: additive spill meshes
 
@@ -751,6 +1160,17 @@ c.setRGB(c.r / (1 + c.r), c.g / (1 + c.g), c.b / (1 + c.b));
   experiments; the regulator left the critic's list).
 - **Trap**: it lights shadowed and lit parts alike. A tool for one
   prop, not a lighting system.
+- **Second use: wall-lantern wash quads** (Pine Hollow `3da2114`,
+  built): a hall of twenty lanterns and five live lights. Each wall
+  lantern gets a 6 m quad a hand off its wall that multiplies what is
+  behind it by `1 + f` (`DstColor`, `One`), `f = 0.512 / pow(0.64 +
+  r², 1.5)` (the light a lantern 0.6 m out would throw, inverse square
+  with the cosine), faded out between 1.5 and 3 m, tinted (1.0, 0.6,
+  0.27) × 5. The stone keeps its joints and colour; no light is
+  spent. It multiplies people too.
+- **Trap**: a halo on every lamp is one additive point and one draw;
+  over an emissive it washes the emitter to cream (`fd31aef`). Halos
+  only on visible sources.
 
 ### 2.12 Failed or unproven here
 
@@ -763,6 +1183,10 @@ c.setRGB(c.r / (1 + c.r), c.g / (1 + c.g), c.b / (1 + c.b));
 - **A global night lamp gain** (the industrial town room): 0.85 → 1.5
   moved nothing visible; the target wanted more lamps, not brighter
   ones.
+- **Mine light by values alone** (Pine Hollow): "murky" was named in
+  three reviews despite six passes (halved ambient, wash quads, key
+  lights, a lowered furnace light, a cool fill, greyer floors). No
+  pass opened a light debug view or an exposure meter; §11.6 says to.
 
 ### 2.13 Untried here
 
@@ -846,6 +1270,11 @@ col.addAssign(vec3(5, 2.4, 0.7).mul(pow(max(sd, 0), 900)));
   hot core". WGSL leaves `smoothstep` with reversed edges undefined:
   write `1 - smoothstep(a, b, x)` (the Western room's `fall()`), never
   `smoothstep(b, a, x)`.
+- **Trap**: a horizon over about 1.6 clips to white at exposure 1.3
+  under AgX. Pine Hollow's horizon at 0.86 × 2.0 made "every gap in
+  the trees white"; (0.66, 0.76, 0.90) × 1.6 with a zenith of (0.16,
+  0.36, 0.80) × 1.3 held (`4f865dd`). A canopy fog at 1.25× the fog
+  colour washed out the same way (`7e266bf`).
 - **Source**: `reference/max-ladders.md` §6 rung 1.
 
 ### 3.2 Aerial perspective: one fog function in every material
@@ -937,6 +1366,24 @@ return vec4(mix(air, uFogX[1].rgb, s), f);
   (2.4). A fog colour by compass direction is art (old C18): the
   target kept a far mesa orange away from the sun, so the "away" side
   is warm dust, not violet.
+- **Two more rooms** (proven for both): Pine Hollow's one fog function
+  (`phFogEval` in every material, from V1) was the strength every one of
+  four blind reviews named; V2 added clear air at arm's length,
+  `near = d² / (d + 24) · 1.22` (`141a168`); densities forest 0.0047,
+  canopy 0.0026, crown 0.0016. The moss room gave each country its own
+  air as multipliers into the one function (`bd4dfa8`), blended by where
+  the eye stands:
+
+| Region  | Haze | Fog colour × | Sky ×             |
+|---------|------|--------------|-------------------|
+| Bog     | 2.4  | .98 .97 .78  | 1                 |
+| Ridge   | 0.5  | 1            | .82 .97 1.26      |
+| Thicket | 1.7  | 1            | 1                 |
+
+- **Trap**: regional air goes in as multipliers and a density, never
+  as a colour mixed over the result (3.6, the storm). And a fog the
+  room note says to keep is kept: Pine Hollow's "must not change" fog
+  was retuned three times toward generated targets (law 3, §11.9).
 - **Source**: `reference/max-ladders.md` §5 rungs 1–2;
   `reference/threejs-ecosystem.md` §2.10.
 
@@ -1066,6 +1513,10 @@ for (let k = 0; k < 3; k++) {
   on its own draws every lobe's lower arc across the cloud. The
   explicit mip level 0 is likely there because the bearing wraps and
   its derivatives jump at the seam (inference).
+- **Not used in the next two rooms**: the moss room's ink clouds stayed
+  a noise threshold drawn as unpainted paper (`fd2bd84`); Pine Hollow
+  rebuilt its clouds as fbm noise with no receipt. No critic named
+  either sky. In a stylised room, follow the style (§10.13).
 - **Source**: `reference/max-ladders.md` §6 rungs 3–4.
 
 ### 3.5 Sun shafts in screen space
@@ -1131,6 +1582,11 @@ gl_FragColor = vec4(vec3(sky * glow * (0.35 + lum * 0.4)), 1.0);
   The Western room's phone tier has no depth target, so no shafts on the
   phone (law 10). For shafts where the composition wants them, use cards
   (3.7).
+- **The form with no depth target** (Pine Hollow, from V1, named a
+  strength in three reviews): a 32-tap radial blur of the HDR frame
+  above 0.7, decay 0.975, a soft knee, gain 1.6, eased off when facing
+  the sun, `× (1 − 0.5 · smoothstep(0.55, 0.92, facing))` (`c8cab76`).
+  It runs on the phone tier too.
 - **Source**: `reference/max-ladders.md` §5 rungs 3–4;
   `reference/threejs-ecosystem.md` §2.10.
 
@@ -1193,6 +1649,13 @@ gl_FragColor = vec4(vec3(sky * glow * (0.35 + lum * 0.4)), 1.0);
   512² roof height map so no rain falls under a roof, drops coloured by
   the hero lights they pass. R36: "Rain as scratches of one width"; the
   fix named is width and alpha by view depth, in two or three layers.
+  The moss room built rain for a phone's narrow frame, which "held three
+  or four streaks": 420 → 1,050 drops a second, one in three falling 1.5
+  to 6.5 m from the lens at size 0.07 and alpha 0.42, ground rings 26 →
+  64 a second (`5f7426c`); built, not judged.
+- **Dapple**: sun broken by boughs overhead, the canopy shadow
+  multiplied by patches and coins of sun (Pine Hollow `17b5e32`,
+  `fa83a57`); built, no verdict.
 - **Fog volumes**. `VolumeNodeMaterial` (25 march steps by default,
   `scatteringNode`, `offsetNode`, lit by the scene's lights; examples
   `webgpu_volume_lighting`, `_traa`), and `RaymarchingBox(steps, fn)`
@@ -1697,6 +2160,17 @@ g.cyl(1.25, 1.14, 0.6, 16, { at: [0, .65, 0],
   gradient: the ladle's hot course "is an even band, with no falloff".
   A normal-mapped plank with a per-board tone would read the same at
   10 m for fewer triangles (the ledger's view, untried).
+- **Trap**: grain laid from world position and normal gives "fine
+  moire rings on any round timber seen close" (the moss room). Lay bark
+  strips by the angle round the grain, 14 to a turn, sized with
+  `fwidth`, and switch on curvature (`7cab9b2`, built):
+
+```glsl
+float bent = step(2e-5, dot(fwidth(N), vec3(1.0)));
+float turn = atan(dot(N, cross(gd, gu)), dot(N, gu)) * (14.0 / 6.2832);
+float girth = length(fwidth(vWp)) / max(fwidth(turn), 1e-5);
+float across = bent > 0.5 ? turn + wander : dot(vWp, sd) / 0.23;
+```
 
 ### 4.10 Emitters from albedo over 1; a room behind lit windows
 
@@ -1739,6 +2213,11 @@ quad(m, [x0, yW, zg], [x, yW, zg], [x, y1, zg], [x0, y1, zg],
   "flat yellow panes ... 249,181,90" fixed in `c5688f8`, r7 still
   "flat windows" at the saloon, r8 "Few windows are lit". The room
   geometry (`ffde283`) was never praised by name.
+- **Second room** (Pine Hollow, built; "lit lodge windows" in a
+  review's best five): emissive (2.5, 1.12, 0.3) at opacity 0.62; the
+  glow mottled in world space at two scales; the glass clears from
+  inside through the shared eased `uIndoors` (2.6b) (`712a962`,
+  `cd37d74`, `871ebf1`).
 - **Trap**: an emitter with no blue clips to saturated yellow; one
   with too much goes white. A room at 6 cm depth has no parallax; that
   is what shader interior mapping adds (4.12). Emitters are lamps, not
@@ -1941,6 +2420,23 @@ h += ridge;
 - **Trap**: the south ridge could not take the same cut: "its crest
   then read as reachable for 40 m". A cut to a height term changes
   where players can go; re-run the reach test (5.5).
+- **Write the fault as a test first** (the moss room, proven: the ford's
+  slab left the critic's list). The water at the ford hung as a slab.
+  An engine lane wrote a test over the functions before touching them:
+  at every step of the drawn ribbon, the land at each edge is no more
+  than 0.15 m below the water. On HEAD 61 of 128 edges failed (worst
+  4.33 m) and 69 water samples lay on the lane. The fix changed the
+  function: `streamBank` only raises land (0.4 m over the water from
+  3.6 m out, a 31° inner face, a 2.5 m crest, an 18° shoulder), and
+  `waterAt` reads the same triangles that are drawn. Both counts went
+  to zero (`fa044f5`, `69db2cb`; `src/world/streambank.test.ts`). The
+  barrow's "brown teeth" went the same way, 11 failing hole cells, then
+  a cut by half cells (`0db0404`). A form fault with a numeric test can
+  go to an engine lane, briefed "geometry only, not the shader".
+- **Trap**: in a painted or lined look, shader paint can end a band
+  fault, as the moss room's far-hill drifts did. Write that choice in
+  `LOOK.md` first, with the light-only debug frame showing where the
+  band lives; a skipped first-five row goes in the plan's departures.
 
 ### 5.3 Far land: bicubic reads, band-limited relief, rows near the edge
 
@@ -2428,12 +2924,17 @@ const halo = fall(wide, 0.6, dist);                 // vein light reaches a stri
 
 ## 6. Vegetation and water
 
-No room proved a plant or a water technique. The Western room built all
-five (grass, an ecosystem, trees, wind, a river): the critic failed the
-plants, and both the critic and R2 called the river a pattern. The
-industrial town room's grass field, leaf cards and mirrored coolant were
-built before its run and nobody judged them. This section says what was
-built, why it failed, and the ladder for the next room.
+The Western room built all five (grass, an ecosystem, trees, wind, a
+river): the critic failed the plants, and both the critic and R2 called
+the river a pattern. The industrial town room's grass field, leaf cards
+and mirrored coolant were built before its run and nobody judged them.
+The next two rooms moved plants forward: the moss room's painted grass
+and lobed crowns held under an ink line (6.1, 6.3), and Pine Hollow's
+forest at walking height topped a blind review's best five, with cards
+that keep their cover far off (6.11) and spruce boughs built as sprays
+(6.12). Cards still fail at arm's length, and no room has proven water.
+This section says what was built, what failed, and the ladder for the
+next room.
 
 ### 6.1 Grass as instanced tufts on a jittered grid
 
@@ -2484,6 +2985,14 @@ const z = gz + R(0, G_STEP);
   the run tried unshadowed wrap three ways before a probe found the
   colour was the cause. Blades of one flat triangle with flat normals
   are shards at the golden lenses.
+- **Second room** (the moss room, worked in its painted look):
+  three-value blades in combed swaths (`2d6394a`, `15f2689`); the far
+  bands left the critic's list by pass 4. Cost is the catch: about 1M
+  triangles of grass per open hill, half the frame, where this entry's
+  54k is all plants. Grass is the governor's second lever (1.8c).
+- **Trap**: under an edge pass, a crease test fires beside every blade
+  and the meadow turns to grey stipple; grass writes 0 to the line's
+  mask (§10.12, `be2db6c`).
 - **Source**: `reference/max-ladders.md` §9 rungs 1 and 2.
 
 ### 6.2 An ecosystem from fields, big things first
@@ -2571,6 +3080,12 @@ readonly stiffMat = makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
   town room's firs were on a hill the haze ate: compute screen size
   first (size × sin(grazing angle) / distance, at 402 px wide) and check
   which mesh is on screen.
+- **Third room** (the moss room `9b70bca`, worked under an ink line): a
+  crown from 3 to 4 icospheres at 0.58 to 0.78 of its radius, squashed
+  0.74, plus `3 + rad` small sunlit lobes on top; no crown fault was
+  named after pass 1. A 20-face ball far off "showed as a hexagon"
+  (`44b014e`): give far crowns enough faces. The Western failure was
+  light on flat facets, not the solid crown.
 - **Source**: `reference/max-ladders.md` §9 rungs 4 to 6.
 
 ### 6.4 Wind in `positionNode`
@@ -2629,6 +3144,10 @@ if (opts.wind) m.positionNode = windPos(u.uWind);
   light on a flat-normal crown is still a lit stone.
 - **Trap**: `docs/LOOK.md` lists light through thin things as "Cloth
   and faces; leaves not yet": no light from behind a leaf.
+- **Cheap leaf light on cards** (Pine Hollow `141a168`, built): bend
+  the normal toward the sky, `normal += upV · max(0.5 − dot(normal,
+  upV), 0)`; widen the texture's own light and dark, `rgb *= min(0.62 +
+  11 · luma, 1.5)`; light through from behind (1.0, 0.96, 0.42) × 0.78.
 
 ### 6.6 The river as a node shader
 
@@ -2860,6 +3379,65 @@ Vegetation (`reference/max-ladders.md` §9):
 - **Source**: `reference/max-ladders.md` §7, §9;
   `reference/threejs-ecosystem.md` §2.4, §2.12, §2.16, §3.4 to §3.6.
 
+### 6.11 Cut-out cards that keep their cover far off
+
+- **Look**: far boughs stay boughs instead of turning into solid
+  slabs or dissolving to sky as the mips average the alpha away.
+- **API**: in the card material's fragment (an `onBeforeCompile` patch
+  on WebGL; `opacityNode` on WebGPU): a sharp alpha edge from `fwidth`
+  near, the averaged alpha far, picked by the mip level; `alphaTest
+  0.42`, `alphaToCoverage: true`, MSAA 4.
+- **Code** (Pine Hollow `src/core/gfx.ts:198`, `d4a2493`):
+
+```glsl
+float phA = diffuseColor.a;
+float phSharp = clamp((phA - 0.34) / max(fwidth(phA), 1e-4) + 0.5, 0.0, 1.0);
+vec2 phTx = vMapUv * vec2(textureSize(map, 0));
+float phLod = 0.5 * log2(max(max(dot(dFdx(phTx), dFdx(phTx)),
+                                 dot(dFdy(phTx), dFdy(phTx))), 1e-8));
+diffuseColor.a = mix(phSharp, clamp(phA * 1.3, 0.0, 1.0),
+                     smoothstep(3.4, 5.2, phLod));
+if (diffuseColor.a < 0.02) discard;
+```
+
+- **Values**: edge at 0.34; far alpha ×1.3; blend over mip 3.4 to
+  5.2.
+- **Status**: built (Pine Hollow); the third blind review's best five
+  led with the forest at walking height. No critic judged the cards
+  alone.
+- **Trap**: cards fail at arm's length; "flat cards that read as paper
+  up close" was named in three reviews. Mitigations, all built:
+  foliage dithered out from 3 m and fully gone inside 45% of that
+  range, not 20% ("a stipple of dots over the whole picture",
+  `3f74a70`); foliage on the lens-to-hero line thins (`uSight`);
+  crown volumes fitted to the leaves (the old ellipsoids held only 63
+  to 77% of them, `8594157`).
+- **Trap**: TRAA and GTAO outline every card and lose the MSAA edges
+  (§10.1). This was one of the reasons Pine Hollow did not swap.
+- **Far crowns** (built): past 120 to 136 m the crown cards flatten to
+  half the triangles and cross-fade by dither (`0a6b75d`); phone
+  scatter radii deadwood 70 m, rocks 90 m, cliffs 200 m, each dithered
+  out over its last 14 m, because fog at 70 m is only about 20%
+  (`2f42fd7`).
+
+### 6.12 Conifer boughs as sprays on a limb; atlases drawn by script
+
+- **Look**: a spruce reads as needles on limbs, dark at the trunk and
+  lit at the tips, not as a fan of cards.
+- **Values** (Pine Hollow `141a168`, built from a target): each bough
+  is a limb with paired sprays, a tip spray and curtains under it; 5,
+  4, 3 or 2 pairs by bough length near, 2 far; shading 0.36 at the
+  trunk to 1.24 at the tips. A spruce is 7.5k triangles near. Ferns as
+  seven arched fronds in rosettes, capped at 1,200 near and 340 on the
+  phone.
+- **Atlases**: drawn in code by script (`scripts/gen-boughs.py`,
+  `gen-grass.py`, `gen-fern.py`, PIL): pine and birch crowns as many
+  small masses, weeping birch twigs instead of "lime discs", grass in
+  drifts from a second seeded pass.
+- **Status**: built. The third review: "Forest ground cover and bark
+  are dense and good"; the fourth still found "card-fan trees" in the
+  Crown realm.
+
 ## 7. Characters
 
 Faces were the most judged thing in either room and the least settled.
@@ -2932,6 +3510,9 @@ elif round_cap:
 - **Trap**: rings do not fix intersections. R3 still names "Odell's
   sleeve holes". After every rebuild, look for cloth holes in the
   dialogue camera.
+- **Trap**: a ring's seam vertex, doubled for its UVs, keeps two
+  normals, so every limb shows a hard lit line down one side. Average
+  the two (Pine Hollow `fa764a8`).
 
 ### 7.3 Fix the skin weights before any pose
 
@@ -3120,6 +3701,8 @@ mat.headY.value = restNeck + 0.15;   // the head's centre
   The talk reflector is in 2.12 (unproven). (old F53, F54)
 - **Trap**: a saturated complementary fill on skin or dark cloth gives
   black. Grey the fill.
+- **Underground**: 2.6c, a fill that grows as the sky dims. The
+  forest's values for 2.10 are in 2.10's last trap.
 
 ### 7.10 Bone-sphere culling for skinned bodies
 
@@ -3152,6 +3735,10 @@ s.applyMatrix4(_inv.copy(m.matrixWorld).invert());
   `b427d08`, `f96fd86`, `f463ddb`, `72a6643`).
 - **Trap**: the same pass yields each body's footprint (lowest bone,
   half breadth), which feeds the contact disc in 2.4.
+- **A variant with no per-frame cost** (Pine Hollow, built): one fixed
+  pose-proof sphere, the rest shape's sphere grown by half plus 1.5 m,
+  holds any pose; −310k triangles and −23 draws at the first frame. A
+  frame lane reinvented it because its brief did not carry this entry.
 
 ### 7.11 Failed or unproven here
 
@@ -3164,7 +3751,29 @@ s.applyMatrix4(_inv.copy(m.matrixWorld).invert());
   code (`src/chars/humanoid.ts`, `d6139f0`: sloped shoulders, tapered
   forearms, curled fingers, elbows and knees on three rings); its
   LOOK.md marks it "Done", but no ledger entry and no critic verdict.
-  Unproven.
+  Unproven. Pine Hollow then followed all of §7 and §8 by a complete
+  receipt and built the hunter, 14 creature kinds, townsfolk, dwarves,
+  elves and more in code in one night (16,794 triangles, 4 draws, 44
+  bones for the hunter). Blind animation-and-detail went 4.25 → 4.63 →
+  4.88 → 4.88; reviews: "she reads as a green rectangle with gear on
+  it", "every person is the same mannequin", "built from plain shapes
+  and cards". Budget bodies in code as a multi-night area, or start from
+  a rigged base; one night does not get there.
+- **Painted shadow on faces** (Pine Hollow `cc9efdc`, failed): nostril
+  and fold shadows painted on; the next commit found the heads were
+  "smooth eggs" (`c5fd6f4`). Shape the sockets, brow and jaw first
+  (law 1).
+- **Patterns on skinned bodies** (the moss room, worked): every hide and
+  cloth pattern laid in rest-pose space (`vRest`), projected on the
+  normal's dominant axis so it stays on the body (`c66b701`,
+  `3f12ef9`); the critic's creature row rose to 8. 7.5's rule holds
+  for any pattern on a skinned body, not only faces.
+- **A free Verlet cape** (Pine Hollow, failed): a 17 × 14 sheet "will
+  not hold pleats", so the folds were drawn onto the sheet; the fourth
+  review: "the cloak does not move".
+- **A horse coat** (Pine Hollow): long fur "read as wood grain", sleek
+  read as "glossy plastic"; a matte coat with black hair that takes no
+  shine scored 6. A short coat is rough, never glossy.
 - **Coat tails that move** (old F55, the Western room): spring-hinged
   duster tails (`5525aa9`, `258e5fc`); the motion lane's own strips say
   "part fixed": at a sprint each tail still kicks out to its side, "two
@@ -3195,7 +3804,18 @@ s.applyMatrix4(_inv.copy(m.matrixWorld).invert());
   full-screen pass (estimate).
 - **Hair** (F53): cards with alpha and two shifted highlights,
   `alphaHash` or `alphaToCoverage` under TAA; shells for fur. §12
-  rung 4. Phone: cards and 8 shells on the hero (estimate).
+  rung 4. Phone: cards and 8 shells on the hero (estimate). Cards that
+  discard need a `customDepthMaterial` with the same `alphaTest`, or
+  thin hair casts a solid shadow (Pine Hollow, open).
+- **Fur as lofted locks** (Pine Hollow, built, not yet good): about
+  400 tufts a beast grew to about 15.5k triangles of "locks". Lock
+  width for its length: bear 0.26, boar 0.24, wolf 0.17 (0.11 read as
+  "quills"); coat below the knee and hock 0.8, 0.75 and 0.62 of the
+  body's (0.42 was invisible). Past 35 m it keeps `(35 / d)^1.5` of
+  the locks over a fixed-seed shuffle, never under 30%, and leg and
+  tail fur stay out of the far cascade (`270ebd5`: creatures 55k →
+  36k triangles in the main pass). Reviews: "a wall of paper strips",
+  then "toy bear". Expensive, unproven.
 - **Cloth sheen and capes** (F53, F55): `sheen`, `sheenColor`,
   `sheenRoughness` on `MeshPhysicalMaterial`; a fuzz rim
   `(1 - N·V)^k`; capes by a CPU XPBD solver of 100 to 400 particles or
@@ -3338,6 +3958,33 @@ export function twoBone(l1: number, l2: number, dist: number,
   slide a few cm; the body shoved by knockback slides because it is
   not told its speed. `HumanAnim.planted = false` switches it off for
   a before and after from one build.
+- **Trap**: feet are only planted where the drawn ground is the
+  physics ground; on a terrain LOD they float or sink unless the
+  render offset of 1.4c is applied.
+- **Second room** (Pine Hollow `3412522`, built; `chars/motion.ts:93`):
+  cadence `0.86 + 0.13 · min(v, 7.5) + 0.12 · sprint` became `1.0 +
+  0.185 · min(v, 7.6)`; reach `0.86 − 0.07 · run` became `0.74 − 0.04
+  · run`; the run blend `smoothstep(3.4, 5.4)` became `(2.2, 5.2)`;
+  with a height and normal per foot (8.4's next rung, built). Slip
+  2.3, 1.6 and 0.8 cm per metre for walk, run and sprint (a different
+  measure from the table above). Reviews: "stiff". These values are
+  the body's, not universal: measure, don't copy.
+- **Quadrupeds and mounts: measure the stride from the rig** (Pine
+  Hollow `b96a030`, `f488639`, built): `scripts/mount-strides.mjs`
+  poses the rig at 360 phases and sums the backswing of each planted
+  hoof tip (within 4.5 cm of the lowest foot). The gait phase advances
+  by `speed · dt / cycle · 2π`; a two-joint fix holds each
+  weight-bearing hoof; a rig test checks 240 frames per gait.
+
+| Mount | Walk m | Trot m | Gallop m |
+|-------|-------:|-------:|---------:|
+| Horse | 1.039  | 2.506  | 6.519    |
+| Elk   | 1.094  | 2.61   | 6.46     |
+| Ram   | 0.869  | 2.108  | 5.647    |
+
+  The same room's creatures still guessed their stride (`height ·
+  scale · 1.15`); guessed strides slide. A touchdown test lost 103 of
+  400 gallop strikes until the audio lane fixed it.
 - **Source**: `reference/max-ladders.md` §13 rungs 1 to 2;
   `reference/procedural-authoring.md` §7.
 
@@ -3516,7 +4163,28 @@ outgoingLight = mix(outgoingLight,
   phone frames wash pale through one fight and guessed "a hit flash
   or a knocked-down tint that holds for seconds, added to bloom":
   keep the flash short and under the bloom threshold (law 9).
+- **Second room** (Pine Hollow `efc321c`, `800a91c`, worked once
+  applied): body ×(1 + 1.1 · flash), rim (1.0, 0.5, 0.2) · (0.012 +
+  0.14 · fr²); the fourth review no longer named it. It was applied
+  only after a review saw "a hit turns the Taproot Engine into a flat
+  white cut-out", this entry's own example, because no fight lane's
+  brief carried this entry (§11.3).
 - **Source**: `reference/max-ladders.md` §14.
+
+### 9.1b Prove an effect draws before tuning it
+
+- **Look**: every effect puts pixels on screen.
+- **What happened** (Pine Hollow, from V1): whole families never drew.
+  Additive tells and tracers wrote zero alpha, and three's
+  `AdditiveBlending` is `SRC_ALPHA, ONE`, so alpha 0 draws nothing
+  (`0897aed`). A canvas `destination-in` mask cleared the atlas's glow
+  and smoke cells, so "every flame, spark, dust puff, muzzle flash,
+  hit burst and dissolve ember" sampled an empty texture (`22617a6`).
+  Recipes had been made "3 to 6 times over white" to make up for it
+  (`5c9979c`).
+- **Rule**: in the baseline (§11.2), stage every effect once and count
+  the pixels it changes against a frame without it. Clip canvas masks
+  to their cell. Status: built; found by accident mid-night.
 
 ### 9.2 Points on WebGPU: an instanced quad twin
 
@@ -3662,14 +4330,63 @@ atmo.uLensTo.value.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
   within 0.5 to 1.0 m of the lens goes too. Timber only: a wall with
   a hole in it shows the empty inside of the house.
 - **Cost**: not measured; a few ALU ops per timber fragment, no draw.
-- **Status**: unproven (the Western room `d82f476`, NEUTRAL). play3 8
+- **Status**: unproven in the Western room (`d82f476`, NEUTRAL). play3 8
   still: "poles, bushes and townsfolk stand between lens and hero in
   about 16 of 410 desktop frames". It masks only timber in merged cells;
-  R2's composition rise 5 → 6 was mostly golden framing.
+  R2's composition rise 5 → 6 was mostly golden framing. **Proven in the
+  moss room** in another form (below): the critic's orbit row went 5 → 7
+  and composition 5 → 8.
+- **The moss room's form: cut in the hero's shape** (`0baa045`,
+  `src/render/toon.ts`), for a room whose posts are merged into walls
+  with no per-vertex attribute. Every non-living material discards
+  what lies between lens and hero inside a hero-shaped tube of
+  constant screen radius, with a dithered rim, when the hero is 2 to
+  15 m off, ending 0.45 m before them:
+
+```glsl
+vec3 toH = uPlayer.xyz + vec3(0.0, 0.95, 0.0) - uCamPos;
+float hl = length(toH); vec3 hd = toH / max(hl, 0.001);
+vec3 toF = vWp - uCamPos; float along = dot(toF, hd);
+if (hl < 15.0 && hl > 2.0 && along > 0.0 && along < hl - 0.45) {
+  vec3 atH = uCamPos + toF * (hl / max(along, 0.001));
+  float hy = clamp(atH.y - uPlayer.y, 0.3, 1.5);
+  float off = length(atH - vec3(uPlayer.x, uPlayer.y + hy, uPlayer.z));
+  float th = fract(dot(gl_FragCoord.xy, vec2(0.7548777, 0.5698403)));
+  if (off < mix(0.42, 0.74, smoothstep(0.3, 0.8, hy)) * (0.78 + 0.22 * th)) discard;
+}
+```
+
+- **Foliage: cut whole clumps, never dither** (the moss room `5512768`,
+  `aca929e`): a dithered crown the lens sat in "hung as a dark
+  stippled sheet over half a phone" (`36335ba`); under an edge pass
+  every dither hole is an edge. Drop a whole clump when its centre is
+  within 3 m of the lens-to-hero line and above the hero's height +
+  2.2 m, and anything within 0.9 m of the lens:
+
+```glsl
+if (distance(vWp, uCamPos) < 0.9) discard;
+vec3 mid = vWp - normalize(vN) * 1.4 - uCamPos;   // the clump's centre
+vec3 wH = uPlayer.xyz + vec3(0.0, 0.95, 0.0) - uCamPos; float wl = length(wH);
+float wt = wl < 15.0 ? clamp(dot(mid, wH / max(wl, 0.001)), 0.0, max(wl - 0.8, 0.0)) : 0.0;
+if (length(mid - wH / max(wl, 0.001) * wt) < 3.0) discard;
+```
+
+  In a lineless photoreal room, a dither works for leaves if it is
+  fully gone inside 45% of its fade range (Pine Hollow, 6.11).
+- **Pine Hollow's form for unmerged meshes** (`37f439c`, built):
+  uprights up to 0.6 m radius cut by an interleaved-gradient dither
+  inside a lens-to-hunter cone, and the camera arm ignores them;
+  arena frames with the hero hidden went 58 → 0.
 - **Trap**: plants and people need their own fade (the Western room
   fades separate plants in `lens.ts`, not judged); a mask keyed on one
   material's attribute misses everything else on the line. The shadow
   pass must not use the mask.
+- **Trap**: the camera's pass-through list and the masked-material
+  list must be one list. Pine Hollow let the camera pass only through
+  posts whose material carries the cut; every other post pushes the
+  boom. Canopy wall pops fell 21 → 6, with 0 frames inside a solid
+  (`bdfc805`). A sweep that skips thin cylinders (`THIN = 0.72` m in
+  the moss room) also passes through folk, so folk need their own fade.
 - **Source**: `reference/max-ladders.md` §17 rung 1.
 
 ### 9.5 A composed first frame
@@ -3706,8 +4423,77 @@ this.cameraRig.snap(this.player.yaw + Math.PI, 0.16);
   frame holds: the industrial town room's vault walls stood outside a
   phone's frame, so the frame showed the mirror (the industrial town
   room ledger L41).
+- **Trap**: a title or first shot started before the camera rig has
+  ever updated begins at the origin: the moss room's first frame was
+  upside down because "the shot began 236 m underground" (`e5b10d6`).
+  Update the rig once before the first render.
 - **Source**: the old manual's I78; `reference/max-ladders.md` §17
   rung 4.
+
+### 9.5b Travel framing as numbers, and a boom that respects walls
+
+- **Look**: the hero sits low and to one side with the way ahead
+  open, on every screen shape; the lens never sits inside a wall or a
+  crown, and never pumps in and out.
+- **Framing** (the moss room lane C, then `4635439`, built): measure
+  first. The baseline had the hero 0.24 of the screen's height in
+  portrait, feet at 0.27, dead centre. Start from:
+
+| Layout    | Boom  | Feet at | Shoulder |
+|-----------|-------|---------|----------|
+| Portrait  | 6.6 m | 0.15    | 0.5 m    |
+| Landscape | 5.7 m | 0.10    | 0.6 m    |
+| Desktop   | 6.1 m | 0.20    | 0.7 m    |
+
+  The tilt is solved from depth so the feet land on their mark:
+  `tilt = atan(-(feetNdc · tan(vfov / 2) + anchor / depth))`. The lens
+  is a 0.22 m ball. Check with a projection script that reports the
+  hero's share of screen height per layout.
+- **The boom** (the moss room `ca7322c`, `68a30b7`; Pine Hollow, about
+  26 commits over four lanes): a crane of swings tried cheapest first,
+  `[shoulder kept, swing up rad]` =
+  `[[1,0],[1,0.15],[0,0],[1,0.3], [0,0.15],[1,0.45],[0,0.3],[1,0.6],[0,0.45],[1,0.75],[0,0.6], [0,0.75]]`;
+  it looks 1.3× further than it reaches, swings in fast (damp 25) and
+  lets down slowly (1.6), and stays inside the cave grid underground.
+  Pine Hollow's arm comes in no faster than 8.5 m/s and goes out no
+  faster than 2.6 m/s; look-ahead 0.18 and 0.45 s of the turn, 0.3 and
+  0.6 s of the walk; tilt at most 2.5 rad/s; a 0.36 m pad round crowns;
+  a beast near the lens dithers out between 85 and 25 cm; mounted, the
+  pivot rides 0.53 m higher.
+- **Status**: built in both rooms; not closed. Pine Hollow: arm pops 494
+  → 55, thin-occluder frames to 0, but camera was still the top gap in
+  its last review, with 8 walk frames in a solid and 14 of 102 talk
+  scenes bad. The moss room: the Long Stair's first covered bend was
+  named in five critic passes.
+- **Trap**: Rapier's `castShape` with `stopAtPenetration` true reads
+  zero room for a boom that starts touching a wall, and the lens
+  slams in to the hood and out several times a second. Pass
+  `!leaving` instead (the moss room `physics.ts:183`).
+- **Trap**: a collider meant only for the hero must be in a group the
+  camera ignores (`f24969a`).
+- **Judge it by bots, not stills**: replay the critic's exact input
+  script and log boom length and hero visibility every 0.25 s; count
+  arm pops, frames with the lens in a solid, and talk shots with the
+  speaker blocked. A fix lands when the replay passes (§11.6).
+
+### 9.5c The first-person weapon layer, lit by the world
+
+- **Look**: the gun and hands sit in the world's light: dim under the
+  canopy, lit in a clearing, lantern-lit underground.
+- **Values** (Pine Hollow `Gfx.lightView`, `gfx.ts:435`, `a308bf7`,
+  built): the layer has its own scene and light. Its sun copies the
+  world sun's direction at 0.10 + 0.62 × (the canopy shade where the
+  hero stands) of its intensity; its hemisphere copies the world's sky
+  and ground colours at 1.45 to 1.8× the world's intensity; a lantern
+  point light (`0xffcf9a`) underground. Before: a fixed sun of 3.6 and
+  fill of 2.6, which glowed in the dark. Wear on steel, walnut and
+  leather in patches (`wear.ts`); sleeves match the tunic.
+- **Status**: built; the last review: "rifle reload good; handguns
+  have no hand".
+- **Trap**: a reflection map with a saturated zenith turned the
+  barrel blue; metal with no reflections draws black; sights must not
+  block the target; check the hand is on screen at every aspect
+  (`7daad5d`). The layer needs its own warm-up pass (1.5).
 
 ### 9.6 Failed or unproven here
 
@@ -3740,20 +4526,30 @@ this.cameraRig.snap(this.player.yaw + Math.PI, 0.16);
 - **ShaderPort for effects** (the Western room entry 44): see 1.6. An
   effect the port does not match draws as nothing; watch
   `stat.unported`.
+- **A flame the lens stands near** (the moss room, failed four times,
+  then found): a fire washed out the hero in five critic passes.
+  Thinning the flame by hand (`59cccba`, `0baa045`, `2bac3cd`) did not
+  end it. `2c18010` thinned a flame by the lens's distance from it,
+  `vLens = mix(0.1, 1.0, smoothstep(w * 0.45, w * 1.1 + 0.4, dist))`;
+  the fifth commit found the cause: an ignition flare "faced to the lens
+  and sized to the flame ... a pale disc metres across", laid flat on
+  the ground instead (`efa8386`). A lens-facing glow card is sized in
+  screen space, never by its world source; gameplay warnings draw after
+  bloom or keep a dark stroke through it.
 
 ### 9.7 Untried here
 
-- **A spring arm that respects walls** (old I74). Both rooms had one
-  before their remasters, and neither remaster built on it or judged it:
-  the Western room sweeps a ball through its plant grid and fades plants
-  in the way (`src/game/lens.ts:111`); the industrial town room sweeps a
-  sphere against colliders and the drawn world
-  (`src/core/camera.ts:213`, `src/core/camocc.ts`) and dissolves what is
-  within a metre of the lens (`src/game.ts:496`). API: a raycast, or
-  three-mesh-bvh `shapecast`; the occluder dither of 9.4 for every
-  blocker, not just timber. Rung 1 of `reference/max-ladders.md` §17.
-  Cost: cheap. Check: orbit against a wall and inside the boss, zero
-  frames inside geometry.
+- **A spring arm that respects walls** (old I74): now built, see 9.5b.
+  Before the 2026-12-03 rooms, both earlier rooms had one and neither
+  remaster built on it or judged it: the Western room sweeps a ball
+  through its plant grid and fades plants in the way
+  (`src/game/lens.ts:111`); the industrial town room sweeps a sphere
+  against colliders and the drawn world (`src/core/camera.ts:213`,
+  `src/core/camocc.ts`) and dissolves what is within a metre of the lens
+  (`src/game.ts:496`). API: a raycast, or three-mesh-bvh `shapecast`;
+  the occluder dither of 9.4 for every blocker, not just timber. Rung 1
+  of `reference/max-ladders.md` §17. Cost: cheap. Check: orbit against a
+  wall and inside the boss, zero frames inside geometry.
 - **Shake as trauma, and hit-stop** (old I76). Both rooms already shake
   by trauma squared from smooth noise, mostly rotation (the Western room
   `src/game/camera.ts:350`, decay 1.5/s; the industrial town room
@@ -3761,7 +4557,11 @@ this.cameraRig.snap(this.player.yaw + Math.PI, 0.16);
   kept inside the swept ball). No critic judged them. Hit-stop, a few
   frames of frozen simulation on a heavy hit, is in neither room and is
   the reviewers' "hits with weight" ask (the Western room R2 G6). API:
-  none in three; the game's own `dt`. Cost: free.
+  none in three; the game's own `dt`. Cost: free. The moss room built it
+  (`src/game/combat/weight.ts:8`, unjudged): light blow 50 ms, ranged
+  20, heavy 90, stagger 120, block 35; kills 80, rare 110, elite 180,
+  boss 260; the pause plays at 4% speed, then the swing holds its
+  contact pose two more frames.
 - **A real lens** (old I77). Depth of field:
   `dof(node, viewZ, focusDistance, focalLength, bokehScale)` from
   `three/addons/tsl/display/DepthOfFieldNode.js` (after Doom 2016),
@@ -3866,6 +4666,14 @@ if (tier.screen === 'none') {
   There is no 2× MSAA on WebGPU; use 4.
 - **Source**: `reference/max-ladders.md` §15;
   `reference/threejs-ecosystem.md` §2.1.
+- **Trap**: in a forest of alpha-cut cards, TRAA needs MSAA off and
+  loses the cards' soft edges, and GTAO outlines every card (Pine
+  Hollow spike, `&full`). Keep MSAA 4 with 6.11's `fwidth` alpha, or
+  try `alphaHash` under TRAA (untried).
+- **Trap**: a line drawn in post after the MSAA resolve has no
+  anti-aliasing; the moss room's ink line is 2 to 3 device pixels with
+  stair-steps on its low tier (open). Run FXAA after the line on the
+  phone, or draw it at device pixels.
 
 ### 10.2 A hue-preserving tone map, contrast by luma in the darks
 
@@ -4051,6 +4859,10 @@ u.exposure.value = fx.exposure * eye;
   talk shots, or meter on the face (inference in the ledger). The
   unmetered start at 1.6 is one candidate for play3 20's light pop
   between title and load (inference).
+- **Trap**: under eye adaptation, darkening an albedo "barely changed
+  the picture" (the moss room). Scale the lit result in the material
+  instead (the moss room's paint at 0.7 of paper white, `8216700`), and
+  check a value change with the exposure locked.
 - **Source**: `reference/max-ladders.md` §16 rung 1.
 
 ### 10.5 Bloom tight and high: only emitters glow
@@ -4100,6 +4912,11 @@ mUp.uniforms.uGain.value = post.bloomSpread;            // 0.49
   the painted ratio, about R:G:B 3 : 2 : 1 (section 4). The old manual's
   lens bloom (no threshold, a few percent, five or six levels) was
   never tried; `LOOK` still marks K87 "Part: still has a threshold".
+- **Trap**: a room that keeps its old bloom logs it as a departure
+  with a before/after frame. The moss room kept 0.92 / 0.55 "as now" and
+  never A/B'd it, while a flame over the hero was named in every
+  critic pass; the cause was a flare card (9.6), but nobody could rule
+  bloom out. Halos go only on visible sources (2.11).
 - **Source**: `reference/max-ladders.md` §16 rung 4;
   `reference/threejs-ecosystem.md` §2.7.
 
@@ -4214,6 +5031,17 @@ u.uSharp.value = q.sharpen * (0.5 + 0.5 * clamp(stretch - 1, 0, 1));
   downgrade the moment the game starts. Re-shoot the capture when the
   look changes. The Western room's play3 20, "The light pops between
   title and load", has no known cause.
+- **Two more rooms** (proven in both): the moss room's still is the
+  game's own title shot, re-baked by script (`tools/bake-loading.sh`,
+  `?bake=1` holds the title at t = 0), kept up until the first frames
+  have compiled every shader; its loading row went 0 → 7 → 8, and the
+  one dip was this entry's trap, a stale still whose buildings "had a
+  different value from the live paper village" (`1c8dab6`). Pine
+  Hollow's title camera frame is the backdrop and the live view
+  dissolves in from it (`60c7433`, `?attract=0`); title row 7 → 8.
+- **Rule**: keep a bake script and run it after every look commit.
+  Holding the still until warm-up ends (1.5) may be the cure for
+  the Western room's light pop (inference).
 - **Source**: `reference/max-ladders.md` §19 rung 4.
 
 ### 10.9 Live look dials, then baked
@@ -4245,6 +5073,12 @@ export const dial = (name: string, d: number): number =>
   or a duplicate `const` passes `tsc` and fails in the browser. Bake
   the dials before the room ships, or the picture answers to the
   address bar.
+- **A style spike is a dial of whole looks** (the moss room `715babe`,
+  worked): `?look=ink|paint|paper` on three fixed cameras, desktop and
+  `?tier=phone`, with a cost table; the default proven unchanged. Jake
+  picked from the board within the hour. Delete the losers in the
+  commit that makes the winner the default; a kept `?look=old` for
+  comparing goes in `NEXT.md` with its removal date (§11.4).
 
 ### 10.10 Failed or unproven here
 
@@ -4262,10 +5096,7 @@ export const dial = (name: string, d: number): number =>
 
 ### 10.11 Untried here
 
-- **A quiet HUD** (old J79): bars fade when full and out of combat, one
-  accent colour, one type family, one icon style; five elements or
-  fewer out of combat. API: DOM or a canvas overlay. Rung: §19 rung 1.
-  Cost: free. A change of layout or style is Jake's call: board first.
+- **A quiet HUD** (old J79): now built, see 10.14.
 - **HUD in the world's language** (old J80): panels, frames and icons
   drawn from the room's own materials and palette, legible at noon and
   dusk, inside the phone's safe areas. API: SDF or MSDF atlases
@@ -4298,7 +5129,11 @@ export const dial = (name: string, d: number): number =>
 - **A stock tone curve** (old K86): `AgXToneMapping`,
   `NeutralToneMapping`, or `lut3D()` from a table generated from
   parameters, never fitted to a target. Rung: §16 rung 2. Cost: free.
-  Neither room compared its hand-written curve against these.
+  Neither room compared its hand-written curve against these. Pine
+  Hollow's V1 AgX with a look (`pow 1.34`, saturation 1.3 around luma,
+  a split-tone, vignette 0.32, grain 0.022) carried a forest whose
+  light was the top strength in all four blind reviews; its limit was
+  the sky (3.1's trap).
 - **Lens bloom without a threshold** (old K87): the whole frame through
   a 5 to 6 mip chain mixed at a few percent; `lensflare()`,
   `lensDirt()`; the phone with 2 to 3 mips. Rung: §16 rung 4. Cost:
@@ -4315,20 +5150,152 @@ export const dial = (name: string, d: number): number =>
 - **Source**: `reference/max-ladders.md` §15, §16, §19;
   `reference/threejs-ecosystem.md` §2.1, §2.7, §2.9.
 
+### 10.12 A stylised look: an ink line from depth alone
+
+A room may declare a non-photoreal look; Jake asked the moss room to
+"double down on some kind of unique art style", and a style spike
+(§11.4b) chose ink and wash. Sections 1 to 9 still hold (law 1 to
+law 10 all bit again in paint), but the look itself lives here.
+
+- **Look**: a hand-inked outline on silhouettes and creases, thicker
+  near, wobbling like a pen, never on grass, glow or water.
+- **API**: a `DepthTexture` on the scene target (three resolves it
+  from MSAA); scene alpha as the line's mask, the "veil"; the line in
+  the last pass after the tone curve and grade (10.1's order), then
+  vignette, paper tooth, sRGB and dither. No normal pass, no MRT.
+- **Code** (the moss room `src/render/look.ts:350`, at `f985a3c`):
+
+```glsl
+// w = near/z is linear across the screen on any plane: its second
+// difference is 0 except at a jump (silhouette) or a crease
+float invDepth(vec2 uv){ return 1.0 - texture2D(tDepth, uv).r * (1.0 - uNearFar.x / uNearFar.y); }
+vec2 uvw = vUv + (texture2D(uNoiseTex, q / 420.0).rg - 0.5) * 2.6 * ps * uView.xy; // wobble
+float wc = invDepth(uvw), z = uNearFar.x / wc;
+float r = ps * mix(1.25, 3.0, clamp(5.0 / z, 0.0, 1.0));            // thicker near
+vec2 dx = vec2(r * uView.x, 0.0), dy = vec2(0.0, r * uView.y);
+float wl = invDepth(uvw - dx), wr = invDepth(uvw + dx), wd = invDepth(uvw - dy), wu = invDepth(uvw + dy);
+float lx = (wl + wr - 2.0 * wc) / wc, ly = (wd + wu - 2.0 * wc) / wc;
+float sil = smoothstep(0.022, 0.05, max(-lx, -ly));                 // nearer side only
+float pr = uView.z * r * wc;
+float turn = max(abs(atan((wc - wl) / pr) - atan((wr - wc) / pr)),
+                 abs(atan((wc - wd) / pr) - atan((wu - wc) / pr)));
+float cont = 1.0 - smoothstep(0.03, 0.06, max(abs(lx), abs(ly)));
+float vn = min(min(texture2D(tScene, uvw - dx).a, texture2D(tScene, uvw + dx).a),
+               min(texture2D(tScene, uvw - dy).a, texture2D(tScene, uvw + dy).a));
+float crease = smoothstep(0.6, 0.95, turn) * cont * (1.0 - smoothstep(110.0, 340.0, z)) * smoothstep(0.5, 0.9, vn);
+float line = max(sil, crease * 0.75);
+line *= clamp(0.72 + 0.5 * texture2D(uNoiseTex, q / 150.0).b, 0.0, 1.0)   // pressure
+      * mix(1.0, 0.55, smoothstep(50.0, 500.0, z));
+line *= clamp(sc.a, 0.0, 1.0) * (1.0 - smoothstep(3.0, 6.0, max(sc.r, max(sc.g, sc.b)))); // veil
+vec3 ink = min(vec3(0.085, 0.045, 0.062) + col * 0.12, col * 0.42); // never lighter than its ground
+col = mix(col, ink, line * 0.92);
+```
+
+- **The veil** (scene alpha as the mask): grass and glow write 0;
+  water writes its opacity, so the pen does not draw through a wader
+  (`3fc3ce4`); blended effects lower it with this blend, since normal
+  blending raises alpha (`look.ts:341`):
+
+```ts
+m.blending = THREE.CustomBlending;
+m.blendSrc = THREE.SrcAlphaFactor;
+m.blendDst = additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor;
+m.blendSrcAlpha = THREE.ZeroFactor;
+m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+```
+
+- **Values**: about 1.5 css px far and 3 near; wobble 2.6 px;
+  silhouette edge 0.022 to 0.05; creases at a turn over about 35°,
+  faded 110 to 340 m; ink at most 42% of its ground; weight 0.92.
+- **Cost**: zero draws (450 / 426 / 349 with or without ink at three
+  cameras); per pixel 5 depth, 1 scene and 4 noise reads, plus the
+  depth resolve. Desktop render 1.8 to 1.9 ms either way (capped,
+  noise). Phone fill rate not measured.
+- **Status**: built and adopted as the moss room's whole look 17 minutes
+  after its spike (`715babe`, `0ddd3a3`, `0eb627f`); Jake: "ok i think
+  ink and wick looks cool" on the spike board. Graphics rows rose
+  6.83 → 7.67 under a critic that was not blind (§11.5), so: built,
+  not proven.
+- **Trap**: 24-bit depth turns creases to noise past about 400 m;
+  fade them. A silhouette drawn on both sides rings every grass blade:
+  nearer side only. A crease needs all four taps on veiled surfaces,
+  or the meadow turns to grey stipple (`be2db6c`). Brightness cannot
+  stand in for the veil (law 9's trap). Ink lighter than a dark scene
+  glows orange at night: hence the 42% cap. A bilinear read of the
+  veil gives a hatching on thin blades that was kept on purpose
+  (`742d031`). On the low tier (503 px wide, no MSAA) the line
+  stair-steps (10.1). Two tones make banding in the height function
+  louder (law 2). Dither holes under a line are edges: cut clumps
+  whole (9.4).
+
+### 10.13 A paint model: a palette that follows the world's state
+
+- **Look**: the moss room's "picture book that colours itself in": land
+  asleep is bare paper with a blue-grey wash, land woken is painted,
+  living things always painted, fire the only saturated orange.
+- **Values** (the moss room `src/render/look.ts`, built): paper (0.86,
+  0.79, 0.64); paint at `LK_BODY` 0.7 of paper white, the living at
+  `mix(LK_BODY, 1.0, 0.55)` (`8216700`); chroma capped at 0.86; asleep
+  land a fixed step under paper white (`1ca7d90`); night an indigo
+  wash on its own factor, not a lamp gain (`3e4bcf3`); firelit grass
+  straw on top and slate at the root (`7f930b0`); slate terraces under
+  the hills (`ab16bd5`, `dfd516a`); paper tooth ±5.5%, multiplied,
+  `col *= 1 + (tooth - 0.5) * 0.11`. The wake front: ±0.17 noise,
+  `smoothstep(0.455, 0.5)`, the edge darkened 30%, a dry-brush fringe
+  past it (`ffa5555`).
+- **Strokes are measured from the eye**: a bearing in whole turns and
+  a distance from the eye, never world axes; world-axis sky strokes
+  became "hairs running from the far bank to your feet" 230 m out
+  (`e433a56`).
+- **Status**: built; the critic's coloured-hood read: "The coloured
+  hood at the paper pond tells me where to look".
+- **Trap**: each of these is law 3 met again in paint. Asleep land
+  read as snow; dawn went grey-brown, then a lilac page with a pink
+  hero; firelight turned grass lime. Keep a state change in pigment
+  and value, not in light colour; the asleep wash and the shade must
+  differ in value, not only hue; exempt the living; always shoot a
+  new save's first frame.
+
+### 10.14 A quiet HUD, as rules with tests (old J79)
+
+- **Look**: the middle of the screen belongs to the game; the HUD
+  says one thing at a time.
+- **Values** (the moss room `c078121`, `aede1cd`, built): at most five
+  elements at rest (four on a phone); the middle 30 to 70% across and
+  22 to 75% down is the game's; one notice lane, 2.5 s an item,
+  repeats folded into one line with a count; each tip shown once.
+- **Check**: the rules are pure functions with tests; `hud.check()`
+  measures the boxes in three layouts and fails on any overlap
+  (`tools/hud-check.sh`).
+- **Status**: built; the critic's HUD row went 6 → 7 → 7 → 8. A change
+  of layout or style is still Jake's call: board first.
+
 ## 11. Running a remaster
 
-The process, on one page. Sections 1 to 10 are the work; this is how
-a session spends a night on them and knows when to stop. Every rule
-here comes from something that went wrong in the two overnight runs
-of 2026-12-02.
+The process. Sections 1 to 10 are the work; this is how a session spends
+a night on them and knows when to stop. Its rules come from four
+overnight runs: the Western room and the industrial town room
+(2026-12-02), then The moss room and Pine Hollow (2026-12-03/04), the
+first two run from this file. In those two, the parts that held were the
+spikes (11.4), the baked and measured work, and the Codex worker on
+engine jobs. What lapsed after the first two hours was the receipts, the
+critic and the plan, each of them for the same reason: one session was
+building, judging and keeping the books at once. The rules below are
+built around that.
 
 ### 11.1 Two ends, kept apart
 
-- **Handed over** (the session's end): the night's slice is built
-  (11.3), the critic has passed or hit its cap (11.5), the
-  before-and-after board and the proof frames are published,
-  `NEXT.md` lists what is owed (phone reading, sign-off, open faults),
-  and everything is pushed. A session stops here on its own.
+- **Handed over** (the session's end), with each of these true:
+  - the night's slice is built (11.3);
+  - the critic has passed or hit its cap (11.5);
+  - the before-and-after board and the proof frames are published;
+  - `NEXT.md` lists what is owed (the phone reading, Jake's sign-off,
+    open faults with their ids) and has a section **"Bible: what was
+    wrong or missing"**, one line per entry with its commit, even if
+    it is empty;
+  - every file is committed or reverted, and everything is pushed.
+
+  A session stops here on its own.
 - **Signed** (Jake's end): the phone holds 60 fps in the worst view
   and Jake signs the board.
 - A `/goal` names the hand-over, never the signature:
@@ -4336,6 +5303,13 @@ of 2026-12-02.
   that needs Jake cannot be met by the session; the industrial town
   room's Stop hook refused six stops, and the Western room ran nine
   hours past its last gate.
+- **When to start the hand-over**: whichever comes first of the bar
+  being met, two hours before the twelfth, or a quarter of the usage
+  budget left. Both 2026-12-03 rooms ended on the weekly usage limit
+  with 20 to 30 minutes to hand over, files uncommitted, and Jake
+  asking "You have to finish and commit what you have also". Refresh
+  `NEXT.md` and the board at every publish, so a cut-off night still
+  hands over.
 
 ### 11.2 Before any code (old A1, A2, A3, A5)
 
@@ -4343,86 +5317,221 @@ of 2026-12-02.
    first-play: the first two to six minutes through real input, frames
    laid on sheets. Stills alone hide motion faults; the Western room's
    play recordings found 15 to 27 faults a round the fixed cameras never
-   showed.
+   showed. Stage every effect once and check that it draws (9.1b); Pine
+   Hollow found mid-night that its flames, sparks and tells had never
+   drawn since V1.
 2. **Declare the look** at the top of `docs/LOOK.md`: the room's art
    style in its own words, its time of day and weather, its palette,
-   its brightest point, and what must not change.
-3. **References.** Real ones, each with five numbers: shadow length to
-   height, horizon height, brightness steps near to far, far-hill
-   saturation, share of sky. A generated image may set direction (style,
-   palette, mood); it is never a colour target and never what the critic
-   judges against. The Western room tuned colours to 46 generated
-   paintings and its shade swung for eight commits (law 3).
-4. **The read receipt.** Before building an area, read its section
-   of this file whole, then write under the declaration: for each
-   technique you will build, the entry (e.g. "§2.8 fixed lamps baked
-   into a map"), the API and the values you start from. No receipt,
-   no build. A lane brief carries its section pasted in, not a link.
-5. **Phone access.** Check the phone queue in step 1 and say yes or
-   no. Without it, a labelled desktop viewport (402×874) stands in and
-   the phone reading stays owed in `NEXT.md`. Jake is never asked to
-   measure. No old render path is deleted before one phone reading.
+   its brightest point, and what must not change. A room whose look
+   is open (Jake asks for a style) runs a style spike first (11.4b).
+3. **References and targets.** Light, fog and grade come from real
+   references, each with five numbers: shadow length to height,
+   horizon height, brightness steps near to far, far-hill saturation,
+   share of sky. No light, fog or grade value changes until those
+   numbers are in `LOOK.md`; Pine Hollow's stayed "owed" all night
+   while its light changed four times. Form, material, density and
+   composition come from Jake's target loop (11.9).
+4. **The read receipt** (How to read this, 3 and 4): one line per
+   technique before an area's first commit; look commits name their §.
+   At hand-over, compare the `look(§…)` subjects in `git log` with
+   the receipts; anything missing goes in `NEXT.md`.
+5. **Phone and tiers.** A clean room has no phone of its own: the
+   phone reading is owed to Jake in `NEXT.md`, and he is never asked
+   to measure mid-night. Every shot script passes `?tier=` and checks
+   the frame reports it (law 10); a desktop-only frame is not proof of
+   a look change. No old render path is deleted before one phone
+   reading.
+6. **Budget gate.** Copy §1.2's ceilings into the room note and run
+   the check (draws and triangles per pass, at the worst view, both
+   tiers) with every look commit. Pine Hollow measured nothing until
+   its first frame drew 4.53M triangles in 776 calls; the spruce
+   rebuild alone had added about 0.7M.
 
-### 11.3 One night
+### 11.3 One night, and who does what
 
-- About 12 hours. Order: 11.2, the renderer spike (11.4), then the
-  room's weakest areas from its room note in order, then the critic,
-  then the hand-over, which starts with two hours left.
-- At most three hours on one area before a critic round; at most 20
-  subagents. The industrial town room's motion area got no commits
-  because the critic kept pointing at faces; the slice decides, not the
-  critic.
+- About 12 hours. Order: 11.2, the spikes (11.4), then the room's
+  weakest areas from its room note in order, then the critic, then
+  the hand-over (11.1).
+- At most three hours on one area before a critic round. The slice
+  decides what is built, not the critic: the industrial town room's
+  motion area got no commits because the critic kept pointing at faces.
+- **Staffing** (Jake, 2026-12-03: "all fable in main agent and max 3
+  opus subagents", "graphics work fable only, opus work for engine &
+  backend", and one Codex buddy; on 2026-12-04 he added up to two
+  Fable look lanes):
+  - **The lead** (Fable, the main session) owns the look: it builds
+    or merges every look change and judges nothing of its own (11.5).
+  - **Up to two Fable look lanes**, for work with one clear owner: a
+    style spike, the renderer spike, one area (characters, plants).
+    A look lane's first commit, before any code, is a hand-over note:
+    the measured baseline, the design with its starting values, the
+    traps. The moss room's camera lane was stopped after 12 minutes with
+    no code, and the lead built its note four minutes later with the
+    numbers unchanged.
+  - **Up to three Opus lanes** on engine, backend, tests, perf and
+    review. A form fault with a numeric test may go to one as
+    "geometry only, not the shader" (5.2). A perf lane works under
+    "the picture must not change", proven by the pixel A/B of 1.8d;
+    Pine Hollow's perf lanes were the best-specified graphics work of
+    the night.
+  - **One Codex worker** (11.10): targets, critic rounds, blind play,
+    perf and engine batches.
+  - One lane plays the whole game by real input while the look is
+    built, and sends visual faults to the lead with coordinates and a
+    frame (the moss room's playthrough logged 59 problems with owners).
+- **Briefs**: every lane that changes what is drawn, culled or seen
+  through the lens names its § entries in its first paragraph and
+  pastes their *Values* and *Trap* lines, engine lanes included: a
+  fight lane gets 9.1, a camera lane 9.4 and 9.5b, a frame lane 1.2,
+  1.4, 1.4b, 2.1 and 7.10. In Pine Hollow only 2 of 30 briefs cited
+  the bible; the frame lanes reinvented 1.2 and 7.10, a camera lane
+  reinvented 9.4, and people flashed white until a review saw it.
+- **Lanes are asked to wrap up, never killed**: checkpoint, commit,
+  report (Jake, 2026-12-03). A lane cut by a usage limit is resumed,
+  not restarted.
+- **Each lane shoots from its own copy of HEAD**: `git archive HEAD`
+  plus its own files, on its own port, with hot reload off, one
+  browser per lane (the moss room's `tools/look/view.sh`). In a shared
+  tree, other lanes' saves reload the page and drop a staged camera,
+  a half-written import breaks it, and Vite refuses a second server.
+  Nobody times frames while another lane shoots (1.8d).
+- **Merges**: the lead holds merges while a board is being shot, so
+  one board is one build. Read the hooks' result before pushing.
 - Work that survives a renderer swap starts at once, in parallel with
-  the spike: form and geometry (§5), layout and the first frame
+  the spikes: form and geometry (§5), layout and the first frame
   (§9), made-in-code assets, motion (§8), camera (§9), HUD (§10).
 
 ### 11.4 The renderer spike
 
 - Two hours at most: does the room run on `WebGPURenderer`, and what
-  does its worst view cost in draws (§1.1, §1.7)? Phone-measured if
-  11.2.5 said yes.
-- **Pass**: the swap is the next row; the Western room did it in one
-  evening with a bridge for old shaders (§1.6), then ported them.
-- **Fail, or more than one session**: build on `WebGLRenderer` (§1.8)
-  and keep going. The industrial town room's port was sized at 18 to 22
-  sessions; it was right to stop it.
+  does its worst view cost in draws (§1.1, §1.7)? Count the
+  `onBeforeCompile` uses and the `.replace()`s that reach into three's
+  lighting first (1.8); that count sizes the port. WebGPU runs in a
+  headless browser with no flags, so the spike can measure. Pine
+  Hollow's spike (one question, a two-hour box, six steps, a
+  paste-ready answer) is the brief to copy: done in 45 minutes.
+- Three outcomes:
+  - **Pass**: it runs, and the worst view is within §1.2's ceilings
+    (about 400 draws desktop, 300 phone). The swap is the next row,
+    this session, before any lane writes shading code.
+  - **Runs, over the ceilings**: do the draw work on WebGL first
+    (1.4b, 1.4c, 2.1's redraw cadence), then swap. Pine Hollow's 911
+    draws needed to reach about 390 to match WebGL's CPU time.
+  - **Fail, or more than one session of port**: build on `WebGLRenderer`
+    (1.8, 1.8b) and keep going. The industrial town room's port was
+    sized at 18 to 22 sessions; it was right to stop it.
+- Push the spike branch the same night, and tell Jake the outcome in
+  one line within the hour. Pine Hollow's spike passed, the swap was
+  deferred to a stage never reached, the branch stayed local, and
+  Jake's first question the next day was "ok did the webgpu spike
+  fail".
+- While the room stays on WebGL, new shading goes only into the named
+  module and the patch count goes in `NEXT.md` (1.8).
+- Skip the spike when the room has more than about 15 hand-written
+  shaders and no phone reading is possible tonight (1.8b); log it.
 - A shim is a bridge. Done means every lit material is a node
   material in source (or a `MeshStandardMaterial` with named patches
   on WebGL), an unknown shader is an error, and the render base is
   type-checked and imports no game code.
 
+### 11.4b The style spike
+
+When the look is open (Jake asks for a style, or the room note says
+the style is the weakness), the first two hours decide it:
+
+- two or three whole looks at the render level only, behind one URL
+  dial (`?look=a|b|c`), with the default proven unchanged (10.9);
+- shot on three fixed cameras chosen for the room's mechanic
+  (the moss room: one with the wake edge in frame), on desktop and
+  `?tier=phone`, with draws, triangles and per-pixel reads for each;
+- one board to Jake, with the lead's pick and why. If Jake says pick
+  and go, the lead picks and builds.
+
+The moss room's spike was cut off after about 20 minutes and still
+answered the question; Jake picked from the board, and the winner was
+the default 17 minutes after the spike's last commit. It was the
+best-spent hour of the night.
+
 ### 11.5 The critic
 
-- A fresh agent each round, with a fixed brief: the same frames, the
-  first-play sheets, an orbit walk and a slow-motion strip, at most
-  one close-up; the room's declared look; laws 1 to 10. No git
-  history, no earlier rounds, no scores.
+- **A fresh agent every round, never the builder and never the
+  painter.** Any model will do, and Codex is cheap, so even when all
+  look work stays in one session, someone else judges. The moss room's
+  "blind critic" was one Codex session for 12 hours: it painted the
+  targets, read `git log`, was told each round what had been fixed,
+  and knew the bar; its score rose 6.19 → 7.78 while the lead's own
+  blind count held at 7.21. Pine Hollow ran no critic at all, and its
+  graphics score sat at 5.83 for three reviews.
+- **It gets**: the same frames, the first-play sheets, an orbit walk
+  and a slow-motion strip, at most one close-up; the room's declared
+  look; laws 1 to 10; the target beside each frame where 11.9 made
+  one.
+- **It never gets** (Pine Hollow's blind brief, made a rule): the
+  plan, the rest of `LOOK.md`, this file, earlier reviews or scores,
+  the bar, the fix list, `git log` or commit subjects. Two of Pine
+  Hollow's blind reviews still leaked (a grep found the old scores; a
+  frame showed commit subjects): check the brief and the frames for
+  leaks. Before-and-after questions show the two frames unlabelled, in
+  random order.
+- **Conditions**: it plays an archive of a named commit, never the
+  shared tree, by real input events (CDP touch on the phone); with
+  `?tier=`, a pinned resolution scale (`?res=1`), a fixed clock and
+  seed. It does not score frame rate from frame-callback timings. It
+  lists what it could not measure ("need a handset").
 - Each fault gets a severity: **3** breaks the picture at a glance,
   **2** a player would notice in a minute, **1** only on a close look.
+  The lead keeps fault ids across rounds; the critic does not see
+  them.
 - **Passes** when two rounds in a row name nothing at 3 and at most two
   at 2. "Five worst" never reaches zero: 38 the industrial town room
   rounds, never zero.
 - At most eight rounds per area; at the cap the open list goes to
   `NEXT.md` and the night moves on.
+- A whole-game rubric review is not the look critic, and the look
+  critic is not a code reviewer; run those as their own lanes. (The
+  Codex critic's code reads did find real bugs, such as a per-frame
+  allocation; keep that, as a separate job.)
 
 ### 11.6 Stop rules
 
 - A round **moves** the board when the severity-3 count falls, or a
   fault leaves the list and stays off two rounds.
 - Two rounds that do not move it on one system: change the approach,
-  not the values.
-- The same fault named three rounds running: open a debug view (normals,
-  light only, masks, false colour), find the cause in code, and write it
-  in `LOOK.md` before the next fix (law 2). A fix that paints shade, or
-  works from one camera only, is rejected. The industrial town room's
-  faces sat on masks 2 cm off for 37 rounds; one read of the shader
-  found it.
+  not the values. Pine Hollow's horse took six passes and its mines
+  six; both ended open.
+- **Count a fault across every source that names it**: the critic, a
+  target gap note, a review, a lane, Jake. The moss room's flare was
+  named in four passes and a gap note and took five fixes, because no
+  counter ran outside the critic's rounds. Keep the count in the plan.
+- The same fault named three times: open a debug view, find the cause in
+  code, and write it in `LOOK.md` before the next fix (law 2). A fix
+  that paints shade, or works from one camera only, is rejected. The
+  industrial town room's faces sat on masks 2 cm off for 37 rounds; one
+  read of the shader found it. The debug view by kind:
+  - shape: normals, light only, masks, false colour;
+  - a post pass: a split screen with the pass off on one half
+    (the moss room found its meadow stipple in one minute this way);
+  - light and dark interiors: luminance false colour plus the
+    exposure meter;
+  - a camera or motion fault: a replay of the critic's exact input
+    script, logging boom length and hero visibility every 0.25 s;
+  - a fault several systems draw on: list every system that draws on
+    those pixels and A/B each.
+- **Proof cameras are fixed for the night.** A note asking to move,
+  restage or recompose one goes back to its writer as a fault (11.9).
+  The moss room moved three proof cameras to match target paintings.
 
 ### 11.7 Assets
 
 - Everything is made in code where it can be: geometry, materials,
-  bakes. A bake of the room's own code may ship. One licensed font
-  family is the only outside file.
+  bakes, and foliage atlases drawn by script (6.12). A bake of the
+  room's own code may ship. One licensed font family is the only
+  outside file.
+- A room that already ships CC0 photo scans (Pine Hollow: 53 files
+  from V1) keeps them; desaturate them in the shader before tinting,
+  since "the stone photos are tan to orange and a tint only darkens
+  that". Bodies made in code must then reach the scans' detail, or
+  they read as "toys in a photo-textured wood".
 - A room with a scripted Blender pipeline ports in this order: props,
   then scatter, then townsfolk, then the hero, one asset per row with a
   time box. Until its row, an asset's Blender script is fixed only for a
@@ -4432,10 +5541,104 @@ of 2026-12-02.
 ### 11.8 Where things go
 
 - The plan and the resume state: the room's `docs/REMASTER-PLAN.md`
-  and the top of `docs/LOOK.md`. Stills and clips: the room's
-  `docs/media/`, shot by its own capture kit. Boards: to Jake as
-  claude.ai artifacts.
-- Commit small, by pathspec, and push each commit. Log every
-  departure from this file in the plan with its reason. When this
-  file is wrong, say so in `NEXT.md` with what failed; the bible is
-  fixed at its source, not in the room.
+  and the top of `docs/LOOK.md`. Its rows are updated in the same
+  commit as the work; a plan more than three hours behind `git log` is
+  a fault. If the remaster is one part of a larger plan, the larger
+  plan links it and the remaster keeps its own rows. Pine Hollow's
+  remaster rows were last touched at 19:33 and the real log grew to
+  400 lines in another file.
+- Stills and clips: the room's `docs/media/`, shot by its own capture
+  kit. Targets: committed as JPEG copies when they arrive (Pine
+  Hollow's 35 PNGs, 115 MB, sat untracked until Jake asked). Critic
+  evidence: copied into `docs/look/critic/r<N>/` and the critic's
+  links rewritten to it before committing; no `/private/tmp` link
+  reaches the repo.
+- Boards: to Jake as claude.ai artifacts; the board's URL goes in the
+  plan, and a new one after an account switch replaces it there.
+- Commit small, by pathspec, and push each commit. A worker's brief
+  names its commit trailer. Log every departure from this file in the
+  plan with its reason: both rooms adopted the target loop without
+  logging it. When this file is wrong, say so in `NEXT.md` (11.1);
+  the bible is fixed at its source, not in the room.
+
+### 11.9 The target loop (Jake's method)
+
+Jake, 2026-12-03: *"the best way to remaster anything is to make
+target mockups / codex img generation of what the ultimate AAA PS5
+version is and to loop in that direction."* It is a core step: the
+image model paints where each frame should end up, and the build
+closes the gap. It ran in both rooms and steered most of their look
+commits. Its failure mode is law 3's, so it runs with these rules.
+
+1. **A target is a registered edit of the game's own frame**, one per
+   fixed camera, made from the `now` frame as the input image: same
+   lens, crop, horizon, subject scale and screen positions. Pine
+   Hollow's prompt registered; the moss room's had no anchors, its
+   meadow target moved the viewpoint, and the camera was the biggest gap
+   in five of seven rounds. Start from Pine Hollow's:
+
+   > Edit the single supplied game screenshot directly. Use it as a
+   > registered layout plate, like replacing shaders and meshes over
+   > the same depth buffer. Preserve this exact lens, perspective,
+   > crop, horizon, subject scale, pose, overlap, and screen positions
+   > of all major trunks, terrain contours, props and architecture. Do
+   > not redesign, reframe, zoom, populate, add paths or buildings, or
+   > move the viewpoint to make it more cinematic. Spend the detail
+   > budget inside the existing silhouettes.
+
+   Then the room's declared look in a few lines, and three to five
+   anchors in screen percent ("the hunter at x 39%, head at y 56%")
+   plus the game state (lit or cold hearth, day or night, HUD off).
+   Flip each target against its capture before using it; one that
+   drifted is redone, not used. No HUD, text or border.
+2. **A target steers form, material, density, dressing and
+   composition. It never sets a light number.** No frame-mean RGB,
+   luma or saturation matching, and no fog, exposure, white balance
+   or grade moved to close a colour gap to a target. Light is set by
+   law 3 from real references (11.2.3) and changes again only for a
+   severity-3 fault. Pine Hollow broke this (`a2b7478`: "the frame
+   mean is now (77,78,66) against (77,78,68)") and its fog swung
+   0.0044 → 0.0035 → 0.0047 in six hours with no score gain. One
+   target per view: no light variants (Pine Hollow's b and c variants
+   differed only in light).
+3. **The gap list is the work list.** With each target, its painter
+   writes the five biggest differences a renderer could close, each a
+   thing to build (geometry, material, density, an effect), sized in
+   screen pixels at the camera it was seen from. A gap never names an
+   RGB value or a camera move. The moss room's best gaps read like
+   "grass is painted in three value bands with dry-brush tips"; its
+   worst asked to "lower the camera toward the trail".
+4. **Proof cameras never move** to match a target (11.6).
+5. **Three rounds per frame, then a board to Jake.** A frame its
+   painter calls "stop looping" leaves the loop. Each round the gap
+   list is written against a fresh capture.
+6. **The painter never scores.** The critic (11.5) judges the frames
+   by severity against the declared look, with the target beside them
+   for reference, never by likeness to it.
+7. Targets are committed as JPEG copies when they arrive (11.8).
+
+### 11.10 The Codex worker
+
+One Codex session (gpt-6.2-astra) beside the lead, started under `hc`
+with its own brief file. Jake keeps it busy: "astra has lots of usage
+left you csn delegage more to him".
+
+- **What it does**: paints targets and gap lists (11.9); plays the
+  game blind by real input on both layouts; runs fresh critic rounds
+  (11.5), each one a new process; does perf and engine batches.
+- **What it never does**: the look's hands (Jake: "graphics work fable
+  only"), or judge anything it painted.
+- **Batches** (Pine Hollow's pattern, which worked): each batch in a
+  fresh worktree from main, "never push, never merge", one `hc send`
+  per job, a report file; the brief carries its targets as numbers
+  ("no frame over 50 ms", "1.0M triangles and 300 draws") and, for
+  anything that touches rendering, "the picture must not change",
+  proven by 1.8d's pixel A/B. The lead merges within minutes of
+  "done", and the next brief names the merge SHA and every conflict.
+  Pine Hollow: seven batches of 51 to 81 minutes, 83 commits, the
+  night's best render-base work (1.5, 1.8c, 1.4b's height bands).
+- **Keep its queue one job deep**: the reply to "done" carries the
+  next brief. Pine Hollow's worker sat idle for 3 h 26 m.
+- **It plays an archive of a named commit**, never the shared tree,
+  and its first launch needs PATH checked (the moss room's first launch
+  failed on it).
