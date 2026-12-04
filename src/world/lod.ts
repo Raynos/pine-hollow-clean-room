@@ -429,6 +429,31 @@ export function flattenCards(g: THREE.BufferGeometry): THREE.BufferGeometry | nu
 }
 
 /**
+ * Lane T: a copy of an instanced batch's material (and a depth material for its shadow) that dithers each instance
+ * away as its distance across the ground from the camera goes from `from` to `to` metres, so a batch streamed to
+ * a shorter radius (scatter.ts, the phone) thins out before its edge instead of popping there.
+ */
+export function farFade<M extends THREE.Material>(mat: M, from: number, to: number): { mat: M; depth: THREE.MeshDepthMaterial } {
+  const f = (v: number): string => v.toFixed(2);
+  const vs = (s: string): string => s.replace('#include <common>', '#include <common>\nvarying float vPhFF;').replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vPhFF = 1.0 - smoothstep( ${f(from)}, ${f(to)}, length( ( modelMatrix * instanceMatrix[3] ).xz - cameraPosition.xz ) );
+#else
+  vPhFF = 1.0;
+#endif`);
+  const fs = (s: string): string => s.replace('#include <common>', '#include <common>\nvarying float vPhFF;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+  if ( fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) >= vPhFF ) discard;`);
+  const wrap = (m: THREE.Material, base: THREE.Material | null): void => {
+    const orig = base?.onBeforeCompile, key = base ? base.customProgramCacheKey() : 'depth';
+    m.onBeforeCompile = (sh, r) => { if (orig) orig.call(m, sh, r); sh.vertexShader = vs(sh.vertexShader); sh.fragmentShader = fs(sh.fragmentShader); };
+    m.customProgramCacheKey = () => `${key}:farfade${f(from)}-${f(to)}`;
+  };
+  const m = mat.clone() as M; wrap(m, mat);
+  const depth = new THREE.MeshDepthMaterial(); wrap(depth, null);
+  return { mat: m, depth };
+}
+
+/**
  * Lane T: the triangles of `g` (world-space vertices) grouped by the `cell`-metre grid cell their centre lies in,
  * one geometry per cell, so a big mesh can be culled a chunk at a time (batch.ts). The triangles and their
  * vertices are as they were, so the picture is too.

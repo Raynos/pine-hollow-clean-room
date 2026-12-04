@@ -6,12 +6,17 @@ import { patchMaterial, tex, texPair } from '../core/gfx';
 import { heightfield, groundHeight, groundNormal, GRID_HALF, CRAG, MANA, POIS } from './layout';
 import { keepOut, noGrowth } from './plan';
 import { mulberry32, noise2, smoothstep, fbm2 } from '../core/noise';
+import { cullOff, farFade } from './lod';
 
 interface Kind { mesh: THREE.InstancedMesh; radius: number; cap: number; items: Float32Array; cells: Map<number, number[]>; count: number }
 /** A scattered thing that stands in the way, with the matrix it is drawn with: World builds its collider from the drawn mesh. */
 export interface Solid { kind: 'rock' | 'stump' | 'log'; part: Part; m: THREE.Matrix4 }
 
 const CELL = 24;
+/** Lane T (docs/PERF.md): how far the phone streams deadwood, rocks and cliff pieces (desktop: 95, 130, 260 m),
+ * and the band over which each thins out before its edge (lod.ts farFade). Ranges only: the dice are the same. */
+export const PHONE_RADIUS = { dead: 70, rock: 90, cliff: 200 };
+const FADE_BAND = 14;
 const cellKey = (x: number, z: number) => (Math.floor((z + GRID_HALF) / CELL) << 8) | Math.floor((x + GRID_HALF) / CELL);
 
 /** World-space triplanar granite with moss on upward faces — used for cliff pieces, crags and caves. */
@@ -291,9 +296,14 @@ export class Scatter {
       const isFern = ferns.includes(part), isCliff = cliffParts.includes(part), isRock = rockParts.includes(part);
       let mat: THREE.Material = part.material;
       if (isCliff) mat = cliffMat;
-      const radius = isFern ? (phone ? 42 : 60) : isCliff ? 260 : isRock ? 130 : 95;
+      const short = phone && !cullOff('radius');
+      const radius = isFern ? (phone ? 42 : 60) : isCliff ? (short ? PHONE_RADIUS.cliff : 260) : isRock ? (short ? PHONE_RADIUS.rock : 130) : (short ? PHONE_RADIUS.dead : 95);
+      // lane T: on the phone these stream to a shorter radius and thin out over the last metres before it
+      const fade = short && !isFern ? farFade(mat, radius - FADE_BAND - 4, radius - 4) : null;   // (the set moves every 3 m)
+      if (fade) mat = fade.mat;
       const cap = Math.min(n, isFern ? (phone ? 340 : 1600) : isCliff ? n : isRock ? 360 : 260);
       const k = this.addKind(part.geometry, mat, radius, cap, !isFern && (isCliff || isRock || part.size.y > 0.3));
+      if (fade) k.mesh.customDepthMaterial = fade.depth;
       this.fill(k, list);
       const kind = isRock ? 'rock' : part === stumpA[0] || part === stumpB[0] ? 'stump' : part === logA[0] || part === logB[0] ? 'log' : null;
       if (kind) for (let i = 0; i < n; i++) this.solids.push({ kind, part, m: new THREE.Matrix4().fromArray(k.items, i * 16) });
