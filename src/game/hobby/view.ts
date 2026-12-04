@@ -20,6 +20,7 @@ import {
 } from './data';
 import { layRealm, type CacheSite, type NodeSite, type PuzzleSite, type RealmRoutes, type SiteProbe } from './lay';
 import { physicsProbe } from './probe';
+import { nodeShape } from './shapes';
 import { pieceLabel } from './puzzles';
 import type { Gift } from './hobby';
 import { HOBBY_MARKS } from '../../ui/hobbymarks';
@@ -37,42 +38,6 @@ export interface HobbyDeps {
   say: (lines: DialogueLine[]) => void;
   /** open the crafting panel at a bench */
   bench: (id: BenchId) => void;
-}
-
-/** A node's stand-in: a few kit pieces in the materials the world already has. */
-function nodeShape(kind: NodeKind): THREE.Group {
-  const k = new Kit(0, 0, 0, 0);
-  switch (kind) {
-    case 'herb':   // a clump of grey-green stems with pale heads
-      for (let i = 0; i < 7; i++) { const a = i * 0.9, r = 0.12 + (i % 3) * 0.08; k.log('mosswood', 0, 0, 0, Math.sin(a) * r * 2.4, 0.38 + (i % 2) * 0.12, Math.cos(a) * r * 2.4, 0.025, { seg: 4, r2: 0.012, solid: false }); k.box('pale', Math.sin(a) * r * 2.4, 0.42 + (i % 2) * 0.12, Math.cos(a) * r * 2.4, 0.08, 0.05, 0.08, { yaw: a, solid: false }); }
-      break;
-    case 'resin':  // amber weeping from a cut in the bark, at chest height (the node stands at the trunk's face)
-      k.box('bark', 0, 1.15, -0.05, 0.28, 0.5, 0.06, { solid: false });
-      for (let i = 0; i < 4; i++) k.log('ember', -0.08 + i * 0.05, 1.3 - i * 0.04, 0, -0.07 + i * 0.05, 0.85 - i * 0.1, 0.02, 0.025, { seg: 5, r2: 0.04, solid: false });
-      k.box('ember', 0, 0.82, 0.02, 0.16, 0.08, 0.08, { solid: false });
-      break;
-    case 'ore':    // a seam of red-black ore in a knee-high rock
-      k.stone('rock', 0, 0.35, 0, 0.9, 0.7, 0.7, 0.4);
-      for (let i = 0; i < 4; i++) k.box('rust', -0.25 + i * 0.17, 0.3 + (i % 2) * 0.22, 0.33, 0.16, 0.12, 0.08, { yaw: i * 0.7, roll: i * 0.5, solid: false });
-      break;
-    case 'crystal': // a crust of glowing crystal points
-      k.stone('rock', 0, 0.18, 0, 0.7, 0.36, 0.6, 1.1);
-      for (let i = 0; i < 6; i++) { const a = i * 1.05; k.box('moon', Math.sin(a) * 0.18, 0.45 + (i % 3) * 0.08, Math.cos(a) * 0.18, 0.08, 0.5 + (i % 2) * 0.25, 0.08, { yaw: a, pitch: Math.sin(a) * 0.35, roll: Math.cos(a) * 0.35, solid: false }); }
-      break;
-    case 'silverleaf': // a sprig of silver leaves on a twig, set in the deck's moss
-      k.log('mosswood', 0, 0, 0, 0.05, 0.7, 0.02, 0.03, { seg: 5, solid: false });
-      for (let i = 0; i < 6; i++) { const a = i * 1.1, y = 0.3 + i * 0.07; k.box('silver', Math.sin(a) * 0.12, y, Math.cos(a) * 0.12, 0.16, 0.012, 0.07, { yaw: a, roll: 0.4, solid: false }); }
-      break;
-    case 'sap':    // a weep of sap down a bark plate where a deck is pinned to the trunk
-      k.box('bark', 0, 0.6, 0, 0.5, 1.2, 0.1, { solid: false });
-      for (let i = 0; i < 3; i++) k.log('ember', -0.12 + i * 0.12, 1.0 - i * 0.1, 0.06, -0.1 + i * 0.12, 0.25, 0.08, 0.03, { seg: 5, r2: 0.05, solid: false });
-      break;
-    case 'amber':  // beads of amber in a knot of the inner wood, one glowing
-      k.stone('bark', 0, 0.3, 0, 0.6, 0.6, 0.45, 0.7);
-      for (let i = 0; i < 5; i++) k.box(i === 2 ? 'glow' : 'ember', -0.2 + i * 0.1, 0.35 + (i % 2) * 0.15, 0.22, 0.1, 0.1, 0.08, { yaw: i, solid: false });
-      break;
-  }
-  return k.finish(null, 'hobby:node:' + kind);
 }
 
 /** A small lit mark for a set piece (a lit lantern, an open valve). */
