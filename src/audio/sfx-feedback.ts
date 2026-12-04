@@ -7,9 +7,10 @@ import { cloth, thud } from './sfx-combat';
 export const FEEDBACK_SFX = {
   /** a body hit: one short, dry tick */
   hit_confirm: { v: 0.32, rev: 0, cd: 0.03, jit: 0.02, f: (c) => {
-    click(c, 0, 0.5, 3600, 1.4, 0.003);
-    osc(c, { f: 1900, f2: 1750, dur: 0.028, a: 0.0008, g: 0.22 });
-    return 0.05;
+    click(c, 0, 0.3, 3600, 1.4, 0.003);
+    osc(c, { f: 1900, f2: 1750, dur: 0.045, a: 0.0008, g: 0.3 });
+    osc(c, { f: 3800, f2: 3500, dur: 0.02, a: 0.0005, g: 0.05 });
+    return 0.06;
   } },
   /** a weak-point hit: the tick, then a bright rising ping a body hit never makes */
   hit_crit: { v: 0.4, rev: 0.04, cd: 0.03, jit: 0.01, f: (c) => {

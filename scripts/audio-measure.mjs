@@ -21,8 +21,11 @@ import path from 'node:path';
 import { createServer } from 'vite';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const label = process.argv[2] ?? 'scratch';
-const only = process.argv[3] ?? '';
+// --tables: rewrite the tables from an existing measure.json, without rendering
+const tablesOnly = process.argv.includes('--tables');
+const args = process.argv.slice(2).filter((a) => a !== '--tables');
+const label = args[0] ?? 'scratch';
+const only = args[1] ?? '';
 const outDir = path.join(root, 'docs/media/v2/audio', label);
 mkdirSync(outDir, { recursive: true });
 
@@ -32,14 +35,6 @@ const bindable = (port, host) => new Promise((done) => {
   s.listen(port, host, () => s.close(() => done(true)));
 });
 const free = async (port) => (await bindable(port, '127.0.0.1')) && (await bindable(port, '::1'));
-let port = 5620;
-while (!(await free(port))) port++;
-
-const server = await createServer({
-  root, configFile: false, logLevel: 'error', cacheDir: `node_modules/.vite-measure-${port}`,
-  server: { port, strictPort: true, hmr: false, host: 'localhost' },
-});
-await server.listen();
 
 // ───────────────────────── a headless Chrome over the DevTools protocol ─────────────────────────
 // The Chrome that agent-browser installs, started directly: one long evaluate per run, no daemon
@@ -60,7 +55,10 @@ async function chrome() {
   const prof = mkdtempSync(path.join(os.tmpdir(), 'ph-audio-measure-'));
   const args = [
     '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${prof}`, '--no-first-run',
-    '--use-mock-keychain', '--password-store=basic', '--mute-audio', 'about:blank',
+    '--use-mock-keychain', '--password-store=basic', '--mute-audio',
+    // the page must not be throttled as a background tab while it renders for minutes
+    '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows',
+    'about:blank',
   ];
   const proc = spawn(findChrome(), args, { stdio: ['ignore', 'ignore', 'pipe'] });
   const wsUrl = await new Promise((done, fail) => {
@@ -83,12 +81,17 @@ async function chrome() {
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Runtime.enable', {}, sessionId);
   await send('Page.enable', {}, sessionId);
+  await send('Inspector.enable', {}, sessionId);
   listeners.push((m) => {
     if (m.sessionId !== sessionId) return;
     if (m.method === 'Runtime.consoleAPICalled') {
       const text = m.params.args.map((x) => x.value ?? x.description ?? '').join(' ');
       if (text.startsWith('[measure]')) process.stdout.write(`\r  ${text.slice(10)}                    `);
       else if (m.params.type === 'error' || m.params.type === 'warning') console.log(`\n  page ${m.params.type}: ${text}`);
+    }
+    if (m.method === 'Inspector.targetCrashed' || m.method === 'Target.detachedFromTarget') {
+      for (const w of wait.values()) w.fail(new Error('the page crashed (renderer gone)'));
+      wait.clear();
     }
     if (m.method === 'Runtime.exceptionThrown') console.log('\n  page exception:', m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
   });
@@ -106,27 +109,39 @@ async function chrome() {
   return { evaluate, goto, close };
 }
 
-let results = [];
-const br = await chrome();
-try {
-  const q = only ? `?only=${encodeURIComponent(only)}` : '';
-  await br.goto(`http://localhost:${port}/src/audio/measure.html${q}`);
-  for (let i = 0; !(await br.evaluate('typeof window.__measureRun === "function"')); i++) {
-    if (i > 60) throw new Error('the measuring page never loaded');
-    await new Promise((r) => setTimeout(r, 500));
+async function renderAll() {
+  let port = 5620;
+  while (!(await free(port))) port++;
+  const server = await createServer({
+    root, configFile: false, logLevel: 'error', cacheDir: `node_modules/.vite-measure-${port}`,
+    server: { port, strictPort: true, hmr: false, host: 'localhost' },
+  });
+  await server.listen();
+  let results = [];
+  const br = await chrome();
+  try {
+    const q = only ? `?only=${encodeURIComponent(only)}` : '';
+    await br.goto(`http://localhost:${port}/src/audio/measure.html${q}`);
+    for (let i = 0; !(await br.evaluate('typeof window.__measureRun === "function"')); i++) {
+      if (i > 60) throw new Error('the measuring page never loaded');
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    const t0 = Date.now();
+    const err = await br.evaluate('window.__measureRun()');
+    process.stdout.write('\n');
+    if (err) throw new Error(err);
+    console.log(`  rendered in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+    results = await br.evaluate('window.__measure.results');
+    const sheets = await br.evaluate('window.__measure.sheets');
+    for (const [g, url] of Object.entries(sheets)) writeFileSync(path.join(outDir, `sheet-${g}.png`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+  } finally {
+    br.close();
+    await server.close();
   }
-  const t0 = Date.now();
-  const err = await br.evaluate('window.__measureRun()');
-  process.stdout.write('\n');
-  if (err) throw new Error(err);
-  console.log(`  rendered in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  results = await br.evaluate('window.__measure.results');
-  const sheets = await br.evaluate('window.__measure.sheets');
-  for (const [g, url] of Object.entries(sheets)) writeFileSync(path.join(outDir, `sheet-${g}.png`), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
-} finally {
-  br.close();
-  await server.close();
+  return results;
 }
+
+const results = tablesOnly ? JSON.parse(readFileSync(path.join(outDir, 'measure.json'), 'utf8')) : await renderAll();
 
 // ───────────────────────── tables ─────────────────────────
 const f1 = (x, w) => (x <= -199 ? '-inf' : x.toFixed(1)).padStart(w);
@@ -135,14 +150,44 @@ const name = (s, w) => (s.length > w ? s.slice(0, w - 1) + '~' : s).padEnd(w);
 
 function table(rows) {
   const out = [
-    '| sound                | peak |  pre | LUFS-M | LUFS-I | len s | cent | lo mi hi |',
-    '|----------------------|-----:|-----:|-------:|-------:|------:|-----:|---------:|',
+    '| sound              | peak |  pre | LUFS-M | LUFS-I | len s | cent | lo mi hi |',
+    '|--------------------|-----:|-----:|-------:|-------:|------:|-----:|---------:|',
   ];
   for (const r of rows) {
     const flag = r.nan ? ' NaN' : r.clip ? ' CLIP' : '';
-    out.push(`| ${name(r.name + flag, 20)} |${f1(r.peak, 5)} |${f1(r.prePeak, 5)} |${f1(r.lufsM, 7)} |${f1(r.lufsI, 7)} |${r.len.toFixed(2).padStart(6)} |${(r.centroid / 1000).toFixed(1).padStart(5)}k|${pct(r.low)} ${pct(r.mid)} ${pct(r.high)} |`);
+    out.push(`| ${name(r.name + flag, 18)} |${f1(r.peak, 5)} |${f1(r.prePeak, 5)} |${f1(r.lufsM, 7)} |${f1(r.lufsI, 7)} |${r.len.toFixed(2).padStart(6)} |${(r.centroid / 1000).toFixed(1).padStart(5)}k|${pct(r.low)} ${pct(r.mid)} ${pct(r.high)} |`);
   }
   return out.join('\n');
+}
+
+// Does each wind-up cue cut through the fight? Over the cue's window, compare the fight with the
+// cue to the fight alone: the loudness it adds, and the octave band where it stands out most.
+const CENTRES = ['63', '125', '250', '500', '1k', '2k', '4k', '8k', '16k'];
+function unmask(withCue, bed) {
+  let best = -1, gain = -999;
+  for (let i = 0; i < CENTRES.length; i++) {
+    const d = withCue.winBands[i] - bed.winBands[i];
+    if (bed.winBands[i] > -200 && d > gain) { gain = d; best = i; }
+  }
+  return { band: CENTRES[best], gain, added: withCue.winM - bed.winM };
+}
+function cueTable(rows) {
+  const bed = rows.find((r) => r.name === 'cue:bed');
+  if (!bed?.winBands) return [];
+  const out = [
+    'Over the cue (2.0 to 2.9 s): the loudness the cue adds to the fight',
+    '(combat music, rifle fire), and the octave band where it rises most.',
+    '',
+    '| cue        | adds dB | band | rises dB there |',
+    '|------------|--------:|-----:|---------------:|',
+  ];
+  for (const r of rows) {
+    const m = r.name.match(/^cue:(\w+)\+bed$/);
+    if (!m || !r.winBands) continue;
+    const u = unmask(r, bed);
+    out.push(`| ${m[1].padEnd(10)} | ${u.added.toFixed(1).padStart(7)} | ${u.band.padStart(4)} | ${u.gain.toFixed(1).padStart(14)} |`);
+  }
+  return out;
 }
 
 const head = [
@@ -165,7 +210,11 @@ const head = [
 const byGroup = new Map();
 for (const r of results) { if (!byGroup.has(r.group)) byGroup.set(r.group, []); byGroup.get(r.group).push(r); }
 const parts = [...head];
-for (const [g, rows] of byGroup) parts.push(`## ${g}`, '', table(rows), '', `![${g}](sheet-${g}.png)`, '');
+for (const [g, rows] of byGroup) {
+  parts.push(`## ${g}`, '', table(rows), '');
+  if (g === 'cues') parts.push(...cueTable(rows), '');
+  parts.push(`![${g}](sheet-${g}.png)`, '');
+}
 writeFileSync(path.join(outDir, 'table.md'), parts.join('\n'));
 writeFileSync(path.join(outDir, 'measure.json'), JSON.stringify(results, null, 1));
 

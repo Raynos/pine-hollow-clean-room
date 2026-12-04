@@ -6,6 +6,7 @@
 // Ashridge, the Eastern Woods, the Greywood (the Hush) and the Heartpine each have a theme, and
 // moving between them is a slow crossfade. A fight ends on a resolving cadence (a major chord over
 // a timpani roll) that rings out before the calm theme comes back in, never on a cut.
+import { TRIMS } from './mix-trims';
 import { bq, click, env, gain, modal, mtof, noise, osc, pick, rand, shaper, type Bank, type Ctx } from './dsp';
 import { bell, brass, pluck, taiko, timpani } from './inst';
 import type { Calm } from './place';
@@ -187,7 +188,7 @@ export class Music {
     if (!g) { g = gain({ ac: this.ac }, 0, this.out); this.gains[state] = g; }
     g.gain.cancelScheduledValues(now);
     g.gain.setValueAtTime(g.gain.value, now);
-    g.gain.setTargetAtTime(st.gain, start, tc);
+    g.gain.setTargetAtTime(st.gain * Math.pow(10, (TRIMS[`music:${state}`] ?? 0) / 20), start, tc);
     if (!this.lanes.has(st) && st.drums) this.lanes.set(st, { lo: pat(st.drums.lo), hi: pat(st.drums.hi), clk: pat(st.drums.clk) });
     this.style = st;
     this.step = 0;

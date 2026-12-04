@@ -43,11 +43,13 @@ const WINDUPS = {
     let t = 0, gap = L * 0.28;
     while (t < L - 0.08) {
       thud(c, t, 0.45, 70, 0.07);
-      grains(c, t + 0.005, 3, 0.04, 0.12, 1200, 3000, 0.006);
+      grains(c, t + 0.005, 4, 0.04, 0.32, 1400, 3600, 0.006);   // dirt kicked up: above the gunfire
       t += gap; gap = Math.max(0.06, gap * 0.72);
     }
     osc(c, { type: 'sawtooth', f: 90, f2: 180, glide: L, dur: 0.08, a: L - 0.08, g: 0.12, lp: 900, drive: 2 });
     noise(c, { dur: 0.06, a: L - 0.06, g: 0.16, color: 'pink', type: 'bandpass', f: 500, f2: 1400, sweep: L, q: 1.2 });
+    // a snorting breath that builds: the part of the cue that sits where guns and drums do not
+    noise(c, { dur: 0.05, a: L - 0.05, g: 0.4, type: 'bandpass', f: 2200, f2: 4200, sweep: L, q: 2 });
     osc(c, { t: L - 0.04, f: 120, f2: 45, glide: 0.08, dur: 0.18, a: 0.002, g: 0.8, drive: 2 }); // go
     noise(c, { t: L - 0.04, dur: 0.12, a: 0.002, g: 0.3, color: 'pink', type: 'lowpass', f: 1500 });
     return L + 0.25;
@@ -68,9 +70,12 @@ const WINDUPS = {
   } },
   windup_slam: { v: 1.0, rev: 0.12, cue: true, ref: 16, cd: 0.1, jit: 0.02, f: (c) => {
     const L = cueLen(c, 1.0);
-    osc(c, { f: 34, f2: 62, glide: L, dur: 0.1, a: L - 0.1, g: 0.7 });
+    osc(c, { f: 34, f2: 62, glide: L, dur: 0.1, a: L - 0.1, g: 0.35 });
     osc(c, { type: 'triangle', f: 70, f2: 125, glide: L, dur: 0.1, a: L - 0.1, g: 0.22, drive: 2 });
-    creak(c, { dur: L, rate: [8, 12, 18, 26], f: 420, q: 7, g: 0.16 });
+    creak(c, { dur: L, rate: [8, 12, 18, 26], f: 420, q: 7, g: 0.3 });
+    // strain: a higher creak and a grinding hiss that climb, so the cue is not all low end
+    creak(c, { dur: L, rate: [14, 20, 30, 44], f: 1100, q: 9, g: 0.8 });
+    noise(c, { dur: 0.06, a: L - 0.06, g: 0.75, type: 'bandpass', f: 1600, f2: 4400, sweep: L, q: 2 });
     noise(c, { dur: 0.08, a: L - 0.08, g: 0.18, color: 'brown', type: 'lowpass', f: 300, f2: 900, sweep: L });
     whoosh(c, L - 0.12, 0.16, 0.3, 500, 1800, 1.2);     // the lift
     osc(c, { t: L - 0.04, f: 90, f2: 60, dur: 0.1, a: 0.003, g: 0.5 });

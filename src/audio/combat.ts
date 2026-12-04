@@ -59,21 +59,25 @@ export class CombatAudio {
   private hp = 1;
   private maxHp = 100;
 
+  /** unsubscribers for the bus handlers */
+  private offs: (() => void)[] = [];
+  dispose(): void { for (const off of this.offs) off(); this.offs = []; }
+
   constructor(private out: CombatOut, bus: EventBus) {
-    bus.on('enemyHit', ({ enemyId, info }) => this.onHit(enemyId, info));
-    bus.on('enemyKilled', ({ def, pos }) => {
+    this.offs.push(bus.on('enemyHit', ({ enemyId, info }) => this.onHit(enemyId, info)));
+    this.offs.push(bus.on('enemyKilled', ({ def, pos }) => {
       const a = archOf(def);
       if (a) this.out.play(`${a}_death`, { pos, pitch: rnd(0.95, 1.05) });
       this.out.play('enemy_death_dissolve', { pos, volume: 0.45 });
-    });
-    bus.on('enemyAlert', ({ def, pos }) => {
+    }));
+    this.offs.push(bus.on('enemyAlert', ({ def, pos }) => {
       const d = ENEMIES[def];
       const a = archOf(def);
       if (a) this.out.play(`${a}_alert`, { pos, pitch: rnd(0.93, 1.07) });
       // a pack that has seen you howls, once in a while, from where it stands
       if (d?.behavior === 'pack' && this.now - this.lastPack > 25) { this.lastPack = this.now; this.out.play('wolf_pack_howl', { pos, delay: 0.6 }); }
-    });
-    bus.on('enemyAttack', ({ def, attack, pos }) => {
+    }));
+    this.offs.push(bus.on('enemyAttack', ({ def, attack, pos }) => {
       const d = ENEMIES[def];
       const a = archOf(def);
       const at = d?.attacks.find((x) => x.id === attack);
@@ -83,11 +87,11 @@ export class CombatAudio {
       else if (at.kind === 'slam' || at.kind === 'nova') this.out.play('slam_impact', { pos, pitch: a ? creaturePitch(a) : 1 });
       else if (at.kind === 'charge' || at.kind === 'dive') this.out.play('charge_rush', { pos });
       else if (at.kind === 'melee' || at.kind === 'lunge') this.out.play('claw_swipe', { pos });
-    });
-    bus.on('playerHurt', ({ amount }) => {
+    }));
+    this.offs.push(bus.on('playerHurt', ({ amount }) => {
       this.lastHurtTaken = this.now;
       if (amount / Math.max(1, this.maxHp) >= 0.18) this.out.play('hurt_heavy');
-    });
+    }));
   }
 
   private onHit(id: number, info: HitInfo): void {

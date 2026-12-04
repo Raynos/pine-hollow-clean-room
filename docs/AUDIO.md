@@ -38,7 +38,9 @@ pre -> glue compressor -> peak limiter -> soft clipper -> master
 - The space (forest, canopy, cave, hall, interior) sets the reverb,
   the echo and the gun tails. `realmenv.ts` sets it per realm.
 - Positioned sounds are low-passed with distance. Sounds flagged `far`
-  (guns, slams) also arrive late: distance / 343 m/s.
+  (guns, slams) also arrive late: distance / 343 m/s. Their reverb and
+  echo fall off at half the rate of the dry sound, so far sounds are
+  wetter as well as quieter.
 - `duck`: a loud sound briefly pulls music and ambience down.
 - `cue`: a wind-up cue holds music and ambience down for its whole
   length, is never stolen by the voice limit, and carries further
@@ -158,6 +160,50 @@ not have yet.
 - `boss`, `victory`, `elven`, `dwarven` play as asked.
 
 `audio.forceMusic(key)` auditions a theme directly.
+
+## The mix
+
+Levels are set by measurement, not by ear. Each sound and music style
+has a target loudness (LUFS-M: the loudest 400 ms, K-weighted, heard
+unpositioned at the master) in `scripts/audio-mix.mjs`:
+
+| what                                   | LUFS-M          |
+|----------------------------------------|-----------------|
+| the player's rifle                     | -12             |
+| other guns                             | -13 .. -18      |
+| wind-up cues, boss sounds              | -13             |
+| creature alert and death, at `ref`     | -16             |
+| creature attack, hurt, idle            | -18, -20, -26   |
+| hit feedback                           | -23 .. -30      |
+| impacts                                | -29             |
+| bolt, reloads, holster                 | -25             |
+| interface clicks (ticks: -35)          | -32             |
+| interface stingers                     | -18 .. -26      |
+| combat music, victory                  | -22             |
+| calm themes, ambience beds             | -27             |
+
+The script turns a measurement into `src/audio/mix-trims.ts` (a dB trim
+per id, `music:<style>`, and `amb:forest` for all beds). To change the
+mix, change a target and run:
+
+```
+node scripts/audio-measure.mjs after
+node scripts/audio-mix.mjs
+node scripts/audio-measure.mjs after
+```
+
+Two rounds settle it (loud sounds meet the limiter). The script refuses
+to use one measurement twice.
+
+The master: a glue compressor (2:1 from -14 dB, 15 ms attack, so gun
+transients pass), a peak limiter (from -3 dB), and a soft clipper that
+never passes 0.85 (-1.4 dBFS). The guns' deep body costs far more peak
+than loudness, so the rifle's first milliseconds do reach the limiter.
+
+`tests/audio.test.mjs` checks the `after` figures: no peak over -1
+dBFS, the rifle loudest, music 8 dB and beds 10 dB under it, clicks
+within 3 dB of each other, and every wind-up cue rising 6 dB or more
+over a fight in some octave band.
 
 ## Measuring without ears
 

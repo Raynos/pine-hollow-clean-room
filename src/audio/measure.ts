@@ -26,6 +26,8 @@ export interface Result {
   centroid: number; low: number; mid: number; high: number; clip: number; nan: number;
   /** K-weighted loudness of job.win (LUFS), or null */
   winM: number | null;
+  /** energy (dB) in octave bands centred 63 Hz .. 16 kHz over job.win, or null */
+  winBands: number[] | null;
 }
 
 // ───────────────────────── seeded randomness (the same render every run) ─────────────────────────
@@ -78,6 +80,7 @@ export async function render(job: Job): Promise<Float32Array[]> {
       });
     }
     const buf = await ac.startRendering();
+    e.dispose();
     return [0, 1, 2, 3].map((c) => buf.getChannelData(c));
   } finally {
     Math.random = realRandom;
@@ -166,6 +169,9 @@ function frame(l: Float32Array, r: Float32Array, s: number): Float64Array {
   return p;
 }
 
+/** octave band centres for the cue windows */
+export const BAND_CENTRES = [63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+
 export function analyse(job: Job, ch: Float32Array[]): Result {
   const [l, r, pl, pr] = ch;
   let peak = 0, pre = 0, clip = 0, nan = 0, last = 0;
@@ -182,12 +188,23 @@ export function analyse(job: Job, ch: Float32Array[]): Result {
   for (let i = l.length - 1; i >= 0; i--) if (Math.abs(l[i]) > floor || Math.abs(r[i]) > floor) { last = i; break; }
   const { I, M } = loudness(l, r);
   let winM: number | null = null;
+  let winBands: number[] | null = null;
   if (job.win) {
     const a = Math.floor(job.win[0] * SR), b = Math.min(l.length, Math.floor(job.win[1] * SR));
     const kl = kweight(l.subarray(a, b)), kr = kweight(r.subarray(a, b));
     let acc = 0;
     for (let i = 0; i < kl.length; i++) acc += kl[i] * kl[i] + kr[i] * kr[i];
     winM = acc > 0 ? -0.691 + 10 * Math.log10(acc / kl.length) : -200;
+    const bands = new Float64Array(BAND_CENTRES.length);
+    let frames = 0;
+    for (let st = a; st + N <= b; st += N / 2, frames++) {
+      const p = frame(l, r, st);
+      for (let i = 1; i < p.length; i++) {
+        const k = Math.round(Math.log2((i * SR) / N / 63));
+        if (k >= 0 && k < bands.length) bands[k] += p[i];
+      }
+    }
+    winBands = Array.from(bands, (e) => (e > 0 ? 10 * Math.log10(e / Math.max(1, frames)) : -200));
   }
   // long-term spectrum
   const acc = new Float64Array(N / 2);
@@ -203,7 +220,7 @@ export function analyse(job: Job, ch: Float32Array[]): Result {
     peak: db(peak), prePeak: db(pre), lufsI: I, lufsM: M, len: last / SR,
     centroid: tot > 0 ? wsum / tot : 0,
     low: tot > 0 ? lo / tot : 0, mid: tot > 0 ? mid / tot : 0, high: tot > 0 ? hi / tot : 0,
-    clip, nan, winM,
+    clip, nan, winM, winBands,
   };
 }
 
@@ -289,7 +306,8 @@ const sfxJob = (id: SfxId, group: string): Job => ({
 
 const musicJob = (m: MusicState): Job => ({
   name: `music:${m}`, group: 'music', dur: 12, span: 12,
-  setup: (e) => { e.setAmbienceParams({ wind: 0 }); e.setVolumes({ ambience: 0 }); e.music(m); },
+  // explore goes through the place (the origin is under the Heartpine); the rest are styles
+  setup: (e) => { e.setAmbienceParams({ wind: 0 }); e.setVolumes({ ambience: 0 }); if (m === 'explore') e.music(m); else e.forceMusic(m); },
 });
 
 const ambJob = (env: Env): Job => ({

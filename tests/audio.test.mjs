@@ -116,3 +116,45 @@ test('measured "after": no sound is silent, NaN, or over -1 dBFS at the master',
   }
   for (const r of rows.values()) assert.ok(r.peak <= -1, `${r.name} peaks at ${r.peak.toFixed(2)} dBFS`);
 });
+
+// the mix, as measured (scripts/audio-measure.mjs after; levels set by scripts/audio-mix.mjs)
+function measured(t) {
+  const file = new URL('../docs/media/v2/audio/after/measure.json', import.meta.url);
+  if (!existsSync(file)) { t.skip('run node scripts/audio-measure.mjs after'); return null; }
+  return new Map(JSON.parse(readFileSync(file, 'utf8')).map((r) => [r.name, r]));
+}
+
+test("mix: the player's rifle is the loudest sound effect, and music sits well under it", async (t) => {
+  const rows = measured(t);
+  if (!rows) return;
+  const { SFX_IDS } = await types();
+  const rifle = rows.get('rifle_fire').lufsM;
+  for (const id of SFX_IDS) {
+    const r = rows.get(id);
+    if (r) assert.ok(r.lufsM <= rifle + 0.75, `${id} (${r.lufsM.toFixed(1)} LUFS-M) is louder than rifle_fire (${rifle.toFixed(1)})`);
+  }
+  for (const r of rows.values()) {
+    if (r.group === 'music') assert.ok(r.lufsM <= rifle - 8, `${r.name} (${r.lufsM.toFixed(1)}) is within 8 dB of the rifle`);
+    if (r.group === 'ambience') assert.ok(r.lufsM <= rifle - 10, `${r.name} (${r.lufsM.toFixed(1)}) is within 10 dB of the rifle`);
+  }
+});
+
+test('mix: interface clicks are quiet and within 3 dB of each other', (t) => {
+  const rows = measured(t);
+  if (!rows) return;
+  const clicks = ['ui_open', 'ui_close', 'ui_error', 'coin', 'loot_common'].map((id) => rows.get(id).lufsM);
+  assert.ok(Math.max(...clicks) - Math.min(...clicks) <= 3, `clicks spread ${clicks.map((x) => x.toFixed(1))}`);
+  for (const m of clicks) assert.ok(m <= -28, `a click at ${m.toFixed(1)} LUFS-M`);
+});
+
+test('mix: each wind-up cue stands out of a fight in some octave band', (t) => {
+  const rows = measured(t);
+  if (!rows) return;
+  const bed = rows.get('cue:bed');
+  for (const k of ['melee', 'charge', 'ranged', 'slam']) {
+    const r = rows.get(`cue:${k}+bed`);
+    let rise = -99;
+    for (let i = 0; i < bed.winBands.length; i++) rise = Math.max(rise, r.winBands[i] - bed.winBands[i]);
+    assert.ok(rise >= 6, `windup_${k} rises only ${rise.toFixed(1)} dB over the fight`);
+  }
+});

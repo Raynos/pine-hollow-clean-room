@@ -21,7 +21,9 @@ export interface ShotSpec {
   crack: number; crackHp: number; crackDur: number;
   /** muzzle blast: pink noise in a band sweeping down */
   blast: number; blastF: number; blastDur: number;
-  /** the thump: a sine dropping from bodyF[0] to bodyF[1] through a soft clipper */
+  /** the thump: a sine dropping from bodyF[0] to bodyF[1] through a soft clipper. Body and sub
+   *  cost far more peak than loudness (measured: the rifle's crest went from 26.6 to 23.7 dB when
+   *  they were cut by a third), so they are kept to what gives weight. */
   body: number; bodyF: readonly [number, number]; bodyDur: number; drive: number;
   /** a knock that small speakers can play */
   punch: number; punchF: number;
@@ -87,63 +89,63 @@ export function shot(c: Ctx, s: ShotSpec): number {
 const RIFLE: ShotSpec = {
   snap: 0.32, crack: 0.3, crackHp: 5200, crackDur: 0.011,
   blast: 0.62, blastF: 640, blastDur: 0.12,
-  body: 0.95, bodyF: [128, 44], bodyDur: 0.17, drive: 3,
+  body: 0.6, bodyF: [128, 44], bodyDur: 0.17, drive: 3,
   punch: 0.5, punchF: 165,
-  sub: 0.75, subF: 50, subDur: 0.32,
+  sub: 0.5, subF: 50, subDur: 0.32,
   tail: 0.42, tailDur: 1.5, tailF: 1100,
 };
 
 const LEVER: ShotSpec = {
   snap: 0.4, crack: 0.45, crackHp: 4400, crackDur: 0.012,
   blast: 0.75, blastF: 800, blastDur: 0.13,
-  body: 1.0, bodyF: [150, 46], bodyDur: 0.15, drive: 4,
+  body: 0.63, bodyF: [150, 46], bodyDur: 0.15, drive: 4,
   punch: 0.55, punchF: 190,
-  sub: 0.7, subF: 47, subDur: 0.33,
+  sub: 0.47, subF: 47, subDur: 0.33,
   tail: 0.5, tailDur: 1.6, tailF: 1500,
 };
 
 const PISTOL: ShotSpec = {
   snap: 0.5, crack: 0.5, crackHp: 3900, crackDur: 0.009,
   blast: 0.6, blastF: 1250, blastDur: 0.07,
-  body: 0.78, bodyF: [220, 72], bodyDur: 0.09, drive: 3,
+  body: 0.49, bodyF: [220, 72], bodyDur: 0.09, drive: 3,
   punch: 0.55, punchF: 240,
-  sub: 0.4, subF: 60, subDur: 0.16,
+  sub: 0.27, subF: 60, subDur: 0.16,
   tail: 0.28, tailDur: 0.8, tailF: 2200,
 };
 
 const REVOLVER: ShotSpec = {
   snap: 0.45, crack: 0.55, crackHp: 3600, crackDur: 0.013,
   blast: 0.85, blastF: 900, blastDur: 0.14,
-  body: 1.05, bodyF: [170, 50], bodyDur: 0.14, drive: 4.5,
+  body: 0.66, bodyF: [170, 50], bodyDur: 0.14, drive: 4.5,
   punch: 0.6, punchF: 200,
-  sub: 0.65, subF: 50, subDur: 0.3,
+  sub: 0.44, subF: 50, subDur: 0.3,
   tail: 0.5, tailDur: 1.3, tailF: 1700,
 };
 
 const CARBINE: ShotSpec = {
   snap: 0.42, crack: 0.42, crackHp: 4600, crackDur: 0.008,
   blast: 0.5, blastF: 1400, blastDur: 0.05,
-  body: 0.72, bodyF: [200, 76], bodyDur: 0.06, drive: 3,
+  body: 0.45, bodyF: [200, 76], bodyDur: 0.06, drive: 3,
   punch: 0.45, punchF: 230,
-  sub: 0.35, subF: 64, subDur: 0.1,
+  sub: 0.23, subF: 64, subDur: 0.1,
   tail: 0.2, tailDur: 0.36, tailF: 2600,
 };
 
 const SHOTGUN: ShotSpec = {
   snap: 0.4, crack: 0.38, crackHp: 3000, crackDur: 0.02,
   blast: 1.0, blastF: 600, blastDur: 0.2,
-  body: 1.15, bodyF: [112, 38], bodyDur: 0.2, drive: 5,
+  body: 0.72, bodyF: [112, 38], bodyDur: 0.2, drive: 5,
   punch: 0.7, punchF: 150,
-  sub: 0.9, subF: 42, subDur: 0.4,
+  sub: 0.6, subF: 42, subDur: 0.4,
   tail: 0.6, tailDur: 1.8, tailF: 1000,
 };
 
 const BORE: ShotSpec = {
   snap: 0.4, crack: 0.45, crackHp: 2400, crackDur: 0.02,
   blast: 1.0, blastF: 560, blastDur: 0.3,
-  body: 1.25, bodyF: [125, 33], bodyDur: 0.26, drive: 6,
+  body: 0.79, bodyF: [125, 33], bodyDur: 0.26, drive: 6,
   punch: 0.7, punchF: 140,
-  sub: 1.0, subF: 38, subDur: 0.65,
+  sub: 0.67, subF: 38, subDur: 0.65,
   tail: 0.75, tailDur: 2.6, tailF: 1100,
 };
 

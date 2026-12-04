@@ -9,6 +9,7 @@
 //
 // Everything is a no-op until unlock() is called from a user gesture, and permanently a no-op
 // where Web Audio is unavailable (SSR / headless tests).
+import { TRIMS } from './mix-trims';
 import { Ambience } from './ambience';
 import { CombatAudio } from './combat';
 import { bus } from '../game/events';
@@ -75,6 +76,8 @@ function ceilingCurve(ceil: number): Float32Array<ArrayBuffer> {
   }
   return c;
 }
+
+const dbGain = (db: number): number => Math.pow(10, db / 20);
 
 const DEFAULT_VOLUMES: Volumes = { master: 1, sfx: 1, music: 0.7, ambience: 0.8 };
 
@@ -148,8 +151,16 @@ export class AudioEngine implements Audio3D {
     this.supported = typeof window !== 'undefined' &&
       typeof (window.AudioContext ?? (window as WebkitWindow).webkitAudioContext) === 'function';
     // the score follows the place
-    bus.on('zoneEntered', ({ zone }) => { this.zone = zone; });
-    bus.on('realmChanged', ({ realm }) => { this.realm = realm; });
+    this.offs.push(bus.on('zoneEntered', ({ zone }) => { this.zone = zone; }));
+    this.offs.push(bus.on('realmChanged', ({ realm }) => { this.realm = realm; }));
+  }
+
+  private offs: (() => void)[] = [];
+  /** Let go of the game bus (an offline engine is otherwise kept alive by its handlers). */
+  dispose(): void {
+    for (const off of this.offs) off();
+    this.offs = [];
+    this.combat?.dispose();
   }
 
   /** True once a running AudioContext exists. */
@@ -212,17 +223,18 @@ export class AudioEngine implements Audio3D {
     clip.oversample = '4x';
     clip.connect(this.master);
     const lim = ac.createDynamicsCompressor();
-    lim.threshold.value = -5; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12;
+    lim.threshold.value = -3; lim.knee.value = 1; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.06;
     lim.connect(clip);
     const comp = ac.createDynamicsCompressor();
-    comp.threshold.value = -16; comp.knee.value = 8; comp.ratio.value = 2; comp.attack.value = 0.012; comp.release.value = 0.25;
+    comp.threshold.value = -14; comp.knee.value = 8; comp.ratio.value = 2; comp.attack.value = 0.015; comp.release.value = 0.2;
     comp.connect(lim);
     const pre = G(0.8, comp);
 
     this.sfxBus = G(this.vols.sfx, pre);
     this.duckA = G(1, pre);
     this.cueA = G(1, this.duckA);
-    this.ambBus = G(this.vols.ambience, this.cueA);
+    // every bed is trimmed by what the forest bed needs (scripts/audio-mix.mjs)
+    this.ambBus = G(this.vols.ambience, G(dbGain(TRIMS['amb:forest'] ?? 0), this.cueA));
     this.duckM = G(1, pre);
     this.cueM = G(1, this.duckM);
     this.musicBus = G(this.vols.music, this.cueM);
@@ -380,7 +392,7 @@ export class AudioEngine implements Audio3D {
       const last = this.last[id];
       if (cd > 0 && last !== undefined && Math.abs(t - last) < cd) return;
 
-      const level = Math.max(0, (opts?.volume ?? 1) * (def.v ?? 1));
+      const level = Math.max(0, (opts?.volume ?? 1) * (def.v ?? 1) * dbGain(TRIMS[id] ?? 0));
       const ref = def.ref ?? REF_DIST;
       const audible = level * (pos ? ref / Math.max(ref, d) : 1);
       if (audible < 0.002) return;
@@ -413,15 +425,18 @@ export class AudioEngine implements Audio3D {
       } else {
         vin.connect(this.sfxBus);
       }
-      const rev = (def.rev ?? 0.25) * (pos ? Math.min(1.6, Math.sqrt(Math.max(REF_DIST, d) / REF_DIST) * 0.6) : 1);
+      // the wet part falls off at half the rate of the dry (3 dB, not 6, per doubling), so far
+      // sounds are wetter but still quieter: a shot 100 m off is mostly echo, and well under yours
+      const wet = pos ? Math.sqrt(ref / Math.max(ref, d)) : 1;
+      const rev = (def.rev ?? 0.25) * wet;
       if (rev > 0) {
         const s = ac.createGain();
-        s.gain.value = rev * (pos ? Math.sqrt(REF_DIST / Math.max(REF_DIST, d)) * 1.5 : 1);
+        s.gain.value = rev;
         vin.connect(s); s.connect(this.sfxRev); nodes.push(s);
       }
       if (def.echo) {
         const s = ac.createGain();
-        s.gain.value = def.echo * (pos ? Math.min(1, 0.4 + d / 60) : 1);
+        s.gain.value = def.echo * (pos ? Math.min(1, 0.4 + d / 60) * wet : 1);
         vin.connect(s); s.connect(this.echoIn); nodes.push(s);
       }
 
