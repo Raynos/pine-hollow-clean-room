@@ -9,6 +9,10 @@ import { AHEAD, ARM, HOLD, POST, armPlan, easeArm, heroAlpha, keepPitch, type Ar
 const LENS = 0.24, SKIN = 0.05;
 /** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
 const CROWN_MIN = 1.3;
+/** lane W: how far short of a crown's edge the lens is kept, metres. Half the lens's ball (lanes N to U)
+ *  left the lens in the boughs on 79 frames of the camera bot's run, 72 of them at a gallop, and more
+ *  once trunks no longer held the arm in among the trees; a margin past the ball buys the easing time. */
+const CROWN_PAD = 0.36;
 /** lane U: the fastest the keep-the-hunter-in-view tilt turns the view, radians a second */
 const TILT_RATE = 2.5;
 /** lane U: how far the pivot may duck out of something solid (metres tried, the floor over the feet) and how fast */
@@ -128,6 +132,43 @@ export class CameraRig {
     return best;
   }
 
+  /**
+   * Lane W: the yaw for a conversation's two-shot. From where the lens would sit for each yaw near
+   * `prefer` (the arm swept against walls as in update, at the talk shot's length `want`), it asks:
+   * is the speaker's face in the picture, right of the middle, with the hunter (left of it) not in the
+   * way; can the lens see the speaker's head, chest and knees past walls and rock (thin posts fade, so
+   * they do not count); and how much arm is left. The talk shot (src/game/stage.ts) turns to the best.
+   */
+  talkYaw(feet: THREE.Vector3, speaker: { x: number; y: number; z: number }, prefer: number, exclude: number, want: number, portrait = false): number {
+    const pitch = -0.05, lift = portrait ? 0.2 : 0.11, side = (portrait ? 0.34 : 0.62) / want;
+    const halfW = Math.atan(Math.tan(this.camera.fov * Math.PI / 360) * this.camera.aspect), edge = Math.tan(halfW) * 0.8;
+    this.pivot.set(feet.x, feet.y + 1.62, feet.z);
+    let best = prefer, bestS = -Infinity;
+    for (let k = -10; k <= 10; k++) {
+      const yaw = prefer + k * 0.1;
+      const room = this.reach(this.armDir(this.probe, yaw, pitch, 0, side, lift), want, exclude);
+      this.at3.copy(this.pivot).addScaledVector(this.probe, room);   // the lens
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const dx = speaker.x - this.at3.x, dz = speaker.z - this.at3.z, ahead = dx * fx + dz * fz;
+      const sx = ahead > 0.3 ? (dx * rx + dz * rz) / ahead : 9;   // where across the picture the speaker stands (tan)
+      const hx = feet.x - this.at3.x, hz = feet.z - this.at3.z, hAhead = hx * fx + hz * fz;
+      const hsx = hAhead > 0.2 ? (hx * rx + hz * rz) / hAhead : -9;
+      // the hunter's body beside the line to the speaker: her axis 0.7 m off it leaves both whole (her
+      // shoulders and quiver are 0.3 m, the speaker's half 0.25 m), nearer is a share of a point lost
+      const L = Math.hypot(dx, dz), t = L > 1e-3 ? Math.min(1, Math.max(0, (hx * dx + hz * dz) / (L * L))) : 0;
+      const off = t > 0.02 && t < 0.98 ? Math.hypot(hx - dx * t, hz - dz * t) : 9, clear = Math.min(1, Math.max(0, (off - 0.25) / 0.45));
+      let seen = 0;
+      for (const hy of [0.5, 1.15, 1.62]) {
+        this.from.set(speaker.x, speaker.y + hy, speaker.z).sub(this.at3); const len = this.from.length(); this.from.multiplyScalar(1 / len);
+        if (this.physics.sphereCastWhere(this.at3, this.from, 0.05, len - 0.3, Layer.World, exclude, this.solid) >= len - 0.3) seen++;
+      }
+      const s = seen * 1.2 + (Math.abs(sx) < edge ? 2 : 0) + clear * 2.5 + (sx > 0.04 && sx < edge * 0.75 ? 0.6 : 0) + (sx - hsx > 0.25 ? 0.4 : 0)
+        + Math.min(room, want) * 0.35 - Math.abs(k) * 0.06;
+      if (s > bestS) { bestS = s; best = yaw; }
+    }
+    return best;
+  }
+
   /** where the last thinHold first met a thin thing on its arm (Infinity: none) */
   private thinFirst = Infinity;
   /** Lane R: the length a trunk or a post leaves the arm: passed while it stays well in front of the lens,
@@ -236,17 +277,18 @@ export class CameraRig {
     if (this.crane < 0.002) this.crane = 0;
     this.armDir(this.dir, yaw, pitch, this.crane, side, lift);
     const free = this.reach(this.dir, want, i.exclude);
-    // a trunk or a post on the arm: passed while it stays well in front of the lens, else the lens stops short of it
-    const clear = i.portrait ? POST.clearTall : POST.clear;
-    let target = third ? this.thinHold(this.pivot, this.dir, free, i.exclude, clear) : free;
+    // Lane W: a trunk or a post on the arm no longer stops the lens: lanes R and U stopped it short of one
+    // within 2 m of the lens, which pulled the view in onto the hunter by every post of the lodge porch
+    // and every trunk of the first walk, and one nearer her than that stood in the middle of the picture.
+    // Now the arm passes them and they fade where they cross the line to her (src/game/occluders.ts); a
+    // lens inside one sees nothing of it (its faces all point away), and one right at the lens is cut.
+    let target = free;
     const w = this.why; w.want = want; w.free = free; w.thin = target; w.ahead = w.crown = want;
-    // trunks and posts block like walls: the arm never stays past them (lane R: easing in on them let a
-    // turning view sweep the lens through a trunk); only the look-ahead below is eased
-    const hard = target, trunkOn = this.thinFirst < this.dist;
+    const hard = target;
     // lane R: where the arm will be a moment from now (the view turning, the hunter moving): a wall coming
     // is met by easing in ahead of it, so the hard stop below seldom has to cut the arm short.
     // Lane U: the walk is looked ahead of at any speed (a gallop used to switch it off), and the look ahead
-    // asks trunks and crowns as well as walls, so the arm is already in when one swings onto it.
+    // asks crowns as well as walls, so the arm is already in when one swings onto it.
     if (third) {
       const rate = clamp(wrapAngle(yaw - this.lastYaw) / Math.max(dt, 1e-3), -6, 6), idt = 1 / Math.max(dt, 1e-3);
       const vx = (i.feet.x - this.lastFeetX) * idt, vy = (i.feet.y - this.lastFeetY) * idt, vz = (i.feet.z - this.lastFeetZ) * idt;
@@ -260,9 +302,7 @@ export class CameraRig {
         const d = this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift);
         const room = this.physics.sphereCastWhere(this.from, d, LENS, want, Layer.World, i.exclude, this.solid);
         let ahead = room < want ? Math.max(ARM.min * 0.5, room - SKIN) : want;
-        // (not while a trunk is already on the arm short of the lens: coming in would cross it)
-        if (h.trunks && !trunkOn && ahead > ARM.min * 0.5) ahead = Math.min(ahead, Math.max(ARM.min * 0.5, this.thinHold(this.from, d, ahead, i.exclude, clear)));
-        if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, LENS * 0.5); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
+        if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, CROWN_PAD); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
         if (ahead < w.ahead) { w.ahead = ahead; target = Math.min(target, ahead); }
       }
     }
@@ -270,7 +310,7 @@ export class CameraRig {
     // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN).
     // Lane U: eased in like the look-ahead (boughs have no collider to keep out of): cutting the arm at a
     // crown was nine in ten of the view's jumps at a gallop.
-    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = w.crown = Math.max(CROWN_MIN, c - SKIN); }
+    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, CROWN_PAD); if (c < target) target = w.crown = Math.max(CROWN_MIN, c - SKIN); }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
     this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
     w.target = target; w.dist = this.dist; w.crane = this.crane; w.px = this.pivot.x; w.py = this.pivot.y; w.pz = this.pivot.z;
@@ -293,7 +333,11 @@ export class CameraRig {
 
     cam.position.lerpVectors(this.tp, this.eye, fp);
     // the hunter fades out when the lens is in the hood
-    this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
+    // Lane W: by the lens's distance from her body (feet to the top of the head), not across the ground
+    // only: a lens craned up over her (a giant's root flare at her back, on a tall phone screen most of
+    // all) is a metre above the hood, yet it stood less than 0.55 m out across the ground and hid her
+    const top = this.pivot.y + 0.15, ly = cam.position.y, dy = ly > top ? ly - top : ly < i.feet.y ? i.feet.y - ly : 0;
+    this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, dy, cam.position.z - i.feet.z)) : 0;
     // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
     let tilt = 0;
     if (this.crane > 0 && fp < 1) {

@@ -350,6 +350,31 @@ export class Mount {
     }
   }
 
+  /**
+   * Lane W: the rider is indoors (a teleport, a load, anything that set her down inside while astride):
+   * she is on foot where she stands, and the animal waits outside the door at (x, y, z), which faces out
+   * along (nx, nz), the first clear ground 2.5 to 8 m out, to be mounted again when she comes out. With
+   * no clear ground out there it goes back to the stable. The review saw the horse inside the mill.
+   */
+  waitOutside(x: number, y: number, z: number, nx: number, nz: number) {
+    this.stable();
+    this.fetching = false;
+    for (const dist of [2.5, 3.5, 5, 6.5, 8]) for (const side of [0, 1.2, -1.2]) {
+      const px = x + nx * dist - nz * side, pz = z + nz * dist + nx * side;
+      const floor = this.ground(px, this.world.physics.ground?.height(px, pz) ?? y, pz, 1.2);
+      if (floor === null) continue;
+      let blocked = false;
+      for (const h of [0.7, 1.55]) this.world.physics.overlapSphere(this.origin.set(px, floor + h, pz), 0.38, Layer.World | Layer.Prop, () => { blocked = true; });
+      if (blocked) continue;
+      this.position.set(px, floor, pz);
+      // side on to the door, so the saddle is the first thing she sees coming out
+      this.yaw = Math.atan2(nz, -nx);
+      this.state = transition(this.state, 'arrive');
+      return true;
+    }
+    return false;
+  }
+
   park() {
     const wasOut = this.state !== 'stabled';
     this.stable();

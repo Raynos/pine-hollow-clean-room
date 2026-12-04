@@ -11,8 +11,8 @@ import { trees } from './world/layout'; // lane N hook
 import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
-import { Stage } from './game/stage'; // lane R: ride shots, talk framing, the leaves' sight line
-import { Avatar } from './game/avatar';
+import { Stage, TALK_SHOT } from './game/stage'; // lane R: ride shots, talk framing, the leaves' sight line
+import { Avatar, floorProbe } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { LIFE_LOOKS, NPC_LOOKS, varyLook } from './chars/person';
 import { audio } from './audio/audio';
@@ -45,7 +45,7 @@ import { Actors, propRing } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
-import { HERE, roomAt } from './world/plan';
+import { HERE, doorOf, roomAt } from './world/plan';
 import { DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mineplan';
 import { CART_PATH } from './world/minerail';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
@@ -67,6 +67,7 @@ import { HobbyView } from './game/hobby/view';   // lane V: gathering, benches, 
 import { mineRoutes } from './world/mines';
 import { canopyRoutes } from './world/canopy';
 import { heartRoutes } from './world/heartwood';
+import { ThinFade } from './game/occluders';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -100,15 +101,12 @@ async function boot(): Promise<void> {
   const rig = new CameraRig(gfx.camera, physics);
   rig.crowns = new CrownField(trees()); // lane N hook: the lens keeps out of the boughs
   const stage = new Stage(rig, shared.uSight); let talkFace: number | null = null;
+  const thinFade = new ThinFade(physics.uprights, shared);   // lane W: posts and trunks between the lens and the hunter fade
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
   // the turntable can wear anyone's look: ?zoo=hunter&zl=<a trade in NPC_LOOKS or a lodge hunter>&zs=<seed>
   const zl = q.get('zoo') === 'hunter' ? q.get('zl') : null, zlN = zl ? NPC_LOOKS[zl] : undefined, zlL = zl ? zlN?.look ?? LIFE_LOOKS[zl] : undefined;
-  const avatar = new Avatar({ ...(zlL ? { look: q.has('zs') ? varyLook(zlL, Number(q.get('zs'))) : zlL, cloak: zlN ? zlN.cloak : true, scale: zlN?.scale } : {}), phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {
-    const g = groundHeight(x, z), f = world.floorY(x, yHint - 0.9, z) ?? g;
-    if (n) { if (Math.abs(f - g) < 0.08) groundNormal(x, z, n); else n.set(0, 1, 0); }
-    return f;
-  } });
+  const avatar = new Avatar({ ...(zlL ? { look: q.has('zs') ? varyLook(zlL, Number(q.get('zs'))) : zlL, cloak: zlN ? zlN.cloak : true, scale: zlN?.scale } : {}), phone: gfx.quality.phone || q.get('lod') === 'phone', ground: floorProbe((x, y, z) => world.floorY(x, y - 0.9, z), groundHeight, groundNormal) });   // lane W: no floor in reach under the ground is not the surface
   gfx.scene.add(avatar.group);
   // debug: ?cam=x,y,z,yaw,pitch = fixed camera; ?at=x,z,yaw = spawn point
   let free = q.has('cam') ? q.get('cam')!.split(',').map(Number) : null;
@@ -435,7 +433,7 @@ async function boot(): Promise<void> {
     finally { pooled.removeFromParent(); pooled.clear(); }
   };
   await prepareEntry(player.body.position);
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, firstHop, atlas: { NAV, fog, buildLinks } };
   let firstDraw = true;
   let last = performance.now();
   const frame = (now: number) => {
@@ -481,6 +479,9 @@ async function boot(): Promise<void> {
     if (!hold) physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
+    // lane W: no mount indoors. Set down inside astride (a teleport, a load), she is on foot there and the
+    // animal waits outside the door (src/game/mount.ts waitOutside)
+    if (HERE.room && mount.aboard) { const d = doorOf(HERE.room.f); mount.waitOutside(d.x, d.y, d.z, d.nx, d.nz); }
     const speed = Math.hypot(v.x, v.z);
     stride += speed * sdt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
@@ -535,7 +536,8 @@ async function boot(): Promise<void> {
     }
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
-    talkFace = stage.update(sdt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    talkFace = stage.update(sdt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider), talkYaw: (y, s) => rig.talkYaw(player.body.position, s, y, player.body.collider, (gfx.portrait ? 4.3 : 3.5) * TALK_SHOT.scale * rig.distScale, gfx.portrait) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    thinFade.update(gfx.camera.position, player.body.position, mount.aboard, rig.fp < 0.5 ? rig.heroAlpha : 0, stage.talk?.pos ?? null);
     {
       const open = env.id === 'forest' || env.id === 'canopy';
       if (!attract) { wx.play += dt; if (open) wx.t += dt; }

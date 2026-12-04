@@ -58,20 +58,17 @@ export function armPlan(i: ArmIn): ArmOut {
   return { crane, turn: 0 };
 }
 
-/** Thin upright things (trunks, posts): passed when at least `clear` in front of the lens. */
+/** Thin upright things (trunks, posts). Lane W: the arm passes them all and they fade where they cross the
+ *  line to the hunter (src/game/occluders.ts); `clear` and `pad` are left for the after-ride view's choice
+ *  (CameraRig.clearYaw), which still prefers a view with no trunk close in front of the lens. */
 export const POST = {
-  /** A collider this narrow or narrower (radius, metres) is thin. */
-  radius: 0.45,
+  /** A collider this narrow or narrower (radius, metres) is thin: 1.2 m across (occluders.ts THIN_R). */
+  radius: 0.6,
   /** Metres kept between the lens and a thin thing it looks past (more on a tall screen). */
   clear: 2.0, clearTall: 2.6,
   /** Added to the lens's ball when looking for thin things: one beside the line fills the picture too. */
   pad: 0.22,
 } as const;
-/** The arm's length, given its length `arm` and where it first meets a thin thing (`at`, from the root). */
-export function postHold(arm: number, at: number, clear: number = POST.clear): number {
-  if (at >= arm) return arm;
-  return arm - at >= clear ? arm : at;
-}
 
 /**
  * Lane R: how the arm's length follows where it may go, without pops or pumping. `want` is the soft
@@ -84,11 +81,11 @@ export function postHold(arm: number, at: number, clear: number = POST.clear): n
  * the arm short at once (`hard`), as the lens may never be inside one.
  */
 /** Lane U: how far ahead the arm looks, twice: seconds of the view's turn and of the walk, the most the
- *  pivot is moved ahead (metres; a jump of more than four times that is a teleport, not a walk), and
- *  whether trunks are asked. The far look sees a crown or a wall coming in time to ease in at HOLD.vIn
+ *  pivot is moved ahead (metres; a jump of more than four times that is a teleport, not a walk). Lane W:
+ *  trunks are no longer asked (the arm passes them; they fade). The far look sees a crown or a wall coming in time to ease in at HOLD.vIn
  *  (a view turned at 2.4 rad/s swings a mounted lens through a crown's edge at 12 m/s). */
 export const AHEAD = {
-  horizons: [{ turn: 0.18, move: 0.3, far: 2.5, trunks: true }, { turn: 0.45, move: 0.6, far: 5, trunks: false }],
+  horizons: [{ turn: 0.18, move: 0.3, far: 2.5 }, { turn: 0.45, move: 0.6, far: 5 }],
 } as const;
 export const HOLD = { wait: 0.6, in: 12, out: 2.4, inHard: 22, vIn: 8.5, vOut: 2.6 } as const;
 export interface ArmState { dist: number; hold: number }

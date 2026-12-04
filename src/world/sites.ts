@@ -222,7 +222,9 @@ export function bridge(physics: Physics, lamps: Lamps, ax: number, az: number, b
     k.fence('old', pts, 1.0, { rails: 2 });
     for (let i = 0; i < 5; i++) { const z0 = (i / 5) * len, z1 = ((i + 1) / 5) * len; k.beam('old', s * (width / 2 - 0.2), H(z0) - 0.16, z0, s * (width / 2 - 0.2), H(z1) - 0.16, z1, 0.18, 0.24); }
   }
-  for (let i = 1; i < 5; i++) { const z = (i / 5) * len; for (const s of [-1, 1]) k.log('bark', s * (width / 2 - 0.3), -5, z, s * (width / 2 - 0.3), H(z) - 0.1, z, 0.15, { seg: 7 }); k.beam('old', -width / 2, H(z) - 0.3, z, width / 2, H(z) - 0.3, z, 0.16, 0.2); }
+  // the piers are solid (lane W): she walked through them under the deck, and as colliders they are
+  // thin uprights the view fades where they stand between the lens and her (src/game/occluders.ts)
+  for (let i = 1; i < 5; i++) { const z = (i / 5) * len; for (const s of [-1, 1]) k.log('bark', s * (width / 2 - 0.3), -5, z, s * (width / 2 - 0.3), H(z) - 0.1, z, 0.15, { seg: 7, solid: true }); k.beam('old', -width / 2, H(z) - 0.3, z, width / 2, H(z) - 0.3, z, 0.16, 0.2); }
   if (lantern) { k.log('old', width / 2 - 0.08, H(0), 0, width / 2 - 0.08, H(0) + 2.4, 0, 0.06, { seg: 6 }); k.lantern(width / 2 - 0.08, H(0) + 2.5, 0); k.log('old', -width / 2 + 0.08, H(len), len, -width / 2 + 0.08, H(len) + 2.4, len, 0.06, { seg: 6 }); k.lantern(-width / 2 + 0.08, H(len) + 2.5, len); }
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'bridge');

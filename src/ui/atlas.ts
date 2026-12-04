@@ -2,7 +2,7 @@
 // sheets, the doors and rides that join them, the fog of discovery per layer, and the route to the
 // tracked quest (src/ui/route.ts over the forest roads). No drawing here; see mapview.ts.
 import type { Realm, Vec3 } from '../game/types';
-import { PATHS, groundHeight, resample, riverDistance, WORLD_HALF } from '../world/layout';
+import { PATHS, crossings, groundHeight, resample, riverDistance, WORLD_HALF } from '../world/layout';
 import { buildGraph, findRoute, pointAlong, type P2, type Route } from './route';
 import { FogGrid } from './fog';
 import { realmAt } from '../game/director';
@@ -114,6 +114,31 @@ function trimAhead(pos: Vec3, target: Vec3): void {
   const rest: P2[] = [[pos.x, pos.z], ...pts.slice(bi + 1)];
   let left = 0; for (let i = 1; i < rest.length; i++) left += Math.hypot(rest[i][0] - rest[i - 1][0], rest[i][1] - rest[i - 1][1]);
   NAV.left = left;
-  const ahead = left < 40 ? null : pointAlong(rest, 28);
+  // lane W: the marker is walked at in a straight line, so it sits no further along the route than the
+  // straight way to it stays out of the river (or on a bridge's deck). 28 m ahead on the far bank, the
+  // straight way from the approach clipped the bank beside the deck: the review went off the abutment
+  // and under the bridge following it.
+  const far = left < 40 ? left : 28;
+  let at = -1;
+  for (const k of [1, 0.7, 0.5, 0.32, 0.18]) { const q = pointAlong(rest, far * k); if (dryWay(pos.x, pos.z, q[0], q[1])) { at = far * k; break; } }
+  if (at < 0) at = Math.min(far, 3);
+  const ahead = at >= left - 0.01 ? null : pointAlong(rest, at);
   NAV.next = ahead ? { x: ahead[0], y: groundHeight(ahead[0], ahead[1]), z: ahead[1] } : target;
+}
+
+/** The tracks the world bridges (src/world/sites.ts 'south', sites2.ts 'east'): their straight decks. */
+const BRIDGED = ['south', 'east'];
+let decks: { a: [number, number]; b: [number, number] }[] | null = null;
+function onDeck(x: number, z: number): boolean {
+  for (const d of decks ??= BRIDGED.flatMap((id) => crossings(id))) {
+    const dx = d.b[0] - d.a[0], dz = d.b[1] - d.a[1], t = Math.max(0, Math.min(1, ((x - d.a[0]) * dx + (z - d.a[1]) * dz) / (dx * dx + dz * dz)));
+    if (Math.hypot(x - d.a[0] - dx * t, z - d.a[1] - dz * t) < 1.2) return true;   // the deck is 3.2 m wide
+  }
+  return false;
+}
+/** The straight way from a to b keeps off the river's banks, or is on a bridge deck where it crosses them. */
+function dryWay(ax: number, az: number, bx: number, bz: number): boolean {
+  const n = Math.ceil(Math.hypot(bx - ax, bz - az));
+  for (let i = 1; i <= n; i++) { const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (riverDistance(x, z) < 1.5 && !onDeck(x, z)) return false; }
+  return true;
 }

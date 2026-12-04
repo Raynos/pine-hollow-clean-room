@@ -1,6 +1,7 @@
 // Renderer, lighting rig, atmosphere and the HDR post chain (bloom, light shafts, AgX grade).
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
+import { OCC_GLSL, OCC_MAX } from '../game/occluders';
 
 /** Direction from the world toward the sun: low morning sun in the north-east. */
 export const SUN_DIR = new THREE.Vector3(0.46, 0.56, -0.79).normalize();
@@ -77,6 +78,11 @@ export const shared = {
   uIndoors: { value: 0 }, // 0 under the sky, 1 inside a building (eased): lit windows glow only from outside
   /** lane R: the hunter's chest (xyz) and how much the third-person view sees her (w, 0..1): foliage on the line from the lens to her thins out (nearFade) */
   uSight: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+  /** lane W: the thin uprights (x, z, drawn radius, foot height) cut where they cross the line from the lens to the
+   *  hunter (uOccS: her middle, w how much the view sees her) or to the person she talks to (uOccS2); see src/game/occluders.ts */
+  uOcc: { value: Array.from({ length: OCC_MAX }, () => new THREE.Vector4(0, 0, 0, 0)) },
+  uOccS: { value: new THREE.Vector4(0, -1e4, 0, 0) },
+  uOccS2: { value: new THREE.Vector4(0, -1e4, 0, 0) },
 };
 
 export interface PatchOpts {
@@ -92,13 +98,15 @@ export interface PatchOpts {
    *  a number is how far out the thinning reaches, metres (3 when true). Lane R: it also thins on the line from the lens to the
    *  hunter (shared.uSight), so leaves between the two never hide her */
   nearFade?: boolean | number;
+  /** lane W: wood that thin uprights are made of (posts, trunks): cut where one crosses the third-person sight line (shared.uOcc) */
+  occ?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
   key?: string;
 }
 
 /** Extends a built-in three material with Pine Hollow's shared shading features. */
 export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
-  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? String(o.nearFade) : 0}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
+  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? String(o.nearFade) : 0}${o.occ ? 'o' : ''}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, o.uniforms ?? {});
@@ -157,6 +165,7 @@ ${o.fragmentNormal ?? ''}`)
 reflectedLight.indirectDiffuse *= ambientOcclusion;
 reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
     }
+    if (o.occ) fs = fs.replace('varying vec3 vPhWorld;', `varying vec3 vPhWorld;\n${OCC_GLSL.pars}`).replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>\n${OCC_GLSL.main}`);
     if (o.fragmentColor) fs = fs.replace('#include <map_fragment>', `#include <map_fragment>\n${o.fragmentColor}`);
     if (o.fragmentNormal && !o.nra) fs = fs.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragmentNormal}`);
     if (o.nearFade) {
@@ -618,7 +627,7 @@ export function pbr(name: string, o: { repeat?: number; color?: number; roughnes
   const m = new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.nra, roughness: o.roughness ?? 1, metalness: o.metalness ?? 0, color: o.color ?? 0xffffff, side: o.side ?? THREE.FrontSide });
   if (o.normalScale) m.normalScale.setScalar(o.normalScale);
   if ((o.metalness ?? 0) >= 0.5 && ENV) { m.envMap = ENV; m.envMapIntensity = 0.45; }
-  return patchMaterial(m, { nra: true, canopy: o.canopy ?? true, key: name + ((o.metalness ?? 0) >= 0.5 ? ':env' : '') });
+  return patchMaterial(m, { nra: true, canopy: o.canopy ?? true, occ: true, key: name + ((o.metalness ?? 0) >= 0.5 ? ':env' : '') });
 }
 
 /** Leaf lighting. Needles and leaves are thin: a spray seen from below is lit by the sky through it, not by the

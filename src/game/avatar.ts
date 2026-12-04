@@ -16,6 +16,26 @@ export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean;
   /** enemy people (src/world/personrig.ts): hands placed in the body's frame, and a pose laid over the motion (chars/motion.ts MotionIn) */ hands?: readonly (HandAim | null)[]; post?: (b: Record<string, THREE.Bone>, root: THREE.Object3D) => void }
 export type GroundProbe = (x: number, z: number, yHint: number, n?: V3) => number;
 
+/**
+ * Lane W: the hunter's floor probe (her feet, contact shadows and the cloak's hem read it). `floor` is
+ * what the physics finds under a point: a ray from `reach[0]` over `y` down to `reach[1]` under it, or
+ * null; `terrain` the open ground's height. With nothing under her in reach, the terrain was taken as
+ * the floor; on a ride under the ground (the deep lift, the Glimmer cart: 60 to 230 m down, a cage or a
+ * car with no floor in the ray's reach) that is the surface far overhead, and the cloak's hem, kept
+ * above the floor, was pulled up to it: a green pole from her head to the top of the picture (review
+ * R3, broken item 1). The terrain is her floor only when it is not above her; else no floor is known
+ * and the lowest point the ray reached stands in for one.
+ */
+export const FLOOR_REACH = [0.6, 6.4] as const;
+export function floorProbe(floor: (x: number, y: number, z: number) => number | null, terrain: (x: number, z: number) => number, normal: (x: number, z: number, n: V3) => void): GroundProbe {
+  return (x, z, yHint, n) => {
+    const g = terrain(x, z), hit = floor(x, yHint, z);
+    const f = hit ?? (g <= yHint + FLOOR_REACH[0] ? g : yHint - FLOOR_REACH[1]);
+    if (n) { if (Math.abs(f - g) < 0.08) normal(x, z, n); else n.set(0, 1, 0); }
+    return f;
+  };
+}
+
 let CONTACT: THREE.Texture | null = null;
 /** one soft disc for every person's feet (shared: never disposed with an avatar) */
 function contactTexture(): THREE.Texture {
