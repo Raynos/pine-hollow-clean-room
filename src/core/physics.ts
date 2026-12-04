@@ -427,6 +427,33 @@ export class CharacterBody {
     return { side: s, ahead: this.clearAlong(p.x + sx * o, p.y, p.z + sz * o, dx, dz, ahead) };
   }
 
+  private readonly upV = new THREE.Vector3(0, 1, 0);
+  /** How far on the top found by the last `ledge` lies (m from the body's centre). */
+  ledgeReach = 0;
+  /**
+   * The standable top of what stands just ahead along the level unit (dx, dz), looked for from the
+   * body's edge out to `reach` (a round log is climbed onto its crown, not its flank), as its rise
+   * above the feet, when the body has headroom to climb onto it and room on it; otherwise -1. Built
+   * and scattered things only: the terrain is walked up or not at all, never climbed.
+   */
+  ledge(dx: number, dz: number, reach: number, maxUp: number): number {
+    const p = this.position, from = maxUp + 0.3, g = this.physics.ground?.handle;
+    let hit: RayHit | null = null;
+    for (let d = this.radius + 0.1; d <= reach + 1e-3; d += 0.15) {
+      const h = this.physics.raycast(this.roomO.set(p.x + dx * d, p.y + from, p.z + dz * d), this.down, from, Layer.World | Layer.Prop, this.collider);
+      if (!h || h.collider === g) continue;
+      if (h.dist < 0.05) return -1; // taller than can be climbed
+      if (h.normal.y >= Math.cos(CHARACTER.maxSlope)) { hit = h; this.ledgeReach = d; break; }
+    }
+    if (!hit) return -1;
+    reach = this.ledgeReach;
+    const up = from - hit.dist, r = this.radius * 0.9;
+    // headroom to rise where it stands, then room across the top at the climbed height
+    if (this.physics.sphereCast(this.roomO.set(p.x, p.y + this.height - r, p.z), this.upV, r, up + 0.05, Layer.World | Layer.Prop, this.collider)) return -1;
+    if (this.clearAlong(p.x, p.y + up, p.z, dx, dz, reach) < reach - 0.02) return -1;
+    return up;
+  }
+
   /** Collide-and-slide the capsule by (x, y, z); returns the applied displacement in `computed`. */
   private sweep(x: number, y: number, z: number): { x: number; y: number; z: number } {
     const d = this.dv; d.x = x; d.y = y; d.z = z;

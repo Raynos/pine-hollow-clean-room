@@ -74,6 +74,37 @@ test('footingY: the terrain is judged by its smooth normal, built things by the 
   assert.equal(footingY(false, 0.55, 0.8), 0.55);
 });
 
+test('clamber: a step is stepped, a log to the chest is climbed, a wall is not', async () => {
+  const { clamberable, CLAMBER } = await F();
+  assert.equal(clamberable(0.3), false, 'the body steps up this itself');
+  assert.equal(clamberable(CLAMBER.low), false);
+  assert.equal(clamberable(0.9), true, 'a fallen trunk');
+  assert.equal(clamberable(CLAMBER.high), true);
+  assert.equal(clamberable(CLAMBER.high + 0.01), false, 'a wall');
+  assert.equal(clamberable(-1), false, 'nothing found');
+});
+
+test('clamberAt: the rise leads the forward travel, and both arrive', async () => {
+  const { clamberAt } = await F();
+  const s = clamberAt(0, 1, 0.8), e = clamberAt(1, 1, 0.8), m = clamberAt(0.3, 1, 0.8);
+  assert.deepEqual([s.y, s.f], [0, 0]);
+  assert.ok(Math.abs(e.y - 1) < 1e-9 && Math.abs(e.f - 0.8) < 1e-9);
+  assert.ok(m.y >= 0.5 && m.f === 0, 'a third of the way: half up, not yet over the edge');
+  for (let t = 0; t < 1; t += 0.05) { const a = clamberAt(t, 1, 0.8), b = clamberAt(t + 0.05, 1, 0.8); assert.ok(b.y >= a.y && b.f >= a.f, 'never goes back'); }
+});
+
+test('taperedCapsule: a root span is the hull of its two end spheres', async () => {
+  const { taperedCapsule } = await load('/src/world/solids.ts');
+  const p = taperedCapsule(0, 0, 0, 2, 10, 1, 0, 0.5);
+  let a = 0, b = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const da = Math.hypot(p[i], p[i + 1], p[i + 2]), db = Math.hypot(p[i] - 10, p[i + 1] - 1, p[i + 2]);
+    if (Math.abs(da - 2) < 1e-6) a++; else if (Math.abs(db - 0.5) < 1e-6) b++; else assert.fail('a point on neither sphere');
+  }
+  assert.equal(a, b);
+  assert.ok(a >= 32, 'enough points to round the hull');
+});
+
 test('terrain: the drawn ground and the physics trimesh are the same surface', async () => {
   const { Terrain } = await load('/src/world/terrain.ts');
   const { GRID_HALF } = await load('/src/world/layout.ts');

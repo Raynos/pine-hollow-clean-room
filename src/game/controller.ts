@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, smoothstep } from '../core/noise';
 import { CHARACTER, type CharacterBody, type Physics } from '../core/physics';
-import { ROUND, blocked, chooseSide, roundStep, sideSpot, tickHold, type RoundHold } from './footing';
+import { CLAMBER, ROUND, blocked, chooseSide, clamberAt, clamberable, roundStep, sideSpot, tickHold, type RoundHold } from './footing';
 
 export interface MoveIntent {
   /** -1..1 strafe (right +) and forward (+); analog magnitude picks walk vs run. */
@@ -123,6 +123,9 @@ export class PlayerController {
   /** Stepping round something: +1 left, -1 right, 0 not. */
   rounding: -1 | 0 | 1 = 0;
   private readonly round: RoundHold = { side: 0, t: 0 };
+  /** Climbing over a log or a low wall (0..1 of the way; -1 when not): the rig may show a clamber. */
+  climbing = -1;
+  private readonly climb = { x: 0, y: 0, z: 0, dx: 0, dz: 0, up: 0, fwd: 0, speed: 0 };
 
   constructor(physics: Physics, waterLevel: (x: number, z: number) => number) {
     this.physics = physics;
@@ -138,8 +141,10 @@ export class PlayerController {
     dt = Math.min(dt, 0.05);
     const body = this.body, pos = body.position, v = this.vel;
 
+    if (this.climbing >= 0 && !this.frozen) { this.clamber(dt); return; }
     if (this.frozen) {
       v.set(0, 0, 0);
+      this.climbing = -1;
       this.velocity.set(0, 0, 0);
       this.grounded = this.swimming = this.sprinting = false;
       this.jumping = false; this.jumpBuf = 0; this.sinceGrounded = 1;
@@ -286,16 +291,26 @@ export class PlayerController {
       const asked = Math.hypot(this.disp.x, this.disp.z), made = Math.hypot(a.x, a.z);
       // Asked is what the velocity tried this frame; after a stop the velocity has been cut to
       // what was made, so the wish (wx, wz) sets the way round, at the speed wanted.
+      let side: -1 | 0 | 1 = 0;
       if (blocked(asked, made) && body.blockedBy >= 0) {
         const left = body.sideRoom(wx, wz, 1, ROUND.lateral, ROUND.ahead, sideSpot);
         const right = body.sideRoom(wx, wz, -1, ROUND.lateral, ROUND.ahead, sideSpot);
-        const side = chooseSide(this.round, left, right);
+        side = chooseSide(this.round, left, right);
         if (side !== 0) {
           const r = roundStep(wx, wz, side, Math.max(asked, speed * dt));
           body.restore();
           this.disp.set(r.x, this.disp.y, r.z);
           a = body.move(this.disp);
           this.rounding = side;
+        }
+      }
+      // Too wide to go round, and held up along the way wanted (squarely, or slid along its face):
+      // climb over it if it is no higher than the chest (a fallen log, a low wall). Terrain is never climbed.
+      if (side === 0 && !this.crouching && blocked(speed * dt, a.x * wx + a.z * wz)) {
+        const reach = MOVE.radius + CLAMBER.reach, up = body.ledge(wx, wz, reach, CLAMBER.high);
+        if (clamberable(up)) {
+          const c = this.climb; c.x = pos.x; c.y = pos.y; c.z = pos.z; c.dx = wx; c.dz = wz; c.up = up; c.fwd = body.ledgeReach; c.speed = speed;
+          this.climbing = 0;
         }
       }
     }
@@ -355,9 +370,30 @@ export class PlayerController {
     }
   }
 
+  /** One frame of a climb over a log or low wall: up onto the top, then on, along a fixed path. */
+  private clamber(dt: number): void {
+    const c = this.climb, body = this.body, pos = body.position;
+    const t0 = this.climbing, t = Math.min(1, t0 + dt / CLAMBER.time);
+    const k = clamberAt(t, c.up, c.fwd);
+    body.teleport(c.x + c.dx * k.f, c.y + k.y, c.z + c.dz * k.f);
+    this.climbing = t;
+    this.grounded = true; this.jumping = false; this.sinceGrounded = 0;
+    this.velocity.set(c.dx * (c.fwd / CLAMBER.time), c.up / CLAMBER.time, c.dz * (c.fwd / CLAMBER.time));
+    if (t >= 1) {
+      // on top: walk on at the speed the climb began with, pressed onto what is underfoot
+      this.climbing = -1;
+      this.vel.set(c.dx * c.speed * 0.6, -2, c.dz * c.speed * 0.6);
+      this.disp.set(0, -0.05, 0);
+      body.move(this.disp);
+      this.grounded = body.grounded;
+      if (body.grounded) this.lastSafe.copy(pos);
+    }
+  }
+
   /** Teleport the player (resets motion state). */
   teleport(x: number, y: number, z: number): void {
     this.body.teleport(x, y, z);
+    this.climbing = -1;
     this.vel.set(0, 0, 0);
     this.velocity.set(0, 0, 0);
     this.lastSafe.set(x, y, z);

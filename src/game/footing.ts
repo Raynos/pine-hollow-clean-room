@@ -92,6 +92,35 @@ export function chooseSide(h: RoundHold, left: SideRoom, right: SideRoom): -1 | 
   return s;
 }
 
+// Clambering: what is too wide to go round but no higher than the chest (a fallen log, a low wall, a
+// boulder's shoulder) is climbed over, as a walker would: up onto its top, then on. Built and
+// scattered things only; a terrain cliff is never climbed this way.
+export const CLAMBER = {
+  /** Lower than this is a step (the body's own step-up does it). */
+  low: 0.45,
+  /** Higher than this is a wall (a fallen trunk of up to chest height is still clambered). */
+  high: 1.3,
+  /** How long the climb takes (s). */
+  time: 0.4,
+  /** How far past the body's radius the top is looked for (the climb carries the body onto it). */
+  reach: 0.85,
+} as const;
+
+/** True when a top `up` metres above the feet is climbed onto. */
+export function clamberable(up: number): boolean {
+  return up > CLAMBER.low && up <= CLAMBER.high;
+}
+
+/**
+ * The feet's rise and forward travel `t` (0..1) of the way through a climb onto a top `up` above,
+ * `fwd` on: the rise leads (the knee comes up first), the forward travel follows, so the body never
+ * cuts through the edge it climbs.
+ */
+export function clamberAt(t: number, up: number, fwd: number): { y: number; f: number } {
+  const s = (a: number, b: number, x: number): number => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  return { y: up * s(0, 0.6, t), f: fwd * s(0.3, 1, t) };
+}
+
 /**
  * The normal's y that judges footing. On the terrain the smooth surface normal is used, not the
  * facet the probe hit: the ground is a 2 m mesh whose facets kink across a slope, so a facet can
