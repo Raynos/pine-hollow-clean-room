@@ -175,7 +175,7 @@ export class Actors {
       } else if (it.kind === 'ride') {
         const obj = vehicle(it.prop, it.id.includes('deep')); obj.visible = false; this.group.add(obj); this.rides.push({ it, obj });
       } else if (it.kind !== 'board') {
-        let src = cache.get(it.prop); if (!src) { src = prop(it.prop); cache.set(it.prop, src); }
+        let src = cache.get(it.prop); if (!src) { src = it.prop==='roadcart'?vehicle('cart'):prop(it.prop); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);
         if (it.kind !== 'collectible' && ready(it.realm)) placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
         this.things.push({ it, obj, float: it.kind === 'collectible' });
@@ -267,8 +267,9 @@ export class Actors {
     }
     for (const th of this.things) {
       const it = th.it, p = it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
-      const vis = it.realm === realm && d2 < 80 * 80 && !(th.float && it.spent); th.obj.visible = vis; if (!vis) continue;
-      th.obj.position.set(p.x, p.y + (th.float ? Math.sin(this.t * 1.8 + p.x) * 0.12 : 0), p.z);
+      const event = it.ref==='road_cart'?'hp_road_cart':it.ref==='mill_shutters'?'hp_mill_shutters':null;
+      const vis = (!event || this.director.happeningId===event) && it.realm === realm && d2 < 80 * 80 && !(th.float && it.spent); th.obj.visible = vis; if (!vis) continue;
+      th.obj.position.set(p.x, p.y - (it.ref==='mill_shutters' && it.spent ? .65 : 0) + (th.float ? Math.sin(this.t * 1.8 + p.x) * 0.12 : 0), p.z);
       if (th.float) th.obj.rotation.y += dt * 1.2;
       if (mote && it.active && !it.spent && d2 < 45 * 45) this.fx.glow(_p.set(p.x + (Math.random() - 0.5) * 0.7, p.y + 0.3 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.7), 0.16, 0.02, 1.5, th.float ? [0.7, 1.6, 2.2] : [2.4, 1.5, 0.45], 0.7);
     }
