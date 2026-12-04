@@ -45,7 +45,10 @@ async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
   const q0 = new URLSearchParams(location.search);
   const titleEl = document.getElementById('title');
-  let attract = !!titleEl && [...q0.keys()].length === 0;
+  // ?attract=<seconds> holds the title's camera at that moment with the title hidden: how the loading screen's backdrop is shot
+  const attractAt = q0.get('attract');
+  let attract = !!titleEl && ([...q0.keys()].length === 0 || attractAt !== null);
+  if (attractAt !== null && titleEl) titleEl.style.display = 'none';
   if (!attract) titleEl?.remove();
   const gfx = new Gfx(canvas);
   setMaxAnisotropy(Math.min(8, gfx.renderer.capabilities.getMaxAnisotropy()));
@@ -359,7 +362,7 @@ async function boot(): Promise<void> {
     avatar.setHidden(rig.fp > 0.55 || rig.heroAlpha < 0.5); avatar.setFill(0.2 * gfx.hemi.intensity, gfx.hemi.color);
     if (attract) {
       // title shot: a slow drift over the Stillwater toward the lodge lights
-      attractT += dt; const az = -2.3 + Math.sin(attractT * 0.05) * 0.1, dist = 14.5 - Math.sin(attractT * 0.07) * 1.2; const tx = -72, tz = 150;
+      attractT = attractAt !== null ? Number(attractAt) : attractT + dt; const az = -2.3 + Math.sin(attractT * 0.05) * 0.1, dist = 14.5 - Math.sin(attractT * 0.07) * 1.2; const tx = -72, tz = 150;
       const cx = tx + Math.sin(az) * dist, cz = tz + Math.cos(az) * dist, cy = Math.max(groundHeight(cx, cz), waterLevel(cx, cz)) + 2.1 + Math.sin(attractT * 0.1) * 0.2;
       free = [cx, cy, cz, Math.atan2(cx - tx, cz - tz), Math.atan2(groundHeight(tx, tz) + 0.9 - cy, dist)];
     }
