@@ -6,8 +6,9 @@ import { readFileSync } from 'node:fs';
 
 /** The frame budget for a forest view, whole frame (main + shadow + post): the target. docs/PERF.md says why. */
 export const BUDGET = { desktop: { tris: 1_800_000, calls: 450 }, phone: { tris: 1_000_000, calls: 300 } };
-/** The guard: no camera may cost more than this, about 10% over the worst after lane P's cuts. Over it, exit 1. */
-export const CEILING = { desktop: { tris: 2_700_000, calls: 650 }, phone: { tris: 2_000_000, calls: 500 } };
+/** The guard: no camera may cost more than this, about 10% over the worst after lane T's cuts (first: 1.90 M / 339
+ * desktop, 1.25 M / 300 phone). Over it, exit 1. */
+export const CEILING = { desktop: { tris: 2_100_000, calls: 375 }, phone: { tris: 1_400_000, calls: 330 } };
 
 const [mode, ...args] = process.argv.slice(2);
 const k = (n) => (n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : (n / 1e3).toFixed(0) + ' k');
