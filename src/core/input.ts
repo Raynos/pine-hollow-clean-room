@@ -31,7 +31,7 @@ const SRC_KEY = 1, SRC_MOUSE = 2, SRC_HUD = 4, SRC_PAD = 8;
 /** Keyboard map (KeyboardEvent.code). Z/V for skills are additions (spec gave no keys). */
 export const KEY_MAP: Record<string, Button> = {
   Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch',
-  ControlRight: 'crouch', KeyE: 'interact', KeyF: 'interact', KeyR: 'reload', KeyQ: 'holster', KeyX: 'holster',
+  ControlRight: 'crouch', KeyE: 'interact', KeyF: 'interact', KeyR: 'reload', KeyQ: 'holster', KeyX: 'dodge',
   Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', KeyM: 'map', KeyI: 'inventory',
   KeyB: 'inventory', KeyJ: 'quests', KeyL: 'quests', Escape: 'menu', AltLeft: 'dodge', AltRight: 'dodge',
   KeyZ: 'skill1', KeyV: 'skill2',

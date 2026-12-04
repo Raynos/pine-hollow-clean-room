@@ -10,17 +10,23 @@ import type { SfxId } from '../audio/types';
 import { audio } from '../audio/audio';
 import type { Vec3, WeaponDef, WeaponId } from './types';
 import { buildArrow, buildViewModel, type ViewModel, type VMState } from './viewmodels';
+import { assist, type AimTarget } from './aimassist';
+import { BALLISTICS, launchDir, rayStart, zeroPoint } from './ballistics';
 
-export interface TargetHit { enemy: unknown; part: 'body' | 'weak'; dist: number; point: Vec3 }
+export interface TargetHit { enemy: unknown; part: 'body' | 'weak'; dist: number; point: Vec3; /** granted by the near-miss allowance, not a touch */ near?: boolean }
 export interface Targets {
   raycast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, maxDist: number, radius?: number): TargetHit | null;
   /** returns true if the target died */
   damage(enemy: unknown, def: WeaponDef, distance: number, part: 'body' | 'weak', point: Vec3, dir: Vec3, mult: number): boolean;
   splash(x: number, y: number, z: number, radius: number, def: WeaponDef, mult: number, dir: Vec3): number;
+  /** A shot segment (unit d, len metres, `flown` metres already flown) that touched no body but passed a weak point within the near-miss allowance (ballistics.ts): that enemy, as a body hit. */
+  nearMiss?(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, len: number, flown: number): TargetHit | null;
+  /** live enemies as aim help sees them (aimassist.ts) */
+  aimTargets?(): readonly AimTarget[];
 }
 export interface FireIntent { fire: boolean; firePressed: boolean; fireReleased: boolean; aim: boolean; reload: boolean; sprinting: boolean; speed: number; grounded: boolean; vy: number; lookX: number; lookY: number; touch: boolean }
 
-interface Shot { alive: boolean; def: WeaponDef; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D | null; age: number; mult: number; pierce: number; visOff: THREE.Vector3; last: unknown; stuck: number; glow: boolean }
+interface Shot { alive: boolean; def: WeaponDef; pos: THREE.Vector3; vel: THREE.Vector3; mesh: THREE.Object3D | null; age: number; mult: number; pierce: number; visOff: THREE.Vector3; last: unknown; stuck: number; glow: boolean; clear: number; nearE: unknown; nearAt: number; nearPt: Vec3 }
 
 const _d = new THREE.Vector3(), _p = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Vector3(), _e = new THREE.Euler(), _r = new THREE.Vector3(), _u = new THREE.Vector3();
 const NEG_Z = new THREE.Vector3(0, 0, -1);
@@ -45,6 +51,8 @@ export class Arsenal {
   sinceShot = 99;
   damageMult = 1;
   targets: Targets | null = null;
+  /** fight over the shoulder (third person) instead of in first person (Settings, ?tp) */
+  thirdPerson = false;
   onShot?: (def: WeaponDef) => void;
   onWorldHit?: (pos: THREE.Vector3, surface: Surface) => void;
 
@@ -60,11 +68,14 @@ export class Arsenal {
   private rlS = 0; private sprintK = 0; private airY = 0; private roundT = 0; private drawSfx = false;
   private readonly shots: Shot[] = [];
   private readonly muzzleWorld = new THREE.Vector3();
+  /** metres along the shot from the muzzle that the crosshair already saw clear (the muzzle sits lower than the lens) */
+  private clearTo = 0;
+  private readonly aimFrom = new THREE.Vector3(); private readonly aimAt = new THREE.Vector3(); private readonly launchD = new THREE.Vector3();
   private t = 0;
 
   constructor(private readonly gfx: Gfx, private readonly physics: Physics, private readonly rig: CameraRig, private readonly fx: Fx, private readonly defs: Record<WeaponId, WeaponDef>, private readonly surfaceOf: (tag: unknown) => Surface) {
     gfx.viewScene.add(this.holder, fx.viewGroup);
-    for (let i = 0; i < 24; i++) this.shots.push({ alive: false, def: defs.bow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), mesh: null, age: 0, mult: 1, pierce: 0, visOff: new THREE.Vector3(), last: null, stuck: 0, glow: false });
+    for (let i = 0; i < 24; i++) this.shots.push({ alive: false, def: defs.bow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), mesh: null, age: 0, mult: 1, pierce: 0, visOff: new THREE.Vector3(), last: null, stuck: 0, glow: false, clear: 0, nearE: null, nearAt: 0, nearPt: { x: 0, y: 0, z: 0 } });
   }
 
   def(): WeaponDef | null { return this.shown ? this.defs[this.shown] : null; }
@@ -107,14 +118,15 @@ export class Arsenal {
         this.cooldown = 0; this.cycleT = 1; this.draw = 0; this.bloom = 0;
       }
     } else if (this.shown) this.raise = Math.min(1, this.raise + dt / 0.26);
-    rig.wantFP = this.current !== null || (this.shown !== null && this.raise > 0);
+    rig.wantFP = !this.thirdPerson && (this.current !== null || (this.shown !== null && this.raise > 0));
+    rig.tpAim = this.thirdPerson && this.current !== null;
     const def = this.def(), vm = this.vm;
     this.gfx.viewVisible = !!vm && rig.fp > 0.5;
     this.gfx.viewSun = canopyAt(this.gfx.camera.position.x, this.gfx.camera.position.z);
     this.updateShots(dt);
     if (!def || !vm) { rig.wantADS = false; this.spread = 1; this.friction = 0; this.onTarget = false; return; }
 
-    const ready = this.raise >= 1 && this.shown === this.current && rig.fp > 0.85;
+    const ready = this.raise >= 1 && this.shown === this.current && (this.thirdPerson || rig.fp > 0.85);
     const mag = def.mag; let ammo = this.ammo[def.id] ?? mag;
     const drawn = def.mode === 'draw' || def.mode === 'charge';
     rig.wantADS = i.aim && !this.reloading && !i.sprinting; rig.adsZoom = def.adsZoom; rig.adsTime = def.adsTime;
@@ -162,7 +174,7 @@ export class Arsenal {
     const base = lerp(def.spreadHip, def.spreadAds, ads);
     this.spread = (base + this.bloom + move * def.spreadHip * 0.6 * (1 - ads * 0.7)) * (drawn ? 1.6 - this.draw * 0.75 : 1);
 
-    this.assist(def, i.touch);
+    this.assist(def, i.touch, i.aim);
     this.present(dt, def, vm, i, ammo);
   }
 
@@ -172,8 +184,27 @@ export class Arsenal {
   }
 
   // ------------------------------------------------------------------ aim assist
-  private assist(def: WeaponDef, touch: boolean): void {
+  /** true while a hit the near-miss allowance granted is being applied (fight.ts reads it in enemyHit) */
+  nearShot = false;
+  /** Aim help on (Settings > Aim help); main.ts sets it */
+  aimHelp = true;
+  private assist(def: WeaponDef, touch: boolean, aimed: boolean): void {
     const T = this.targets; this.onTarget = false;
+    if (T?.aimTargets) {
+      // aimassist.ts: slow-down near a body, a gentle pull while aimed (pillar 2: aim on a trackpad)
+      const list = T.aimTargets(), r = this.rig;
+      const a = assist(r.eye, r.forward, r.yaw, r.pitch, list, aimed, this.aimHelp, touch, 1 / 60, def.falloff[1] * 1.2);
+      if (a.target >= 0) {
+        const t = list[a.target];
+        _m.set(t.x - r.eye.x, t.y - r.eye.y, t.z - r.eye.z); const l = _m.length(); _m.divideScalar(l);
+        const wall = this.physics.raycast(r.eye, _m, l, Layer.World);
+        if (!wall || wall.dist > l - t.r - 0.3) { this.friction = 1 - a.lookScale; r.yaw += a.yaw; r.pitch += a.pitch; }
+        else this.friction = 0;
+      } else this.friction = 0;
+      const hit = T.raycast(r.eye.x, r.eye.y, r.eye.z, r.forward.x, r.forward.y, r.forward.z, def.falloff[1] * 1.2, 0);
+      this.onTarget = !!hit;
+      return;
+    }
     let f = 0;
     if (T) {
       const e = this.rig.eye, d = this.rig.forward;
@@ -194,17 +225,24 @@ export class Arsenal {
     if (def.mode !== 'draw') this.ammo[def.id] = (this.ammo[def.id] ?? def.mag) - 1;
     this.cooldown = 60 / def.rpm; this.cycleT = 0; this.cycleDur = Math.min(0.9, 60 / def.rpm);
     this.sinceShot = 0;
-    this.muzzlePoint(vm, this.muzzleWorld);
+    if (this.thirdPerson) this.handsPoint(this.muzzleWorld); else this.muzzlePoint(vm, this.muzzleWorld);
+    // the crosshair ray: from the camera (past the hunter in third person) along the view
+    rayStart(this.gfx.camera.position, rig.forward, eye, this.aimFrom);
     const pellets = def.pellets ?? 1;
     const hot = HOT[def.cls === 'dwarven' ? 'dwarven' : def.cls === 'elven' ? 'elven' : 'def'];
     for (let k = 0; k < pellets; k++) {
-      // direction inside the spread cone, with a little magnetism toward a target near the crosshair
+      // a crosshair ray inside the spread cone; the shot leaves the muzzle for the point it touches (ballistics.ts)
       const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * this.spread * Math.PI / 180;
       _d.copy(rig.forward); _r.copy(rig.right); _u.crossVectors(_r, _d);
       _d.addScaledVector(_r, Math.cos(a) * Math.tan(r)).addScaledVector(_u, Math.sin(a) * Math.tan(r)).normalize();
-      this.magnet(def, eye, _d);
-      if (def.velocity >= 600) this.hitscan(def, eye, _d, dmgMult * this.damageMult, hot);
-      else this.launch(def, eye, _d, dmgMult * this.damageMult, velMult);
+      const from = this.aimFrom, speed = def.velocity * velMult, falls = speed < BALLISTICS.hitscan;
+      const wall = this.physics.raycast(from, _d, BALLISTICS.reach, Layer.World);
+      const th = this.targets ? this.targets.raycast(from.x, from.y, from.z, _d.x, _d.y, _d.z, wall ? wall.dist : BALLISTICS.reach) : null;
+      zeroPoint(from, _d, th ? th.dist : wall ? wall.dist : null, falls, this.aimAt);
+      launchDir(this.muzzleWorld, this.aimAt, speed, def.gravity, this.launchD);
+      this.clearTo = this.muzzleWorld.distanceTo(this.aimAt) - 0.3;
+      if (!falls) this.hitscan(def, this.muzzleWorld, this.launchD, dmgMult * this.damageMult, hot, this.muzzleWorld.distanceTo(this.aimAt) + (th || wall ? 1 : BALLISTICS.reach));
+      else this.launch(def, this.muzzleWorld, this.launchD, dmgMult * this.damageMult, velMult);
     }
     // feel
     const heavy = clamp(def.recoil.kick / 6, 0.1, 1.6);
@@ -225,14 +263,10 @@ export class Arsenal {
     this.onShot?.(def);
   }
 
-  private magnet(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3): void {
-    const T = this.targets; if (!T) return;
-    if (T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, def.falloff[1] * 1.5, 0)) return;
-    const near = T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, def.falloff[1], 0.35 + (1 - this.rig.ads) * 0.2);
-    if (!near) return;
-    // bend a little toward the swept contact (never a full snap: aim still matters)
-    _n.set(near.point.x - eye.x, near.point.y - eye.y, near.point.z - eye.z).normalize();
-    d.lerp(_n, 0.75).normalize();
+  /** Over the shoulder: where the hunter's hands hold the muzzle (a little right of and below the eye, forward). */
+  private handsPoint(out: THREE.Vector3): void {
+    const rig = this.rig;
+    out.copy(rig.eye).addScaledVector(rig.right, 0.26).addScaledVector(rig.forward, 0.75); out.y -= 0.22;
   }
 
   private muzzlePoint(vm: ViewModel, out: THREE.Vector3): void {
@@ -244,14 +278,21 @@ export class Arsenal {
     out.set((_p.x / (depth * kv)) * km * depth, (_p.y / (depth * kv)) * km * depth, -depth).applyMatrix4(c.matrixWorld);
   }
 
-  private hitscan(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, hot: [number, number, number]): void {
+  private hitscan(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, hot: [number, number, number], reach = 320): void {
     const T = this.targets;
-    const wall = this.physics.raycast(eye, d, 320, Layer.World);
-    let dist = wall ? wall.dist : 320;
-    const th = T ? T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, dist) : null;
+    let wall = this.physics.raycast(eye, d, reach, Layer.World);
+    // a bank or a bump between the muzzle and a point the crosshair saw clear does not stop the shot (only something right at the muzzle does)
+    if (wall && wall.dist > BALLISTICS.muzzleGuard && wall.dist < this.clearTo) {
+      const w2 = this.physics.raycast(_m.copy(eye).addScaledVector(d, this.clearTo), d, reach - this.clearTo, Layer.World);
+      if (w2) w2.dist += this.clearTo;
+      wall = w2;
+    }
+    let dist = wall ? wall.dist : reach;
+    let th = T ? T.raycast(eye.x, eye.y, eye.z, d.x, d.y, d.z, dist) : null;
+    if (!th && T?.nearMiss) th = T.nearMiss(eye.x, eye.y, eye.z, d.x, d.y, d.z, dist, 0);
     if (th && th.dist < dist) {
       dist = th.dist; _p.set(th.point.x, th.point.y, th.point.z);
-      T!.damage(th.enemy, def, dist, th.part, th.point, d, mult);
+      this.nearShot = !!th.near; T!.damage(th.enemy, def, dist, th.part, th.point, d, mult); this.nearShot = false;
     } else if (wall) {
       _p.copy(wall.point); const s = this.surfaceOf(wall.tag);
       this.fx.impact(_p, wall.normal, s, 0.7 + def.recoil.kick * 0.08);
@@ -264,9 +305,9 @@ export class Arsenal {
   private launch(def: WeaponDef, eye: THREE.Vector3, d: THREE.Vector3, mult: number, velMult: number): void {
     const s = this.shots.find((x) => !x.alive && x.stuck <= 0) ?? this.shots.find((x) => !x.alive) ?? this.shots[0];
     if (s.mesh) { this.gfx.scene.remove(s.mesh); s.mesh = null; }
-    s.alive = true; s.def = def; s.age = 0; s.mult = mult; s.pierce = def.pierce ?? 0; s.last = null; s.stuck = 0;
-    s.pos.copy(eye).addScaledVector(d, 0.4); s.vel.copy(d).multiplyScalar(def.velocity * velMult);
-    s.visOff.copy(this.muzzleWorld).sub(s.pos);
+    s.alive = true; s.def = def; s.age = 0; s.mult = mult; s.pierce = def.pierce ?? 0; s.last = null; s.stuck = 0; s.clear = this.clearTo; s.nearE = null;
+    s.pos.copy(eye); s.vel.copy(d).multiplyScalar(def.velocity * velMult);
+    s.visOff.set(0, 0, 0);
     s.glow = def.cls === 'elven' || def.cls === 'dwarven';
     if (def.cls === 'dwarven') {
       s.mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(8, 3, 0.8) }));
@@ -290,13 +331,24 @@ export class Arsenal {
         s.vel.y -= 9.81 * def.gravity * h;
         const sp = s.vel.length(); const step = sp * h;
         _d.copy(s.vel).multiplyScalar(1 / sp);
-        const wall = this.physics.raycast(s.pos, _d, step, Layer.World);
+        const flown = s.age * def.velocity;
+        let wall = this.physics.raycast(s.pos, _d, step, Layer.World);
+        if (wall && flown > BALLISTICS.muzzleGuard && flown + wall.dist < s.clear) wall = null;   // the crosshair saw this stretch clear
         let dist = wall ? wall.dist : step;
-        const th = T ? T.raycast(s.pos.x, s.pos.y, s.pos.z, _d.x, _d.y, _d.z, dist, 0.06) : null;
+        let th = T ? T.raycast(s.pos.x, s.pos.y, s.pos.z, _d.x, _d.y, _d.z, dist, 0.06) : null;
+        if (th && th.enemy === s.nearE) s.nearE = null;   // it struck the body after all
+        if (!th && !s.nearE && T?.nearMiss) {
+          // passing close by a weak point: remember it, and count it as a body hit only once the arrow is past without touching a body
+          const nm = T.nearMiss(s.pos.x, s.pos.y, s.pos.z, _d.x, _d.y, _d.z, dist, flown);
+          if (nm && nm.enemy !== s.last) { s.nearE = nm.enemy; s.nearAt = flown + nm.dist; s.nearPt.x = nm.point.x; s.nearPt.y = nm.point.y; s.nearPt.z = nm.point.z; }
+        }
+        if (!th && s.nearE && (flown + dist > s.nearAt + BALLISTICS.nearPass || wall)) {
+          th = { enemy: s.nearE, part: 'body', dist: 0, point: s.nearPt, near: true }; s.nearE = null;
+        }
         if (th && th.enemy !== s.last && th.dist <= dist) {
           dist = th.dist; s.last = th.enemy;
           const travelled = s.age * def.velocity;
-          T!.damage(th.enemy, def, travelled, th.part, th.point, _d, s.mult);
+          this.nearShot = !!th.near; T!.damage(th.enemy, def, travelled, th.part, th.point, _d, s.mult); this.nearShot = false;
           if (def.splash) { this.explode(s, _p.set(th.point.x, th.point.y, th.point.z)); break; }
           if (s.pierce > 0) { s.pierce--; s.mult *= 0.8; s.pos.addScaledVector(_d, dist + 0.05); continue; }
           this.kill(s, false); break;

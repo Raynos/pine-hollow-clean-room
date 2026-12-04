@@ -19,6 +19,10 @@ import { EnemySim } from './game/ai/sim';
 import type { Enemy } from './game/ai/types';
 import { Creatures } from './world/creatures';
 import { hitDamage, weaponDamage } from './game/combat';
+import { Fight } from './game/fight';
+import { keepAim } from './game/aimassist';
+import { FightHud } from './ui/fighthud';
+import { TellFx } from './game/tellfx';
 import { bus } from './game/events';
 import { locPos } from './world/locs';
 import { buildRig, type RigInst, type Pose } from './world/rigs';
@@ -98,6 +102,8 @@ async function boot(): Promise<void> {
   const creatures = new Creatures(sim, fx);
   gfx.scene.add(creatures.group);
   const pt = { x: 0, y: 0, z: 0 };
+  const tellfx = new TellFx(gfx.scene, sim.cones);   // cone tells (game/tellfx.ts)
+  const fight = new Fight(bus, sim, () => arsenal.current, () => arsenal.nearShot);
   arsenal.targets = {
     raycast: (ox, oy, oz, dx, dy, dz, max, r) => sim.raycast(ox, oy, oz, dx, dy, dz, max, r),
     damage: (enemy, def, dist, part, point, dir, mult) => {
@@ -111,6 +117,8 @@ async function boot(): Promise<void> {
       for (const e of list) { pt.x = e.pos.x; pt.y = e.pos.y + e.def.height * 0.5; pt.z = e.pos.z; const d = Math.hypot(e.pos.x - x, e.pos.z - z); sim.damage(e, weaponDamage(def, game.player.level, 0, false, game.player.bonuses) * mult * (1 - 0.5 * Math.min(1, d / radius)), { weapon: def.id, crit: false, part: 'body', point: pt, dir, stagger: 1 }); }
       return list.length;
     },
+    nearMiss: (ox, oy, oz, dx, dy, dz, len, flown) => fight.nearMiss(ox, oy, oz, dx, dy, dz, len, flown),
+    aimTargets: () => fight.aimTargets(),
   };
   let hurtFx = 0;
   const director = new Director({ game, sim, world });
@@ -209,6 +217,7 @@ async function boot(): Promise<void> {
     return h.p ?? t;
   };
   const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
+  const fhud = new FightHud(document.getElementById('ui')!, fight, input, bus, hud.hints);   // dodge button and cooldown, edge arrows (ui/fighthud.ts)
   const markerOf = new Map<string, Marker>();
   for (const it of director.interactables) markerOf.set(it.id, { id: it.id, pos: it.pos, name: it.label, title: it.kind === 'npc' ? NPCS[it.ref]?.title : undefined, kind: it.kind === 'npc' || it.kind === 'vendor' ? 'npc' : 'thing', mark: '' });
   let markT = 0, placeKey = '';
@@ -252,7 +261,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { avatar, gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { avatar, gfx, world, player, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -297,6 +306,7 @@ async function boot(): Promise<void> {
     intent.crouch = crouch || dbg.crouch; intent.aiming = rig.ads > 0.3;
     if (intent.sprint || intent.jump) crouch = false;
     player.frozen = game.player.dead || !!director.ride || !!going || attract || ending;
+    fight.dodgeStep(dt, input.pressed('dodge'), intent.x, intent.y, rig.yaw, player, game.player, (x, y, z) => world.floorY(x, y, z), player.frozen || player.swimming || input.uiMode);   // the dodge (game/dodge.ts)
     player.update(dt, intent);
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
@@ -313,21 +323,23 @@ async function boot(): Promise<void> {
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
     if (arsenal.current !== latchW || input.uiMode || !wdef || game.player.dead) { if (latch.on) { latch.cancel(); arsenal.cancelDraw(); } latchW = arsenal.current; }
     if (wdef?.mode === 'auto' && (arsenal.reloading || (arsenal.ammo[wdef.id] ?? 1) <= 0)) latch.cancel();
-    if (!arsenal.current || game.player.dead) input.clearAim();
+    if (!keepAim({ armed: !!arsenal.current, dead: game.player.dead, menu: input.uiMode || hud.talking, riding: !!director.ride })) input.clearAim();   // the sights toggle holds through reload and swap (aimassist.ts)
     const fire = latch.step(input.down('fire'), input.pressed('fire'), input.toggles, wdef?.mode ?? 'semi') || dbg.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
     fi.aim = input.down('aim') || dbg.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
+    arsenal.thirdPerson = game.settings.fightView === 'tp' || q.has('tp'); arsenal.aimHelp = game.settings.aimHelp !== false;
     arsenal.update(dt, fi);
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     rig.update(dt, { feet, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
-    if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP);
+    if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing }, rig.wantFP || rig.tpAim);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
     probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
-    sim.update(dt, probe);
+    const wdt = fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
+    sim.update(wdt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const er = e.def.radius * e.scale / (e.def.scale ?? 1), min = 1.25 + er + Math.max(0, er - 1) * 2.5; /* the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }
     game.update(dt, feet, locPos);
@@ -357,7 +369,7 @@ async function boot(): Promise<void> {
     }
     actors.update(dt, gfx.camera.position, feet);
     panels.update(dt);
-    creatures.update(dt);
+    creatures.update(wdt); tellfx.update();
     hurtFx = Math.max(0, hurtFx - dt * 1.6);
     const low = 1 - game.player.hp / game.player.maxHp;
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
@@ -366,7 +378,7 @@ async function boot(): Promise<void> {
       if (!going.done && going.t >= 0.45) { going.done = true; const d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position); }
       if (going.t >= 0.8) going = null;
     } else if (game.player.dead) { gfx.fx.fade = Math.min(1, Math.max(0, RESPAWN_DELAY - director.respawnIn) / 2); gfx.fx.saturation = 0.3; } else gfx.fx.fade = Math.max(0, gfx.fx.fade - dt * 1.5);
-    fx.update(dt, gfx.fog.far);
+    fx.update(wdt, gfx.fog.far);
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
     if (!hz) avatar.setHidden(rig.fp > 0.55 || rig.heroAlpha < 0.5);
     if (attract) {
@@ -403,6 +415,7 @@ async function boot(): Promise<void> {
     world.update(gfx.camera, dt);
     world.lamps.update(dt, gfx.camera.position, fx);
     hud.update(dt, feet, rig.yaw);
+    fhud.update(fight.edgeWarnings(gfx.camera, innerWidth, innerHeight));
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);
     gfx.render(dt);

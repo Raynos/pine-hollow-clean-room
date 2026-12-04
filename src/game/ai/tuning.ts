@@ -79,7 +79,7 @@ export const SIM = {
   staggerMax: 1,
   staggerDecay: 0.35,
   staggerDur: [0.5, 0.9] as [number, number],
-  dyingDur: 1.2,
+  dyingDur: 1.5,
   hitFlashDecay: 8,
   maxShots: 160,
   maxTelegraphs: 64,
@@ -93,6 +93,22 @@ export const SIM = {
   turretTurn: 1.6,
 };
 
+/** How a hit moves a creature (lane D stage 2, "The hit"). */
+export const FLINCH = {
+  /** seconds a common enemy is held in its flinch (the stagger pose) by a hit, by body part; never during a wind-up or a strike */
+  body: 0.16,
+  weak: 0.3,
+  /** m/s the flinch knocks it back along the shot, by body part */
+  knockBody: 1.2,
+  knockWeak: 2.4,
+  /** death: m/s added along the shot to the body's own momentum (less for a head shot: it drops), and the drag that bleeds it off (1/s) */
+  deathKnock: 2.6,
+  deathKnockWeak: 1.2,
+  deathDrag: 3.5,
+  /** seconds a falling body takes to come to rest on the ground; a presenter should begin the fade after this (src/world/creatures.ts fades from the first frame today) */
+  settle: 0.55,
+};
+
 const MELEE_KINDS: Record<AttackDef['kind'], boolean> = {
   melee: true, lunge: true, charge: true, dive: true, slam: true, nova: true,
   shot: false, burst: false, lob: false, beam: false, summon: false,
@@ -101,6 +117,8 @@ export function isMelee(a: AttackDef): boolean { return MELEE_KINDS[a.kind]; }
 
 /** default telegraph when the data leaves it out */
 export function telegraphOf(a: AttackDef): 'ground' | 'line' | 'glow' | 'none' {
+  // a gunner's shot shows its lane (a thin line from the muzzle), even where the data asked for a glow
+  if ((a.kind === 'shot' || a.kind === 'burst') && (!a.telegraph || a.telegraph === 'glow')) return 'line';
   if (a.telegraph) return a.telegraph;
   switch (a.kind) {
     case 'charge': case 'dive': case 'beam': return 'line';

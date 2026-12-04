@@ -124,6 +124,8 @@ export interface CollectibleDef { id: string; name: string; set: string; loc: Lo
 // ------------------------------------------------------------------------------------------------
 // Runtime events (typed bus lives in game/events.ts)
 export interface HitInfo { weapon: WeaponId; damage: number; crit: boolean; killed: boolean; pos: Vec3; dir: Vec3; part: 'body' | 'weak' }
+/** A shot that landed (or nearly): where, on what part, for how much. `missNear` with counted: true is the near-miss allowance turning a miss into a body hit; counted: false is a clean miss that passed close by (a whiz). */
+export interface ShotEvent { enemyId: number; pos: Vec3; part: 'body' | 'weak'; damage: number; weapon: WeaponId | null; dir: Vec3 }
 export interface GameEvents {
   enemyKilled: { enemyId: number; def: string; level: number; rare: boolean; elite?: string; boss?: string; pos: Vec3; zone: ZoneId; camp?: string };
   enemyHit: { enemyId: number; info: HitInfo };
@@ -141,4 +143,12 @@ export interface GameEvents {
   saved: Record<string, never>;
   /** the hunter stepped onto (inside: true) or off a settlement's safe ground (src/game/ai/safe.ts); `loc` is the settlement */
   safeGround: { loc: LocId; inside: boolean };
+  /** lane D stage 2 (src/game/fight.ts): every landed shot is hitBody or hitWeak; a kill also sends hitKill */
+  hitBody: ShotEvent; hitWeak: ShotEvent; hitKill: ShotEvent; missNear: ShotEvent & { counted: boolean };
+  /** the hunter dodged (unit direction on the ground) */
+  dodge: { x: number; z: number };
+  /** a legend (elite) first sees the hunter (ai/bosses.ts) */
+  legendEntrance: { enemyId: number; name: string; title: string };
+  /** a legend sets off its one trick */
+  legendTrick: { enemyId: number; kind: 'howl' | 'frenzy'; say: string };
 }
