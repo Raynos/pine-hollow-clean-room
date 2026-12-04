@@ -35,8 +35,10 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 - [Greywood Edge](#greywood-edge)
 - [Greywood Deep in the mist](#greywood-deep-in-the-mist)
 - [Brakkenhold: the Gate Hall](#brakkenhold-the-gate-hall)
+- [Brakkenhold: the Market Hall](#brakkenhold-the-market-hall)
 - [Brakkenhold: Cobbleworth Station](#brakkenhold-cobbleworth-station)
 - [Brakkenhold: the Great Forge](#brakkenhold-the-great-forge)
+- [Brakkenhold: the forge hands at their work](#brakkenhold-the-forge-hands-at-their-work)
 - [Brakkenhold: Glimmerdeep, the crystal cavern](#brakkenhold-glimmerdeep-the-crystal-cavern)
 - [Brakkenhold: the Undertarn](#brakkenhold-the-undertarn)
 - [Brakkenhold: the Crawl Nest](#brakkenhold-the-crawl-nest)
@@ -44,6 +46,8 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 - [The lost deep mine: the Pump Halls](#the-lost-deep-mine-the-pump-halls)
 - [Silverbough: Whisper Landing, the top of the lift](#silverbough-whisper-landing-the-top-of-the-lift)
 - [Silverbough Plaza](#silverbough-plaza)
+- [Silverbough Plaza: its people](#silverbough-plaza-its-people)
+- [Silverbough Plaza: the pavilions](#silverbough-plaza-the-pavilions)
 - [Silverbough: the Leaf Archive](#silverbough-the-leaf-archive)
 - [Silverbough: the Moonwell](#silverbough-the-moonwell)
 - [Silverbough: the Aerie](#silverbough-the-aerie)
@@ -90,8 +94,8 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Stillwater Dock: the boardwalk, a moored boat and the lodge on its rocks above the dark water, a journal page glowing on the dock. The hunter is out of frame.
-- **Where:** Stillwater Dock on the Stillwater, south of the lodge (-65, 142). In the landscape and desktop takes the lens is opened to 70 degrees and tipped up, and the rocks still hide most of the lodge.
+- **What:** Stillwater Dock from the shore path: the hunter on the bank, the boardwalk running out into the dark water to a lamp post, the far shore's giant pines in haze. Weak: a mossy boulder takes the right edge and the lodge is out of frame.
+- **Where:** Stillwater Dock on the Stillwater, south of the lodge (-65, 142); the hunter on the path down to it.
 - **Why:** Ponds and lakes break the forest open (src/world/layout.ts).
 
 ## Amber Shore on the Stillwater
@@ -100,8 +104,8 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Stillwater from Amber Shore: a boulder and ferns in the foreground, low sun haze over the water, a boat and the far shore's pines.
-- **Where:** Amber Shore (-92, 130), the south-west bank of the Stillwater.
+- **What:** The Stillwater from Amber Shore: a grassy bank and boulders at the left, the water through the gap, the far pines in haze. Weak: a young pine stands in the middle of the view.
+- **Where:** Amber Shore (-97, 125), the south-west bank of the Stillwater.
 - **Why:** A vista where the canopy opens over water (src/world/layout.ts).
 
 ## Greyjaw Den
@@ -170,7 +174,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Alder Bend: the river running past a fallen log, young birches catching the light on the far bank.
+- **What:** Alder Bend: the hunter on the bank above the river, the water running fast and white over stones, a fallen birch at the left.
 - **Where:** Alder Bend (173, -48), on the river north-east of the mill.
 - **Why:** Rivers are a way across, by canoe (ZONE-DESCRIPTION.md, Shape).
 
@@ -200,7 +204,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The West Road, a broad sunlit track through tall pines.
+- **What:** The West Road, a broad track running west through tall pines, the quest marker far down it. Weak: a low pine bough fills the top half of the frame.
 - **Where:** The West Road (-233, 4), where the west track leaves the zone; Ashridge, levels 4 to 6.
 - **Why:** Four tracks enter at the middle of the four sides (ZONE-DESCRIPTION.md).
 
@@ -230,7 +234,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The foot of the crag: a giant pine rising out of a stand of young trees, the crag's woods hazy behind.
+- **What:** The foot of the crag: the path climbing a sunlit dirt slope round the crag's rock, the hunter at its foot, pines behind. Weak: the slope fills most of the frame and the lookout is out of sight.
 - **Where:** Foot of the Crag (-104, -98), in Ashridge under Cinder Lookout.
 - **Why:** The climb to the lookout starts here (src/world/layout.ts, the crag spiral).
 
@@ -250,9 +254,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Elk Meadow: open grass under the Heartpine's flank, a white tent and light shafts through the trees.
+- **What:** Elk Meadow: the Heartpine's flank behind a hunters' tent in a light shaft, the Turning Stones' name at the left and the prompt "Read the carving on a flat stone".
 - **Where:** Elk Meadow (-60, 40), west of the Heartpine.
-- **Why:** The legend the Amber Hart walks here (el_amber_hart in src/game/data/enemies.ts).
+- **Why:** The meadow holds a hunters' camp and the Turning Stones puzzle (PUZZLES in src/game/hobby/data.ts); the legend the Amber Hart walks here (el_amber_hart in src/game/data/enemies.ts).
 
 ## The Whisper Lift
 
@@ -300,7 +304,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Maw: a giant trunk and a rope-and-pole frame at the edge of the Hush.
+- **What:** The rim of the Maw: a mossy mound and a rope-and-pole frame at the edge of the Hush, pines in haze. Weak: the mound hides the Maw itself.
 - **Where:** The Maw (-48, -180), in the Hush; levels 13 to 15.
 - **Why:** The north of the zone is its last band (ZONES hush in src/game/data/zones.ts).
 
@@ -340,9 +344,19 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Gate Hall inside Brakkenhold: stone pillars, a banner, an iron brazier and the Rune-Stone of the Gate.
+- **What:** The Gate Hall inside Brakkenhold: the hunter between rows of great stone pillars, braziers and hanging lamps running away into the dark.
 - **Where:** Brakkenhold's Gate Hall, the first hall inside the gate (y about -34); levels 7 to 9.
 - **Why:** Below the forest, the dwarves' halls (ZONE-DESCRIPTION.md, In the zone).
+
+## Brakkenhold: the Market Hall
+
+<a href="the-market-hall-p.jpg"><img src="the-market-hall-p.jpg" height="180" alt="Brakkenhold: the Market Hall, portrait 402x874"></a> <a href="the-market-hall-l.jpg"><img src="the-market-hall-l.jpg" height="180" alt="Brakkenhold: the Market Hall, landscape 874x402"></a> <a href="the-market-hall-d.jpg"><img src="the-market-hall-d.jpg" height="180" alt="Brakkenhold: the Market Hall, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Market Hall from its west side: stalls under coloured awnings, strings of lamps and bunting, Tova Wickbright the lampwright and Hobb Ironwheel the cart-hand, the prompt "Pick up Rune-Stone of the Market". Weak: a stall's timber cuts the left of the frame.
+- **Where:** The Market Hall, Brakkenhold; levels 7 to 9.
+- **Why:** The dwarves' hall of trade and its people (src/world/locs.ts; the townsfolk in src/game/life/townsfolk.ts).
 
 ## Brakkenhold: Cobbleworth Station
 
@@ -350,7 +364,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Cobbleworth Station: the cart platform with lamps, Nan Cobbleworth the cart-master, and the prompt "Ride the cart to Glimmerdeep".
+- **What:** Cobbleworth Station: the hunter on the cart platform under its timber roof, rails running off into the dark, lamps on the stone, Nim Cobbleworth the cart-master and the Rune-Stone of the Rails ahead.
 - **Where:** Cobbleworth Station, Brakkenhold.
 - **Why:** Carts join the hold to the caves (cart_glimmer in src/game/data/rides.ts).
 
@@ -360,9 +374,19 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Great Forge: Dorrik Emberhand the forgemaster by the cold hearth, the Rune-Stone of the Forge. Weak: the camera is pulled close, so the hunter fills the lower frame.
+- **What:** The Great Forge: the hall's floor edged in glowing channels, Dorrik Emberhand the forgemaster by the lit hearth at the back, the Rune-Stone of the Forge. Weak: the hunter fills the lower middle of the frame.
 - **Where:** The Great Forge, Brakkenhold; main quest "The Cold Forge".
 - **Why:** The forge chapter relights it (QUESTS mq6_forge).
+
+## Brakkenhold: the forge hands at their work
+
+<a href="the-forge-hands-p.jpg"><img src="the-forge-hands-p.jpg" height="180" alt="Brakkenhold: the forge hands at their work, portrait 402x874"></a> <a href="the-forge-hands-l.jpg"><img src="the-forge-hands-l.jpg" height="180" alt="Brakkenhold: the forge hands at their work, landscape 874x402"></a> <a href="the-forge-hands-d.jpg"><img src="the-forge-hands-d.jpg" height="180" alt="Brakkenhold: the forge hands at their work, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Great Forge at work: Dorrik Emberhand the forgemaster at the lit hearth, Skeld Longbreath the bellows-hand and Runa Coalhand the striker at their benches, the hall's floor edged in glowing channels.
+- **Where:** The Great Forge, Brakkenhold; levels 7 to 9.
+- **Why:** The hold's people keep their posts and work them (the townsfolk in src/game/life/townsfolk.ts).
 
 ## Brakkenhold: Glimmerdeep, the crystal cavern
 
@@ -433,6 +457,26 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 - **What:** Silverbough Plaza's deck under a roof, lit strips in the boards and banners on the giant trunks beyond. Weak: the roof fills the top of the frame and the plaza's centre is behind the hunter.
 - **Where:** Silverbough Plaza, the centre of the elven city (y 130).
 - **Why:** A city in the crowns of the giant trees (ZONE-DESCRIPTION.md).
+
+## Silverbough Plaza: its people
+
+<a href="plaza-people-p.jpg"><img src="plaza-people-p.jpg" height="180" alt="Silverbough Plaza: its people, portrait 402x874"></a> <a href="plaza-people-l.jpg"><img src="plaza-people-l.jpg" height="180" alt="Silverbough Plaza: its people, landscape 874x402"></a> <a href="plaza-people-d.jpg"><img src="plaza-people-d.jpg" height="180" alt="Silverbough Plaza: its people, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Silverbough Plaza and its people: Ilenne, Speaker of the Boughs, by the Crown Gate's ring of light, Thaenor Lowvoice the songkeeper and Aelin Threadfall under the pavilion, the Songleaf of the Plaza. Weak: a dark post and banner at the right and a bough overhead crowd the frame.
+- **Where:** Silverbough Plaza, in the crowns of the Heartpine; levels 10 to 12.
+- **Why:** The elves' city has its people at their places (the townsfolk in src/game/life/townsfolk.ts).
+
+## Silverbough Plaza: the pavilions
+
+<a href="plaza-people-b-p.jpg"><img src="plaza-people-b-p.jpg" height="180" alt="Silverbough Plaza: the pavilions, portrait 402x874"></a> <a href="plaza-people-b-l.jpg"><img src="plaza-people-b-l.jpg" height="180" alt="Silverbough Plaza: the pavilions, landscape 874x402"></a> <a href="plaza-people-b-d.jpg"><img src="plaza-people-b-d.jpg" height="180" alt="Silverbough Plaza: the pavilions, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Silverbough Plaza's pavilions from the deck's edge: the hunter at the rail, a great bough overhead, Thaenor Lowvoice and Aelin Threadfall under the far pavilion. Weak: the people are small.
+- **Where:** Silverbough Plaza, west side.
+- **Why:** A city in the crowns, its people about (src/world/locs.ts).
 
 ## Silverbough: the Leaf Archive
 
