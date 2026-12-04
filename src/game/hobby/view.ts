@@ -200,9 +200,13 @@ export class HobbyView {
     switch (s.kind) {
       case 'node': this.harvesting = { spot: s, t: 0, x: this.feetX, z: this.feetZ }; this.prompt = `Gathering ${NODE_KINDS[s.node!.kind].name}…`; sfx('rope_creak', 0.4); return true;
       case 'bench': this.d.bench(s.bench!); return true;
-      case 'cache': { const got = h.openCache(s.cache!.def, p); this.tell(`You open ${the(s.cache!.def.name)}.`, got); sfx('chest_open'); this.marks(); return true; }
+      case 'cache':
+        this.chestResult(`You open ${the(s.cache!.def.name)}.`, h.openCache(s.cache!.def, p));
+        return true;
       case 'note': { h.readNote(s.puzzle!.def.id); this.d.say(s.puzzle!.def.note.lines); return true; }
-      case 'chest': { const got = h.openPuzzle(s.puzzle!.def.id, p); this.tell(`The ${s.puzzle!.def.name} give up their store.`, got); sfx('chest_open'); this.marks(); return true; }
+      case 'chest':
+        this.chestResult(`The ${s.puzzle!.def.name} give up their store.`, h.openPuzzle(s.puzzle!.def.id, p));
+        return true;
       case 'piece': {
         const pz = s.puzzle!, def = pz.def, r = h.pressPiece(def.id, s.piece!, p), st = h.puzzle(def.id);
         this.refresh();
@@ -222,6 +226,14 @@ export class HobbyView {
     this.harvesting = null;
     const g = this.d.game, got = g.hobby.harvest(s.node!, g.playTime, g.player);
     if (got.length) { sfx('loot_common', 0.7); this.tell('', got); }
+    else if (g.hobby.ready(s.id, g.playTime)) this.line('Make room in your bags to gather this.', 'warn');
+  }
+
+  private chestResult(head: string, got: Gift[]): void {
+    if (!got.length) { this.line('Make room in your bags to claim the contents.', 'warn'); return; }
+    this.tell(head, got);
+    sfx('chest_open');
+    this.marks();
   }
   private stop(why: string): void { if (!this.harvesting) return; this.harvesting = null; this.line(why, 'warn'); }
 

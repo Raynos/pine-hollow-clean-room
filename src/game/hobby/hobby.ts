@@ -73,6 +73,7 @@ export class Hobby {
     const n = k.yield[0] + Math.floor(roll(node.id, n0) * (k.yield[1] - k.yield[0] + 1));
     const out: Gift[] = [{ item: k.item, n }];
     if (k.bonus && roll(node.id + ':b', n0) < k.bonus.chance) out.push({ item: k.bonus.item, n: 1 });
+    if (!player.canCarryAll(out)) return [];
     for (const g of out) player.give(g.item, g.n);
     this.nodes.set(node.id, now + k.respawn);
     this.picked[node.kind] = n0 + 1;
@@ -152,13 +153,18 @@ export class Hobby {
   }
   /** Open a cache: its silver and its one thing. False if already open. */
   openCache(c: CacheDef, player: PlayerState): Gift[] {
-    if (this.caches.has(c.id)) return [];
+    if (this.caches.has(c.id) || !this.rewardFits([c.item], player)) return [];
     this.caches.add(c.id); this.heard.add(c.id);
     const out = this.pay(c.coins, [c.item], player);
     player.addXp(Math.round(CACHE_XP * levelScale(player.level)), 'a hidden cache');
     this.onChange();
     return out;
   }
+  private rewardFits(items: string[], player: PlayerState): boolean {
+    const goods = items.filter(id => !id.startsWith('recipe:')).map(item => ({ item, n: 1 }));
+    return player.canCarryAll(goods);
+  }
+
   private pay(coins: number, items: string[], player: PlayerState): Gift[] {
     const out: Gift[] = [];
     if (coins > 0) { player.addCoins(coins); out.push({ item: 'coin', n: coins }); }
@@ -187,7 +193,7 @@ export class Hobby {
   /** Open a solved puzzle's chest (once). */
   openPuzzle(id: string, player: PlayerState): Gift[] {
     const def = PUZZLE_BY_ID[id], st = this.puzzle(id);
-    if (!def || !st.done || st.opened) return [];
+    if (!def || !st.done || st.opened || !this.rewardFits(def.reward.items, player)) return [];
     st.opened = true;
     const out = this.pay(def.reward.coins, def.reward.items, player);
     this.onChange();
@@ -199,8 +205,12 @@ export class Hobby {
   stock(npc: string, level: number, playTime: number) { return stockFor(npc, level, dayOf(playTime)); }
   /** Buy one of a stock row (an item, or a recipe page). */
   buy(id: string, price: number, player: PlayerState): boolean {
-    if (price <= 0 || player.coins < price) return false;
-    if (id.startsWith('recipe:')) { if (this.knows(id.slice(7))) return false; player.addCoins(-price); this.learn(id.slice(7)); return true; }
+    if (!Number.isSafeInteger(price) || price <= 0 || player.coins < price) return false;
+    if (id.startsWith('recipe:')) {
+      const recipe = id.slice(7);
+      if (!Object.hasOwn(RECIPE_BY_ID,recipe) || this.knows(recipe)) return false;
+      player.addCoins(-price); this.learn(recipe); return true;
+    }
     const d = ITEMS[id]; if (!d || player.room(id) < 1) return false;
     if (d.kind === 'weapon' && d.weapon && player.owned.has(d.weapon)) return false;
     player.addCoins(-price); player.give(id, 1); this.onChange();
@@ -241,17 +251,17 @@ export class Hobby {
     this.reset();
     if (!isObj(raw)) return;
     if (isObj(raw.nodes)) for (const [k, v] of Object.entries(raw.nodes)) if (fin(v)) this.nodes.set(k, v);
-    if (isObj(raw.picked)) for (const [k, v] of Object.entries(raw.picked)) if (k in NODE_KINDS && fin(v) && v >= 0) this.picked[k as NodeKind] = Math.floor(v);
+    if (isObj(raw.picked)) for (const [k, v] of Object.entries(raw.picked)) if (Object.hasOwn(NODE_KINDS,k) && fin(v) && v >= 0) this.picked[k as NodeKind] = Math.floor(v);
     const cacheIds = new Set(CACHES.map((c) => c.id));
     for (const c of strs(raw.caches)) if (cacheIds.has(c)) this.caches.add(c);
     for (const c of strs(raw.heard)) if (cacheIds.has(c)) this.heard.add(c);
-    for (const p of strs(raw.notes)) if (PUZZLE_BY_ID[p]) this.notes.add(p);
+    for (const p of strs(raw.notes)) if (Object.hasOwn(PUZZLE_BY_ID,p)) this.notes.add(p);
     if (isObj(raw.puzzles)) for (const p of PUZZLES) if (raw.puzzles[p.id] !== undefined) this.puzzles.set(p.id, parsePuzzle(p, raw.puzzles[p.id]));
-    for (const r of strs(raw.recipes)) if (RECIPE_BY_ID[r]) this.recipes.add(r);
-    for (const r of strs(raw.made)) if (RECIPE_BY_ID[r]) this.made.add(r);
-    if (isObj(raw.load) && typeof raw.load.id === 'string' && raw.load.id in LOADS && fin(raw.load.left) && raw.load.left > 0) this.load = { id: raw.load.id as LoadId, left: Math.floor(raw.load.left) };
-    if (isObj(raw.upgrades)) for (const [k, v] of Object.entries(raw.upgrades)) if (k in WEAPONS && fin(v) && v > 0) this.upgrades.set(k as WeaponId, Math.min(UPGRADES.length, Math.floor(v)));
-    if (Array.isArray(raw.buyback)) for (const b of raw.buyback) if (Array.isArray(b) && typeof b[0] === 'string' && ITEMS[b[0]] && fin(b[1]) && b[1] >= 0 && this.buyback.length < BUYBACK_SLOTS) this.buyback.push({ item: b[0], price: Math.floor(b[1]) });
+    for (const r of strs(raw.recipes)) if (Object.hasOwn(RECIPE_BY_ID,r)) this.recipes.add(r);
+    for (const r of strs(raw.made)) if (Object.hasOwn(RECIPE_BY_ID,r)) this.made.add(r);
+    if (isObj(raw.load) && typeof raw.load.id === 'string' && Object.hasOwn(LOADS,raw.load.id) && fin(raw.load.left) && raw.load.left >= 1) this.load = { id: raw.load.id as LoadId, left: Math.floor(raw.load.left) };
+    if (isObj(raw.upgrades)) for (const [k, v] of Object.entries(raw.upgrades)) if (Object.hasOwn(WEAPONS,k) && fin(v) && v > 0) this.upgrades.set(k as WeaponId, Math.min(UPGRADES.length, Math.floor(v)));
+    if (Array.isArray(raw.buyback)) for (const b of raw.buyback) if (Array.isArray(b) && typeof b[0] === 'string' && Object.hasOwn(ITEMS,b[0]) && fin(b[1]) && b[1] >= 0 && this.buyback.length < BUYBACK_SLOTS) this.buyback.push({ item: b[0], price: Math.floor(b[1]) });
   }
 }
 

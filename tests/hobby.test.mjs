@@ -241,3 +241,52 @@ test('the hobbies save and load; an old save without them loads fresh; junk is d
   assert.deepEqual(j.buyback, [['tonic', 5]]);
   assert.equal(j.puzzles.pz_stones.s.length, 3);
 });
+
+test('saved identifiers and partial puzzle states remain playable after restore', async () => {
+  const {Hobby} = await load('/src/game/hobby/hobby.ts');
+  const {PUZZLES} = await load('/src/game/hobby/data.ts');
+  const {press} = await load('/src/game/hobby/puzzles.ts');
+  const def = PUZZLES.find(p=>p.kind==='order'), hobby = new Hobby();
+  hobby.fromJSON({load:{id:'constructor',left:4},notes:['toString'],
+    picked:{constructor:1},made:['constructor'],recipes:['toString'],
+    upgrades:{constructor:2},buyback:[['constructor',4]],
+    puzzles:{[def.id]:{s:[1,...def.pieces.map(()=>1)],done:false}}});
+  assert.equal(hobby.damageMult(null),1);
+  const j=hobby.toJSON();
+  assert.deepEqual([j.notes,j.made,j.recipes,j.buyback],[[],[],[],[]]);
+  assert.deepEqual(j.picked,{}); assert.deepEqual(j.upgrades,{});
+  const st=hobby.puzzle(def.id);
+  for (const piece of def.target.slice(1)) press(def,st,piece);
+  assert.equal(st.done,true);
+  const purse={coins:10,addCoins(){assert.fail('invalid purchase charged');}};
+  assert.equal(hobby.buy('recipe:removed',5,purse),false);
+});
+
+test('full bags leave gatherings and one-time treasure available for another visit', async () => {
+  const { h, p, D } = await setup();
+  const { INVENTORY_SLOTS } = await load('/src/game/player.ts');
+  const cache = D.CACHES.find(c => c.item.startsWith('ch_'));
+  const puzzle = D.PUZZLES.find(def => def.reward.items.includes('tonic_resin'));
+  const node = { id: 'test:full', kind: 'herb' };
+  const { coins, xp } = p;
+  p.inventory.length = 0;
+  for (let i = 0; i < INVENTORY_SLOTS; i++) p.inventory.push({ item: 'ch_amber_eye', count: 1 });
+  h.puzzle(puzzle.id).done = true;
+  assert.deepEqual(h.harvest(node, 1, p), []);
+  assert.ok(h.ready(node.id, 1));
+  assert.deepEqual(h.openCache(cache, p), []);
+  assert.ok(!h.caches.has(cache.id));
+  p.inventory.pop();
+  assert.deepEqual(h.openPuzzle(puzzle.id, p), [], 'two different items compete for one slot');
+  assert.ok(!h.puzzle(puzzle.id).opened);
+  assert.deepEqual([p.coins, p.xp], [coins, xp]);
+  p.inventory.pop();
+  assert.ok(h.openPuzzle(puzzle.id, p).length);
+  assert.equal(p.count('tonic_resin'), 2);
+  assert.deepEqual(h.openPuzzle(puzzle.id, p), []);
+  p.inventory.shift();
+  assert.ok(h.openCache(cache, p).length);
+  assert.deepEqual(h.openCache(cache, p), []);
+  p.inventory.shift();
+  assert.ok(h.harvest(node, 2, p).length);
+});

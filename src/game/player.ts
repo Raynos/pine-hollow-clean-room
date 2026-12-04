@@ -188,6 +188,23 @@ export class PlayerState {
     return r;
   }
 
+  /** Check a whole reward before consuming its source. Different items share empty slots. */
+  canCarryAll(items: readonly { item: string; n: number }[]): boolean {
+    const empty = INVENTORY_SLOTS - this.inventory.length;
+    const totals = new Map<string, number>();
+    for (const { item, n } of items) totals.set(item, (totals.get(item) ?? 0) + n);
+    let needed = 0;
+    for (const [id, n] of totals) {
+      const def = ITEMS[id];
+      if (!def) return false;
+      if (def.kind === 'currency' || def.kind === 'weapon') continue;
+      const size = stackSize(def);
+      const partial = this.room(id) - empty * size;
+      needed += Math.ceil(Math.max(0, n - partial) / size);
+    }
+    return needed <= empty;
+  }
+
   /** Silent add (no loot event). Returns how many were added. */
   addItem(id: string, count = 1): number {
     const d = ITEMS[id];
