@@ -496,9 +496,11 @@ function camp(
 export const CAMPS: CampDef[] = [
   // Stillwater 1-3
   camp('c_sw_start', 'track_s', 'stillwater', 10, [1, 1], [['sw_wolf', 1]], 90, 0),   // the first wolf is never a rare: two rifle shots, always
-  camp('c_sw_birch', 'birch_hollow', 'stillwater', 8, [1, 2], [['sw_wolf', 1]], 90),
-  camp('c_sw_dock', 'dock_reeds', 'stillwater', 12, [1, 2], [['sw_wolf', 3]], 90),
-  camp('c_sw_pond_n', 'amber_reeds', 'stillwater', 16, [1, 2], [['sw_wolf', 3]], 90),
+  // the new hunter's ground (the spawn, the South Track to the lodge, the first quest's stops): plain
+  // wolves in ones and twos, never a rare (tests/firstwoods.test.mjs)
+  camp('c_sw_birch', 'birch_hollow', 'stillwater', 8, [1, 2], [['sw_wolf', 1]], 90, 0),
+  camp('c_sw_dock', 'dock_reeds', 'stillwater', 12, [1, 1], [['sw_wolf', 1]], 90, 0),   // with c_sw_start, the only wolves in the first 100 m
+  camp('c_sw_pond_n', 'amber_reeds', 'stillwater', 16, [1, 2], [['sw_wolf', 2]], 90, 0),
   camp('c_sw_camp1', 'tanner_brake', 'stillwater', 12, [2, 2], [['sw_boar', 3]], 100),
   camp('c_sw_cabin', 'cabin_hollow', 'stillwater', 12, [2, 2], [['sw_wolf', 3]], 100),
   camp('c_sw_wolfden', 'wolfden', 'stillwater', 18, [2, 3], [['sw_wolf', 3]], 110),

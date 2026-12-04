@@ -23,16 +23,19 @@ function build(): void {
   // ---- forest floor
   g('start', 2, 226); g('track_s', 14, 176);
   for (const id of ['lodge', 'dock', 'camp1', 'cabin', 'mill', 'sawmill', 'poachers', 'falls', 'gate', 'maw', 'stones', 'camp2', 'liftbase']) { const p = poi(id); g(id, p.x, p.z); }
-  g('pond_n', -92, 128); g('wolfden', -34, 216); g('boarwallow', -146, 142); g('beaverdam', 112, 84); g('bearcave', -206, -64);
+  // the Greyjaw Den (Old Whitemuzzle's pack) lies in the far south-east woods and the Boarwallow
+  // (Cartbreaker) out west, well off the South Track and the first quest stops: a new hunter meets
+  // only plain wolves in ones and twos on the way in (tests/firstwoods.test.mjs)
+  g('pond_n', -92, 128); g('wolfden', 165, 231); g('boarwallow', -219, 102); g('beaverdam', 112, 84); g('bearcave', -206, -64);
   g('blind', 124, 152); g('track_e', 222, -3); g('track_w', -224, 4); g('track_n', -3, -222);
   g('greywood_w', -112, -208); g('greywood_n', 34, -226); g('greywood_e', 62, -166); g('river_bend', 164, -46); g('old_bridge', -150, 197);
   g('cragfoot', -104, -98); g('rootdoor', 0, 30, Math.PI);
   // camps re-sited clear of the settlements, roads, water and ride exits (tests/placement.test.mjs)
-  g('dock_reeds', -19, 178); g('amber_reeds', -122, 124); g('tanner_brake', 90, 154); g('cabin_hollow', 94, 128);
-  g('den_trail', -60, 205); g('wallow_n', -150, 105); g('weir_bank', 114, 106); g('weir_wood', 140, 105);
+  g('dock_reeds', -19, 178); g('amber_reeds', -122, 124); g('tanner_brake', 105, 153); g('cabin_hollow', 94, 128);
+  g('den_trail', 167, 197); g('wallow_n', -150, 105); g('weir_bank', 114, 106); g('weir_wood', 140, 105);
   g('stag_glade', 222, 7); g('alder_bank', 186, -46); g('alder_wood', 190, -70); g('mill_wood', 80, 28);
   g('reed_turn', -1, 145);   // lane F: the first happening, where the lodge road bends south for the reeds
-  g('birch_hollow', 38, 134); g('hound_hollow', -224, -6); g('ash_pens', -84, -72); g('bridge_wood', -180, 146);
+  g('birch_hollow', 26, 122); g('hound_hollow', -224, -6); g('ash_pens', -84, -72); g('bridge_wood', -180, 146);
   g('crag_scree', -74, -94); g('mossfall_pool', 138, -158); g('gate_wood', 101, -148); g('maw_rim', -50, -182);
   g('hush_track', -13, -218); g('greywood_edge', -76, -228); g('greybark_walk', 26, -186); g('hart_glade', 10, -160);
   // the wolf packs that hold the ranger's cabin and the mill den in open ground beside them, never on
