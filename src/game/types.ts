@@ -136,6 +136,8 @@ export interface GameEvents {
   campAssist: { camp: string; helpers: {id:string;eta:number}[] };
   enemyAlert: { enemyId: number; def: string; pos: Vec3 };
   enemyAttack: { enemyId: number; def: string; attack: string; pos: Vec3 };
+  /** lane R4-B: a hit cut a creature's attack short (ai/tuning.ts STAGGER); `cut` names the attack it lost, if any */
+  enemyStagger: { enemyId: number; def: string; pos: Vec3; dir: Vec3; dur: number; cut?: string; boss?: string };
   bossStart: { boss: string }; bossPhase: { boss: string; phase: number; say?: string }; bossEnd: { boss: string; win: boolean };
   playerHurt: { amount: number; from?: Vec3; source: string }; playerHealed: { amount: number }; playerDied: { source: string }; playerRespawn: { loc: LocId };
   xp: { amount: number; source: string; pos?: Vec3 }; levelUp: { level: number };

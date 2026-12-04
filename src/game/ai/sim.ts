@@ -12,7 +12,7 @@ import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
 import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
-import { FLINCH, MOTION, SIM, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
+import { FLINCH, MOTION, SIM, STAGGER, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
 export type * from './types';
@@ -95,6 +95,10 @@ class Mob implements Enemy {
   slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
   /** a legend's or boss's last weak-point flinch (FLINCH.bigGap) */
   bigFlinchT = -99;
+  // lane R4-B (tuning.ts FLINCH.flinch*, STAGGER): the flinch value the rigs read, the stagger's
+  // countdown and length, the time until which it cannot be staggered again, its last flinch pose,
+  // and a legend's or boss's bucket of health lost quickly
+  flinch = 0; staggerT = 0; staggerDur = 0; immuneT = -99; poseT = -99; burst = 0;
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
   noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
   // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
@@ -374,10 +378,18 @@ export class EnemySim {
     m.canSee = true; m.seeAge = 0;
 
     m.staggerDir.x = m.lastHitDir.x; m.staggerDir.y = 0; m.staggerDir.z = m.lastHitDir.z;
+    // every hit rocks the body by the share of its health it took (tuning.ts FLINCH.flinch*)
+    m.flinch = Math.min(1, m.flinch + FLINCH.flinchBase + FLINCH.flinchShare * amount / m.maxHp + (info.part === 'weak' ? FLINCH.flinchWeak : 0));
     if (!m.boss && !m.elite) {
       m.stag += Math.max(0, info.stagger) * (info.part === 'weak' ? 2 : 1);
-      if (m.stag >= m.stagMax && m.state !== 'attack' && m.state !== 'stagger') this.enterStagger(m);
-      else if (m.state !== 'stagger' && m.state !== 'windup' && m.state !== 'attack') this.flinch(m, info.part);
+      // a weak-point hit, or the stagger meter full, cuts whatever it is doing, unless it has just
+      // come out of a stagger (STAGGER.immune): then only the flinch below
+      if ((info.part === 'weak' || m.stag >= m.stagMax) && this.time >= m.immuneT && m.staggerT <= 0) {
+        const [a, b] = SIM.staggerDur;
+        this.enterStagger(m, info.part === 'weak' ? STAGGER.common : a + this.rng() * (b - a), STAGGER.immune, STAGGER.knock);
+      } else if (m.state !== 'stagger' && m.state !== 'windup' && m.state !== 'attack' && this.time - m.poseT >= FLINCH.bodyGap) this.flinch(m, info.part);
+    } else if (this.bigStagger(m, amount)) {
+      // a legend or a boss staggers only on health lost quickly (STAGGER.bossShare, legendShare)
     } else if (info.part === 'weak' && (m.state === 'chase' || m.state === 'strafe') && this.time - m.bigFlinchT >= FLINCH.bigGap) {
       // a legend or a boss shows the weak-point hit (tuning.ts FLINCH.big) but is never held by it
       m.bigFlinchT = this.time;
@@ -699,6 +711,9 @@ export class EnemySim {
     m.stateTime += dt;
     m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
     m.stag = Math.max(0, m.stag - SIM.staggerDecay * dt);
+    m.flinch = Math.max(0, m.flinch - FLINCH.flinchDecay * dt);
+    if (m.staggerT > 0) m.staggerT = Math.max(0, m.staggerT - dt);
+    if (m.burst > 0) m.burst = Math.max(0, m.burst - m.maxHp * (m.boss ? STAGGER.bossShare : STAGGER.legendShare) / STAGGER.drain * dt);
     for (let i = 0; i < m.cd.length; i++) if (m.cd[i] > 0) m.cd[i] -= dt;
     if (m.tokenRest > 0) m.tokenRest -= dt;
     if (m.gapT > 0) m.gapT -= dt;
@@ -1601,7 +1616,7 @@ export class EnemySim {
       m.mode = M_STRAFE; m.modeT = TELLS.relocate; m.strafeSign = this.rng() < 0.5 ? -1 : 1;
     }
     if (m.flies) m.grounded = false;
-    if (m.stag >= m.stagMax && !m.boss && !m.elite) this.enterStagger(m);
+    if (m.stag >= m.stagMax && !m.boss && !m.elite && this.time >= m.immuneT) { const [lo, hi] = SIM.staggerDur; this.enterStagger(m, lo + this.rng() * (hi - lo), STAGGER.immune, STAGGER.knock); }
     else this.toCombat(m);
   }
 
@@ -1622,18 +1637,41 @@ export class EnemySim {
     else c.dur = Math.min(c.dur, c.t);
   }
 
-  private enterStagger(m: Mob): void {
+  /**
+   * A stagger (tuning.ts STAGGER): the attack under way is cut and its tell goes, the body is knocked
+   * along the shot and held for `dur`, and it cannot be staggered again until `immune` seconds after.
+   */
+  private enterStagger(m: Mob, dur: number, immune: number, knock: number): void {
+    const cut = (m.state === 'windup' || m.state === 'attack') && m.attack ? m.attack.id : undefined;
     this.cancelAttack(m);
     m.stag = 0;
-    const [a, b] = SIM.staggerDur;
-    this.setState(m, 'stagger', a + this.rng() * (b - a));
-    m.vel.x = m.staggerDir.x * 2.5; m.vel.z = m.staggerDir.z * 2.5;
+    this.setState(m, 'stagger', dur);
+    m.staggerT = m.staggerDur = dur; m.immuneT = this.time + dur + immune; m.poseT = this.time;
+    m.flinch = 1;
+    if (m.flies) m.grounded = false;
+    m.vel.x = m.staggerDir.x * knock; m.vel.z = m.staggerDir.z * knock;
+    const ev: GameEvents['enemyStagger'] = { enemyId: m.id, def: m.def.id, pos: v3(m.pos.x, m.pos.y, m.pos.z), dir: v3(m.staggerDir.x, 0, m.staggerDir.z), dur };
+    if (cut) ev.cut = cut;
+    if (m.boss) ev.boss = m.boss.id;
+    this.bus.emit('enemyStagger', ev);
+  }
+
+  /** A legend or a boss loses health quickly enough to stagger (STAGGER.bossShare): true when it does. */
+  private bigStagger(m: Mob, amount: number): boolean {
+    m.burst += amount;
+    if (m.burst < (m.boss ? STAGGER.bossShare : STAGGER.legendShare) * m.maxHp) return false;
+    if (this.time < m.immuneT || m.state === 'return' || m.state === 'alert' || m.state === 'stagger') return false;
+    m.burst = 0;
+    const dur = m.boss ? STAGGER.boss : STAGGER.legend;
+    this.enterStagger(m, dur, STAGGER.bossImmune, STAGGER.knockBig);
+    return true;
   }
 
   /** A hit lands: a short flinch (the stagger pose), longer and harder on the weak point, knocked along the shot. Never cuts a wind-up or a strike. */
   private flinch(m: Mob, part: 'body' | 'weak'): void {
     if (m.state === 'recover') this.finishAttack(m);
     if (m.state === 'stagger') return;
+    m.poseT = this.time;
     this.setState(m, 'stagger', part === 'weak' ? FLINCH.weak : FLINCH.body);
     const k = part === 'weak' ? FLINCH.knockWeak : FLINCH.knockBody;
     m.vel.x = m.staggerDir.x * k; m.vel.z = m.staggerDir.z * k;

@@ -102,7 +102,15 @@
     }
     peakAlive = Math.max(peakAlive, alive);
     if (Math.floor(t / 5) >= aliveAt.length) aliveAt.push(alive);
-    if (first === null) first = t;
+    if (first === null) {
+      first = t;
+      // window.__rouse: every creature near the arena has heard the fight (a hunter who climbed
+      // past the lookout's landings instead of being set down on top, as the R4 review did)
+      if (window.__rouse) for (const a of p.sim.enemies.slice()) {
+        if (a === e || a.hp <= 0 || Math.hypot(a.pos.x - home.x, a.pos.z - home.z) > 45) continue;
+        p.sim.damage(a, 0, { weapon, crit: false, part: 'body', point: a.pos, dir: { x: 0, y: 0, z: 1 }, stagger: 0 });
+      }
+    }
     if (P.hp < P.maxHp * 0.45) p.hud.useTonic();
     const aim = window.__fromSave ? p.sim.weakPoint(e,{x:0,y:0,z:0}) : {x:e.pos.x,y:e.pos.y + e.def.height * 0.55 * e.scale / (e.def.scale ?? 1),z:e.pos.z};
     const cam = p.gfx.camera.position, dx = aim.x - cam.x, dz = aim.z - cam.z;

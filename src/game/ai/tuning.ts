@@ -182,6 +182,40 @@ export const FLINCH = {
   deathDrag: 3.5,
   /** seconds a falling body takes to come to rest on the ground; a presenter should begin the fade after this (src/world/creatures.ts fades from the first frame today) */
   settle: 0.55,
+  /**
+   * Lane R4-B ("hits land", docs/REVIEW-R4-INTERIM.md M7, A5): every hit drives Enemy.flinch, a 0..1
+   * value the rigs read with Enemy.lastHitDir, by the share of health it took: base + share × k,
+   * more on the weak point, decaying at `flinchDecay` per second. A body hit's flinch pose (the
+   * 'stagger' state above, FLINCH.body) comes at most once per `bodyGap` seconds, so a fast gun
+   * cannot hold a creature in its flinch; the value still jumps on every hit.
+   */
+  flinchBase: 0.2,
+  flinchShare: 2.5,
+  flinchWeak: 0.35,
+  flinchDecay: 4,
+  bodyGap: 0.6,
+};
+
+/**
+ * Lane R4-B: a stagger is a flinch that costs the creature its attack. A weak-point hit on a common
+ * creature staggers it (so does the old stagger meter, SIM.staggerMax): the attack it is winding up
+ * or throwing is cut, its tell goes, and it loses `common` seconds; for `immune` seconds after it
+ * recovers, a weak-point hit only flinches it, so it can never be stun-locked. A legend or a boss
+ * staggers only when it loses `bossShare` (`legendShare`) of its health quickly: the loss fills a
+ * bucket that drains at that share per `drain` seconds. Enemy.staggerT counts the stagger down.
+ */
+export const STAGGER = {
+  common: 0.5,
+  immune: 1.5,
+  /** m/s it is knocked back along the shot */
+  knock: 3.2,
+  bossShare: 0.12,
+  legendShare: 0.15,
+  drain: 20,
+  boss: 1.0,
+  legend: 0.8,
+  bossImmune: 4,
+  knockBig: 1.4,
 };
 
 const MELEE_KINDS: Record<AttackDef['kind'], boolean> = {
