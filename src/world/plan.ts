@@ -98,13 +98,20 @@ const DECKS: { site: string; lx: number; lz: number; hw: number; hd: number }[] 
  *  margin, and the first two metres out of its door. */
 export function keepOut(x: number, z: number, pad = 0.4): boolean {
   if (buildingAt(x, z, pad)) return true;
-  for (const d of DECKS) {
-    const q = poi(d.site), yaw = SITE_YAW[d.site] ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw), dx = x - q.x, dz = z - q.z;
-    if (Math.abs(dx * c - dz * sn - d.lx) < d.hw + pad * 0.5 && Math.abs(dx * sn + dz * c - d.lz) < d.hd + pad * 0.5) return true;
-  }
   for (const f of footprints()) {
     const d = doorOf(f), ox = x - d.x, oz = z - d.z, out = ox * d.nx + oz * d.nz, side = Math.abs(ox * d.nz - oz * d.nx);
     if (out > -0.2 && out < 2.2 && side < 1.0 + pad) return true;
+  }
+  return false;
+}
+
+/** Where nothing grows: keepOut, and the boards of an open shed (people still stand and work there, so
+ *  this is for plants only, not for placing posts or spawns). */
+export function noGrowth(x: number, z: number, pad = 0.4): boolean {
+  if (keepOut(x, z, pad)) return true;
+  for (const d of DECKS) {
+    const q = poi(d.site), yaw = SITE_YAW[d.site] ?? 0, c = Math.cos(yaw), sn = Math.sin(yaw), dx = x - q.x, dz = z - q.z;
+    if (Math.abs(dx * c - dz * sn - d.lx) < d.hw + pad * 0.5 && Math.abs(dx * sn + dz * c - d.lz) < d.hd + pad * 0.5) return true;
   }
   return false;
 }
