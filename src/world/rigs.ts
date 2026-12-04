@@ -145,13 +145,15 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin5-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
+    key: 'skin6-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
     vertexMain: 'vRest = aRest; vGlow = aGlow;',
     fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
     fragmentColor: /* glsl */ `
       float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
+      // a beast against the lens thins out to nothing: at 30 cm its fur tufts were a wall of paper strips (not a mount under its rider)
+      { float phNd = length( vViewPosition ), phNr = 0.85 * ( 1.0 - uSleek ); if ( phNd < phNr ) { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( phIg > smoothstep( 0.3 * phNr, phNr, phNd ) ) discard; } }
       float phBark = 1.0, phSeam = 0.0;
 ${skin === 'fur' ? `
       {
