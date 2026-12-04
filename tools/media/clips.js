@@ -139,7 +139,7 @@ const MEDIA_CLIPS = [
     A.progress('mq3_barrow', 4);
     A.clear();
     A.place(-58, 40, MS.yaw(-58, 40, 0, 0));
-    await MS.lens(M, A, [-54, 1.6, 36], [0, 30, 0], { hero: [-58, 40] });
+    await MS.lens(M, A, [-48.5, 1.6, 31.5], [0, 30, 0], { hero: [-58, 40] });
     A.trailer.hud(false);
   }, async (M, A) => {
     const t0 = window.__media.frame;

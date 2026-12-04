@@ -453,7 +453,7 @@ const GD = (name, title, pos, at, o0, c) => ({
 });
 
 MEDIA_SHOTS.push(
-  GD('the-heartpine', 'The Heartpine from Elk Meadow', [-54, 1.6, 36], [0, 40, 0], {},
+  GD('the-heartpine', 'The Heartpine from Elk Meadow', [-48.5, 1.6, 31.5], [0, 40, 0], {},
     ['The foot of the Heartpine from Elk Meadow, the low sun behind its flank, lift ropes running off it, a younger pine dark on the right.', 'Lens in Elk Meadow at (-54, 1.6 m up, 36), looking at the trunk 40 m up.', 'The one landmark everything is placed around (src/world/layout.ts).']),
   GD('stillwater-in-the-mist', 'The Stillwater in the dawn mist', [-96, 1.5, 128], [-62, 3, 160], { weather: 'mist' },
     ['The Stillwater from Amber Shore in the dawn mist: a boulder and fallen log on the near bank, a giant pine and a moored boat across the water in grey.', 'Lens at (-96, 1.5, 128) toward (-62, 160).', 'The opening mood of every session (src/main.ts).']),
