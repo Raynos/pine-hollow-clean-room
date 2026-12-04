@@ -2,8 +2,9 @@
 // sheets, the doors and rides that join them, the fog of discovery per layer, and the route to the
 // tracked quest (src/ui/route.ts over the forest roads). No drawing here; see mapview.ts.
 import type { Realm, Vec3 } from '../game/types';
-import { PATHS, crossings, groundHeight, resample, riverDistance, WORLD_HALF } from '../world/layout';
+import { PATHS, crossings, groundHeight, resample, riverDistance, waterLevel, WORLD_HALF } from '../world/layout';
 import { buildGraph, findRoute, pointAlong, polyLength, type P2, type Route } from './route';
+import { doorOf, footprints, roomAt, toLocal, toWorld, type Footprint } from '../world/plan';
 import { FogGrid } from './fog';
 import { realmAt } from '../game/director';
 
@@ -86,27 +87,39 @@ export interface Nav {
   /** metres left along the route */ left: number;
 }
 export const NAV: Nav = { route: null, realm: null, next: null, left: 0 };
-let bankExit: Vec3 | null = null;
+let bankPath: Vec3[] = [];
+let lastBankAttempt: Vec3 | null = null;
+type BankSolid = (x: number, y: number, z: number, radius: number) => boolean;
+let bankSolid: BankSolid = () => false;
+export function setBankSolid(probe: BankSolid): void { bankSolid = probe; }
 let navKey = '', navT = 0, lastX = NaN, lastY = NaN, lastZ = NaN;
 
 /** Recompute the route (cheap; call a few times a second). `target` is already the threshold when the goal is on another layer. */
 export function navUpdate(pos: Vec3, target: Vec3 | null, now: number): void {
-  if (!target) { bankExit = null; NAV.route = null; NAV.next = null; NAV.realm = null; navKey = ''; return; }
+  roadUpdate(pos,target,now);
+  if (NAV.realm === 'forest' && NAV.next && !bankPath.length) {
+    const waypoint = buildingWaypoint(pos,NAV.next);
+    if (waypoint) NAV.next = waypoint;
+  }
+}
+
+function roadUpdate(pos: Vec3, target: Vec3 | null, now: number): void {
+  if (!target) { bankPath = []; NAV.route = null; NAV.next = null; NAV.realm = null; navKey = ''; return; }
   const realm = realmOf(pos);
   if (realmOf(target) !== realm) { NAV.route = null; NAV.next = target; NAV.realm = null; NAV.left = Math.hypot(target.x - pos.x, target.z - pos.z); return; }
   const key = `${realm}|${Math.round(target.x)},${Math.round(target.z)}`;
   // the route is redone when the goal moves, or every 0.6 s as the hunter walks
-  if (key !== navKey || realm !== 'forest') bankExit = null;
-  if (bankExit && (Math.hypot(pos.x-bankExit.x,pos.z-bankExit.z)<2 ||
-      Math.hypot(pos.x-bankExit.x,pos.z-bankExit.z)>48)) bankExit = null;
+  if (key !== navKey || realm !== 'forest') { bankPath = []; lastBankAttempt = null; }
+  while (bankPath.length && Math.hypot(pos.x-bankPath[0].x,pos.z-bankPath[0].z)<1.4) bankPath.shift();
+  if (bankPath.length && Math.hypot(pos.x-bankPath[0].x,pos.z-bankPath[0].z)>48) bankPath = [];
   if (key === navKey && NAV.route && pos.x === lastX && pos.y === lastY && pos.z === lastZ &&
       NAV.realm === realm) return;
   if (realm === 'forest') {
-    bankExit ??= bridgeBankExit(pos,target);
-    if (bankExit) {
-      const pts: P2[] = [[pos.x,pos.z],[bankExit.x,bankExit.z],[target.x,target.z]];
+    if (!bankPath.length) bankPath = bridgeBankExit(pos,target);
+    if (bankPath.length) {
+      const pts: P2[] = [[pos.x,pos.z],...bankPath.map((p): P2 => [p.x,p.z]),[target.x,target.z]];
       NAV.route = {pts,length:polyLength(pts),road:0};
-      NAV.left = NAV.route.length; NAV.next = bankExit; NAV.realm = realm;
+      NAV.left = NAV.route.length; NAV.next = bankPath[0]; NAV.realm = realm;
       navKey = key; lastX = pos.x; lastY = pos.y; lastZ = pos.z;
       return;
     }
@@ -140,12 +153,61 @@ function trimAhead(pos: Vec3, target: Vec3): void {
   NAV.next = ahead ? { x: ahead[0], y: groundHeight(ahead[0], ahead[1]), z: ahead[1] } : target;
 }
 
+/** Clip a segment to the inside of the walls, in building coordinates. */
+function crossesRoom(f: Footprint, a: Vec3, b: Vec3): boolean {
+  const p=toLocal(f,a.x,a.z), q=toLocal(f,b.x,b.z);
+  let lo=0,hi=1;
+  for (const [start,end,half] of [[p.u,q.u,f.hw],[p.v,q.v,f.hd]]) {
+    const delta=end-start;
+    if (Math.abs(delta)<1e-7) { if (Math.abs(start)>=half) return false; continue; }
+    const t0=(-half-start)/delta, t1=(half-start)/delta;
+    lo=Math.max(lo,Math.min(t0,t1)); hi=Math.min(hi,Math.max(t0,t1));
+  }
+  return hi-lo>0.001;
+}
+
+/** A road in the atlas can start across a lodge wall. Leave by the door if
+ * inside; from the porch choose the shorter clear way around its corners. */
+function buildingWaypoint(pos: Vec3, goal: Vec3): Vec3 | null {
+  const room=roomAt(pos.x,pos.y+0.9,pos.z), destination=roomAt(goal.x,goal.y+0.9,goal.z);
+  for (const f of footprints()) {
+    if (Math.hypot(pos.x-f.x,pos.z-f.z)>Math.hypot(f.hw,f.hd)+16 ||
+        !crossesRoom(f,pos,goal)) continue;
+    const d=doorOf(f), threshold={x:d.x+2*d.nx,y:d.y,z:d.z+2*d.nz};
+    if (room?.f===f) return destination?.f===f ? null : threshold;
+    const end=destination?.f===f ? threshold : goal;
+    if (!crossesRoom(f,pos,end)) return Math.hypot(pos.x-end.x,pos.z-end.z)>1.5 ? end : null;
+    const corners=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>{
+      const p=toWorld(f,u*(f.hw+2),v*(f.hd+2));
+      return {...p,y:groundHeight(p.x,p.z)};
+    });
+    let best=Infinity, next: Vec3 | null=null;
+    for (let i=0;i<4;i++) {
+      if (crossesRoom(f,pos,corners[i])) continue;
+      for (const sign of [-1,1]) {
+        let dist=Math.hypot(pos.x-corners[i].x,pos.z-corners[i].z);
+        for (let k=0;k<4;k++) {
+          const j=(i+sign*k+4)%4,c=corners[j];
+          if (!crossesRoom(f,c,end)) {
+            dist+=Math.hypot(c.x-end.x,c.z-end.z);
+            if (dist<best) {best=dist;next=dist>0 && k && Math.hypot(pos.x-corners[i].x,pos.z-corners[i].z)<1.5 ? corners[(i+sign+4)%4] : corners[i];}
+            break;
+          }
+          const n=corners[(j+sign+4)%4]; dist+=Math.hypot(c.x-n.x,c.z-n.z);
+        }
+      }
+    }
+    return next;
+  }
+  return null;
+}
+
 /** The tracks the world bridges (src/world/sites.ts 'south', sites2.ts 'east'): their straight decks. */
 const BRIDGED = ['south', 'east'];
 let decks: { a: [number, number]; b: [number, number] }[] | null = null;
 /** Below a bridge the road overhead cannot be boarded from its side. Follow
  * the river to walkable ground, then pick up the ordinary road route again. */
-function bridgeBankExit(pos: Vec3, target: Vec3): Vec3 | null {
+function bridgeBankExit(pos: Vec3, target: Vec3): Vec3[] {
   for (const {a,b} of decks ??= BRIDGED.flatMap(id => crossings(id))) {
     const dx = b[0]-a[0], dz = b[1]-a[1], length = Math.hypot(dx,dz);
     const along = ((pos.x-a[0])*dx+(pos.z-a[1])*dz)/(length*length);
@@ -153,24 +215,58 @@ function bridgeBankExit(pos: Vec3, target: Vec3): Vec3 | null {
         Math.hypot(pos.x-a[0]-along*dx,pos.z-a[1]-along*dz)>4) continue;
     const deckY = groundHeight(...a)*(1-along)+groundHeight(...b)*along+0.5*Math.sin(along*Math.PI);
     if (pos.y >= deckY-1.7 || Math.hypot(pos.x-target.x,pos.z-target.z)<6) continue;
-    let best: Vec3 | null = null, cost = Infinity;
-    for (let i=0; i<48; i++) {
-      const ux=Math.cos(i*Math.PI/24), uz=Math.sin(i*Math.PI/24);
-      if (Math.abs((ux*dx+uz*dz)/length)>0.85) continue;
-      let prev=groundHeight(pos.x,pos.z);
-      for (let r=1; r<=40; r++) {
-        const x=pos.x+ux*r, z=pos.z+uz*r, y=groundHeight(x,z);
-        if (y-prev>0.62) break;
-        prev=y;
-        if (r<6 || y<deckY || riverDistance(x,z)<5) continue;
-        const distance=r+Math.hypot(x-target.x,z-target.z);
-        if (distance<cost) {cost=distance;best={x,y,z};}
-        break;
-      }
-    }
-    return best;
+    if (lastBankAttempt && Math.hypot(pos.x-lastBankAttempt.x,pos.y-lastBankAttempt.y,
+        pos.z-lastBankAttempt.z)<1) return [];
+    lastBankAttempt = {x:pos.x,y:pos.y,z:pos.z};
+    return bankApproach(pos,deckY,target);
   }
-  return null;
+  return [];
+}
+
+function bankApproach(start: Vec3, deckY: number, target: Vec3): Vec3[] {
+  const height = (x: number,z: number) => Math.max(groundHeight(x,z),waterLevel(x,z)-1);
+  const clear = (a: Vec3,b: Vec3) => {
+    const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)*2);
+    const rise=Math.hypot(b.x-a.x,b.z-a.z)*0.65/n;
+    let previous=height(a.x,a.z);
+    for (let k=1;k<=n;k++) {
+      const t=k/n, x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t, y=height(x,z);
+      if (y-previous>rise ||
+          bankSolid(x,y+0.65,z,0.32) || bankSolid(x,y+1.35,z,0.32)) return false;
+      previous=y;
+    }
+    return true;
+  };
+  // Only search after a fall beneath a deck. Two-metre steps can turn around
+  // individual piers and roots before reaching an open stretch of riverbank.
+  const nodes=[start], parents=[-1], visited=new Set(['0,0']);
+  const directions = Array.from({length:8},(_,i) =>
+    [Math.round(Math.cos(i*Math.PI/4)),Math.round(Math.sin(i*Math.PI/4))]);
+  directions.sort((a,b)=>(b[0]-a[0])*(target.x-start.x)+(b[1]-a[1])*(target.z-start.z));
+  for (let i=0;i<nodes.length;i++) {
+    const p=nodes[i];
+    if (i && p.y>=deckY && riverDistance(p.x,p.z)>=5) {
+      const path: Vec3[]=[];
+      for (let j=i;j>0;j=parents[j]) path.unshift(nodes[j]);
+      const turns: Vec3[]=[];
+      let from=start;
+      for (let j=0;j<path.length;) {
+        let end=j;
+        while (end+1<path.length && clear(from,path[end+1])) end++;
+        turns.push(from=path[end]); j=end+1;
+      }
+      return turns;
+    }
+    for (const [dx,dz] of directions) {
+      const x=p.x+2*dx,z=p.z+2*dz;
+      const ix=Math.round((x-start.x)/2),iz=Math.round((z-start.z)/2),key=ix+','+iz;
+      if (Math.max(Math.abs(ix),Math.abs(iz))>20 || visited.has(key)) continue;
+      const next={x,y:height(x,z),z};
+      if (!clear(p,next)) continue;
+      visited.add(key);nodes.push(next);parents.push(i);
+    }
+  }
+  return [];
 }
 function onDeck(x: number, z: number): boolean {
   for (const d of decks ??= BRIDGED.flatMap((id) => crossings(id))) {

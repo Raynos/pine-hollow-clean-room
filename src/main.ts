@@ -52,7 +52,8 @@ import {prefetchCaveAssets} from './world/caveasset';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
 import { sheet } from './ui/mapview';
-import { LAYERS } from './ui/atlas';
+import { LAYERS, setBankSolid } from './ui/atlas';
+import { walkProbe } from './game/life/walkprobe';
 import { registerMapLayer } from './ui/panels';
 import { RealmEnv } from './world/realmenv';
 import { riverDistance } from './world/layout';
@@ -89,6 +90,7 @@ async function boot(): Promise<void> {
   const bootT = performance.now();
   const physics = await startingPhysics;
   const world = new World(gfx, physics);
+  setBankSolid(walkProbe(physics).solid);
   { const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); L.boot = Math.round(bootT); L.world = Math.round(performance.now() - bootT); }
   (globalThis as unknown as { __stage?: (n: string) => void }).__stage?.('start');
   const initial = new Set<Realm>();
