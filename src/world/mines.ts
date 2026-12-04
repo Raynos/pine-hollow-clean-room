@@ -51,7 +51,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
-    key: 'minescave11', canopy: false, uniforms,
+    key: 'minescave12', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
       attribute vec3 aCvLit;
@@ -106,7 +106,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         // rock face everywhere on natural / ore / crystal rock, gravel on natural floors
         float cvVault = smoothstep( 0.3, 0.7, - n.y ) * mM;        // a masonry hall's vault is the rock it was cut from
         cvTri( tCvRockA, tCvRockN, p, w, 0.19, rockW - up * mR * 0.55 + cvVault, alb, dn, ra );
-        cvTop( tCvPebA, tCvPebN, p, 0.32, up * mR * 0.55, alb, dn, ra );   // gravel worked into the rock floor
+        cvTop( tCvPebA, tCvPebN, p, 0.58, up * mR * 0.55, alb, dn, ra );   // gravel worked into the rock floor
         // masonry: dressed blocks on walls and vaults, slate flags on floors
         cvTri( tCvBlkA, tCvBlkN, p, w, 0.27, mM * ( 1.0 - up ) - cvVault, alb, dn, ra );
         cvTop( tCvFlrA, tCvFlrN, p, 0.3, mM * up, alb, dn, ra );
@@ -126,14 +126,15 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float cvRf = up * ( mR + mC );
         float cvTrod = smoothstep( 0.42, 0.6, cvNoise( p * vec3( 0.09, 0.0, 0.09 ) + 17.0 ) );
         float cvPud = smoothstep( mix( 0.6, 0.46, mC ), mix( 0.74, 0.6, mC ), cvNoise( p * vec3( 0.21, 0.0, 0.21 ) + 53.0 ) ) * smoothstep( 0.2, 0.6, ra.y );   // (the crystal cavern drips: more of its floor is wet)
-        alb *= mix( 1.0, mix( 0.62, 0.4, cvTrod ) * ( 0.85 + 0.3 * cvNoise( p * vec3( 0.7, 0.0, 0.7 ) + 3.0 ) ) * mix( 1.0, 0.6, cvPud ), cvRf );
+        alb = mix( alb, mix( vec3( dot( alb, vec3( 0.3333 ) ) ) * vec3( 1.06, 1.0, 0.92 ), alb, 0.4 ), cvRf );   // (river pebbles in six colours under lamplight read as litter: a cave's gravel is one stone)
+        alb *= mix( 1.0, mix( 0.5, 0.32, cvTrod ) * ( 0.85 + 0.3 * cvNoise( p * vec3( 0.7, 0.0, 0.7 ) + 3.0 ) ) * mix( 1.0, 0.6, cvPud ), cvRf );
         alb *= mix( 1.0, 0.54, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
         // a wall is not one sheet: damp runs down it in streaks from the vault, and whole reaches of it are darker
         float cvWall = mM * ( 1.0 - up ) * ( 1.0 - cvVault );
         float cvDamp = smoothstep( 0.5, 0.8, cvNoise( p * vec3( 0.6, 0.06, 0.6 ) + 11.0 ) ) * smoothstep( 0.35, 0.65, cvNoise( p * 0.07 + 4.0 ) );
         alb *= mix( 1.0, mix( 1.0, 0.5, cvDamp ) * ( 0.74 + 0.5 * cvNoise( p * 0.09 + 2.0 ) ), cvWall );
         alb *= mix( 1.0, 0.6, cvVault );
-        cvRough = clamp( ra.x * mix( 1.0, mix( 0.62, 0.3, cvWorn ), cvFl ) * mix( 1.0, 0.3, cvPud * cvRf ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.2, 1.0 );
+        cvRough = clamp( ra.x * mix( 1.0, mix( 0.62, 0.3, cvWorn ), cvFl ) * mix( 1.0, 0.3, cvPud * cvRf ) * mix( 1.0, 0.62, cvTrod * cvRf ) * mix( 1.0, 0.5, cvDamp * cvWall ), 0.2, 1.0 );
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
         // worked ore rock: thin copper-gold veins
@@ -634,6 +635,42 @@ function stall(k: Kit, x: number, y: number, z: number, yaw: number, w = 3.2, d 
   const l = P(w / 2 - 0.2, 2.0, d / 2 + 0.55); k.log('rust', l[0], l[1] + 0.35, l[2], l[0], l[1] + 0.15, l[2], 0.012, { seg: 3 }); lantern(k, l[0], l[1], l[2], { size: 0.17, intensity: 6, dist: 9 });
 }
 /** A line strung between two points: it sags, and carries pennants and here and there a small lit lantern. */
+/** A trestle table with a bench down each side, laid for a meal: tankards, loaves, platters, a cheese, a candle. */
+function trestle(k: Kit, x: number, y: number, z: number, yaw: number, D: () => number, len = 2.6): void {
+  const P = (lx: number, ly: number, lz: number): number[] => { const [px, pz] = at(x, z, yaw, lx, lz); return [px, y + ly, pz]; };
+  const t = P(0, 0.78, 0); k.box('planks', t[0], t[1], t[2], len, 0.07, 0.86, { yaw });
+  for (const e of [-1, 1]) {
+    // an A-frame under each end; a bench down each side on plank legs
+    for (const sd of [-1, 1]) { const a = P(e * (len / 2 - 0.3), 0.75, sd * 0.12), b = P(e * (len / 2 - 0.3), 0, sd * 0.38); k.beam('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.07, 0.07, { solid: false }); }
+    const b = P(0, 0.46, e * 0.86); k.box('old', b[0], b[1], b[2], len - 0.2, 0.06, 0.3, { yaw });
+    for (const sd of [-1, 1]) { const q = P(sd * (len / 2 - 0.4), 0.22, e * 0.86); k.box('old', q[0], q[1], q[2], 0.07, 0.44, 0.26, { yaw, solid: false }); }
+  }
+  { const a = P(-len / 2 + 0.3, 0.3, 0), b = P(len / 2 - 0.3, 0.3, 0); k.beam('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.06, 0.06, { solid: false }); }
+  const n = 5 + Math.floor(D() * 3);
+  for (let i = 0; i < n; i++) {
+    const q = P(-len / 2 + 0.3 + (i + D() * 0.6) * (len - 0.6) / n, 0.815, (D() - 0.5) * 0.5), kind = Math.floor(D() * 4);
+    if (kind === 0) { k.log('bronze', q[0], q[1], q[2], q[0], q[1] + 0.13, q[2], 0.045, { seg: 7 }); k.box('bronze', q[0] + 0.06, q[1] + 0.07, q[2], 0.02, 0.08, 0.02, { solid: false }); }   // a tankard
+    else if (kind === 1) k.stone('canvas', q[0], q[1] + 0.05, q[2], 0.24, 0.12, 0.16, D() * 3);                                                                              // a loaf
+    else if (kind === 2) k.log('pale', q[0], q[1], q[2], q[0], q[1] + 0.02, q[2], 0.13, { seg: 10 });                                                                         // a platter
+    else k.log('dyeY', q[0], q[1], q[2], q[0], q[1] + 0.09, q[2], 0.1, { seg: 8 });                                                                                           // a cheese
+  }
+  const c = P((D() - 0.5) * 0.6, 0.815, (D() - 0.5) * 0.2);
+  k.log('bronze', c[0], c[1], c[2], c[0], c[1] + 0.02, c[2], 0.06, { seg: 7 }); k.log('pale', c[0], c[1], c[2], c[0], c[1] + 0.15, c[2], 0.022, { seg: 5 });
+  k.box('glow', c[0], c[1] + 0.185, c[2], 0.026, 0.06, 0.026, { solid: false });
+  k.lamp(c[0], c[1] + 0.5, c[2], 0xffb060, 10, 6.5, 0.25, true);
+}
+/** A well: a ring of dressed stone round dark water, a windlass on two posts, a bucket on its rope. */
+function well(k: Kit, x: number, y: number, z: number): void {
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * 6.283; k.box('blocks', x + Math.cos(a) * 1.25, y + 0.4, z + Math.sin(a) * 1.25, 0.72, 0.8, 0.42, { yaw: -a + Math.PI / 2 }); }
+  for (let i = 0; i < 12; i++) { const a = ((i + 0.5) / 12) * 6.283; k.box('floor', x + Math.cos(a) * 1.25, y + 0.84, z + Math.sin(a) * 1.25, 0.78, 0.09, 0.56, { yaw: -a + Math.PI / 2, solid: false }); }
+  k.log('black', x, y + 0.3, z, x, y + 0.34, z, 1.08, { seg: 14 });
+  for (const e of [-1, 1]) { k.log('dark', x + e * 1.3, y, z, x + e * 1.3, y + 2.5, z, 0.09, { seg: 6, solid: true }); k.beam('dark', x + e * 1.3, y + 2.5, z, x + e * 0.75, y + 2.95, z, 0.08, 0.08, { solid: false }); }
+  k.beam('dark', x - 0.8, y + 2.95, z, x + 0.8, y + 2.95, z, 0.1, 0.1, { solid: false });
+  k.log('old', x - 1.2, y + 2.05, z, x + 1.2, y + 2.05, z, 0.1, { seg: 8 });
+  k.log('rust', x + 1.2, y + 2.05, z, x + 1.5, y + 2.05, z, 0.02, { seg: 4 }); k.log('rust', x + 1.5, y + 2.05, z, x + 1.5, y + 1.75, z, 0.02, { seg: 4 }); k.log('old', x + 1.5, y + 1.75, z, x + 1.72, y + 1.75, z, 0.03, { seg: 5 });
+  k.rope(x + 0.15, y + 2.0, z, x + 0.15, y + 1.2, z, 0, 0.02);
+  k.log('old', x + 0.15, y + 0.9, z, x + 0.15, y + 1.2, z, 0.14, { seg: 8, r2: 0.17 }); k.log('rust', x + 0.15, y + 1.0, z, x + 0.15, y + 1.03, z, 0.155, { seg: 8 });
+}
 function pennantLine(k: Kit, a: P3, b: P3, sag = 0.9): void {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.round(len / 0.8)), dx = (b[0] - a[0]) / len, dz = (b[2] - a[2]) / len;
   const at2 = (u: number): P3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u];
@@ -860,6 +897,22 @@ function market(k: Kit, G: Glow): void {
   const poles: P3[] = [];
   for (let i = 0; i < 7; i++) { const a = 0.3 + (i / 7) * 6.283, x = 59 + Math.cos(a) * 15, z = -20 + Math.sin(a) * 12; if (routeDist(x, Y, z) < 2.2 || stood.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 2.6)) continue; const h = 5.6 + R() * 0.8; k.log('dark', x, Y - 0.2, z, x, Y + h, z, 0.11, { seg: 7, r2: 0.07, solid: true }); k.log('bronze', x, Y + h, z, x, Y + h + 0.16, z, 0.1, { seg: 7, r2: 0.02 }); poles.push([x, Y + h - 0.1, z]); }
   for (let i = 0; i < poles.length; i++) { pennantLine(k, poles[i], poles[(i + 1) % poles.length], 0.7); if (poles.length > 3 && i % 2 === 0) pennantLine(k, poles[i], poles[(i + Math.floor(poles.length / 2)) % poles.length], 1.3); }
+  // The common tables: where the hall eats. Trestles and benches across the open middle of the floor, a well among
+  // them, a barrel or a crate by each. (The middle was thirty metres of bare cobbles: the review's "empty hub".)
+  { const D = rng(5521), put: [number, number][] = [];
+    const free = (x: number, z: number, r: number): boolean => routeDist(x, Y, z) > r && Math.abs(floorAt(x, Y, z) - Y) < 0.12 && Math.hypot(x - HX, z - HZ) > 8 && Math.hypot(x - 31, z + 22) > 10
+      && !stalls.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.6) && !stood.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.6) && !put.some(([sx, sz]) => Math.hypot(sx - x, sz - z) < 4.4) && !poles.some((q) => Math.hypot(q[0] - x, q[2] - z) < 2);
+    let dug = false;
+    for (let ring = 0; ring < 5 && put.length < 8; ring++) for (let i = 0; i < 10 && put.length < 8; i++) {
+      const a = ring * 0.9 + (i / 10) * 6.283, r = 3 + ring * 2.6, x = 59 + Math.cos(a) * r * 1.25, z = -20 + Math.sin(a) * r;
+      if (!free(x, z, 2.5)) continue;
+      put.push([x, z]);
+      if (!dug && routeDist(x, Y, z) > 3.4) { dug = true; well(k, x, Y, z); continue; }
+      const yaw = D() * 3.14; trestle(k, x, Y, z, yaw, D);
+      if (D() < 0.7) { const [bx, bz] = at(x, z, yaw, 1.9, 0.9); if (routeDist(bx, Y, bz) > 1.4) barrel(k, bx, Y, bz, 0.9); }
+      if (D() < 0.5) { const [bx, bz] = at(x, z, yaw, -1.9, -0.8); if (routeDist(bx, Y, bz) > 1.4) crate(k, bx, Y, bz, 0.6, D() * 3); }
+    }
+  }
   // the wheel of candles over the middle: the hall's key light
   { const wx = 59, wz = -20, top = ceilAt(wx, Y + 2, wz), wy = Math.min(top - 3, Y + 8.4), r = 2.7;
     for (let i = 0; i < 16; i++) { const a0 = (i / 16) * 6.283, a1 = ((i + 1) / 16) * 6.283; k.log('bronze', wx + Math.cos(a0) * r, wy, wz + Math.sin(a0) * r, wx + Math.cos(a1) * r, wy, wz + Math.sin(a1) * r, 0.09, { seg: 6 }); k.box('glow', wx + Math.cos(a0) * r, wy + 0.24, wz + Math.sin(a0) * r, 0.09, 0.3, 0.09, { solid: false }); k.log('bronze', wx + Math.cos(a0) * r, wy + 0.05, wz + Math.sin(a0) * r, wx + Math.cos(a0) * r, wy + 0.1, wz + Math.sin(a0) * r, 0.11, { seg: 6 }); }
