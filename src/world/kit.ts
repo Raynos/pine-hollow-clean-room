@@ -230,7 +230,8 @@ const SPECS: Record<MatId, MatSpec> = {
   silk: { make: () => { const m = basic(0x8e987c, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
   moonpool: { make: moonWater, uv: 1, tag: 'stone' },
   // window glass. From outside it is a lit room behind a pane: a warm glow that hides most of the room (the
-  // lodge's windows are its welcome from across the yard). From inside it clears to plain glass.
+  // lodge's windows are its welcome from across the yard). From inside it is the day outside: a pale bright
+  // pane you half see the trees through (it was clear glass onto a dim forest, so every window read as a dark hole).
   glass: { make: () => {
     const m = new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
     m.emissive.setRGB(2.5, 1.12, 0.3); m.emissiveIntensity = 1;
@@ -244,10 +245,10 @@ uniform float uIndoors; varying vec3 vGlassW;
 float glH( vec3 p ) { return fract( sin( dot( p, vec3( 127.1, 311.7, 74.7 ) ) ) * 43758.5453 ); }
 float glN( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( mix( glH( i ), glH( i + vec3( 1, 0, 0 ) ), f.x ), mix( glH( i + vec3( 0, 1, 0 ) ), glH( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( glH( i + vec3( 0, 0, 1 ) ), glH( i + vec3( 1, 0, 1 ) ), f.x ), mix( glH( i + vec3( 0, 1, 1 ) ), glH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`)
-        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix( 0.62, 0.16, uIndoors );')
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= ( 1.0 - uIndoors ) * ( 0.42 + 1.0 * glN( vGlassW * 2.3 ) ) * ( 0.8 + 0.4 * glN( vGlassW * 13.0 ) );');
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a = mix( 0.62, 0.5, uIndoors );')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance = mix( totalEmissiveRadiance * ( 0.42 + 1.0 * glN( vGlassW * 2.3 ) ), vec3( 0.5, 0.62, 0.7 ) * ( 0.7 + 0.6 * glN( vGlassW * 1.7 ) ), uIndoors ) * ( 0.8 + 0.4 * glN( vGlassW * 13.0 ) );');
     };
-    m.customProgramCacheKey = () => 'ph:glass2';
+    m.customProgramCacheKey = () => 'ph:glass3';
     return m;
   }, uv: 1, tag: 'wood', shadow: false },
 };

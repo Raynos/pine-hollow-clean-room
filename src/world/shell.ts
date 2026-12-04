@@ -37,6 +37,8 @@ export function glazed(k: Kit, x: number, y: number, z: number, w: number, h: nu
   // the sill inside
   k.box('old', x - s * (depth / 2 + 0.02), y - h / 2 - 0.04, z - c * (depth / 2 + 0.02), w + 0.2, 0.05, 0.14, { yaw, solid: false });
   k.collider(x, y, z, w, h, Math.max(0.2, depth), 'wood', yaw);
+  // daylight through it: a cool pool on the floor and the reveal inside, against the lamps' warm (baked, no live light)
+  k.lamp(x - s * 0.9, y - 0.25, z - c * 0.9, 0xbcd2e8, 5 + 4 * w * h, 6.5, 0, true);
 }
 
 /** Stone (or block) wall from (ax, az) to (bx, bz), `t` thick, with openings: one solid box per span. */
