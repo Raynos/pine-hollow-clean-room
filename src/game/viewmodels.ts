@@ -4,10 +4,13 @@ import { envMap, pbr } from '../core/gfx';
 import type { WeaponId } from './types';
 import { HUNTER_FP } from '../chars/fparm';
 import { worn } from './wear';
-import { CRADLE, GRIP, HOOK, TRIGGER, arm } from './hands';
+import { CRADLE, GRIP, HOOK, TRIGGER, aimForearm, arm } from './hands';
 
 export interface VMState { draw: number; cycle: number; reload: number; ammo: number; mag: number; charge: number; t: number; loaded: boolean }
 export interface ViewModel {
+  /** Working the action while aimed: the gun comes off the eye by this much (metres, radians), so a bolt knob or
+   *  a lever hand is not drawn back into the lens. */
+  cycleAt?: { pos: [number, number, number]; rot: [number, number, number] };
   id: WeaponId; root: THREE.Group;
   /** muzzle / arrow tip, local */
   muzzle: THREE.Vector3;
@@ -25,14 +28,14 @@ export interface ViewModel {
   animate(s: VMState): void;
 }
 
-interface Mats { steel: THREE.Material; dark: THREE.Material; brass: THREE.Material; wood: THREE.Material; walnut: THREE.Material; polymer: THREE.Material; leather: THREE.Material; hide: THREE.Material; blue: THREE.Material; stock: THREE.Material; sleeve: THREE.Material; string: THREE.Material; ember: THREE.MeshStandardMaterial; moon: THREE.MeshStandardMaterial; silver: THREE.Material; pale: THREE.Material; feather: THREE.Material; dot: THREE.Material; iron: THREE.Material }
+interface Mats { steel: THREE.Material; dark: THREE.Material; brass: THREE.Material; oldbrass: THREE.Material; wood: THREE.Material; walnut: THREE.Material; polymer: THREE.Material; leather: THREE.Material; hide: THREE.Material; blue: THREE.Material; stock: THREE.Material; sleeve: THREE.Material; string: THREE.Material; ember: THREE.MeshStandardMaterial; moon: THREE.MeshStandardMaterial; silver: THREE.Material; pale: THREE.Material; feather: THREE.Material; dot: THREE.Material; iron: THREE.Material }
 let MATS: Mats | null = null;
 function mats(): Mats {
   if (MATS) return MATS;
   const std = (color: number, rough: number, metal: number) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, envMap: metal > 0.5 ? envMap() : null, envMapIntensity: 0.5 });
   const wood = (name: string, color: number, rough: number) => { const m = pbr(name, { color, roughness: rough, canopy: false }); return m; };
   MATS = {
-    steel: worn(std(0x4a4d51, 0.44, 0.9), 'metal', 0.6), dark: worn(std(0x1c1d20, 0.42, 0.85), 'metal'), brass: worn(std(0x94743a, 0.46, 0.8), 'metal', 0.4), iron: worn(std(0x3a3632, 0.55, 0.85), 'metal'),
+    steel: worn(std(0x4a4d51, 0.44, 0.9), 'metal', 0.6), dark: worn(std(0x1c1d20, 0.42, 0.85), 'metal'), brass: worn(std(0x94743a, 0.46, 0.8), 'metal', 0.4), oldbrass: (() => { const m = std(0x6a4c22, 0.4, 0.95); m.envMapIntensity = 0.8; return worn(m, 'metal', 0.3); })(), iron: worn(std(0x3a3632, 0.55, 0.85), 'metal'),
     wood: wood('wood_planks', 0xa8794c, 0.75), walnut: wood('wood_planks', 0x6e4226, 0.6), pale: wood('wood_planks', 0xe9e4d6, 0.5),
     polymer: std(0x1a1b1c, 0.7, 0.1), leather: worn(std(0x49392d, 0.66, 0), 'leather'), hide: worn(std(0x524133, 0.7, 0), 'leather'), sleeve: worn(std(new THREE.Color(HUNTER_FP.sleeve).multiply(new THREE.Color(0.9, 0.8, 0.68)).getHex(), 0.95, 0), 'cloth'),   // (warmed: in the forest's green bounce the tunic's linen reads mint)
     blue: (() => { const m = std(0x2a2a2b, 0.4, 0.75); m.envMap = envMap(); m.envMapIntensity = 0.6; return worn(m, 'metal'); })(), stock: worn(new THREE.MeshStandardMaterial({ map: grain(), color: 0xe6dccc, roughness: 0.42, metalness: 0 }), 'wood'), string: std(0xd8d0b8, 0.8, 0),
@@ -120,7 +123,7 @@ function buildBow(id: WeaponId, elven: boolean): ViewModel {
   const s1 = b.mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 4), strMat), s2 = b.mesh(new THREE.CylinderGeometry(0.0016, 0.0016, 1, 4), strMat);
   const len = elven ? 0.7 : 0.74;
   const arrow = b.add(arrowMesh(M, len, elven)); arrow.position.set(0.016, 0.012, tipZ);
-  b.add(arm(hands(), { left: true, pose: GRIP, fingers: [0, 0, -1], back: [-1, 0, 0], toward: [-0.12, -0.6, 1], bracer: true, onBar: true })).position.set(0, -0.005, 0.003);
+  b.add(arm(hands(), { left: true, pose: GRIP, fingers: [0, 0, -1], back: [-1, 0, 0], toward: [-0.34, -0.8, 0.8], bracer: true, onBar: true })).position.set(0, -0.005, 0.003);   // the bow arm comes up from low on the left (pointed at the eye, it filled a third of the view)
   const right = b.add(arm(hands(), { pose: HOOK, fingers: [0, 0, -1], back: [1, 0.2, 0], toward: [0.3, -0.25, 1] }));
   const stY = elven ? tipY - 0.02 : tipY, stZ = elven ? tipZ - 0.05 : tipZ;
   const pull = elven ? 0.4 : 0.44;
@@ -134,6 +137,8 @@ function buildBow(id: WeaponId, elven: boolean): ViewModel {
       arrow.visible = s.loaded; arrow.position.z = nz;
       vm.muzzle.z = nz - len;
       right.position.set(0.018, -0.009, nz + 0.094);
+      // before the draw the string arm hangs out to the right and low; it comes in line as the string comes back
+      aimForearm(right, 0.3 + (1 - d) * 0.55, -0.25 - (1 - d) * 0.45, 1 - (1 - d) * 0.5);
       right.visible = s.loaded || s.draw > 0.02;
       if (elven) M.moon.emissiveIntensity = 2.2 + d * 3.5 + Math.sin(s.t * 5) * 0.2;
     },
@@ -176,6 +181,13 @@ function buildRevolver(): ViewModel {
   };
 }
 
+/** A spent rifle case, turned: rim, body, shoulder, neck. 54 mm long, along z, mouth forward. */
+let CASE: THREE.BufferGeometry | null = null;
+function caseGeo(): THREE.BufferGeometry {
+  return (CASE ??= new THREE.LatheGeometry([[0, 0], [0.0052, 0], [0.0052, 0.0012], [0.0044, 0.0018], [0.0044, 0.003], [0.0049, 0.0036], [0.0046, 0.038], [0.0036, 0.043], [0.0034, 0.054], [0.0029, 0.054]]
+    .map(([r, y]) => new THREE.Vector2(r, y)), 12).translate(0, -0.027, 0).rotateX(-Math.PI / 2));
+}
+
 const sm = (x: number, a: number, b: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** The starter gun: a short bolt-action with a ring sight. The hand works the bolt after every shot. */
@@ -206,11 +218,11 @@ function buildRifle(): ViewModel {
   const bolt = b.add(new THREE.Group()); bolt.position.set(0, BORE, 0);
   b.cyl(M.steel, 0.0072, 0.0072, 0.16, 0, 0, -0.02, 14, bolt); b.cyl(M.steel, 0.0084, 0.0074, 0.024, 0, 0, 0.06, 14, bolt); b.cyl(M.steel, 0.0046, 0.0046, 0.008, 0, 0, 0.076, 10, bolt);
   const KNOB = new THREE.Vector3(0.047, -0.027, 0.052);
-  { const h = b.mesh(new THREE.CylinderGeometry(0.0044, 0.0052, 1, 8), M.steel, 0, 0, 0, bolt); span(h, 0.006, -0.002, 0.05, KNOB.x, KNOB.y, KNOB.z); b.mesh(new THREE.SphereGeometry(0.0115, 14, 10), M.steel, KNOB.x, KNOB.y, KNOB.z, bolt); }
+  { const h = b.mesh(new THREE.CylinderGeometry(0.0044, 0.0052, 1, 8), M.steel, 0, 0, 0, bolt); span(h, 0.006, -0.002, 0.05, KNOB.x, KNOB.y, KNOB.z); b.mesh(new THREE.SphereGeometry(0.0095, 14, 10), M.steel, KNOB.x, KNOB.y, KNOB.z, bolt); }
   // a leather sling from the fore-end to the butt
   { const sl = b.add(limbCurve([[0, 0.014, -0.3], [0, -0.05, -0.17], [0, -0.105, 0.02], [0, -0.125, 0.17], [0, -0.084, 0.3]], 0.0042, M.hide)); sl.scale.x = 3.2; for (const z of [-0.3, 0.3]) b.ring(M.steel, 0.008, 0.0016, 0, z < 0 ? 0.012 : -0.084, z).rotation.y = Math.PI / 2; }
   // the spent case, and the clip of five thumbed in on a reload
-  const shell = b.cyl(M.brass, 0.0052, 0.0044, 0.05, 0, 0, 0, 8); shell.visible = false;
+  const shell = b.mesh(caseGeo(), M.brass, 0, 0, 0); shell.visible = false;
   const clip = b.add(new THREE.Group()); clip.visible = false;
   for (let i = 0; i < 5; i++) b.cyl(M.brass, 0.0052, 0.0034, 0.058, 0, i * 0.0108, 0, 8, clip); b.box(M.steel, 0.012, 0.056, 0.006, 0, 0.0216, 0.03, 0, clip);
   const GRIPAT = new THREE.Vector3(0, 0.002, 0.136), hand = new THREE.Vector3(), over = new THREE.Vector3();
@@ -219,6 +231,8 @@ function buildRifle(): ViewModel {
   return {
     id: 'rifle', root: b.g, bow: false, hide: [right], muzzle: new THREE.Vector3(0, BORE, -0.707), sight: new THREE.Vector3(0, EYE, 0.035),
     hip: new THREE.Vector3(0.135, -0.16, -0.36), hipRot: new THREE.Euler(0.03, 0.085, 0), adsDist: 0.17,
+    // the bolt comes back 9 cm: at the eye its knob was 7 cm from the lens and filled a corner of the screen
+    cycleAt: { pos: [0.03, -0.04, -0.13], rot: [0.06, 0.05, 0.3] },
     // a reload brings the open action up in front of the hunter
     reloadAt: { pos: [-0.07, 0.055, -0.1], rot: [0.3, 0.42, 0.5] },
     animate(s) {
@@ -245,7 +259,10 @@ function buildRifle(): ViewModel {
 
 function buildLever(): ViewModel {
   const M = mats(), b = new B();
-  b.prof(M.brass, [[0.03, 0.066], [-0.145, 0.066], [-0.15, 0.05], [-0.15, 0.012], [-0.14, 0.004], [0.01, 0.004], [0.03, 0.02], [0.04, 0.04], [0.036, 0.06]], 0.036, 0.005);
+// an old brass frame, gone brown where hands do not polish it (new brass read as a yellow block in the sights)
+  const frame = M.oldbrass;
+  b.prof(frame, [[0.03, 0.066], [-0.145, 0.066], [-0.15, 0.05], [-0.15, 0.012], [-0.14, 0.004], [0.01, 0.004], [0.03, 0.02], [0.04, 0.04], [0.036, 0.06]], 0.036, 0.007);
+  b.box(M.blue, 0.012, 0.003, 0.15, 0, 0.0668, -0.06);   // the bolt's top, blued, down the middle of the frame
   b.box(M.dark, 0.002, 0.013, 0.032, 0.0183, 0.03, -0.055);
   for (const z of [-0.12, 0.012]) for (const sx of [-1, 1]) b.mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.002, 8).rotateZ(Math.PI / 2), M.steel, sx * 0.0183, 0.05, z);
   b.cyl(M.steel, 0.0102, 0.0092, 0.58, 0, 0.052, -0.43, 8);
@@ -253,9 +270,10 @@ function buildLever(): ViewModel {
   b.cyl(M.steel, 0.0082, 0.0082, 0.5, 0, 0.031, -0.39, 12);
   b.prof(M.walnut, [[-0.145, 0.058], [-0.4, 0.056], [-0.405, 0.03], [-0.39, 0.016], [-0.16, 0.01], [-0.145, 0.014]], 0.04, 0.011);
   b.box(M.steel, 0.043, 0.05, 0.012, 0, 0.036, -0.388); b.box(M.steel, 0.026, 0.034, 0.01, 0, 0.042, -0.62);
-  const stock = b.prof(M.walnut, [[0.03, 0.05], [0.14, 0.046], [0.36, 0.03], [0.37, -0.085], [0.355, -0.09], [0.2, -0.035], [0.1, -0.012], [0.04, 0.002], [0.03, 0.02]], 0.036, 0.012);
-  const plate = b.prof(M.steel, [[0.364, 0.032], [0.376, 0.03], [0.384, -0.088], [0.372, -0.092]], 0.037, 0.003);
-  const hide: THREE.Object3D[] = [stock, plate];
+  // the comb drops away from the frame, as a lever gun's does, so in the sights the eye looks over it
+  const stock = b.prof(M.walnut, [[0.03, 0.05], [0.06, 0.04], [0.13, 0.03], [0.36, 0.008], [0.37, -0.085], [0.355, -0.09], [0.2, -0.035], [0.1, -0.012], [0.04, 0.002], [0.03, 0.02]], 0.036, 0.012);
+  const plate = b.prof(M.steel, [[0.364, 0.01], [0.376, 0.008], [0.384, -0.088], [0.372, -0.092]], 0.037, 0.003);
+  const hide: THREE.Object3D[] = []; void stock; void plate;   // the stock stays in the sights: without it the frame's bare back faced the eye
   b.box(M.dark, 0.016, 0.012, 0.008, 0, 0.074, -0.2); b.box(M.dark, 0.004, 0.012, 0.008, 0.007, 0.082, -0.2); b.box(M.dark, 0.004, 0.012, 0.008, -0.007, 0.082, -0.2);
   b.prof(M.brass, [[-0.712, 0.06], [-0.712, 0.068], [-0.704, 0.0785], [-0.698, 0.0785], [-0.696, 0.06]], 0.004, 0.0008);
   const lever = b.add(new THREE.Group()); lever.position.set(0, 0.004, -0.03);
@@ -263,16 +281,18 @@ function buildLever(): ViewModel {
   const loop = b.ring(M.steel, 0.03, 0.0045, 0, -0.04, 0.11, lever); loop.rotation.y = Math.PI / 2; loop.scale.set(1.5, 1, 1);
   b.box(M.dark, 0.005, 0.02, 0.005, 0, -0.008, 0.012, 0.3);
   const hammer = b.add(new THREE.Group()); hammer.position.set(0, 0.066, 0.03);
-  b.prof(M.dark, [[-0.004, -0.004], [-0.002, 0.014], [0.012, 0.024], [0.016, 0.02], [0.008, 0.01], [0.008, -0.004]], 0.01, 0.002, undefined, hammer);
+// the spur stays under the sight line (0.0805): it stood 1 cm above it, a black rod over the target
+  b.prof(M.dark, [[-0.004, -0.004], [-0.002, 0.004], [0.01, 0.0095], [0.015, 0.007], [0.009, 0.001], [0.008, -0.004]], 0.009, 0.002, undefined, hammer);
   const right = b.add(arm(hands(), { pose: TRIGGER, fingers: [0, -1, -0.3], back: [1, 0.35, 0], toward: [0.35, -0.5, 1], onBar: true })); right.position.set(0, 0.016, 0.105); hide.push(right);
   b.add(arm(hands(), { left: true, pose: CRADLE, fingers: [1, 0.12, 0], back: [0, -1, 0], toward: [-0.3, -0.75, 0.6], onBar: true })).position.set(0, 0.03, -0.27);
   return {
     id: 'lever', root: b.g, bow: false, hide, muzzle: new THREE.Vector3(0, 0.052, -0.72), sight: new THREE.Vector3(0, 0.0805, 0.0),
-    hip: new THREE.Vector3(0.16, -0.17, -0.4), hipRot: new THREE.Euler(0.02, 0.07, 0), adsDist: 0.3,
+    hip: new THREE.Vector3(0.16, -0.17, -0.4), hipRot: new THREE.Euler(0.02, 0.07, 0), adsDist: 0.27,
+    cycleAt: { pos: [0.012, -0.022, -0.05], rot: [0.05, 0, 0.16] },
     animate(s) {
       // cycle: 0 fired .. 1 ready; the lever swings down-forward and back in the middle of the cycle
       const c = s.cycle; const k = c > 0.2 && c < 0.85 ? Math.sin(((c - 0.2) / 0.65) * Math.PI) : 0;
-      lever.rotation.x = -k * 1.05; right.position.y = 0.016 - k * 0.055; right.position.z = 0.105 - k * 0.03; right.rotation.x = -k * 0.6;
+      lever.rotation.x = k * 1.05;   // down and forward (it swung up through the frame) right.position.y = 0.016 - k * 0.055; right.position.z = 0.105 - k * 0.03; right.rotation.x = -k * 0.6;
       hammer.rotation.x = c > 0.4 ? 0.6 : 0;
     },
   };

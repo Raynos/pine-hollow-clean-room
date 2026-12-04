@@ -65,7 +65,7 @@ export class Arsenal {
   private bloom = 0;
   private swayX = 0; private swayY = 0; private bobT = 0;
   private kZ = 0; private kZv = 0; private kR = 0; private kRv = 0; private kRoll = 0; private kRollV = 0;
-  private rlS = 0; private sprintK = 0; private airY = 0; private roundT = 0; private drawSfx = false;
+  private rlS = 0; private cyS = 0; private sprintK = 0; private airY = 0; private roundT = 0; private drawSfx = false;
   private readonly shots: Shot[] = [];
   private readonly muzzleWorld = new THREE.Vector3();
   /** metres along the shot from the muzzle that the crosshair already saw clear (the muzzle sits lower than the lens) */
@@ -418,17 +418,20 @@ export class Arsenal {
     const rl = this.reloading ? (def.reloadPerRound ? 1 : Math.sin(clamp(this.reloadT, 0, 1) * Math.PI)) : 0;
     this.rlS = damp(this.rlS, rl, 12, dt); const rlK = this.rlS;
     const pump = this.reloading && def.reloadPerRound ? Math.sin((this.roundT / (def.reload / def.mag)) * Math.PI * 2) * 0.012 : 0;
-    const root = vm.root, ra = vm.reloadAt;
+    const root = vm.root, ra = vm.reloadAt, ca = vm.cycleAt;
+    // working the action while aimed takes the gun off the eye and brings it back as the action closes
+    const cy = this.cycleT, cyWant = ca && !this.reloading && cy > 0.08 && cy < 0.84 ? ads : 0;
+    this.cyS = damp(this.cyS, cyWant, cyWant > this.cyS ? 16 : 11, dt); const cyK = this.cyS;
     root.position.set(
-      px + bx + this.swayX * 0.12 + this.sprintK * -0.05 + rlK * (ra ? ra.pos[0] : 0),
-      py + by + this.airY - (1 - up) * 0.34 - this.sprintK * 0.05 + rlK * (ra ? ra.pos[1] : -0.07) + pump + this.swayY * 0.06,
-      pz + this.kZ * 0.06 + rlK * (ra ? ra.pos[2] : 0.03),
+      px + bx + this.swayX * 0.12 + this.sprintK * -0.05 + rlK * (ra ? ra.pos[0] : 0) + cyK * (ca ? ca.pos[0] : 0),
+      py + by + this.airY - (1 - up) * 0.34 - this.sprintK * 0.05 + rlK * (ra ? ra.pos[1] : -0.07) + pump + this.swayY * 0.06 + cyK * (ca ? ca.pos[1] : 0),
+      pz + this.kZ * 0.06 + rlK * (ra ? ra.pos[2] : 0.03) + cyK * (ca ? ca.pos[2] : 0),
     );
     const cant = vm.bow ? lerp(vm.hipRot.z, vm.hipRot.z * 0.55, ads) : 0;
     _e.set(
-      lerp(vm.hipRot.x, 0, ads) + this.kR * 0.02 + (1 - up) * -0.9 + this.sprintK * -0.25 + rlK * (ra ? ra.rot[0] : 0.45) - this.swayY * 0.5 + pump * 4,
-      lerp(vm.hipRot.y, 0, ads) + this.swayX * 0.7 + this.sprintK * 0.75 + rlK * (ra ? ra.rot[1] : 0.25),
-      cant + this.kRoll * 0.012 + this.swayX * -0.6 + rlK * (ra ? ra.rot[2] : vm.bow ? 0 : 0.42) + this.sprintK * 0.2, 'YXZ');
+      lerp(vm.hipRot.x, 0, ads) + this.kR * 0.02 + (1 - up) * -0.9 + this.sprintK * -0.25 + rlK * (ra ? ra.rot[0] : 0.45) - this.swayY * 0.5 + pump * 4 + cyK * (ca ? ca.rot[0] : 0),
+      lerp(vm.hipRot.y, 0, ads) + this.swayX * 0.7 + this.sprintK * 0.75 + rlK * (ra ? ra.rot[1] : 0.25) + cyK * (ca ? ca.rot[1] : 0),
+      cant + this.kRoll * 0.012 + this.swayX * -0.6 + rlK * (ra ? ra.rot[2] : vm.bow ? 0 : 0.42) + this.sprintK * 0.2 + cyK * (ca ? ca.rot[2] : 0), 'YXZ');
     root.quaternion.setFromEuler(_e);
     const st = this.st;
     st.draw = this.draw; st.cycle = this.cycleT; st.reload = this.reloading ? this.reloadT : 0; st.ammo = ammo; st.mag = def.mag; st.charge = def.mode === 'charge' ? this.draw : 0; st.t = this.t;

@@ -112,11 +112,17 @@ export function arm(M: HandMats, s: ArmSpec): THREE.Group {
   tube(M.leather, 0.03, 0.039, 0.075, -0.012).scale.z = 0.8;       // the glove's gauntlet: narrower than the hand at the wrist
   tube(M.dark, 0.0398, 0.0405, 0.013, 0.048).scale.z = 0.8;        // its strap
   const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.013, 0.004), M.brass); buckle.position.set(0, -0.0545, 0.0325); fore.add(buckle);
-  tube(M.sleeve, 0.0355, 0.05, 0.46, 0.055);                        // the sleeve
-  for (const [y, r] of [[0.1, 0.041], [0.2, 0.0435]] as const) { const fold = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0045, 6, 18).rotateX(Math.PI / 2), M.sleeve); fold.position.y = -y; fold.rotation.z = 0.12; fore.add(fold); }
+  tube(M.sleeve, 0.033, 0.044, 0.46, 0.055);                        // the sleeve (slimmer: at 10 cm across it read as a canvas tube)
+  for (const [y, r] of [[0.1, 0.0372], [0.2, 0.0396]] as const) { const fold = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0045, 6, 18).rotateX(Math.PI / 2), M.sleeve); fold.position.y = -y; fold.rotation.z = 0.12; fore.add(fold); }
   if (s.bracer) {
-    tube(M.leather, 0.042, 0.047, 0.17, 0.085);
-    for (const y of [0.105, 0.165, 0.225]) { const r = 0.0432 + (y - 0.085) * 0.03; tube(M.hide, r, r + 0.0003, 0.008, y); const b = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.01, 0.004), M.brass); b.position.set(0, -y - 0.004, r + 0.001); fore.add(b); }
+    tube(M.leather, 0.039, 0.0425, 0.17, 0.085);
+    for (const y of [0.105, 0.165, 0.225]) { const r = 0.0398 + (y - 0.085) * 0.021; tube(M.hide, r, r + 0.0003, 0.008, y); const b = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.01, 0.004), M.brass); b.position.set(0, -y - 0.004, r + 0.001); fore.add(b); }
   }
+  g.userData.fore = fore;
   return g;
+}
+
+/** Swing an arm's forearm to run from the wrist toward this direction (the weapon's space), the hand staying put. */
+export function aimForearm(armGroup: THREE.Object3D, x: number, y: number, z: number): void {
+  (armGroup.userData.fore as THREE.Group).quaternion.setFromUnitVectors(DOWN, Yv.set(x, y, z).normalize());
 }
