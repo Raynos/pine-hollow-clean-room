@@ -165,7 +165,7 @@ ${skin === 'fur' ? `
         float lap = smoothstep( 0.0, 0.14, pf ) * smoothstep( 0.0, 0.1, min( pg, 1.0 - pg ) );
         phSeam = ( 1.0 - lap ) * smoothstep( 0.52, 0.7, phN( vec3( prow * 0.9, pcol * 0.7, 4.0 ) ) );
         vec3 bark = vec3( 0.2, 0.17, 0.14 ) * ( 0.5 + 0.8 * pid ) * mix( 0.22, 1.0, lap ) * ( 0.6 + 0.6 * pf ) * ( 0.6 + 0.7 * phN( vec3( vRest.x * 120.0, vRest.y * 120.0, vRest.z * 22.0 ) ) );
-        diffuseColor.rgb = mix( fur * 1.55, bark, phBark );   // a coat in full sun is still a dark coat
+        diffuseColor.rgb = mix( fur * mix( 1.55, 2.4, uSleek ), bark, phBark );   // a coat in full sun is still a dark coat
         // a bark plate built as its own piece (aGlow below zero marks it): grooved along its length, lichen-pale in patches
         if ( vGlow < -0.5 ) { phBark = 1.0; phSeam = 0.0; float gr = phN( vec3( vRest.x * 150.0, vRest.y * 150.0, vRest.z * 26.0 ) ), bl = phN( vRest * 31.0 + 2.0 ); float fis = smoothstep( 0.05, 0.0, abs( phN( vRest * vec3( 85.0, 85.0, 30.0 ) + 5.0 ) - 0.5 ) ) + smoothstep( 0.035, 0.0, abs( phN( vRest * vec3( 210.0, 210.0, 60.0 ) + 9.0 ) - 0.5 ) ) * 0.6; diffuseColor.rgb = vColor.rgb * ( 0.5 + 1.2 * gr ) * ( 0.7 + 0.6 * bl ) * ( 1.0 - 0.72 * min( fis, 1.0 ) ) + vec3( 0.05, 0.055, 0.045 ) * smoothstep( 0.62, 0.8, phN( vRest * 60.0 ) ); }
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
