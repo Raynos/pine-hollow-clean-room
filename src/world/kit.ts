@@ -112,7 +112,7 @@ const SPECS: Record<MatId, MatSpec> = {
   blocks: { make: () => pbr('stone_blocks', { color: 0x8c9198 }), uv: 3.2, tag: 'stone' },   // (the texture is tan: cooled to grey stone)
   floor: { make: () => pbr('stone_floor', { color: 0x8a949c }), uv: 3.0, tag: 'stone' },
   roof: { make: shakes, uv: 2.4, tag: 'stone' },
-  rust: { make: () => pbr('metal_rust', { metalness: 0.6 }), uv: 2.0, tag: 'metal' },
+  rust: { make: () => pbr('metal_rust', { metalness: 0.6, color: 0x80604c }), uv: 2.0, tag: 'metal' },   // (the texture is pale ochre: lit, it read as cream wood)
   plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },
   bronze: { make: () => pbr('metal_plate', { metalness: 1, color: 0xb9853e, roughness: 0.75 }), uv: 2.0, tag: 'metal' },
   canvas: { make: () => { const m = basic(0xb8a888, 0.95, 0, 'cv') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },

@@ -522,6 +522,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         alb *= mix( 1.0, 0.9 + 0.2 * cvNoise( p * 0.4 ), mM );      // stone-to-stone variation
         alb = mix( alb, vec3( dot( alb, vec3( 0.3333 ) ) ) * vec3( 0.95, 0.97, 1.02 ), 0.62 * mM );   // grey dwarven stone: the textures are orange
         alb *= mix( 1.0, 0.78, mM * up );
+        alb *= mix( 1.0, 0.64, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
         cvRough = clamp( ra.x * mix( 1.0, 0.6, mM * up ), 0.26, 1.0 );
         cvMetal = 0.0;
         cvEmit = vec3( 0.0 );
@@ -541,7 +542,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         // baked lamp light: firelight pooled on stone reads gold, not red, and never clips
         float cvLl = dot( vCvLit, vec3( 0.3333 ) );
         float cvWarm = smoothstep( 0.0, 0.3, ( vCvLit.r - vCvLit.b ) / max( cvLl, 1e-4 ) );
-        vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.7 * cvWarm ) / ( 1.0 + cvLl * 0.3 );
+        vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.7 * cvWarm ) * ( cvLl / ( cvLl + 0.55 ) ) * 1.25 / ( 1.0 + cvLl * 0.3 );
         cvEmit += diffuseColor.rgb * cvLit * uCvBake;
         cvNrm = normalize( n + dn * 0.85 );
       }`,
@@ -739,15 +740,18 @@ function at(x: number, z: number, yaw: number, lx: number, lz: number): [number,
 /** lantern: glowing glass under an iron cap (two boxes; Kit.lantern spends three) */
 function lantern(k: Kit, x: number, y: number, z: number, o: { color?: number; intensity?: number; dist?: number; size?: number } = {}): void {
   const sz = o.size ?? 0.2;
-  k.box('glow', x, y, z, sz, sz * 1.3, sz, { solid: false });
-  k.box('black', x, y + sz * 0.75, z, sz * 1.3, sz * 0.25, sz * 1.3, { solid: false });
+  k.box('glow', x, y, z, sz * 0.74, sz * 1.16, sz * 0.74, { solid: false });
+  k.box('black', x, y + sz * 0.72, z, sz * 1.3, sz * 0.2, sz * 1.3, { solid: false });
+  k.box('black', x, y + sz * 0.95, z, sz * 0.6, sz * 0.28, sz * 0.6, { solid: false });
+  k.box('black', x, y - sz * 0.66, z, sz * 1.1, sz * 0.14, sz * 1.1, { solid: false });
+  for (const ex of [-1, 1]) for (const ez of [-1, 1]) k.box('black', x + ex * sz * 0.46, y, z + ez * sz * 0.46, sz * 0.1, sz * 1.3, sz * 0.1, { solid: false });
   k.lamp(x, y, z, o.color ?? 0xffa040, o.intensity ?? 9, o.dist ?? 13, 0.12);
 }
 /** wall lantern on an iron bracket; (x, z) at the wall, (nx, nz) out of it */
 function sconce(k: Kit, x: number, y: number, z: number, nx: number, nz: number, o: { i?: number; d?: number; color?: number } = {}): void {
   const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
   k.beam('rust', x + nx * 0.05, y + 0.12, z + nz * 0.05, x + nx * 0.62, y + 0.2, z + nz * 0.62, 0.05);
-  lantern(k, x + nx * 0.62, y - 0.18, z + nz * 0.62, { size: 0.24, intensity: o.i ?? 16, dist: o.d ?? 18, color: o.color ?? LANTERN });
+  lantern(k, x + nx * 0.62, y - 0.2, z + nz * 0.62, { size: 0.3, intensity: o.i ?? 16, dist: o.d ?? 18, color: o.color ?? LANTERN });
 }
 /** lantern on a timber post with an arm */
 function postLamp(k: Kit, x: number, y: number, z: number, yaw = 0, h = 3, o: { i?: number; d?: number } = {}): void {
@@ -776,12 +780,16 @@ function crate(k: Kit, x: number, y: number, z: number, s: number, yaw = 0): voi
   for (const e of [-1, 1]) k.box('dark', x, y + s / 2 + e * (s / 2 - 0.05), z, s + 0.04, 0.08, s + 0.04, { yaw, solid: false });
 }
 function barrel(k: Kit, x: number, y: number, z: number, s = 1): void {
-  k.log('planks', x, y, z, x, y + 0.95 * s, z, 0.34 * s, { seg: 8, solid: true });
-  for (const h of [0.14, 0.78]) k.log('rust', x, y + h * s, z, x, y + (h + 0.05) * s, z, 0.355 * s, { seg: 8 });
+  // staves that belly at the middle, two iron hoops, a head set below the chime
+  k.log('planks', x, y, z, x, y + 0.48 * s, z, 0.3 * s, { seg: 12, r2: 0.36 * s, solid: true });
+  k.log('planks', x, y + 0.48 * s, z, x, y + 0.95 * s, z, 0.36 * s, { seg: 12, r2: 0.3 * s });
+  for (const [h, r] of [[0.13, 0.33], [0.78, 0.335]]) k.log('rust', x, y + h * s, z, x, y + (h + 0.05) * s, z, r * s, { seg: 12 });
+  k.log('dark', x, y + 0.9 * s, z, x, y + 0.955 * s, z, 0.27 * s, { seg: 12 });
 }
 function sack(k: Kit, x: number, y: number, z: number, yaw: number): void {
-  k.box('canvas', x, y + 0.28, z, 0.6, 0.56, 0.42, { yaw, solid: false });
-  k.box('canvas', x, y + 0.6, z, 0.36, 0.14, 0.28, { yaw: yaw + 0.3, solid: false });
+  // a full sack sags: a rounded lump, its tied neck fallen to one side
+  k.stone('canvas', x, y + 0.24, z, 0.64, 0.58, 0.48, yaw);
+  k.stone('canvas', x + Math.sin(yaw) * 0.12, y + 0.55, z + Math.cos(yaw) * 0.12, 0.24, 0.2, 0.22, yaw + 0.4);
 }
 function clutter(k: Kit, x: number, y: number, z: number, n = 4): void {
   for (let i = 0; i < n; i++) {
@@ -1201,15 +1209,55 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   k.box('canvas', BX, Y + 0.8, BZ, 2.0, 0.65, 3.8, { solid: false }); k.log('rust', BX, Y + 0.8, BZ + 2.2, BX + 0.6, Y + 1.2, FZ - 3.5, 0.18, { seg: 8 });
   k.box('dark', BX, Y + 0.2, BZ, 2.6, 0.4, 4.6);
   k.log('rust', -29, Y + 24, 55, -29, Y + 1.6, 55, 0.04, { seg: 3 }); k.box('bronze', -29, Y + 1.5, 55, 0.3, 0.2, 0.3, { solid: false });
-  k.beam('rust', -29, Y + 6, 55, BX, Y + 1.3, BZ - 1.5, 0.04, 0.04);
+  k.beam('dark', -29, Y + 6, 55, BX, Y + 1.3, BZ - 1.5, 0.08, 0.08);
   // anvils, quench trough, tool racks, coal
   for (const [x, z, yaw] of [[-21.5, 45.5, 0.3], [-38, 46, -0.2]]) { k.log('dark', x, Y, z, x, Y + 0.6, z, 0.45, { seg: 9, solid: true }); k.box('rust', x, Y + 0.78, z, 0.5, 0.36, 1.1, { yaw }); const [hx, hz] = at(x, z, yaw, 0, 0.75); k.box('rust', hx, Y + 0.86, hz, 0.3, 0.2, 0.5, { yaw }); }
   k.box('blocks', -12, Y + 0.45, 60, 1.6, 0.9, 5); k.box('black', -12, Y + 0.86, 60, 1.2, 0.04, 4.6, { solid: false });
   for (const [x, z] of [[-50.5, 44], [-50.5, 64]]) { k.box('dark', x, Y + 1.5, z, 0.3, 3, 5); for (let i = 0; i < 6; i++) k.log(R() < 0.5 ? 'rust' : 'dark', x + 0.3, Y + 0.4, z - 2 + i * 0.8, x + 0.4, Y + 2.4, z - 2 + i * 0.8, 0.04, { seg: 3 }); }
-  for (const [x, z] of [[-46, 68], [-14, 68]]) for (let i = 0; i < 10; i++) k.box('black', x + (R() - 0.5) * 3, Y + 0.2 + R() * 0.3, z + (R() - 0.5) * 1.6, 0.6 + R() * 0.5, 0.4 + R() * 0.3, 0.6, { yaw: R() * 3, solid: false });
+  for (const [x, z] of [[-46, 68], [-14, 68]]) for (let i = 0; i < 10; i++) k.stone('char', x + (R() - 0.5) * 3, Y + 0.15 + R() * 0.4, z + (R() - 0.5) * 1.6, 0.6 + R() * 0.5, 0.45 + R() * 0.3, 0.6, R() * 3);
   clutter(k, -48, Y, 66, 4); clutter(k, -12, Y, 38, 4);
   // chains with hooks from the vault
   for (const [x, z] of [[-38, 50], [-22, 58], [-14, 46], [-40, 60]]) { const len = 8 + R() * 8; k.log('rust', x, Y + 24, z, x, Y + 24 - len, z, 0.05, { seg: 3 }); k.box('rust', x, Y + 23.7 - len, z, 0.2, 0.5, 0.06, { solid: false }); }
+  // ---- the smith's corner, against the north-east pier by the east basin
+  {
+    const px = -16, pz = 41.8;                                   // the pier's south face
+    // a hearth: a stone bench with a fire bed, an iron hood over it
+    k.box('blocks', px, Y + 0.25, pz + 0.9, 3.8, 0.5, 1.8);                                   // the hearthstone
+    for (const e of [-1, 1]) k.box('blocks', px + e * 1.5, Y + 1.5, pz + 0.65, 0.8, 2.0, 1.3);   // jambs
+    k.box('char', px, Y + 2.68, pz + 0.7, 4.0, 0.36, 1.5);                                      // a sooted lintel
+    k.box('black', px, Y + 1.5, pz + 0.04, 2.3, 2.0, 0.06, { solid: false });                   // the fireback
+    k.box('blocks', px, Y + 3.5, pz + 0.6, 3.6, 1.3, 1.2); k.box('blocks', px, Y + 4.7, pz + 0.5, 3.0, 1.1, 1.0); k.box('blocks', px, Y + 5.9, pz + 0.4, 2.4, 1.3, 0.8);   // the breast, stepping in
+    for (let i = 0; i < 14; i++) glow.stone(i % 3 ? 'coals' : 'char', px - 0.9 + R() * 1.8, Y + 0.56 + R() * 0.22, pz + 0.3 + R() * 0.9, 0.34 + R() * 0.24, 0.22, 0.3, R() * 3);
+    for (const dx of [-0.5, 0.45]) glow.fires.push({ x: px + dx, y: Y + 0.95, z: pz + 0.7, size: 1.5 });
+    glow.lamp(px, Y + 1.4, pz + 1.9, 0xff7a28, 34, 18, 0.3);
+    k.smokes.push({ x: px, y: Y + 2.7, z: pz + 1.5, size: 0.6 });
+    // split wood in a rack, ends to the hall
+    const wx = -24.6, wz = 40.6;
+    for (const e of [-1, 1]) { k.box('dark', wx + e * 0.95, Y + 0.85, wz, 0.12, 1.7, 0.12); k.box('dark', wx + e * 0.95, Y + 0.85, wz + 0.8, 0.12, 1.7, 0.12); }
+    k.box('dark', wx, Y + 0.1, wz + 0.4, 2.0, 0.1, 0.95, { solid: false }); k.box('dark', wx, Y + 1.72, wz + 0.4, 2.1, 0.1, 1.0, { solid: false });
+    for (let row = 0; row < 6; row++) for (let i = 0; i < 7; i++) { const r = 0.105 + R() * 0.03, x = wx - 0.78 + i * 0.26 + (row % 2) * 0.12 + (R() - 0.5) * 0.04, y = Y + 0.27 + row * 0.235; if (x > wx + 0.82) continue; k.log(R() < 0.3 ? 'pale' : 'logs', x, y, wz + 0.02, x, y, wz + 0.82 + (R() - 0.5) * 0.08, r, { seg: 7 }); }
+    k.collider(wx, Y + 0.85, wz + 0.4, 2.0, 1.7, 0.95, 'wood');
+    // tools on a rail: tongs, hammers, a poker
+    const tx = -12.3, tz = 42.6;
+    for (const e of [-1, 1]) k.box('dark', tx + e * 1.1, Y + 0.95, tz, 0.12, 1.9, 0.12);
+    k.box('dark', tx, Y + 1.8, tz, 2.4, 0.1, 0.12, { solid: false });
+    for (let i = 0; i < 7; i++) {
+      const x = tx - 0.85 + i * 0.28, len = 0.7 + R() * 0.5;
+      k.log('rust', x, Y + 1.78, tz + 0.08, x + (R() - 0.5) * 0.06, Y + 1.78 - len, tz + 0.1, 0.018, { seg: 5 });
+      if (i % 3 === 0) k.box('rust', x, Y + 1.74 - len, tz + 0.1, 0.16, 0.1, 0.08, { solid: false });            // a hammer's head
+      else if (i % 3 === 1) { k.log('rust', x + 0.03, Y + 1.78, tz + 0.08, x - 0.03, Y + 1.78 - len, tz + 0.1, 0.016, { seg: 5 }); }   // tongs: a second leg
+    }
+    // a shelf of ingots: the top row still hot
+    const sx = -9.9, sz = 43.4;
+    for (const e of [-1, 1]) k.box('dark', sx, Y + 0.95, sz + e * 0.75, 0.5, 1.9, 0.1);
+    for (const h of [0.35, 0.95, 1.55]) { k.box('dark', sx, Y + h, sz, 0.5, 0.07, 1.5, { solid: false }); for (let i = 0; i < 5; i++) { if (R() < 0.2) continue; (h > 1.5 ? glow : k).box(h > 1.5 ? 'coals' : 'rust', sx, Y + h + 0.085, sz - 0.56 + i * 0.28, 0.3, 0.1, 0.16, { solid: false }); } }
+    glow.lamp(sx - 0.4, Y + 1.8, sz, 0xff6a20, 5, 6, 0.1, true);
+    k.collider(sx, Y + 0.95, sz, 0.5, 1.9, 1.6, 'wood');
+    // what stands about: a quench barrel, sacks of charcoal, a bucket
+    barrel(k, -22.6, Y, 41.4); barrel(k, -13.6, Y, 44.6, 0.8); sack(k, -18.6, Y, 41.2, 0.4); sack(k, -19.3, Y, 40.7, 1.6);
+    k.log('rust', -23.4, Y, 43.2, -23.4, Y + 0.36, 43.2, 0.17, { seg: 10, r2: 0.2 });
+    sconce(k, px - 1.85, Y + 3.6, 40.4, -1, 0, { i: 20, d: 18 });
+  }
   k.anchor('npc:smith', -20, 47.2, Y);
   for (const [x, z, nx, nz] of [[-51.8, 50, 1, 0], [-51.8, 62, 1, 0], [-8.2, 40, -1, 0], [-8.2, 62, -1, 0], [-40, 34.2, 0, 1], [-20, 34.2, 0, 1]]) sconce(k, x, Y + 4.5, z, nx, nz, { i: 18, d: 22 });
   for (const [x, z] of [[-30, 44], [-30, 60]]) hangLamp(k, x, Y + 9, z, Y + 24, { i: 22, d: 28, size: 0.38 });
