@@ -11,6 +11,7 @@ import { Avatar } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { audio } from './audio/audio';
 import { riding, setHoofWater } from './audio/riding';
+import { body as bodyAudio, footSurfaceOf, footstepOf, landing } from './audio/body';
 import { Fx } from './fx/fx';
 import { Arsenal } from './game/arsenal';
 import { WEAPONS, WEAPON_ORDER } from './game/data/weapons';
@@ -69,6 +70,7 @@ async function boot(): Promise<void> {
   const input = new Input(canvas);
   input.onAnyInput = () => audio.unlock();
   const player = new PlayerController(physics, waterLevel);
+  player.surfaceTagHook = (t) => footSurfaceOf(world.surfaceOf(t)); // footsteps by what is underfoot
   const rig = new CameraRig(gfx.camera, physics);
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
@@ -335,9 +337,10 @@ async function boot(): Promise<void> {
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
     const ev = player.events;
     riding.update(dt, mount); // hoof falls (struck in mounthooves.ts), whistle, tack, breath
-    if (ev.footstep && !mount.aboard) audio.play(ev.footSurface === 'water' ? 'footstep_water' : ev.footSurface === 'wood' ? 'footstep_wood' : ev.footSurface === 'stone' ? 'footstep_stone' : 'footstep_ground', { volume: player.sprinting ? 0.7 : 0.5 });
+    if (ev.footstep && !mount.aboard) audio.play(footstepOf(ev.footSurface), { volume: player.sprinting ? 0.7 : 0.5 });
+    if (!mount.aboard) bodyAudio.update(dt, player.sprinting, speed); // gear on a sprint start and stop
     if (ev.jumped) audio.play('jump');
-    if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
+    if (ev.landed > 0) { const l = landing(ev.landed); audio.play(l.id, { volume: l.volume }); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
     // hinged doors: walked into or walked at, they give way; left alone they shut (src/world/hinges.ts)
     { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(dt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }

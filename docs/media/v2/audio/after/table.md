@@ -99,6 +99,8 @@ played once, not positioned, in the forest space, at default volumes.
 | splash             | -8.7 | -7.6 |  -24.0 |  -29.2 |  0.92 |  4.1k|54 17 30 |
 | death              | -5.0 | -5.1 |  -14.9 |  -19.5 |  2.43 |  0.1k|94  6  0 |
 | respawn            | -5.9 |-10.4 |  -15.8 |  -19.8 |  2.15 |  3.3k|10 59 31 |
+| sprint_start       |-17.2 |-19.7 |  -30.9 |  -30.9 |  0.30 | 11.7k| 0 13 87 |
+| sprint_stop        |-16.0 |-17.7 |  -31.2 |  -31.4 |  0.33 | 11.5k| 1 15 84 |
 
 ![player](sheet-player.png)
 

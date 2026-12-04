@@ -67,7 +67,7 @@ export const SFX_GROUPS = {
   player: [
     'footstep_ground', 'footstep_wood', 'footstep_stone', 'footstep_water', 'jump', 'land_soft',
     'land_hard', 'dodge', 'hurt', 'heal', 'swim_stroke', 'splash', 'death',
-    'respawn',
+    'respawn', 'sprint_start', 'sprint_stop',
   ],
   creatures: [
     'wolf_growl', 'wolf_howl', 'wolf_bite', 'boar_grunt', 'boar_charge', 'bear_roar',

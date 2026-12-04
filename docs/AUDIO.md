@@ -192,6 +192,23 @@ Doors whose id names the mill, a mine, a forge, a vault or a gate are
 heavy: the same sounds about a fourth lower and louder. `door_wood`
 stays for other wooden things.
 
+## The hunter's body
+
+`src/audio/body.ts`, called from `main.ts`:
+
+- Footsteps by what is underfoot: the controller asks
+  `surfaceTagHook` (set in `main.ts` from `world.surfaceOf`) for the
+  ground collider's tag: wood floors and decks give `footstep_wood`,
+  stone and metal `footstep_stone`, water by depth, the rest ground.
+  Before this the hook was never set, so every step sounded like dirt.
+- Indoors the space is `interior` (set by `src/world/realmenv.ts` when
+  the hunter is in a room), the mines are `cave`.
+- `sprint_start` (coat, sling, a breath in) when a run begins,
+  `sprint_stop` (gear settles, a breath out) when a run of more than
+  0.6 s ends.
+- Landings by impact speed: `land_soft` up to 8 m/s (a drop of about
+  3 m), louder the further the fall, `land_hard` beyond.
+
 ## Music
 
 `audio.music(state)` is a request. The score decides:

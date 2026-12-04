@@ -165,6 +165,34 @@ test('doors: the creak lasts the swing, heavy doors sound lower, a flung door ba
   assert.ok(heard[5].o.delay > 0, 'the bang comes as the leaf reaches its stop');
 });
 
+test("the hunter's body: footsteps by surface, landings by fall, gear on a sprint start and stop", async () => {
+  const { footSurfaceOf, footstepOf, landing, BodyAudio } = await load('/src/audio/body.ts');
+  const { audio } = await load('/src/audio/audio.ts');
+  assert.equal(footSurfaceOf('wood'), 'wood'); assert.equal(footSurfaceOf('metal'), 'stone'); assert.equal(footSurfaceOf('leaf'), 'ground');
+  assert.equal(footstepOf('wood'), 'footstep_wood'); assert.equal(footstepOf('water'), 'footstep_water');
+  // a fall from h metres lands at sqrt(2 g h)
+  const at = (h) => landing(Math.sqrt(2 * 9.81 * h));
+  assert.equal(at(0.3).id, 'land_soft'); assert.equal(at(5).id, 'land_hard');
+  let prev = 0;
+  // land_hard is mixed 8 dB over land_soft (scripts/audio-mix.mjs): compare what is heard
+  for (const h of [0.2, 0.5, 1, 2, 3, 4, 6]) {
+    const { id, volume } = at(h), heardAs = volume * (id === 'land_hard' ? 2.5 : 1);
+    assert.ok(heardAs >= prev && volume <= 1, `fall ${h} m: ${id} at ${volume}`); prev = heardAs;
+  }
+  const heard = [];
+  const real = audio.play;
+  audio.play = (id) => heard.push(id);
+  try {
+    const b = new BodyAudio();
+    for (let i = 0; i < 60; i++) b.update(1 / 60, false, 3);   // walking
+    for (let i = 0; i < 90; i++) b.update(1 / 60, true, 6);    // a run of 1.5 s
+    for (let i = 0; i < 30; i++) b.update(1 / 60, false, 2);
+    for (let i = 0; i < 10; i++) b.update(1 / 60, true, 6);    // a short burst: no settle after it
+    for (let i = 0; i < 10; i++) b.update(1 / 60, false, 2);
+  } finally { audio.play = real; }
+  assert.deepEqual(heard, ['sprint_start', 'sprint_stop', 'sprint_start']);
+});
+
 // the mix, as measured (scripts/audio-measure.mjs after; levels set by scripts/audio-mix.mjs)
 function measured(t) {
   const file = new URL('../docs/media/v2/audio/after/measure.json', import.meta.url);

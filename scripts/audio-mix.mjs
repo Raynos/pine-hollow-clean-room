@@ -54,6 +54,7 @@ const TARGETS = [
   [/^heal$/, -22],
   [/^swim_stroke$/, -30],
   [/^splash$/, -24],
+  [/^sprint_(start|stop)$/, -31],
   [/^death$/, -15],
   [/^respawn$/, -16],
   // the wind-up cues: the most important sounds a creature makes

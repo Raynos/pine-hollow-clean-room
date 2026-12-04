@@ -24,13 +24,13 @@ import { CREATURE_SFX } from './sfx-creatures';
 import { FEEDBACK_SFX } from './sfx-feedback';
 import { GUN_SFX } from './sfx-guns';
 import { RIDING_SFX } from './sfx-riding';
-import { DOOR_SFX } from './sfx-doors';
+import { BODY_SFX, DOOR_SFX } from './sfx-doors';
 import { WORLD_SFX } from './sfx-world';
 import type { AmbienceParams, Audio3D, Env, LoopId, MusicState, PlayOpts, SfxId, Vec3, Volumes } from './types';
 
 export * from './types';
 
-export const SFX = { ...COMBAT_SFX, ...GUN_SFX, ...FEEDBACK_SFX, ...WORLD_SFX, ...CREATURE_SFX, ...RIDING_SFX, ...DOOR_SFX } as Record<SfxId, SfxDef>;
+export const SFX = { ...COMBAT_SFX, ...GUN_SFX, ...FEEDBACK_SFX, ...WORLD_SFX, ...CREATURE_SFX, ...RIDING_SFX, ...DOOR_SFX, ...BODY_SFX } as Record<SfxId, SfxDef>;
 
 const MAX_VOICES = 24;
 const REF_DIST = 4;
