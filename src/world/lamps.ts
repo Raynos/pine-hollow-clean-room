@@ -67,7 +67,7 @@ export class Lamps {
       // nearest N lamps (insertion into a tiny sorted list)
       const n = this.lights.length; const best: number[] = [], bd: number[] = [];
       for (let i = 0; i < this.lamps.length; i++) {
-        const l = this.lamps[i]; let d = (l.x - cam.x) ** 2 + (l.y - cam.y) ** 2 + (l.z - cam.z) ** 2 - l.dist * l.dist * 2;
+        const l = this.lamps[i]; if (l.only) continue; let d = (l.x - cam.x) ** 2 + (l.y - cam.y) ** 2 + (l.z - cam.z) ** 2 - l.dist * l.dist * 2;
         if (!!l.room !== this.indoors) d += this.indoors ? 900 : 400;
         if (d > 110 * 110) continue;
         let j = bd.length; while (j > 0 && bd[j - 1] > d) j--;

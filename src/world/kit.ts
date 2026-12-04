@@ -257,7 +257,7 @@ const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
 
 interface Acc { pos: number[]; nor: number[]; uv: number[]; idx: number[] }
-export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; /** stands inside a room (src/world/rooms.ts): lit first when the hunter is indoors, last when outside */ room?: boolean; /** a glow with no lantern or flame at its centre: it wears no halo */ bare?: boolean }
+export interface Lamp { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number; /** stands inside a room (src/world/rooms.ts): lit first when the hunter is indoors, last when outside */ room?: boolean; /** a glow with no lantern or flame at its centre: it wears no halo */ bare?: boolean; /** lights the bake only (daylight through a window): it never takes one of the live point lights */ only?: boolean }
 export interface Fire { x: number; y: number; z: number; size: number }
 export interface BoxOpts { yaw?: number; pitch?: number; roll?: number; solid?: boolean; walk?: boolean }
 const _ident4 = new THREE.Matrix4();
