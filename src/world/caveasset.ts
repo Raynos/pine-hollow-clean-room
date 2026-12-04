@@ -21,6 +21,7 @@ async function decode(id:AssetId){
     const buffer=await new Response(stream).arrayBuffer();
     const size=new DataView(buffer).getUint32(0,true);
     const header=new TextDecoder().decode(new Uint8Array(buffer,4,size));
-    return {rows:JSON.parse(header),buffer,offset:(size+7)&~3};
+    const {rows,input} = JSON.parse(header);
+    return {rows,input,buffer,offset:(size+7)&~3};
   }catch{return;}
 }

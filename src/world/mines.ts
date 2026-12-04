@@ -1,3 +1,4 @@
+import { meshSignature, lightSignature } from './cavesignature';
 // Brakkenhold, the dwarven realm under the forest, and the lost deep mine below it.
 //
 // Everything underground is ONE signed-distance scene (sdf.ts): dwarven halls are crisp `room`s
@@ -13,12 +14,12 @@
 //
 // Material ids written into the cave mesh (aCave.x): 0 natural rock, 1 masonry, 2 worked ore rock,
 // 3 crystal-lit rock. The cave shader blends triplanar texture pairs by id; see caveMaterial().
-import { caveLight, restoreLamp } from './cavelight';
+import { checkedLight, caveLight, restoreLamp } from './cavelight';
 import {packedCave} from './cavepack';
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { patchMaterial, shared, texPair } from '../core/gfx';
-import { bakeLampLight, Kit, kitHold, type MatId } from './kit';
+import { bakeLampLightSliced, Kit, kitHold, type MatId } from './kit';
 import type { Lamps } from './lamps';
 import { heightUnder, type SdfField, type V3 } from './sdf';
 import { meshField, chunkGeometry, lastMeshStats, type CaveChunk } from './cavemesh';
@@ -1385,7 +1386,8 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   BAKE = [];
   onProgress?.(0.02);
   const lighting=caveLight('minesLight');
-  const chunks = await packedCave('mines') ?? await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
+  const meshInput=meshSignature(F,CELL);
+  const chunks = await packedCave('mines',meshInput) ?? await meshField(F, { cell: CELL, chunk: 24, ao: true, onProgress: (d, t) => onProgress?.(0.02 + (0.6 * d) / Math.max(1, t)) });
   const meshMs = performance.now() - t0;
   const group = new THREE.Group(); group.name = 'mines';
   // props, one Kit per area so each area culls on its own
@@ -1420,10 +1422,15 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   onProgress?.(0.7);
   // bake every lamp (and the bake-only glows) into the rock, then build the chunk meshes
   const tb = performance.now();
-  const cache=await lighting;
+  const lights=[...kits.flatMap(k=>k.lamps),...BAKE];
+  const input=lightSignature(meshInput,lights,0.3);
+  group.userData.meshInput=meshInput;
+  group.userData.lightInput=input;
+  const cache=checkedLight(await lighting,input);
   const saved=chunks.map(c=>cache?.get('chunk:'+c.key));
-  const lit = saved.every(a=>a!==undefined) ? saved : await bakeCave(chunks, [...kits.flatMap((k) => k.lamps), ...BAKE], (f) => onProgress?.(0.7 + 0.2 * f));
-  bakeLampLight(group, [...kits.flatMap((k) => k.lamps), ...BAKE], { restored:restoreLamp(cache), wrap: 0.3, solid: (x, y, z) => F.eval(x, y, z) > 0.25 });
+  const lit = saved.every(a=>a!==undefined) ? saved : await bakeCave(chunks, lights, (f) => onProgress?.(0.7 + 0.2 * f));
+  const bakeMisses: {name:string;ms:number}[] = [];
+  const maxPropSlice = await bakeLampLightSliced(group, lights, { miss:cache ? (name,ms)=>bakeMisses.push({name,ms}) : undefined, restored:restoreLamp(cache), wrap: 0.3, solid: (x, y, z) => F.eval(x, y, z) > 0.25 }, yieldMain);
   const bakeMs = performance.now() - tb;
   const cave = new THREE.Group(); cave.name = 'mines:cave';
   const mat = caveMaterial();
@@ -1446,7 +1453,7 @@ export async function buildMines(physics: Physics, lamps: Lamps, onProgress?: (f
   group.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; mats.add(m.material as THREE.Material); if (o.parent !== cave) { const g = m.geometry; propTris += (g.index ? g.index.count : g.getAttribute('position').count) / 3; } });
   minesStats = { triangles: tris, chunks: chunks.length, propTriangles: propTris, materials: mats.size, meshMs, bakeMs, lights: kits.reduce((a, k) => a + k.lamps.length, 0) + BAKE.length, totalMs: performance.now() - t0, cartLength: polyLen(CART_PATH), liftLength: polyLen(DEEP_LIFT_PATH) };
   (window as unknown as Record<string, unknown>).__mines = {
-    stats: minesStats, mesh: lastMeshStats, routes: mineRoutes(), locs: LOC_POS, doors: MINE_DOORS, cart: CART_PATH, lift: DEEP_LIFT_PATH, map: minesMap, field: F,
+    stats: minesStats, bakeMisses, maxPropSlice, mesh: lastMeshStats, routes: mineRoutes(), locs: LOC_POS, doors: MINE_DOORS, cart: CART_PATH, lift: DEEP_LIFT_PATH, map: minesMap, field: F,
   };
   return group;
 }

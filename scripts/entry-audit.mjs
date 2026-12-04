@@ -54,6 +54,8 @@ for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone
         if(mode==='interiors'){
           await b.wait('__audit.reveal.start!==null');
           const start=await b.evaluate('__audit.reveal.start');
+          row.maxPropSlice=await b.evaluate("window.__mines?.maxPropSlice??null");
+          row.bakeMisses=await b.evaluate("window.__mines?.bakeMisses??[]");
           row.meshWorkers=await b.evaluate("performance.getEntriesByType('resource').filter(e=>e.name.includes('cavemesh.worker')).length");
           await b.wait('performance.now()>'+String(start+10000));
           row.afterFade=await b.evaluate(`({frames:__audit.frames.filter(f=>f.start>=${start}&&f.start<${start+10000}),intervals:__audit.intervals.filter(f=>f.start>=${start}&&f.start<${start+10000})})`);

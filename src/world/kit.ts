@@ -671,13 +671,43 @@ function doorLeaf(hx: number, y: number, hz: number, yaw: number, w: number, h: 
 /** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the
  *  built pieces round them though only a handful of point lights are live at once. `solid` tests for
  *  rock between a lamp and a surface; `wrap` softens the terminator on thin many-sided pieces. */
-export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[], o: { restored?: (geometry:THREE.BufferGeometry)=>boolean; wrap?: number; solid?: (x: number, y: number, z: number) => boolean } = {}): void {
+type BakeLamp = Pick<Lamp,'x'|'y'|'z'|'color'|'intensity'|'dist'>;
+interface BakeOptions {
+  miss?: (name: string, ms: number) => void;
+  restored?: (geometry: THREE.BufferGeometry) => boolean;
+  wrap?: number;
+  solid?: (x: number, y: number, z: number) => boolean;
+}
+
+export function bakeLampLight(root: THREE.Object3D, lights: BakeLamp[], o: BakeOptions = {}): void {
+  for (const _ of lampWork(root,lights,o,false)) { /* synchronous surface build */ }
+}
+
+/** Give the loading screen a turn during large prop fingerprint misses. */
+export async function bakeLampLightSliced(root: THREE.Object3D, lights: BakeLamp[],
+    o: BakeOptions, pause: () => Promise<void>): Promise<number> {
+  let start = performance.now(), longest = 0;
+  for (const _ of lampWork(root,lights,o,true)) {
+    const elapsed = performance.now()-start;
+    if (elapsed < 6) continue;
+    longest = Math.max(longest,elapsed);
+    await pause();
+    start = performance.now();
+  }
+  return Math.max(longest,performance.now()-start);
+}
+
+function* lampWork(root: THREE.Object3D, lights: BakeLamp[], o: BakeOptions, sliced: boolean) {
   const col = new THREE.Color(), wrap = o.wrap ?? 0.15, solid = o.solid;
-  root.traverse((ob) => {
-    const m = ob as THREE.Mesh; if (!m.isMesh || (m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
+  const meshes: THREE.Mesh[] = [];
+  root.traverse(ob => { if ((ob as THREE.Mesh).isMesh) meshes.push(ob as THREE.Mesh); });
+  for (const m of meshes) {
+    if (sliced) yield;
+    if ((m as unknown as { isInstancedMesh?: boolean }).isInstancedMesh || (m as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) continue;
     const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
-    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) return;
+    if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) continue;
     if (!g.boundingBox) g.computeBoundingBox();
+    const started = o.miss ? performance.now() : 0;
     const b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array, out = new Float32Array(P.count * 3);
     let any = false;
     for (const L of lights) {
@@ -687,6 +717,7 @@ export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: numb
       col.setHex(L.color);
       const cr = col.r * L.intensity, cg = col.g * L.intensity, cb = col.b * L.intensity;
       for (let v = 0; v < out.length; v += 3) {
+        if (sliced && (v & 255) === 0) yield;
         const lx = L.x - p[v], ly = L.y - p[v + 1], lz = L.z - p[v + 2];
         const d2 = lx * lx + ly * ly + lz * lz;
         if (d2 > R2) continue;
@@ -703,5 +734,6 @@ export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: numb
       }
     }
     if (any) g.setAttribute('aLampLit', new THREE.BufferAttribute(out, 3));
-  });
+    o.miss?.(m.name,performance.now()-started);
+  }
 }
