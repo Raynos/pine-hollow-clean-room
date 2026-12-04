@@ -6,7 +6,7 @@ import { BOSSES, CAMPS, ELITES, ENEMIES } from '../data';
 import { bus as globalBus, type EventBus } from '../events';
 import { enemyDamage, enemyHp, type EnemyOpts } from '../combat';
 import type {
-  DamageInfo, Enemy, EnemyShot, EnemyState, FoeTarget, GroundHit, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
+  ConeTell, DamageInfo, Enemy, EnemySimOpts, EnemyShot, EnemyState, FoeTarget, GroundHit, PlayerHitFn, PlayerProbe, ShotHit, SpawnOpts, Telegraph, WorldQuery,
 } from './types';
 import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
@@ -55,9 +55,6 @@ class ShotImpl implements EnemyShot {
   id = 0; kind: AttackDef['kind'] = 'shot'; owner = 0; pos = v3(); vel = v3(); radius = 0.2; age = 0; alive = false; splash = 0;
   src: Mob | null = null; atk: AttackDef | null = null; life = 0; g = 0; tele: TeleImpl | null = null;
 }
-
-/** A cone laid on the ground for a big swing: from pos, facing (dx, dz), reach metres, half-angle in degrees; the hit lands at t == dur. */
-export interface ConeTell { owner: number; pos: Vec3; dx: number; dz: number; reach: number; half: number; t: number; dur: number }
 
 class Mob implements Enemy {
   readonly id: number; readonly def: EnemyDef; readonly level: number; readonly rare: boolean;
@@ -116,19 +113,6 @@ class Mob implements Enemy {
     this.copts = { rare, elite, boss };
     this.cd = new Float64Array(def.attacks.length);
   }
-}
-
-export interface EnemySimOpts {
-  rng?: () => number;
-  /** defaults to the game-wide bus */
-  bus?: EventBus;
-  /** data tables (default: src/game/data) — handy for headless tests */
-  enemies?: Record<string, EnemyDef>;
-  elites?: Record<string, EliteDef>;
-  bosses?: Record<string, BossDef>;
-  camps?: CampDef[];
-  /** settlements with safe ground (default: every NPC home, src/game/ai/safe.ts) */
-  safe?: SafeDef[];
 }
 
 export class EnemySim {
