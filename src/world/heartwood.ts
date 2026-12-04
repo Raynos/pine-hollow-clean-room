@@ -321,10 +321,11 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85, metalness: 0 });
   const p = P();
   MAT = patchMaterial(m, {
-    key: 'heartwood4',
+    key: 'heartwood7',
     uniforms: {
       uWoodA: { value: wood.map }, uWoodN: { value: wood.nra }, uBarkA: { value: bark.map }, uBarkN: { value: bark.nra },
       uAxis: { value: new THREE.Vector2(MANA.x, MANA.z) }, uArenaY: { value: p.Fa }, uArena: { value: new THREE.Vector2(p.arena.c[0], p.arena.c[1]) },
+      uSeed: { value: new THREE.Vector3(p.cradle[0], p.Fc + 1.85, p.cradle[2]) },
     },
     vertexPars: 'attribute vec2 aCave; attribute vec3 aLampLit; varying vec2 vCave; varying vec3 vHwN; varying vec4 vMatW; varying float vFloorM; varying vec3 vHwLit;',
     vertexMain: /* glsl */ `
@@ -334,7 +335,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
     fragmentPars: /* glsl */ `
       #define PH_FAR_SHADE 0.0
       uniform sampler2D uWoodA; uniform sampler2D uWoodN; uniform sampler2D uBarkA; uniform sampler2D uBarkN;
-      uniform vec2 uAxis; uniform float uArenaY; uniform vec2 uArena;
+      uniform vec2 uAxis; uniform float uArenaY; uniform vec2 uArena; uniform vec3 uSeed;
       varying vec2 vCave; varying vec3 vHwN; varying vec4 vMatW; varying float vFloorM; varying vec3 vHwLit;
       ${GLSL_NOISE}
       vec3 hwTri( sampler2D t, vec3 p, vec3 w ) { return texture2D( t, p.zy ).rgb * w.x + texture2D( t, p.xz ).rgb * w.y + texture2D( t, p.xy ).rgb * w.z; }
@@ -365,6 +366,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float check = ( 1.0 - smoothstep( 0.0, 0.035, abs( hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * 9.0, rr * 0.08, 0.0 ) ) - 0.5 ) ) ) * smoothstep( 0.55, 0.75, hwN( p * 0.21 ) );
         vec3 floorC = mix( vec3( 0.2, 0.135, 0.09 ), vec3( 0.045, 0.028, 0.02 ), clamp( late, 0.0, 1.0 ) ) * ( 0.45 + 1.1 * lum );
         floorC *= 1.0 - 0.6 * check;
+        floorC *= 1.0 - 0.3 * smoothstep( 0.6, 0.95, fract( ringF * 3.0 ) );
         heart = mix( heart, floorC, up * ( 0.55 + 0.45 * vFloorM ) ); hwUp = up;
         // walls: long furrows up the grain, as bark has, so the hollow is not a smooth drum
         float fur = hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * max( rr, 3.0 ) * 0.85, p.y * 0.05, rr * 0.2 ) ) * 0.7 + hwN( vec3( atan( p.z - uAxis.y, p.x - uAxis.x ) * max( rr, 3.0 ) * 2.6, p.y * 0.11, 4.0 ) ) * 0.3;
@@ -400,9 +402,9 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float pulse = 0.55 + 0.45 * sin( uTime * 1.3 + p.y * 0.35 + hwN( p * 0.1 ) * 4.0 );
         float stutter = step( 0.18, fract( sin( floor( uTime * 2.7 + p.y * 0.04 ) * 12.9898 ) * 43758.5453 ) );
         float vGate = smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) ) * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained );
-        hwGlow = vec3( 1.0, 0.36, 0.05 ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * 1.2;
+        hwGlow = mix( vec3( 1.0, 0.36, 0.05 ), vec3( 1.0, 0.2, 0.02 ), up ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * mix( 1.2, 0.5, up );   // (on a floor, seen dark-adapted, the full strength washed to cream)
         hwGlow += col * vec3( 1.0, 0.5, 0.16 ) * ( 1.0 - smoothstep( 0.0, 0.09, vn ) ) * vGate * 0.9;
-        hwGlow += vec3( 1.0, 0.4, 0.06 ) * ( late * 0.04 + sapRing * 1.5 ) * up * amount * ( 1.0 - 0.85 * arenaK );   // (in daylight on the crown the rings are wood, not light)
+        hwGlow += mix( vec3( 1.0, 0.4, 0.06 ), vec3( 1.0, 0.24, 0.03 ), 1.0 - arenaK ) * ( late * 0.04 + sapRing * mix( 0.5, 1.5, arenaK ) ) * up * amount * ( 1.0 - 0.85 * arenaK );   // (in daylight on the crown the rings are wood, not light)
         // the crown floor: wavy channels of sap all running to the centre, where the king drinks
         if ( arenaK > 0.0 ) {
           vec2 d = p.xz - uArena; float rA = length( d );
@@ -413,6 +415,21 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
           diffuseColor.rgb *= 1.0 - 0.5 * ( chan + ringC ) * arenaK;
         }
         hwNw = hwTriN( uWoodN, tp, n, w, 1.1 * ( 1.0 - wFun ) );
+        // A cut floor's rings stand in relief: each year's soft wood has worn below its hard line, so the floor
+        // is ridged like a washboard round the heart, and a low light rakes it. (They were painted lines.)
+        if ( up > 0.01 ) {
+          vec2 rd = ( p.xz - uAxis ) / max( rr, 0.001 );
+          float l0 = smoothstep( 0.7, 0.97, fract( ringF ) ), l1 = smoothstep( 0.7, 0.97, fract( ringF + 0.07 ) );
+          float m0 = smoothstep( 0.5, 0.95, fract( ringF * 3.0 ) ), m1 = smoothstep( 0.5, 0.95, fract( ringF * 3.0 + 0.16 ) );   // the finer years between
+          float sl = clamp( ( l1 - l0 ) * 4.0 + ( m1 - m0 ) * 1.1, -1.4, 1.4 ) * up * ( 1.0 - arenaK ) * ( 0.55 + 0.45 * vFloorM );
+          hwNw = normalize( hwNw + vec3( rd.x, 0.0, rd.y ) * sl );
+        }
+        // the Heart-Seed's own light: it pools on the dais and rakes out across the rings and up the near walls
+        {
+          vec3 sd = uSeed - p; float sdl = length( sd );
+          float sk = max( dot( hwNw, sd / max( sdl, 0.01 ) ) + 0.12, 0.0 ) / ( 1.0 + sdl * sdl * 0.07 ) * ( 1.0 - smoothstep( 16.0, 28.0, sdl ) );
+          hwGlow += diffuseColor.rgb * vec3( 1.0, 0.5, 0.15 ) * sk * 1.6;
+        }
       }`,
     fragmentNormal: /* glsl */ `
       normal = normalize( ( viewMatrix * vec4( hwNw, 0.0 ) ).xyz );
