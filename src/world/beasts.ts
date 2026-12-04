@@ -27,6 +27,8 @@ export interface BeastSpec {
   fangs?: boolean; tusks?: number;
   /** antler span, metres */
   antlers?: number;
+  /** a ram's curled horns: the radius of the curl, metres */
+  horns?: number;
   /** antlers of lit amber, not horn: how strongly they glow */
   amberAntlers?: number;
   /** a lit heart behind ribs at the front of the chest: height, how far forward, radius */
@@ -151,10 +153,52 @@ export const HORSE: BeastSpec = {
   mane: 0.36, tailHair: 0.85, tame: true, tailUp: 0.5, headLow: -0.14,
 };
 
+/** A spec at another size: every length by `k`, the trunk, neck and legs also by `girth`. */
+function scaled(s: BeastSpec, k: number, girth = 1): BeastSpec {
+  const st = (a: St[], g: number): St[] => a.map(([z, y, w, h]) => [z * k, y * k, w * k * g, h * k * g] as St);
+  const j = (a: J): J => [a[0] * k, a[1] * k];
+  const leg = (l: Leg): Leg => ({ x: l.x * k * girth, top: j(l.top), mid: j(l.mid), low: j(l.low), foot: j(l.foot), r: l.r.map((v) => v * k * girth) as Leg['r'], deep: l.deep });
+  return {
+    ...s, trunk: st(s.trunk, girth), neck: st(s.neck, girth), skull: st(s.skull, 1), jaw: st(s.jaw, 1),
+    bones: { hips: j(s.bones.hips), spine: j(s.bones.spine), chest: j(s.bones.chest), neck: j(s.bones.neck), head: j(s.bones.head), jaw: j(s.bones.jaw) },
+    front: leg(s.front), rear: leg(s.rear), foot: [s.foot[0] * k * girth, s.foot[1] * k, s.foot[2] * k],
+    tail: { ...s.tail, at: j(s.tail.at), len: s.tail.len * k, r: s.tail.r * k },
+    ears: { at: [s.ears.at[0] * k, s.ears.at[1] * k, s.ears.at[2] * k], h: s.ears.h * k, w: s.ears.w * k, out: s.ears.out },
+    eye: [s.eye[0] * k, s.eye[1] * k, s.eye[2] * k], eyeR: s.eyeR * k,
+  };
+}
+
+/** The canopy elk: the stag's build at a horse's size, heavier through the neck and barrel, a wide rack. Saddled. */
+export const ELK: BeastSpec = {
+  ...scaled(STAG, 1.17, 1.16),
+  fur: { body: 0, ruff: 0, ridge: 0, tail: 0 },
+  coat: { back: 0.62, pale: [0.5, 0.42, 0.3], under: 0.5, legs: -0.6, mask: 0.3 },
+  antlers: 1.1, tame: true, tailUp: 0.7, headLow: -0.04,
+};
+
+/** The mine ram: deep in the barrel on short strong legs, a short thick neck, a roman nose, one full curl of horn. 1.2 m at the shoulder. Saddled. */
+export const RAM: BeastSpec = {
+  trunk: [[-0.62, 1.12, 0.05, 0.07], [-0.56, 1.1, 0.17, 0.2], [-0.42, 1.06, 0.25, 0.28], [-0.22, 1.03, 0.27, 0.3], [0.0, 1.02, 0.275, 0.31], [0.18, 1.02, 0.27, 0.32], [0.33, 1.03, 0.25, 0.33], [0.45, 1.06, 0.21, 0.3], [0.54, 1.1, 0.15, 0.23], [0.6, 1.13, 0.08, 0.13]],
+  neck: [[0.42, 1.16, 0.17, 0.27], [0.52, 1.27, 0.15, 0.22], [0.61, 1.37, 0.125, 0.17], [0.69, 1.45, 0.105, 0.135], [0.75, 1.5, 0.09, 0.11]],
+  skull: [[0.71, 1.5, 0.055, 0.065], [0.78, 1.54, 0.095, 0.1], [0.86, 1.53, 0.095, 0.1], [0.94, 1.49, 0.078, 0.088], [1.02, 1.43, 0.06, 0.07], [1.09, 1.37, 0.05, 0.055], [1.14, 1.33, 0.046, 0.045], [1.16, 1.315, 0.022, 0.022]],
+  jaw: [[0.86, 1.44, 0.06, 0.04], [0.98, 1.38, 0.042, 0.026], [1.12, 1.3, 0.03, 0.014]],
+  bones: { hips: [1.1, -0.46], spine: [1.04, -0.08], chest: [1.03, 0.34], neck: [1.16, 0.46], head: [1.5, 0.76], jaw: [1.45, 0.86] },
+  front: { x: 0.15, top: [1.0, 0.4], mid: [0.68, 0.36], low: [0.36, 0.38], foot: [0.055, 0.385], r: [0.14, 0.078, 0.05, 0.044], deep: 1.4 },
+  rear: { x: 0.155, top: [1.08, -0.46], mid: [0.72, -0.33], low: [0.42, -0.55], foot: [0.055, -0.51], r: [0.19, 0.098, 0.052, 0.044], deep: 1.55 },
+  foot: [0.052, 0.085, 0.07], hoof: true,
+  tail: { at: [1.18, -0.62], len: 0.12, r: 0.035, droop: 1.3 },
+  ears: { at: [0.085, 1.56, 0.8], h: 0.09, w: 0.055, out: 1.1 },
+  eye: [0.088, 1.55, 0.89], eyeR: 0.014,
+  fur: { body: 0, ruff: 0, ridge: 0, tail: 0 },
+  coat: { back: 0.72, pale: [0.56, 0.5, 0.4], under: 0.55, legs: -0.5, mask: 0.2 },
+  horns: 0.2, tame: true, tailUp: 0.4, headLow: 0.02,
+};
+
+const MOUNT_SPECS = { horse: [HORSE, 0x3b2618], elk: [ELK, 0x3e2e20], ram: [RAM, 0x54493e] } as const;
 /** Riding animals, built on the beasts' anatomy. `mesh.userData.seat` is where a rider sits, in the rig's own space; it rides the `spine` bone. */
-export function buildMount(kind: 'horse', tint = 0x3b2618): RigInst {
-  void kind;
-  return buildBeast(HORSE, [((tint >> 16) & 255) / 255, ((tint >> 8) & 255) / 255, (tint & 255) / 255].map((v) => Math.pow(v, 2.2)) as RGB);
+export function buildMount(kind: keyof typeof MOUNT_SPECS, tint?: number): RigInst {
+  const [spec, own] = MOUNT_SPECS[kind], t = tint ?? own;
+  return buildBeast(spec, [((t >> 16) & 255) / 255, ((t >> 8) & 255) / 255, (t & 255) / 255].map((v) => Math.pow(v, 2.2)) as RGB);
 }
 
 const S = Math.sin, C = Math.cos, PI = Math.PI;
@@ -267,6 +311,13 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
       for (let i = 1; i < 3; i++) { const q = beam[i].clone().lerp(beam[i + 1], 0.45); R.blob('head', q, q.clone().add(V(-sx * a * 0.1, a * 0.2, -a * 0.16)), [[0, 0.012 * a], [1, 0.003]], { seg: 5, c: horn, g: ag * 1.2 }); }
       for (const [dx, dz] of [[0.16, 0.1], [-0.02, -0.16], [0.1, -0.06]]) R.blob('head', beam[3], beam[3].clone().add(V(sx * a * dx, a * 0.2, a * dz)), [[0, 0.011 * a], [1, 0.003]], { seg: 5, c: horn, g: ag * 1.4 });
     }
+  }
+  if (s.horns) for (const sx of [-1, 1]) {
+    // a ram's horn: up and back from the brow, down behind the ear, forward under the eye, the tip turning out
+    const r = s.horns, k = s.skull[1], b0 = V(sx * k[2] * 0.5, k[1] + k[3] * 0.72, k[0] + 0.015), n = 12, th0 = -0.7, th1 = PI * 1.6;
+    const pt = (i: number): THREE.Vector3 => { const t = i / n, th = th0 + t * th1, rr = r * (1 - 0.3 * t); return V(b0.x + sx * (0.015 + r * 1.05 * t * (0.45 + 0.55 * t)), b0.y + rr * C(th) - r * C(th0), b0.z - rr * S(th) + r * S(th0)); };
+    const rad = (t: number): number => r * 0.33 * Math.pow(1 - t, 0.75) + 0.011;
+    for (let i = 0; i < n; i++) R.blob('head', pt(i), pt(i + 1), [[0, rad(i / n) * (i % 2 ? 1 : 1.07)], [1, rad((i + 1) / n)]], { seg: 8, c: i % 2 ? [0.3, 0.24, 0.16] : [0.2, 0.155, 0.1] });
   }
   if (s.heart) {
     const [hy, hz, hr] = s.heart;

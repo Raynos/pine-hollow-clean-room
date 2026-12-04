@@ -233,7 +233,7 @@ export class Heartpine {
         {
           vec3 fine = texture2D( map, vMapUv * 6.0 ).rgb;
           float lum = dot( diffuseColor.rgb, vec3( 0.333 ) );
-          diffuseColor.rgb *= 0.55 + fine * 1.9;
+          diffuseColor.rgb *= 0.5 + fine * 1.1;   // (1.9 burned the ridges out to cream wherever the sun met them)
           diffuseColor.rgb *= vec3( 0.72, 0.53, 0.41 );                // (the texture is olive: an old pine is red-brown)
           // moss creeping up the north side and the roots
           float moss = smoothstep( 0.35, 0.75, hpNoise( vMapUv * vec2( 3.0, 1.2 ) ) + ( 0.6 - lum ) ) * smoothstep( 34.0, 2.0, vPhWorld.y - ${gy.toFixed(1)} );

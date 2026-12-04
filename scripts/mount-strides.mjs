@@ -2,10 +2,11 @@
 // metres per radian of backswing times 2π gives metres per full cycle.
 import { Vector3 } from 'three';
 import { load, unload } from '../tests/load.mjs';
-const { buildMount, HORSE } = await load('/src/world/beasts.ts');
-const rig = buildMount('horse');
+// node scripts/mount-strides.mjs [horse|elk|ram]
+const B = await load('/src/world/beasts.ts'), KIND = process.argv[2] ?? 'horse', SPEC = B[KIND.toUpperCase()];
+const rig = B.buildMount(KIND);
 const toes = ['fl2','fr2','rl2','rr2'].map((name, i) => {
-  const leg = i < 2 ? HORSE.front : HORSE.rear;
+  const leg = i < 2 ? SPEC.front : SPEC.rear;
   const bone = rig.mesh.skeleton.getBoneByName(name);
   const tip = new Vector3(0, -leg.low[0], leg.foot[1] - leg.low[1]);
   return () => bone.localToWorld(tip.clone());
