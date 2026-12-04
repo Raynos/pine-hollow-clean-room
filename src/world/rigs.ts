@@ -181,14 +181,14 @@ const GLSL_NOISE = /* glsl */ `
                 mix( mix( phH( i + vec3( 0, 0, 1 ) ), phH( i + vec3( 1, 0, 1 ) ), f.x ), mix( phH( i + vec3( 0, 1, 1 ) ), phH( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }`;
 export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: SkinUniforms } {
   const u: SkinUniforms = { uGlow: { value: new THREE.Color(1, 0.55, 0.15) }, uGlowAmt: { value: 1 }, uFlash: { value: 0 }, uDissolve: { value: 0 }, uVein: { value: skin === 'cloth' ? 0 : 1 }, uH: { value: 1 }, uFace: { value: 1e3 }, uSleek: { value: 0 } };
-  const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'bronze' ? texPair('metal_plate') : null;
+  const tp = skin === 'bark' || skin === 'pale' ? texPair('bark_old') : skin === 'bronze' ? texPair('metal_rust') : null;   // (pitted, for beaten plate: metal_plate is tread plate, and a walking boiler wore a factory floor)
   const mat = new THREE.MeshStandardMaterial({
     map: tp ? tp.map : null, normalMap: tp ? tp.nra : null, vertexColors: true,
-    roughness: skin === 'bronze' ? 0.62 : skin === 'cloth' ? 0.92 : 1, metalness: skin === 'bronze' ? 0.7 : 0, side: THREE.DoubleSide, envMap: skin === 'bronze' ? envMap() : null, envMapIntensity: 0.22,
+    roughness: skin === 'bronze' ? 0.5 : skin === 'cloth' ? 0.92 : 1, metalness: skin === 'bronze' ? 0.6 : 0, side: THREE.DoubleSide, envMap: skin === 'bronze' ? envMap() : null, envMapIntensity: skin === 'bronze' ? 0.6 : 0.22,
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin13-' + skin, nra: !!tp, canopy: true, uniforms: (skin === 'bark' ? { ...u, uBough: { value: tex('tex/boughs.webp', true, false) } } : u) as unknown as Record<string, THREE.IUniform>,
+    key: 'skin16-' + skin, nra: !!tp, canopy: true, uniforms: (skin === 'bark' ? { ...u, uBough: { value: tex('tex/boughs.webp', true, false) } } : u) as unknown as Record<string, THREE.IUniform>,
     vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;' + (skin === 'bark' ? ' varying vec2 vLeafUv;' : ''),
     vertexMain: 'vRest = aRest; vGlow = aGlow;' + (skin === 'bark' ? ' vLeafUv = uv;' : ''),
     fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;${skin === 'bark' ? ' uniform sampler2D uBough; varying vec2 vLeafUv;' : ''}\n${GLSL_NOISE}`,
@@ -197,7 +197,7 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
       // a beast against the lens thins out to nothing: at 30 cm its fur tufts were a wall of paper strips (not a mount under its rider)
       { float phNd = length( vViewPosition ), phNr = 0.85 * ( 1.0 - uSleek ); if ( phNd < phNr ) { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ); if ( phIg > smoothstep( 0.3 * phNr, phNr, phNd ) ) discard; } }
-      float phBark = 1.0, phSeam = 0.0;
+      float phBark = 1.0, phSeam = 0.0, phLap = 0.0;
 ${skin === 'fur' ? `
       {
         float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.3 + phN( vRest * 90.0 ) * 0.16 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.26 + phN( vec3( vRest.x * 900.0, vRest.y * 900.0, vRest.z * 80.0 ) ) * 0.28;   // locks, then strands
@@ -235,12 +235,28 @@ ${skin === 'fur' ? `
         // moss in patches, thicker toward the ground
         float ms = smoothstep( 0.6, 0.74, phN( vRest * 2.2 + 4.0 ) * 0.62 + phN( vRest * 9.0 ) * 0.38 + 0.1 * ( 1.0 - clamp( vRest.y / max( uH, 0.5 ), 0.0, 1.0 ) ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.36, 0.07 ) * ( 0.45 + 0.9 * phN( vRest * 55.0 ) ) * ( 0.7 + 0.6 * phN( vRest * 170.0 ) ), ms * 0.75 );
+      }` : skin === 'bronze' ? /* glsl */ `
+      {
+        // Dwarf-made brass: beaten plate, each course lapping the one below with a row of rivets along the lap,
+        // bright where hands and weather rub it and black-brown in the laps and the low places.
+        float pl = vRest.y * 2.7 + 0.1 * phN( vRest * 1.7 ), pf = fract( pl );
+        phLap = 1.0 - smoothstep( 0.0, 0.03, min( pf, 1.0 - pf ) );
+        float rr = max( length( vRest.xz ), 0.08 ), ang = atan( vRest.x, vRest.z ) * 7.0;
+        float rv = 1.0 - smoothstep( 0.009, 0.02, length( vec2( ( fract( ang ) - 0.5 ) * rr / 7.0, ( pf - 0.17 ) / 2.7 ) ) );
+        float ham = phN( vRest * 62.0 ) * 0.6 + phN( vRest * 150.0 ) * 0.4;
+        float grime = smoothstep( 0.42, 0.7, phN( vRest * 4.6 + 2.0 ) * 0.65 + phN( vRest * 15.0 ) * 0.35 + 0.25 * ( 1.0 - smoothstep( 0.0, 0.12, pf ) ) );
+        float lm = dot( diffuseColor.rgb, vec3( 0.3333 ) ), lv = dot( vColor.rgb, vec3( 0.3333 ) );
+        if ( vGlow < 0.01 ) {
+          // the colour is brass whatever the part was painted: its paint gives only how dark it is
+          vec3 want = mix( vec3( 1.56, 1.0, 0.4 ), vColor.rgb / max( lv, 0.004 ), 0.25 ) * lv;
+          diffuseColor.rgb = want / max( vColor.rgb, vec3( 0.004 ) ) * 2.1 * ( 0.45 + 1.1 * lm ) * ( 0.72 + 0.56 * ham ) * mix( vec3( 1.0 ), vec3( 0.26, 0.2, 0.16 ), grime * 0.85 ) * ( 1.0 - 0.8 * phLap ) * ( 1.0 + 0.9 * rv );
+        } else diffuseColor.rgb *= 2.3;
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
     fragmentEnd: /* glsl */ `
       {
         float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
         float veins = ( 1.0 - smoothstep( 0.0, 0.05, vn ) ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein;
-        ${skin === 'fur' ? 'veins = ( 1.0 - smoothstep( 0.0, 0.1, abs( phBark - 0.5 ) ) ) * 0.3 * uVein;' : skin === 'bark' ? '{ float sv = abs( phN( vec3( vRest.x * 8.0, vRest.y * 1.5, vRest.z * 8.0 ) + 3.1 ) - 0.5 ); veins = ( 1.0 - smoothstep( 0.0, 0.013, sv ) ) * smoothstep( 0.5, 0.72, phN( vRest * 1.2 + 7.0 ) ) * uVein * step( -0.5, vGlow ); }   // sap in long seams that run with the stems' : ''}
+        ${skin === 'fur' ? 'veins = ( 1.0 - smoothstep( 0.0, 0.1, abs( phBark - 0.5 ) ) ) * 0.3 * uVein;' : skin === 'bark' ? '{ float sv = abs( phN( vec3( vRest.x * 8.0, vRest.y * 1.5, vRest.z * 8.0 ) + 3.1 ) - 0.5 ); veins = ( 1.0 - smoothstep( 0.0, 0.013, sv ) ) * smoothstep( 0.5, 0.72, phN( vRest * 1.2 + 7.0 ) ) * uVein * step( -0.5, vGlow ); }   // sap in long seams that run with the stems' : skin === 'bronze' ? 'veins = phLap * smoothstep( 0.6, 0.78, phN( vRest * 1.5 + 7.0 ) ) * 0.45 * uVein;   // the light inside leaks at a lap here and there, not in dashes all over' : ''}
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? ( 1.0 - smoothstep( 0.0, 0.12, phDn - ( uDissolve * 1.15 - 0.08 ) ) ) : 0.0;
         // (lit amber keeps its colour as it brightens: past the knee the glow would clip to cream, and a king's antlers were pale sticks)
