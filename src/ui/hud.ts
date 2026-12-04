@@ -140,15 +140,15 @@ export class Hud {
     this.promptEl = el('div', 'ph-prompt hide', '<kbd>E</kbd><span></span>', r); this.promptText = this.promptEl.querySelector('span')!;
     this.tap(this.promptEl, () => { this.hints.done('interact'); this.onUse?.(); });
     this.catcher = el('div', 'ph-catch hide', '', r); this.catch(this.catcher);
-    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more">Tap</div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
+    this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more"></div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
     this.tap(this.talk, () => this.advance());
     this.caption = el('div', 'ph-caption', '', r);
-    this.hints = new Hints(r, (id) => hintText(id, this.layout !== 'desktop', d.input.toggles, this.fireKind()));
+    this.hints = new Hints(r, (id) => hintText(id, d.input.promptTouch, d.input.toggles, this.fireKind()));
     addEventListener('keydown', (e) => {
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
       else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
-    addEventListener('mousedown', () => { if (this.modal && this.lines.length) this.advance(); });
+    addEventListener('mousedown', e => { if (this.modal && this.lines.length && !this.talk.contains(e.target as Node)) this.advance(); });
     this.listen();
     this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -194,6 +194,7 @@ export class Hud {
     const dpr = Math.min(2, devicePixelRatio || 1); const s = this.mini.clientWidth || 104;
     this.miniCss = s;
     this.mini.width = this.mini.height = Math.round(s * dpr);
+    if (this.talking) this.sizeConversation();
   }
 
   // ------------------------------------------------------------------ events
@@ -252,15 +253,28 @@ export class Hud {
   /** Show dialogue. Blocking conversations hide the HUD and wait for taps; others run as subtitles. */
   say(lines: DialogueLine[], modal: boolean): void {
     if (!lines.length) return;
-    if (this.lines.length && this.modal && !modal) { this.lines = this.lines.concat(lines); return; }
+    if (this.lines.length && this.modal && !modal) { this.lines = this.lines.concat(lines); this.sizeConversation(); return; }
     this.lines = lines.slice(); this.lineI = 0; this.modal = modal; this.show();
+    if (modal) this.sizeConversation();
   }
+  private sizeConversation(): void {
+    const text = this.talkText.textContent;
+    this.talkText.style.minHeight = '';
+    let height = this.talkText.offsetHeight;
+    for (const line of this.lines) {
+      this.talkText.textContent = line.text;
+      height = Math.max(height,Math.ceil(this.talkText.getBoundingClientRect().height));
+    }
+    this.talkText.style.minHeight = height + 'px';
+    this.talkText.textContent = text;
+  }
+
   private show(): void {
     const l = this.lines[this.lineI]; this.lineT = 0; this.typed = 0;
     if (this.modal) {
       // lane R: the hunter stands still, but the view still turns (input.still, not uiMode): the player may look away
       this.talking = true; this.d.input.still = true; this.root.classList.add('cine');
-      this.more.textContent = this.layout === 'desktop' ? 'E' : 'Tap';
+      this.more.textContent = this.d.input.promptTouch ? 'Tap' : 'E';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
     } else {
@@ -449,7 +463,7 @@ export class Hud {
     const pk = this.talking || p.dead ? '' : this.prompt ?? '';
     if (pk !== this.promptKey) { this.promptKey = pk; this.promptEl.classList.toggle('hide', !pk); this.promptText.textContent = pk; }
     // the prompt's glyph fits the device: a key cap on desktop, the hand on touch
-    if (this.set('pglyph', this.layout)) { const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = this.layout === 'desktop' ? 'E' : icon('use'); kb.classList.toggle('touch', this.layout !== 'desktop'); }
+    if (this.set('pglyph', Number(input.promptTouch))) { this.more.textContent = input.promptTouch ? 'Tap' : 'E'; this.hints.refresh(); const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = input.promptTouch ? icon('use') : 'E'; kb.classList.toggle('touch', input.promptTouch); }
 
     // ---- toasts: one slot, a queue behind it
     this.toastT -= dt;

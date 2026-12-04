@@ -265,7 +265,8 @@ export class Panels {
     const p = this.d.game.player;
     const sel = this.selWeapon;
     const slots = p.loadout.map((w, i) => `<button type="button" class="pp-qslot${w ? ' ' + rc(WEAPONS[w].rarity) : ' empty'}${this.assigning ? ' target' : ''}${w && w === sel ? ' sel' : ''}" data-act="qslot" data-arg="${i}"><kbd>${i + 1}</kbd>${w ? icon(w) : ''}<span>${w ? esc(WEAPONS[w].name) : 'Empty'}</span></button>`).join('');
-    const hint = this.assigning && sel ? `Tap a quick slot to place the <b>${esc(WEAPONS[sel].name)}</b>` : 'Tap a weapon, then a slot. Tap two slots to swap them.';
+    const verb = this.d.input.promptTouch ? 'Tap' : 'Click';
+    const hint = this.assigning && sel ? `${verb} a quick slot to place the <b>${esc(WEAPONS[sel].name)}</b>` : `${verb} a weapon, then a slot. ${verb} two slots to swap them.`;
     const charms = p.charms.map((c, i) => {
       const d = c ? ITEMS[c] : undefined;
       return `<button type="button" class="pp-cslot${d ? ' ' + rc(d.rarity) : ' empty'}${this.pickCharm === i ? ' sel' : ''}" data-act="cslot" data-arg="${i}"><kbd>${ROMAN[i]}</kbd>${d ? itemIcon(d) : ''}<span>${d ? esc(d.name) : 'Empty'}</span></button>`;
@@ -375,7 +376,7 @@ export class Panels {
       + (giver ? `<p class="pp-giver">Given by <b>${esc(giver)}</b></p>` : '')
       + `<h4 class="pp-h">Rewards</h4>${this.rewardHtml(d.reward)}`
       + `<div class="pp-acts"><button type="button" class="pp-btn${tracked ? ' on' : ' gold'}" data-act="track" data-arg="${id}"${tracked ? ' disabled' : ''}>${tracked ? 'Tracking' : 'Track quest'}</button>`
-      + (d.kind !== 'main' ? `<button type="button" class="pp-btn${this.abandonArm === id ? ' warn' : ''}" data-act="abandon" data-arg="${id}">${this.abandonArm === id ? 'Tap again to abandon' : 'Abandon'}</button>` : '') + `</div></div>`;
+      + (d.kind !== 'main' ? `<button type="button" class="pp-btn${this.abandonArm === id ? ' warn' : ''}" data-act="abandon" data-arg="${id}">${this.abandonArm === id ? (this.d.input.promptTouch ? 'Tap' : 'Click') + ' again to abandon' : 'Abandon'}</button>` : '') + `</div></div>`;
   }
 
   private setDetail(k: string): string {

@@ -48,7 +48,7 @@ export class ChatUI {
     el.innerHTML = '<div class="lf-head">Hunters\' horn <span class="lf-n"></span></div><div class="lf-body"><div class="lf-log"></div><div class="lf-rep"></div></div>';
     root.appendChild(el);
     this.log = el.querySelector('.lf-log')!; this.rep = el.querySelector('.lf-rep')!; this.badge = el.querySelector('.lf-n')!;
-    this.open = !phone; el.classList.toggle('open', this.open); el.classList.add('quiet');
+    this.open = false; el.classList.add('quiet');
     const head = el.querySelector<HTMLElement>('.lf-head')!;
     head.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.toggle(); });
     // keep taps on the panel from reaching the game
@@ -73,9 +73,12 @@ export class ChatUI {
     if (hidden) return;
     const c = this.chat;
     const n = c.msgs.at(-1)?.n ?? 0;
-    if (n !== this.msgN) { if (this.msgN >= 0 && c.msgs.at(-1)?.from) this.wake(); this.msgN = n; }
+    if (n !== this.msgN) { if (this.msgN >= 0 && c.msgs.at(-1)?.from) {
+      this.wake(); this.open = true; this.el.classList.add('open');
+    } this.msgN = n; }
     const q = performance.now() - this.act > QUIET * 1000;
-    if (q !== this.quiet) { this.quiet = q; this.el.classList.toggle('quiet', q); }
+    if (q !== this.quiet) { this.quiet = q; this.el.classList.toggle('quiet', q);
+      if (q) { this.open = false; this.el.classList.remove('open'); } }
     if (c.version !== this.shown) {
       this.shown = c.version;
       const last = c.msgs.slice(-5);
