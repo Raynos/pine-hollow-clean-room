@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { pbr, patchMaterial } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
+import { addHinge } from './hinges';
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -51,6 +52,8 @@ const SPECS: Record<MatId, MatSpec> = {
   silver: { make: () => silverWood(), uv: 3.4, tag: 'wood' },
   silk: { make: () => { const m = basic(0x8e987c, 0.85, 0, 'sk') as THREE.MeshStandardMaterial; m.side = THREE.DoubleSide; return m; }, uv: 1, tag: 'leaf' },
   moonpool: { make: () => { const m = basic(0x0c1c22, 0.06, 0, 'mp') as THREE.MeshStandardMaterial; m.emissive.setHex(0x2a92a4); m.emissiveIntensity = 1.0; return m; }, uv: 1, tag: 'stone' },
+  // window glass: seen through, a faint warm sheen; drawn after the solid world, writes no depth
+  glass: { make: () => { const m = new THREE.MeshStandardMaterial({ color: 0xd8c8a0, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }); m.emissive.setHex(0x3a2810); m.emissiveIntensity = 0.35; return m; }, uv: 1, tag: 'wood', shadow: false },
 };
 const MATS = new Map<MatId, THREE.Material>();
 export function kitMaterial(id: MatId): THREE.Material { let m = MATS.get(id); if (!m) { m = SPECS[id].make(); MATS.set(id, m); } return m; }
@@ -74,6 +77,7 @@ export class Kit {
   readonly lamps: Lamp[] = [];
   readonly fires: Fire[] = [];
   readonly smokes: Fire[] = [];
+  private readonly hinges: { id: string; hx: number; y: number; hz: number; yaw: number; w: number; h: number; ward: boolean; wall: number; cx: number; cz: number }[] = [];
   private readonly acc = new Map<MatId, Acc>();
   private readonly boxes: { m: THREE.Matrix4; hx: number; hy: number; hz: number; tag: string }[] = [];
   private readonly cyls: { x: number; y: number; z: number; hh: number; r: number; tag: string }[] = [];
@@ -248,6 +252,19 @@ export class Kit {
     for (let i = 1; i <= n; i++) { const t = i / n; const x = ax + (bx - ax) * t, y = ay + (by - ay) * t - Math.sin(t * Math.PI) * sag, z = az + (bz - az) * t; this.log(mat, px, py, pz, x, y, z, r, { seg: 4 }); px = x; py = y; pz = z; }
     return this;
   }
+  /**
+   * A hinged door filling an opening `w` wide and `h` tall whose foot-middle is at local (x, y, z), in a
+   * wall `wall` thick whose outward face looks along local `yaw` (toward (sin yaw, cos yaw)). The leaf
+   * swings either way, away from whoever opens it (src/world/hinges.ts). `ward`: the doorway is shut
+   * to enemies (a safe settlement's building). `flip` puts the hinge on the other jamb.
+   */
+  hinge(id: string, x: number, y: number, z: number, yaw: number, w: number, h: number, o: { ward?: boolean; wall?: number; flip?: boolean } = {}): this {
+    const c = this.world(x, y, z), phi = this.yaw + yaw + (o.flip ? Math.PI : 0), lw = w - 0.1;
+    // the hinge stands 5 cm in from the jamb, so the leaf never meets the wall at any angle
+    const hx = c.x - Math.cos(phi) * lw / 2, hz = c.z + Math.sin(phi) * lw / 2;
+    this.hinges.push({ id, hx, y: c.y, hz, yaw: phi, w: lw, h: h - 0.04, ward: o.ward ?? true, wall: o.wall ?? 0.3, cx: c.x, cz: c.z });
+    return this;
+  }
   /** Extra collider with no geometry (invisible floor, blocker). */
   collider(x: number, y: number, z: number, sx: number, sy: number, sz: number, tag = 'wood', yaw = 0, pitch = 0): this {
     const local = new THREE.Matrix4().compose(_p.set(x, y, z), _q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: sx / 2, hy: sy / 2, hz: sz / 2, tag }); return this;
@@ -271,8 +288,47 @@ export class Kit {
       for (const c of this.cyls) physics.addCylinder(c.x, c.y, c.z, c.hh, c.r, c.tag);
       physics.label = was;
     }
+    for (const d of this.hinges) {
+      const pivot = doorLeaf(d.hx, d.y, d.hz, d.yaw, d.w, d.h, this.lamps);
+      pivot.name = name + ':door:' + d.id; g.add(pivot);
+      if (!physics) continue;
+      addHinge(physics, name + ':' + d.id, pivot, d.hx, d.y, d.hz, d.yaw, d.w, d.h, LEAF_T, name + ':door');
+      if (d.ward) {
+        const was = physics.label; physics.label = name + ':ward';
+        physics.addBox(d.cx, d.y + d.h / 2, d.cz, d.w / 2 + 0.05, d.h / 2, d.wall / 2, { x: 0, y: Math.sin(d.yaw / 2), z: 0, w: Math.cos(d.yaw / 2) }, 'ward', Layer.Ward);
+        physics.label = was;
+      }
+    }
     return g;
   }
+}
+
+const LEAF_T = 0.07;
+/** A plank door leaf (four boards, two ledges and a brace on its back, iron straps and a ring pull on
+ *  both faces), drawn in its own frame (hinge at the origin, the leaf along +x) under a pivot placed at
+ *  the hinge. Lamp light is baked where it stands shut, then the geometry is taken into the pivot's frame. */
+function doorLeaf(hx: number, y: number, hz: number, yaw: number, w: number, h: number, lamps: Lamp[]): THREE.Object3D {
+  const k = new Kit(hx, y, hz, yaw), t = LEAF_T, n = 4, bw = w / n;
+  for (let i = 0; i < n; i++) k.box(i % 2 ? 'dark' : 'old', bw * (i + 0.5), h / 2, 0, bw - 0.012, h, t, { solid: false });
+  for (const s of [-1, 1]) {
+    for (const yy of [0.32, h - 0.38]) k.box('dark', w / 2, yy, s * (t / 2 + 0.018), w - 0.06, 0.13, 0.036, { solid: false });
+    for (const yy of [0.32, h - 0.38]) k.box('rust', w * 0.32, yy, s * (t / 2 + 0.04), w * 0.62, 0.05, 0.012, { solid: false });
+    k.log('rust', w - 0.16, 1.0, s * (t / 2 + 0.01), w - 0.16, 1.0, s * (t / 2 + 0.05), 0.022, { seg: 5 });
+    k.log('bronze', w - 0.16, 0.94, s * (t / 2 + 0.06), w - 0.16, 0.86, s * (t / 2 + 0.06), 0.05, { seg: 8, r2: 0.05 });
+  }
+  k.beam('dark', 0.12, 0.42, -(t / 2 + 0.018), w - 0.12, h - 0.48, -(t / 2 + 0.018), 0.1, 0.034);
+  const g = k.finish(null, 'leaf');
+  g.updateMatrixWorld(true);
+  bakeLampLight(g, lamps);
+  const inv = new THREE.Matrix4().compose(new THREE.Vector3(hx, y, hz), new THREE.Quaternion().setFromAxisAngle(_up, yaw), new THREE.Vector3(1, 1, 1)).invert();
+  const pivot = new THREE.Group(); pivot.position.set(hx, y, hz);
+  for (const m of [...g.children] as THREE.Mesh[]) {
+    const geo = m.geometry; geo.applyMatrix4(inv);
+    // always carry the attribute, so the site-wide bake (which reads world positions) leaves it alone
+    if (!geo.getAttribute('aLampLit')) geo.setAttribute('aLampLit', new THREE.BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3), 3));
+    geo.computeBoundingSphere(); geo.computeBoundingBox(); pivot.add(m);
+  }
+  return pivot;
 }
 
 /** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the

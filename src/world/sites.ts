@@ -13,6 +13,7 @@ export interface CabinOpts {
   /** windows per wall: z offsets on the east/west walls, x offsets on the north/south walls */
   east?: number[]; west?: number[]; north?: number[]; south?: number[];
   chimney?: 'n' | 's' | null; lit?: boolean; roof?: MatId; wall?: MatId; over?: number;
+  /** the door's id (unique per site) */ id?: string;
 }
 /** Log cabin centred at local (cx, cz), w along x, d along z, ridge along z. Floor top at y + foundation. */
 export function cabin(k: Kit, cx: number, y: number, cz: number, w: number, d: number, o: CabinOpts = {}): number {
@@ -32,10 +33,9 @@ export function cabin(k: Kit, cx: number, y: number, cz: number, w: number, d: n
   for (const x of o.north ?? []) k.window(cx + x, fy + 1.55, cz - hz, 1.2, 1.0, 0, lit);
   for (const x of o.south ?? []) k.window(cx + x, fy + 1.55, cz + hz, 1.2, 1.0, 0, lit);
   if (o.door !== null && o.door !== undefined) {
-    k.box('dark', cx + hx - 0.02, fy + 1.05, cz + o.door, 0.1, 2.1, 1.24); // door
+    k.hinge(o.id ?? 'door', cx + hx, fy, cz + o.door, Math.PI / 2, 1.24, 2.1, { wall: r * 2 });
     k.box('old', cx + hx + 0.02, fy + 2.2, cz + o.door, 0.2, 0.16, 1.6, { solid: false });
     for (const s of [-1, 1]) k.box('old', cx + hx + 0.02, fy + 1.05, cz + o.door + s * 0.7, 0.2, 2.2, 0.14, { solid: false });
-    k.box('bronze', cx + hx + 0.06, fy + 1.05, cz + o.door + 0.42, 0.05, 0.16, 0.05, { solid: false });
   }
   // roof, gables, ceiling
   k.gable(cx, fy + h, cz, w, d, rise, { mat: o.roof ?? 'roof', gableMat: 'planks', over: o.over ?? 0.7 });

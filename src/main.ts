@@ -28,6 +28,7 @@ import { realmAt, placeName, Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
+import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
 import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
@@ -216,6 +217,7 @@ async function boot(): Promise<void> {
       if (!doorOpen(nearDoor) || !to) { audio.play('ui_error'); hud.line(nearDoor.lockedLabel ?? 'The way is shut', ''); return; }
       arsenal.equip(null); going = { to, t: 0, done: false }; audio.play(nearDoor.id.startsWith('gate') ? 'door_stone' : 'door_wood'); return;
     }
+    { const f = player.body.position, hg = director.focus ? null : nearestHinge(f.x, f.y, f.z); if (hg) { toggleHinge(hg, f.x, f.z); return; } }
     const f = director.focus; const r = director.use(); if (!r) return;
     if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) hud.say(r.lines, true); }
     else if (r.kind === 'vendor') { arsenal.equip(null); panels.show('vendor', r.npc); }
@@ -298,6 +300,8 @@ async function boot(): Promise<void> {
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
+    // hinged doors: walked into or walked at, they give way; left alone they shut (src/world/hinges.ts)
+    { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(dt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }
 
     // desktop clicks switch held actions on and off (src/game/trigger.ts); touch and pads hold
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
@@ -370,7 +374,8 @@ async function boot(): Promise<void> {
     }
     // ---- prompt, markers, place label
     const focus = director.focus;
-    hud.prompt = ride || game.player.dead || going ? null : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
+    const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
+    hud.prompt = ride || game.player.dead || going ? null : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
