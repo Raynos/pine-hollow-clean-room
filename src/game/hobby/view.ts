@@ -11,7 +11,7 @@ import type { DialogueLine, Realm } from '../types';
 import type { Marker } from '../../ui/hud';
 import type { Physics } from '../../core/physics';
 import { ITEMS } from '../data';
-import { Kit, ANCHORS } from '../../world/kit';
+import { Kit, ANCHORS, bakePlaced } from '../../world/kit';
 import { prop } from '../../world/actors';
 import { audio } from '../../audio/audio';
 import {
@@ -38,6 +38,8 @@ export interface HobbyDeps {
   say: (lines: DialogueLine[]) => void;
   /** open the crafting panel at a bench */
   bench: (id: BenchId) => void;
+  /** the world's lamps, baked into each piece where it is set down */
+  lamps?: () => { x: number; y: number; z: number; color: number; intensity: number; dist: number }[];
 }
 
 /** A small lit mark for a set piece (a lit lantern, an open valve). */
@@ -109,7 +111,9 @@ export class HobbyView {
 
   private named(g: THREE.Group, name: string): THREE.Group { g.name = name; return g; }
   private place(g: THREE.Group, x: number, y: number, z: number, yaw: number): THREE.Group {
-    g.position.set(x, y, z); g.rotation.y = yaw; g.visible = false; this.group.add(g); return g;
+    g.position.set(x, y, z); g.rotation.y = yaw; g.visible = false; this.group.add(g);
+    if (this.d.lamps) bakePlaced(g, this.d.lamps());   // set in place by its group: without this it has no lamp light, and is black underground
+    return g;
   }
   private add(s: Spot): void { if (s.obj) s.obj.userData = { hobby: s.id, kind: s.kind }; this.spots.push(s); }
 

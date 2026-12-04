@@ -240,8 +240,11 @@ async function boot(): Promise<void> {
       if (realmAt(a.x,a.y+1,a.z) === realm) director.place(id,a.x,a.ground?groundHeight(a.x,a.z):a.y,a.z);
     director.placeRealm(realm);
     actors.placeRealm(realm);
+    actors.bakeRealm(realm, world.lamps.lamps);
   };
   gfx.scene.add(actors.group);
+  // a realm that was up before the hook was set (the surface always, the mines on a deep save) is baked here
+  for (const r of ['forest', 'canopy', 'mines', 'heartwood'] as const) if (world.ready(r)) actors.bakeRealm(r, world.lamps.lamps);
   if (q.has('props')) {
     const origin = new THREE.Vector3(at[0], groundHeight(at[0], at[1]), at[1]);
     gfx.scene.add(propRing(q.get('props')!.split(','), 1.7, physics, origin));
@@ -253,7 +256,7 @@ async function boot(): Promise<void> {
   game.happenings.where = whereabouts; game.happenings.realmOf = (id) => loc(id)?.realm;
   actors.walk = (ref) => life.walkOf(ref);
   // the hobbies in the world (src/game/hobby/view.ts, lane V); a shot spends the load in the gun
-  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
+  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, lamps: () => world.lamps.lamps, routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
     say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
   { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
   let hobbyFirst = false;

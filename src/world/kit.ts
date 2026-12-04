@@ -668,6 +668,21 @@ function doorLeaf(hx: number, y: number, hz: number, yaw: number, w: number, h: 
   return pivot;
 }
 
+const _ident = new THREE.Matrix4();
+/**
+ * Bakes the lamps into a piece that was built at the origin and then set in place (a quest prop, a
+ * cache, a trophy). Without it such a piece has no lamp light at all and draws black underground and
+ * indoors. Its geometry is made its own first, since clones of one prop share theirs.
+ */
+export function bakePlaced(obj: THREE.Object3D, lights: { x: number; y: number; z: number; color: number; intensity: number; dist: number }[]): void {
+  obj.updateMatrixWorld(true);
+  obj.traverse((ob) => {
+    const m = ob as THREE.Mesh; if (!m.isMesh || !m.geometry.getAttribute('normal') || m.geometry.getAttribute('aCvLit')) return;
+    m.geometry = m.geometry.clone(); m.geometry.deleteAttribute('aLampLit');
+  });
+  bakeLampLight(obj, lights);
+}
+
 /** Lamp light baked per vertex (`aLampLit`, read by every textured material): many lanterns light the
  *  built pieces round them though only a handful of point lights are live at once. `solid` tests for
  *  rock between a lamp and a surface; `wrap` softens the terminator on thin many-sided pieces. */
@@ -678,7 +693,17 @@ export function bakeLampLight(root: THREE.Object3D, lights: { x: number; y: numb
     const g = m.geometry, P = g.getAttribute('position'), N = g.getAttribute('normal');
     if (!P || !N || P.itemSize !== 3 || g.getAttribute('aCvLit') || g.getAttribute('aLampLit') || o.restored?.(g)) return;
     if (!g.boundingBox) g.computeBoundingBox();
-    const b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array, out = new Float32Array(P.count * 3);
+    let b = g.boundingBox!, p = P.array as Float32Array, n = N.array as Float32Array;
+    const out = new Float32Array(P.count * 3);
+    // a piece set in place by its group (a quest prop, a door leaf): its vertices are read where they stand
+    if (!m.matrixWorld.equals(_ident)) {
+      const wp = new Float32Array(p.length), wn = new Float32Array(n.length), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld), t = new THREE.Vector3();
+      for (let v = 0; v < p.length; v += 3) {
+        t.set(p[v], p[v + 1], p[v + 2]).applyMatrix4(m.matrixWorld); wp[v] = t.x; wp[v + 1] = t.y; wp[v + 2] = t.z;
+        t.set(n[v], n[v + 1], n[v + 2]).applyMatrix3(nm).normalize(); wn[v] = t.x; wn[v + 1] = t.y; wn[v + 2] = t.z;
+      }
+      p = wp; n = wn; b = b.clone().applyMatrix4(m.matrixWorld);
+    }
     let any = false;
     for (const L of lights) {
       const Rr = L.dist * 1.5, R2 = Rr * Rr;

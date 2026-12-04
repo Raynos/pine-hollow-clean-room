@@ -6,7 +6,7 @@ import { Avatar, type AvatarPose } from '../game/avatar';
 import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
 import { speakerTurn } from '../game/talkpick';
 import { wrapAngle } from '../core/noise';
-import { Kit } from './kit';
+import { Kit, bakePlaced } from './kit';
 import { canoe } from './sites';
 import type { Fx } from '../fx/fx';
 import { Layer, type Physics } from '../core/physics';
@@ -41,7 +41,7 @@ export function prop(name: string): THREE.Group {
     case 'lock': case 'seal': k.log('stone', 0, 1.4, -0.15, 0, 1.4, 0.15, 1.3, { seg: 16 }); k.log('bronze', 0, 1.4, 0.12, 0, 1.4, 0.2, 0.9, { seg: 16 }); k.log('stone', 0, 1.4, 0.14, 0, 1.4, 0.23, 0.7, { seg: 12 }); k.box(name === 'seal' ? 'moon' : 'ember', 0, 1.4, 0.24, 0.08, 0.7, 0.02); k.box(name === 'seal' ? 'moon' : 'ember', 0, 1.4, 0.24, 0.5, 0.08, 0.02); break;
     case 'valve': k.log('rust', 0, 0, 0, 0, 1.1, 0, 0.09, { seg: 7 }); k.log('rust', 0, 1.1, -0.05, 0, 1.1, 0.05, 0.36, { seg: 12 }); k.log('bronze', 0, 1.1, -0.08, 0, 1.1, 0.1, 0.08, { seg: 7 }); k.box('ember', 0, 0.5, 0.1, 0.1, 0.1, 0.03); break;
     case 'switch': case 'wheel': k.box('rust', 0, 0.12, 0, 0.5, 0.24, 0.7); k.log('rust', 0, 0.2, 0, 0.12, 1.25, -0.35, 0.04, { seg: 6 }); k.log('bronze', 0.12, 1.25, -0.35, 0.14, 1.42, -0.4, 0.07, { seg: 7 }); k.box('ember', 0, 0.26, 0.2, 0.12, 0.03, 0.12); break;
-    case 'bellows': k.box('planks', 0, 0.5, 0, 1.3, 0.1, 1.8); k.box('hide', 0, 0.85, 0, 1.2, 0.6, 1.6, { pitch: 0.12 }); k.box('planks', 0, 1.2, 0.1, 1.3, 0.1, 1.8, { pitch: 0.24 }); k.log('rust', 0, 0.6, -0.9, 0, 0.6, -1.7, 0.12, { r2: 0.05, seg: 7 }); k.log('dark', -0.5, 0, 0.6, -0.5, 0.5, 0.6, 0.06); k.log('dark', 0.5, 0, 0.6, 0.5, 0.5, 0.6, 0.06); break;
+    case 'bellows': k.box('planks', 0, 0.5, 0, 1.3, 0.1, 1.8); k.box('old', 0, 0.85, 0, 1.2, 0.6, 1.6, { pitch: 0.12 }); k.box('planks', 0, 1.2, 0.1, 1.3, 0.1, 1.8, { pitch: 0.24 }); k.log('rust', 0, 0.6, -0.9, 0, 0.6, -1.7, 0.12, { r2: 0.05, seg: 7 }); k.log('dark', -0.5, 0, 0.6, -0.5, 0.5, 0.6, 0.06); k.log('dark', 0.5, 0, 0.6, 0.5, 0.5, 0.6, 0.06); break;
     // a scrying bowl of the well's water on a silver stem (it was a stone tub with a flat white lid, beside the well itself)
     case 'well': k.log('silver', 0, 0, 0, 0, 0.06, 0, 0.42, { seg: 14, r2: 0.34 }); k.log('silver', 0, 0.06, 0, 0, 0.84, 0, 0.13, { seg: 10, r2: 0.07 }); k.log('silver', 0, 0.84, 0, 0, 0.9, 0, 0.07, { seg: 10, r2: 0.16 });
       k.log('bronze', 0, 0.9, 0, 0, 1.02, 0, 0.2, { seg: 20, r2: 0.56 }); k.log('bronze', 0, 1.02, 0, 0, 1.05, 0, 0.56, { seg: 20, r2: 0.58 }); k.log('moonpool', 0, 1.03, 0, 0, 1.056, 0, 0.52, { seg: 20 });
@@ -187,6 +187,15 @@ export class Actors {
     for (const {it,obj} of this.things) {
       if (it.realm === realm && it.kind !== 'collectible')
         placeFootprint(this.physics,it.prop,it.pos.x,it.pos.y,it.pos.z,obj.rotation.y);
+    }
+  }
+
+  /** The lamps of a realm baked into its props where they stand: a prop is built at the origin and moved,
+   *  so it had no lamp light and drew black in the mines and indoors. (Collectibles bob, and glow.) */
+  bakeRealm(realm: string, lamps: Parameters<typeof bakePlaced>[1]): void {
+    for (const { it, obj, float } of this.things) {
+      if (it.realm !== realm || float) continue;
+      obj.position.set(it.pos.x, it.pos.y, it.pos.z); bakePlaced(obj, lamps);
     }
   }
 

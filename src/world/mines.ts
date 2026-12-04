@@ -50,7 +50,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
     uCvGlowA: { value: new THREE.Color(0.2, 1.5, 2.0) }, uCvGlowB: { value: new THREE.Color(1.3, 0.45, 2.2) },
   };
   return patchMaterial(m, {
-    key: 'minescave7', canopy: false, uniforms,
+    key: 'minescave8', canopy: false, uniforms,
     vertexPars: /* glsl */ `
       attribute vec2 aCave;
       attribute vec3 aCvLit;
@@ -121,7 +121,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         float cvWorn = smoothstep( 0.38, 0.62, cvNoise( p * vec3( 0.13, 0.0, 0.13 ) + 31.0 ) ) * smoothstep( 0.35, 0.8, ra.y );
         alb *= mix( 1.0, ( 0.3 + 0.26 * cvFlag ) * mix( 0.4, 1.0, smoothstep( 0.3, 0.75, ra.y ) ), cvFl );
         alb = mix( alb, alb * vec3( 1.12, 0.96, 0.82 ), cvFl * 0.6 );
-        alb *= mix( 1.0, 0.64, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
+        alb *= mix( 1.0, 0.54, mM * ( 1.0 - up ) );                 // walls stand back: the hall is lit at its floor and its fires
         // a wall is not one sheet: damp runs down it in streaks from the vault, and whole reaches of it are darker
         float cvWall = mM * ( 1.0 - up ) * ( 1.0 - cvVault );
         float cvDamp = smoothstep( 0.5, 0.8, cvNoise( p * vec3( 0.6, 0.06, 0.6 ) + 11.0 ) ) * smoothstep( 0.35, 0.65, cvNoise( p * 0.07 + 4.0 ) );
@@ -397,6 +397,58 @@ function crate(k: Kit, x: number, y: number, z: number, s: number, yaw = 0): voi
   k.box('planks', x, y + s / 2, z, s, s, s, { yaw });
   for (const e of [-1, 1]) k.box('dark', x, y + s / 2 + e * (s / 2 - 0.05), z, s + 0.04, 0.08, s + 0.04, { yaw, solid: false });
 }
+/**
+ * A smith's bellows: two pear boards hinged at the nozzle (local +z), leather pleated between them,
+ * iron straps, on a timber sled. `len` along z, `w` across; the lid stands open by `open` radians.
+ */
+function bellows(k: Kit, x: number, y: number, z: number, yaw: number, len: number, w: number, open = 0.18): void {
+  const P = (lx: number, lz: number): [number, number] => at(x, z, yaw, lx, lz);
+  const N = { solid: false, yaw } as const, h0 = 0.5 * (w / 2.2), rise = Math.sin(open), hl = len / 2;
+  const topY = (lz: number): number => y + h0 + 0.3 * (w / 2.2) + (hl - lz) * rise;   // the lid's underside along the body
+  // the sled: two runners and three sleepers
+  for (const e of [-1, 1]) { const [rx, rz] = P(e * w * 0.42, 0); k.box('logs', rx, y + 0.11, rz, 0.2, 0.22, len + 0.5, N); }
+  for (const lz of [-hl * 0.8, 0, hl * 0.8]) { const [cx, cz] = P(0, lz); k.box('logs', cx, y + 0.31, cz, w + 0.2, 0.18, 0.2, N); }
+  // the boards
+  { const [cx, cz] = P(0, 0); k.box('planks', cx, y + h0 - 0.06, cz, w, 0.12, len, N); k.box('planks', cx, (topY(-hl) + topY(hl)) / 2 + 0.06, cz, w, 0.12, len, { ...N, pitch: open }); }
+  for (const lz of [-hl * 0.72, -hl * 0.1, hl * 0.55]) {                    // iron straps across both, studded
+    const [cx, cz] = P(0, lz);
+    k.box('rust', cx, topY(lz) + 0.135, cz, w + 0.05, 0.03, 0.12, { ...N, pitch: open }); k.box('rust', cx, y + h0 - 0.13, cz, w + 0.05, 0.03, 0.12, N);
+    for (const e of [-1, 0, 1]) { const [bx, bz] = P(e * w * 0.38, lz); k.box('steel', bx, topY(lz) + 0.16, bz, 0.06, 0.04, 0.06, { ...N, pitch: open }); }
+  }
+  // the leather: a wedge that stands in from the boards' edge, with two folds along each side
+  const in0 = w / 2 - 0.1;
+  for (const e of [-1, 1]) {
+    const a = P(e * in0, hl * 0.86), b = P(e * in0, -hl * 0.96);
+    const q = [[a[0], y + h0, a[1]], [b[0], y + h0, b[1]], [b[0], topY(-hl * 0.96), b[1]], [a[0], topY(hl * 0.86), a[1]]];
+    k.quad('old', e > 0 ? q : [q[1], q[0], q[3], q[2]], true);          // wound to face out: the lamp bake reads the stored normal
+    for (const f of [0.36, 0.7]) {
+      const a2 = P(e * (in0 + 0.05), hl * 0.8), b2 = P(e * (in0 + 0.07), -hl * 0.95);
+      k.beam('hide', a2[0], y + h0 + (topY(hl * 0.8) - y - h0) * f, a2[1], b2[0], y + h0 + (topY(-hl * 0.95) - y - h0) * f, b2[1], 0.07, 0.05, { solid: false });
+    }
+  }
+  { const a = P(in0, -hl * 0.96), b = P(-in0, -hl * 0.96); k.quad('old', [[a[0], y + h0, a[1]], [b[0], y + h0, b[1]], [b[0], topY(-hl * 0.96), b[1]], [a[0], topY(-hl * 0.96), a[1]]], true); }
+  // the throat block and the nozzle
+  { const [cx, cz] = P(0, hl + 0.2); k.box('logs', cx, y + h0 + 0.1, cz, w * 0.42, 0.5 * (w / 2.2), 0.6, N); k.box('rust', cx, y + h0 + 0.1, cz, w * 0.44, 0.06, 0.62, N); }
+  { const a = P(0, hl + 0.45), b = P(0, hl + 1.5); k.log('steel', a[0], y + h0 + 0.1, a[1], b[0], y + h0 + 0.1, b[1], 0.2 * (w / 2.2), { r2: 0.1 * (w / 2.2), seg: 8 }); }
+  // the lifting bar at the wide end
+  { const a = P(0, -hl + 0.3), b = P(0, -hl - 0.8); k.beam('logs', a[0], topY(-hl + 0.3) + 0.16, a[1], b[0], topY(-hl - 0.8) + 0.2, b[1], 0.12, 0.1, { solid: false }); k.box('rust', b[0], topY(-hl - 0.8) + 0.2, b[1], 0.2, 0.2, 0.06, N); }
+  k.collider(x, y + h0 + 0.2, z, w, 2 * h0 + 0.5, len, 'wood', yaw);
+}
+
+/** An anvil on an oak stump, its horn to local +z; `hot`: a bar left glowing on the face. */
+function anvil(k: Kit, glow: Kit | null, x: number, y: number, z: number, yaw: number): void {
+  const N = { solid: false, yaw } as const, P = (lx: number, lz: number): [number, number] => at(x, z, yaw, lx, lz);
+  k.log('logs', x, y, z, x, y + 0.56, z, 0.4, { seg: 10, r2: 0.36, solid: true });
+  for (const hy of [0.12, 0.44]) k.log('rust', x, y + hy, z, x, y + hy + 0.05, z, 0.41, { seg: 10, r2: 0.4 });   // hoops on the stump
+  k.box('steel', x, y + 0.62, z, 0.36, 0.12, 0.56, N);                                    // the foot
+  k.box('steel', x, y + 0.74, z, 0.2, 0.14, 0.34, N);                                     // the waist
+  k.box('steel', x, y + 0.9, z, 0.3, 0.18, 0.74, N);                                      // the face
+  { const a = P(0, 0.36), b = P(0, 0.8); k.log('steel', a[0], y + 0.9, a[1], b[0], y + 0.94, b[1], 0.1, { r2: 0.015, seg: 7 }); }   // the horn
+  { const [hx, hz] = P(0, -0.42); k.box('steel', hx, y + 0.93, hz, 0.26, 0.1, 0.14, N); }    // the heel
+  { const [hx, hz] = P(0.12, 0.05); k.box('logs', hx, y + 1.03, hz, 0.04, 0.04, 0.5, { ...N, yaw: yaw + 0.5 }); const [mx, mz] = P(0.0, 0.25); k.box('rust', mx, y + 1.04, mz, 0.1, 0.09, 0.18, { ...N, yaw: yaw + 0.5 + Math.PI / 2 }); }   // a hammer laid across it
+  if (glow) { const [bx, bz] = P(-0.06, -0.12); glow.box('coals', bx, y + 1.005, bz, 0.05, 0.03, 0.44, { ...N, yaw: yaw - 0.3 }); glow.lamp(bx, y + 1.3, bz, 0xff7a28, 3, 4, 0.1, true); }
+}
+
 function barrel(k: Kit, x: number, y: number, z: number, s = 1): void {
   // staves that belly at the middle, two iron hoops, a head set below the chime
   k.log('planks', x, y, z, x, y + 0.48 * s, z, 0.3 * s, { seg: 12, r2: 0.36 * s, solid: true });
@@ -987,11 +1039,10 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   for (const x of [FX - 10, FX + 10]) glow.lamp(x, Y + 1.6, 43, 0xff6a1c, 9, 9, 0.2);   // the two basins
   // bellows (the quest pulls its chain at forge + (-5, 3))
   const BX = -33.5, BZ = 58.5;
-  k.box('dark', BX, Y + 1.2, BZ, 2.2, 0.16, 4.2, { pitch: 0.18, solid: false }); k.box('dark', BX, Y + 0.45, BZ, 2.2, 0.16, 4.2, { solid: false });
-  k.box('canvas', BX, Y + 0.8, BZ, 2.0, 0.65, 3.8, { solid: false }); k.log('rust', BX, Y + 0.8, BZ + 2.2, BX + 0.6, Y + 1.2, FZ - 3.5, 0.18, { seg: 8 });
-  k.box('dark', BX, Y + 0.2, BZ, 2.6, 0.4, 4.6);
-  k.log('rust', -29, Y + 24, 55, -29, Y + 1.6, 55, 0.04, { seg: 3 }); k.box('bronze', -29, Y + 1.5, 55, 0.3, 0.2, 0.3, { solid: false });
-  k.beam('dark', -29, Y + 6, 55, BX, Y + 1.3, BZ - 1.5, 0.08, 0.08);
+  bellows(k, BX, Y, BZ, 0, 4.2, 2.2);
+  k.log('rust', BX, Y + 0.6, BZ + 3.5, BX + 0.6, Y + 1.2, FZ - 3.5, 0.14, { seg: 8 });   // the blast pipe on to the furnace
+  k.log('steel', -29, Y + 24, 55, -29, Y + 1.6, 55, 0.03, { seg: 4 }); k.box('bronze', -29, Y + 1.5, 55, 0.3, 0.2, 0.3, { solid: false });
+  k.beam('logs', -29, Y + 6, 55, BX, Y + 1.75, BZ - 2.7, 0.1, 0.1);
   // anvils, quench trough, tool racks, coal
   for (const [x, z, yaw] of [[-21.5, 45.5, 0.3], [-38, 46, -0.2]]) { k.log('dark', x, Y, z, x, Y + 0.6, z, 0.45, { seg: 9, solid: true }); k.box('rust', x, Y + 0.78, z, 0.5, 0.36, 1.1, { yaw }); const [hx, hz] = at(x, z, yaw, 0, 0.75); k.box('rust', hx, Y + 0.86, hz, 0.3, 0.2, 0.5, { yaw }); }
   k.box('blocks', -12, Y + 0.45, 60, 1.6, 0.9, 5); k.box('black', -12, Y + 0.86, 60, 1.2, 0.04, 4.6, { solid: false });
@@ -1007,6 +1058,20 @@ function corridorAndForge(k: Kit, glow: Kit): void {
     k.box('blocks', px, Y + 0.25, pz + 0.9, 3.8, 0.5, 1.8);                                   // the hearthstone
     for (const e of [-1, 1]) k.box('blocks', px + e * 1.5, Y + 1.5, pz + 0.65, 0.8, 2.0, 1.3);   // jambs
     k.box('blocks', px, Y + 2.72, pz + 0.7, 4.0, 0.44, 1.5); k.box('char', px, Y + 2.48, pz + 0.72, 2.4, 0.05, 1.3, { solid: false });                                      // a sooted lintel
+    // an iron hood over the fire bed: plates that lean in to a flue, riveted, black with soot at the lip
+    {
+      const y0 = Y + 2.3, y1 = Y + 3.6, z0 = pz + 1.72, zb = pz + 1.34, w0 = 1.55, w1 = 0.7;
+      k.quad('plate', [[px - w0, y0, z0], [px + w0, y0, z0], [px + w1, y1, zb - 0.5], [px - w1, y1, zb - 0.5]], true);
+      for (const e of [-1, 1]) k.quad('plate', [[px + e * w0, y0, z0], [px + e * w0, y0, zb - 0.1], [px + e * w1, y1, zb - 0.7], [px + e * w1, y1, zb - 0.5]], true);
+      k.box('rust', px, y0 + 0.02, z0 + 0.01, 2 * w0 + 0.1, 0.1, 0.05, { solid: false });
+      k.box('char', px, y0 + 0.14, z0 - 0.02, 2 * w0 - 0.1, 0.16, 0.03, { solid: false, pitch: -0.28 });
+      for (let i = 0; i < 9; i++) k.box('steel', px - w0 + 0.2 + i * (2 * w0 - 0.4) / 8, y0 + 0.02, z0 + 0.04, 0.05, 0.05, 0.03, { solid: false });
+      for (const e of [-1, 1]) k.beam('rust', px + e * (w0 - 0.05), y0, z0, px + e * (w1 + 0.02), y1, zb - 0.5, 0.06, 0.04, { solid: false });
+      k.box('plate', px, y1 + 0.55, zb - 0.6, 2 * w1, 1.1, 0.34, { solid: false });        // the flue, up into the breast
+    }
+    bellows(k, px - 3.34, Y + 0.32, pz + 1.97, Math.PI / 2 + 0.3, 1.9, 0.95, 0.24);     // the hand bellows, on trestles, its nozzle at the coals
+    for (const dz of [-0.55, 0.55]) { const [tx0, tz0] = at(px - 3.34, pz + 1.97, Math.PI / 2 + 0.3, 0, dz); for (const e of [-1, 1]) k.beam('logs', tx0 + 0.0, Y + 0.36, tz0, tx0 + e * 0.05, Y, tz0 + e * 0.42, 0.09, 0.09); }
+    anvil(k, glow, px + 0.4, Y, pz + 3.4, 0.9);
     k.box('black', px, Y + 1.5, pz + 0.04, 2.3, 2.0, 0.06, { solid: false });                   // the fireback
     k.box('blocks', px, Y + 3.5, pz + 0.6, 3.6, 1.3, 1.2); k.box('blocks', px, Y + 4.7, pz + 0.5, 3.0, 1.1, 1.0); k.box('blocks', px, Y + 5.9, pz + 0.4, 2.4, 1.3, 0.8);   // the breast, stepping in
     for (let i = 0; i < 14; i++) glow.stone(i % 3 ? 'coals' : 'char', px - 0.9 + R() * 1.8, Y + 0.56 + R() * 0.22, pz + 0.3 + R() * 0.9, 0.34 + R() * 0.24, 0.22, 0.3, R() * 3);
