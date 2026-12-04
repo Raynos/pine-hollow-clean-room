@@ -56,7 +56,7 @@ export const WOLF: BeastSpec = {
   ears: { at: [0.052, 0.885, 0.745], h: 0.105, w: 0.07, out: 0.25 },
   eye: [0.052, 0.846, 0.838], eyeR: 0.0125,
   fur: { body: 0.085, ruff: 0.12, ridge: 0.1, tail: 0.13 },
-  coat: { back: 0.44, pale: [0.44, 0.39, 0.33], under: 0.6, legs: 0.3, mask: 0.6 },
+  coat: { back: 0.3, pale: [0.44, 0.39, 0.33], under: 0.6, legs: 0.3, mask: 0.6 },
   fangs: true, tailUp: 0.9, headLow: 0.25,
 };
 
@@ -290,13 +290,13 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
       const L = len(up, zz) * (0.75 + 0.5 * rnd()); if (L <= 0.005) continue;
       _n.set(C(a) / st[2], S(a) / st[3], 0).normalize();
       _f.set(0, -down * (1 - Math.max(0, up)), -1).normalize();
-      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.028 + L * 0.42, bone(zz), coat(up));
+      tuft(V(C(a) * st[2], st[1] + S(a) * st[3], zz), _n, _f, L, 0.012 + L * 0.22, bone(zz), coat(up));
     }
   };
   const F = s.fur;
-  const span = s.trunk[s.trunk.length - 1][0] - s.trunk[0][0], big = span > 1.3 ? 19 : 15;
-  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 22, big, (up) => F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98), (z) => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; }, 0.45);
-  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 26, 14, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => z < (s.neck[0][0] + s.neck[s.neck.length - 1][0]) / 2 ? 'chest' : 'neck', 0.7);
+  const span = s.trunk[s.trunk.length - 1][0] - s.trunk[0][0], big = span > 1.3 ? 30 : 26;   // a coat is many narrow locks, not a few flat triangles
+  cover(s.trunk, s.trunk[1][0], s.trunk[s.trunk.length - 2][0], span / 36, big, (up) => F.body + (F.ridge - F.body) * sm(up, 0.82, 0.98), (z) => { const [a, b, w] = trunkW(z); return w > 0.5 ? b : a; }, 0.45);
+  cover(s.neck, s.neck[0][0], s.neck[s.neck.length - 1][0], span / 40, 22, (up) => F.ruff * (up > 0.8 ? F.ridge / F.body * 0.8 : 1), (z) => z < (s.neck[0][0] + s.neck[s.neck.length - 1][0]) / 2 ? 'chest' : 'neck', 0.7);
   // cheek ruff
   cover(s.skull, s.skull[1][0], s.skull[3][0], 0.03, 12, (up) => up > -0.8 && up < 0.3 ? F.ruff * 0.55 : 0, () => 'head', 0.6);
   if (F.tail > 0) for (let i = 0; i < 46; i++) {

@@ -147,9 +147,9 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
       float phBark = 1.0;
 ${skin === 'fur' ? `
       {
-        float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.42 + phN( vRest * 90.0 ) * 0.28 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.3;
+        float st = phN( vec3( vRest.x * 46.0, vRest.y * 46.0, vRest.z * 9.0 ) ) * 0.3 + phN( vRest * 90.0 ) * 0.16 + phN( vec3( vRest.x * 320.0, vRest.y * 320.0, vRest.z * 42.0 ) ) * 0.26 + phN( vec3( vRest.x * 900.0, vRest.y * 900.0, vRest.z * 80.0 ) ) * 0.28;   // locks, then strands
         float mott = phN( vRest * 4.0 + 5.0 );
-        vec3 fur = diffuseColor.rgb * mix( ( 0.35 + 1.25 * st * st ) * ( 0.7 + 0.6 * mott ), 0.46 * ( 0.9 + 0.2 * phN( vRest * vec3( 300.0, 300.0, 60.0 ) ) ) * ( 0.9 + 0.2 * mott ), uSleek );
+        vec3 fur = diffuseColor.rgb * mix( ( 0.22 + 1.75 * st * st ) * ( 0.7 + 0.6 * mott ), 0.46 * ( 0.9 + 0.2 * phN( vRest * vec3( 300.0, 300.0, 60.0 ) ) ) * ( 0.9 + 0.2 * mott ), uSleek );
         phBark = smoothstep( 0.5, 0.64, phN( vRest * 3.4 + 11.0 ) * 0.75 + ( vRest.y / uH - 0.55 ) * 0.55 + 0.1 ) * ( 1.0 - smoothstep( uFace - 0.12, uFace + 0.04, vRest.z ) );
         vec3 bark = vec3( 0.15, 0.115, 0.085 ) * ( 0.3 + 1.25 * phN( vec3( vRest.x * 30.0, vRest.y * 30.0, vRest.z * 6.0 ) + 3.0 ) ) * ( 0.55 + 0.75 * phN( vec3( vRest.x * 120.0, vRest.y * 14.0, vRest.z * 120.0 ) ) );
         diffuseColor.rgb = mix( fur * 2.4, bark, phBark );
