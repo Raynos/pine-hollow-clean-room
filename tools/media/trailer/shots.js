@@ -58,13 +58,13 @@
       A.progress('mq3_barrow', 4);
       A.clear();
       A.place(-100, 126, 0);
-      lens(M, A, [-96, 1.5, 128], [-90, 1.6, 125], [-62, 3, 160], 4, T.pick(50, 70));
+      lens(M, A, [-90, 1.5, 134], [-86, 1.5, 138], [-62, 3, 160], 4, T.pick(50, 70));
       await M.secs(0.3);
     } },
     { name: 'wolves', dur: 4, async setup(M, A, T2, c) {
       A.progress('mq3_barrow', 4);
       A.god(true);
-      A.clear(); A.place(-74, 47, yaw(-74, 47, -60, 40)); await M.secs(1);
+      A.clear(); A.place(-54, 37, yaw(-54, 37, -35, 28)); await M.secs(1);
       c.es = foes(A, [['sw_wolf', 15, -3], ['sw_wolf', 17, 2], ['sw_wolf', 20, 0]]);
       A.draw('lever'); await M.secs(0.5); A.track(c.es[0], 0.7); A.stick({ aim: true }); await M.secs(0.3);
     }, async action(M, A, T2, c) { await fire(M, A, c.es, 0.12, 0.7, 6, 0.55); } },

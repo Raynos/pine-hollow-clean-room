@@ -31,7 +31,7 @@ const MEDIA_CLIPS = [
   }, async (M, A) => {
     for (let i = 0; i < 7; i++) { nextFoe(A, 0.7); await M.secs(0.25); await shoot(M, A); await M.secs(0.6); }
     await M.secs(1);
-  }, ['First person behind Holt\'s Lever Rifle as three Hollowed Wolves run in across Elk Meadow: aimed shots, the lever worked between them, damage numbers and experience, the wolves going down.', 'Elk Meadow (-60, 40). Staged: the pack spawned, the hunter cannot die, the aim follows the next wolf by script.', 'The core loop: ranged hunting of animals that rush you (src/game/arsenal.ts; the pack brain in src/game/ai/).']),
+  }, ['First person behind Holt\'s Lever Rifle as three Hollowed Wolves run in across Elk Meadow: aimed shots, the lever worked between them, damage numbers and experience, the wolves going down.', 'Elk Meadow (-48, 33), looking west over the hunters\' camp. Staged: the pack spawned, the hunter cannot die, the aim follows the next wolf by script.', 'The core loop: ranged hunting of animals that rush you (src/game/arsenal.ts; the pack brain in src/game/ai/).']),
   CL('garrick-vane', 'Garrick Vane on the lookout', 9, {}, async (M, A) => {
     await stage(M, A, { near: 'lookout_top', dir: [1, 1], d: 7 }, { level: 6 });
     const p = A.at('lookout_top');
@@ -74,13 +74,13 @@ const MEDIA_CLIPS = [
   }, async (M, A) => { A.stick({ my: 1 }); await M.secs(8); A.stick(null); },
   ['The hunter walking up the South Track into the forest in the dawn mist, the pines coming out of the grey.', 'The South Track from (2, 236), heading north.', 'How every session begins (the dawn mist in src/main.ts).']),
   CL('rain-on-the-stillwater', 'Rain on the Stillwater', 8, { weather: 'rain', crf: 30 }, async (M, A) => {
-    await MS.lens(M, A, [-96, 1.5, 128], [-62, 3, 160], {});
+    await MS.lens(M, A, [-90, 1.5, 134], [-62, 3, 160], {});
     A._t0 = window.__media.frame;
   }, async (M, A) => {
-    const t0 = window.__media.frame, gy = A.ground(-96, 128) + 1.5, ty = A.ground(-62, 160) + 3;
-    M.cam({ pos: (f) => [-96, gy + (f - t0) * 0.0012, 128], at: [-62, ty, 160] });
+    const t0 = window.__media.frame, gy = A.ground(-90, 134) + 1.5, ty = A.ground(-62, 160) + 3;
+    M.cam({ pos: (f) => [-90, gy + (f - t0) * 0.0012, 134], at: [-62, ty, 160] });
     await M.secs(8);
-  }, ["Amber Shore in a passing shower, the lens rising slowly over the grey water, the far shore and its giant pine lost in the wet. Weak: the rain streaks are faint at phone size; it reads mostly as flat grey light.", "Amber Shore on the Stillwater, from (-96, 128).", "Rain is the game's weather (src/main.ts)."]),
+  }, ["Amber Shore in a passing shower, the lens rising slowly over the grey water, the far shore and its giant pine lost in the wet. Weak: the rain streaks are faint at phone size; it reads mostly as flat grey light.", "Amber Shore on the Stillwater, from (-90, 134), a boulder at the left edge.", "Rain is the game's weather (src/main.ts)."]),
   CL('the-carbine-in-glimmerdeep', "The Surveyor's Carbine in Glimmerdeep", 6, {}, async (M, A) => {
     await stage(M, A, SPOT.glimmer, { realm: 'mines' });
     A._foes = foes(A, [['bk_crawler', 10, -2], ['bk_crawler', 11, 2], ['bk_crawler', 13, 0], ['bk_crawler', 14, -3]]);
@@ -132,9 +132,10 @@ const MEDIA_CLIPS = [
     await stage(M, A, { at: [-58, 126], look: [-65, 142] }, {});
     A.hideClutter();
   }, async (M, A) => {
-    A.g.game.happenings.begin(0); // hp_dock_howl
+    const hp = A.g.game.happenings; hp.reset(); // the story stage has the first howl heralded or running, and one runs at a time
+    hp.begin(1); // hp_dock_howl (after the scripted first howl)
     await M.secs(9);
-  }, ["A happening starts by the lodge: \"Howl over Stillwater, Something is happening nearby\" across the screen, the quest line on the left, and in the last seconds the hollowed wolves come running in from the right.", "Between Hollow Lodge and Stillwater Dock (-58, 126), by the hunting board. Staged: started by script.", "Timed events with waves (HAPPENINGS in src/game/data/quests.ts; src/game/happenings.ts)."]),
+  }, ["A happening starts by the lodge: \"Howl over Stillwater, Something is happening nearby\" across the screen, the happening and its wave count in the tracker, a hunters\' horn call from Oskar Venn on the left, and in the last seconds the hollowed wolves come running in. Weak: the camera sits close behind the hunter by the hunting board.", "Between Hollow Lodge and Stillwater Dock (-58, 126), by the hunting board. Staged: started by script.", "Timed events with waves (HAPPENINGS in src/game/data/quests.ts; src/game/happenings.ts)."]),
   CL('round-the-heartpine', 'Round the Heartpine', 10, { hud: false }, async (M, A) => {
     A.progress('mq3_barrow', 4);
     A.clear();

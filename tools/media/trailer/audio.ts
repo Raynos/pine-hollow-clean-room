@@ -10,13 +10,13 @@
  * 48 kHz 16-bit stereo WAV to serve.mjs. The edit (tempo, score states and
  * effect cues by beat) is trailer/cuts.json.
  *
- * The engine builds its own AudioContext on unlock(); here the constructor
- * hands it the offline context instead. Its per-frame update() only runs on a
- * running live context, so the renderer suspends the offline clock every
- * 0.1 s and calls the score and ambience schedulers itself, the way the
- * game's frame does. The score schedules 0.25 s ahead, so every note lands.
+ * The engine has its own offline mode (AudioEngine.offline, the one the
+ * game's measuring page uses): the renderer suspends the offline clock every
+ * 0.1 s, applies the edit's score states, ambience and cues due by then, and
+ * runs the engine's frame (update), the way the game's frame does. The score
+ * schedules 0.25 s ahead, so every note lands.
  */
-import { audio } from '../../../src/audio/audio.ts';
+import { AudioEngine } from '../../../src/audio/audio.ts';
 import { SFX_IDS, type MusicState, type SfxId } from '../../../src/audio/types.ts';
 
 const SR = 48000;
@@ -25,25 +25,16 @@ const TICK = 0.1;
 interface Cue { at: number; sfx: string; gain?: number; pm?: number }
 interface Edit { beats: number; music: { at: number; state: string }[]; cues: Cue[]; ambience?: { at: number; env?: string; rain?: number; water?: number; height?: number }[] }
 
-/** the engine's private schedulers, called by hand while the offline clock is suspended */
-interface Inner { ac?: BaseAudioContext | null; musicEng?: { update(now: number): void }; ambience?: { update(now: number, ahead: number): void }; loopList?: { hooks: { tick?: (now: number, ahead: number) => void } }[] }
-
 async function renderEdit(id: string, post: string): Promise<string> {
   const cuts = await (await fetch('./cuts.json')).json();
   const e: Edit = cuts.edits[id], beat = 60 / cuts.bpm, len = e.beats * beat;
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * len), SR);
-  const W = window as unknown as { AudioContext: unknown };
-  const Real = W.AudioContext;
-  W.AudioContext = function () { return ctx; };
-  // one page renders every edit: start each from a fresh engine state on its own context
-  Object.assign(audio as unknown as Record<string, unknown>, { ac: null, voices: [], last: {}, loops: new Map(), loopList: [], convs: [], activeConv: 0, musicState: 'none', env: 'forest' });
-  audio.unlock();
-  W.AudioContext = Real;
+  // a fresh engine per edit, on its own offline context
+  const audio = AudioEngine.offline(ctx);
   audio.setVolumes({ master: 1, sfx: 1, music: 0.8, ambience: 0.7 });
   audio.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, { x: 0, y: 1, z: 0 });
   audio.setEnvironment('forest');
   audio.setAmbienceParams({ rain: 0, water: 0, height: 0, danger: 0 });
-  const inner = audio as unknown as Inner;
   const missing = e.cues.filter((c) => !(SFX_IDS as readonly string[]).includes(c.sfx)).map((c) => c.sfx);
   const music = [...e.music].sort((a, b) => a.at - b.at).map((m) => ({ t: m.at * beat, state: m.state as MusicState }));
   const cues = e.cues.map((c) => ({ ...c, t: c.at * beat }));
@@ -58,11 +49,7 @@ async function renderEdit(id: string, post: string): Promise<string> {
     for (const c of cues) {
       if (c.t >= t && c.t < t + TICK) audio.play(c.sfx as SfxId, { volume: c.gain ?? 1, delay: c.t - t, pitch: c.pm });
     }
-    try {
-      for (const l of inner.loopList ?? []) l.hooks.tick?.(t, 0.2);
-      inner.ambience?.update(t, 0.3);
-      inner.musicEng?.update(t);
-    } catch { /* as the game's own frame: never throw */ }
+    audio.update(TICK);
   };
   step(0);
   for (let t = TICK; t < len; t += TICK) {
@@ -70,6 +57,7 @@ async function renderEdit(id: string, post: string): Promise<string> {
     void ctx.suspend(at).then(() => { step(at); void ctx.resume(); });
   }
   const buf = await ctx.startRendering();
+  audio.dispose();
   // 16-bit PCM WAV
   const n = buf.length, L = buf.getChannelData(0), R = buf.getChannelData(1);
   const out = new DataView(new ArrayBuffer(44 + n * 4));

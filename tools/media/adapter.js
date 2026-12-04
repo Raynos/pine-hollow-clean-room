@@ -84,6 +84,7 @@ window.MEDIA_ADAPTER = {
     const g = this.g, A = this;
     this._shake = !!item.shake;
     this._natural = !!item.natural;
+    this._chatOn = false;
     this._god = false;
     this._lens = null;
     this._rigFov = null;
@@ -123,6 +124,17 @@ window.MEDIA_ADAPTER = {
       hap.__mediaUpdate = hap.update.bind(hap);
       hap.update = (...a) => { if (A._natural) hap.__mediaUpdate(...a); };
     }
+    // the lodge's simulated hunters call sightings and horns in a chat panel (src/game/life/): quiet unless an item asks
+    const life = g.life;
+    if (life && life.chat && !life.chat.__mediaUpdate) {
+      const ch = life.chat;
+      ch.__mediaUpdate = ch.update.bind(ch);
+      ch.update = (dt, pos, quiet) => ch.__mediaUpdate(dt, pos, quiet || !(A._natural || A._chatOn));
+      if (life.herald) { const he = life.herald; he.__mediaUpdate = he.update.bind(he); he.update = (...a) => { if (A._natural) he.__mediaUpdate(...a); }; }
+    }
+    // first-use hints (src/ui/hints.ts) are a new player's: this hunter has seen them all
+    const hints = g.hud.hints;
+    if (hints) for (const id of ['mount', 'move', 'interact', 'draw', 'fire', 'aim', 'reload', 'map', 'bow', 'dodge']) hints.done(id);
     // the fixed lens and the hunter's facing, applied after the rig and the avatar ran
     if (!g.actors.__mediaUpdate) {
       const up = g.actors.update.bind(g.actors);
@@ -161,17 +173,21 @@ window.MEDIA_ADAPTER = {
   },
   cameraFree() { this._lens = null; this._rigFov = null; this.g.rig.distScale = 1; },
 
-  /** the hunter's avatar group (src/game/avatar.ts): the scene child standing at the hunter's feet with its hips at 0.96 m */
-  avatar() {
-    if (this._avatar) return this._avatar;
-    const g = this.g, f = g.player.body.position;
-    this._avatar = g.gfx.scene.children.find((c) => c.isGroup && c.children[0] && Math.abs(c.children[0].position.y - 0.96) < 0.01 && c.position.distanceTo(f) < 0.5) || null;
-    return this._avatar;
+  /** the hunter's avatar (src/game/avatar.ts, __ph.avatar) */
+  avatar() { return this.g.avatar || null; },
+
+  /**
+   * hold the hunter's facing: at rest the avatar keeps its animator's heading (src/chars/motion.ts,
+   * forward is (sin yaw, cos yaw), so camera yaw y is animator yaw y + PI); set it before the frame runs
+   */
+  holdFace() {
+    if (this._face === null) return;
+    const av = this.avatar();
+    if (av && av.anim) av.anim.yaw = this._face + Math.PI;
   },
 
   applyLens() {
     const g = this.g;
-    if (this._face !== null) { const av = this.avatar(); if (av) av.rotation.y = this._face; }
     const h = this._lens;
     if (!h) {
       // a rig hold may name its own fov (a per-view override); the rig set the game's own just before
@@ -192,6 +208,7 @@ window.MEDIA_ADAPTER = {
     const g = this.g;
     if (!g) return;
     this._wxCall = 0;
+    this.holdFace();
     if (!this._shake) { g.rig.trauma = 0; g.rig.kickP = 0; g.rig.kickY = 0; g.rig.kickVP = 0; g.rig.kickVY = 0; }
     if (this._god) { const P = g.game.player; if (P.hp < P.maxHp * 0.5) P.hp = P.maxHp * 0.85; }
     const t = this._track;
@@ -301,6 +318,30 @@ window.MEDIA_ADAPTER = {
     g.rig.yaw = D.ride.yaw;
     g.rig.snap(g.player.body.position);
     return s;
+  },
+  /**
+   * put the hunter in the saddle of mount `id` (horse, elk or ram: src/game/data/mounts.ts) where she
+   * stands, facing yaw, the way a saved game resumes a ride (Stable.resume in src/game/stable.ts)
+   */
+  mountUp(id = 'horse', yaw = this.g.rig.yaw) {
+    const g = this.g, f = g.player.body.position;
+    g.arsenal.equip(null);
+    g.game.mounts.add(id);
+    g.stable.resume({ id, aboard: true, x: f.x, y: f.y, z: f.z, yaw });
+    this._face = null;
+    g.rig.yaw = yaw;
+    g.rig.snap(f);
+  },
+  /** a lodge hunter's call in the hunters' chat (src/game/life/chat.ts): a sighting, or `text` from the nearest hunter */
+  hunterCall(text) {
+    const ch = this.g.life && this.g.life.chat;
+    if (!ch) return false;
+    this._chatOn = true;
+    if (!text && ch.callSighting(true)) return true;
+    const h = ch.nearest();
+    if (!h) return false;
+    ch.say(h, text || 'Wolves at Greyjaw Den, south-west of you. Three of them.', ['mark', 'thanks']);
+    return true;
   },
   /** look from the hunter's eye at a world point (first person aim) */
   aimAt(x, y, z) {
