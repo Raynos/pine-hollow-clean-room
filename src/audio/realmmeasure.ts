@@ -8,7 +8,7 @@ const realms = {
   forest: { env: 'forest', music: 'explore', ground: 'ground', foe: 'wolf', attack: 'lunge', gun: 'rifle' },
   mines: { env: 'cave', music: 'dwarven', ground: 'stone', foe: 'automaton', attack: 'shot', gun: 'lever' },
   canopy: { env: 'canopy', music: 'elven', ground: 'wood', foe: 'owl', attack: 'dive', gun: 'bow' },
-  heartwood: { env: 'interior', music: 'tension', ground: 'wood', foe: 'sentinel', attack: 'slam', gun: 'rifle' },
+  heartwood: { env: 'interior', music: 'tension', ground: 'wood', foe: 'wisp', attack: 'beam', gun: 'rifle' },
 } as const;
 
 export async function realmMix(realm: keyof typeof realms, fight: boolean) {
