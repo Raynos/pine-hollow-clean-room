@@ -265,3 +265,10 @@
 
 /* banners step down out of the boss bar's way */
 #ui[data-boss] .ph-banner { top: 36%; }
+
+/* the fall (src/ui/deathnote.ts): everything goes but one plain line (placeholder look, after .ph-banner) */
+#ui[data-dead] > :not(.ph-dead) { opacity: 0 !important; pointer-events: none; }
+.ph-dead { position: absolute; left: 0; right: 0; top: 40%; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.8s; }
+#ui[data-dead] .ph-dead { opacity: 1; }
+.ph-dead h2 { margin: 0; font-family: var(--serif); font-weight: 500; font-size: 30px; letter-spacing: 0.14em; color: #fff3d6; }
+.ph-dead p { margin: 8px 0 0; color: var(--gold); font-size: 14px; letter-spacing: 0.06em; }

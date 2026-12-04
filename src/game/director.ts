@@ -209,7 +209,8 @@ export class Director {
     this.offs.push(
       b.on('questStarted', dirty), b.on('questStep', dirty), b.on('questDone', dirty), b.on('questProgress', dirty),
       b.on('collectible', dirty), b.on('interact', dirty), b.on('playerRespawn', dirty),
-      b.on('playerDied', () => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; this.fellAt.x = this.pp.x; this.fellAt.y = this.pp.y; this.fellAt.z = this.pp.z; }),
+      b.on('playerDied', (e) => { this.dead = RESPAWN_DELAY; this.riding = null; this.focusE = null; this.fellAt.x = this.pp.x; this.fellAt.y = this.pp.y; this.fellAt.z = this.pp.z; this.noteFall(e.source); }),
+      b.on('playerRespawn', () => { this.fall = null; }),
       // a boss fight is its own checkpoint: fall to one and you get up at the edge of its arena, not back at the last hub
       b.on('bossStart', (e) => { const a = BOSSES[e.boss]?.arena; if (a && worldLoc(a)) g.setSafe(a); }),
       // walking onto a settlement's safe ground checks the hunter in there (Continue comes back to it; the save is written)
@@ -787,6 +788,24 @@ export class Director {
     }
     const s = worldLoc('start')!.pos;
     return { x: s.x, y: this.world.floorY(s.x, s.y + 2, s.z) ?? s.y, z: s.z, yaw: 0, from: 'start' };
+  }
+
+  /** While the hunter is down: who brought them down and the name of where they will wake (src/ui/deathnote.ts). */
+  fall: { by: string; wake: string } | null = null;
+
+  private noteFall(source: string): void {
+    // the killer: the nearest roused enemy of that kind (a legend or a boss by its own name)
+    const f = this.fellAt;
+    let by = '', bd = Infinity;
+    for (const e of this.sim.enemies) {
+      if (e.def.id !== source || e.state === 'dead') continue;
+      const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z) - (e.aggro ? 1000 : 0);
+      if (d < bd) { bd = d; by = e.boss?.name ?? e.elite?.name ?? e.def.name; }
+    }
+    // where: the place respawnPoint() will choose (it is chosen again, the same way, when the hunter gets up)
+    this.respawnPoint();
+    const id = this.respawnLoc || this.game.player.safeLoc;
+    this.fall = { by, wake: placeName(id) || 'the last safe place' };
   }
 
   /** Settlement nearest the fall, in its realm; known ones (discovered, or the last safe place) first. */

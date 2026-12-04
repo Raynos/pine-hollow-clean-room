@@ -35,6 +35,7 @@ import { buildMount } from './world/beasts';
 import { Hud, type Layout, type Marker } from './ui/hud';
 import { ELITES, ENEMIES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
+import { DeathNote } from './ui/deathnote';
 import { realmAt, placeName, Director, RESPAWN_DELAY, RESPAWN_GRACE } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
@@ -243,6 +244,7 @@ async function boot(): Promise<void> {
     return h.p ?? t;
   };
   const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
+  new DeathNote(document.getElementById('ui')!, bus, () => director.fall);   // the fall: the HUD goes, one line says who and where you wake
   const fhud = new FightHud(document.getElementById('ui')!, fight, input, bus, hud.hints);   // dodge button and cooldown, edge arrows (ui/fighthud.ts)
   const markerOf = new Map<string, Marker>();
   for (const it of director.interactables) markerOf.set(it.id, { id: it.id, pos: it.pos, name: it.label, title: it.kind === 'npc' ? NPCS[it.ref]?.title : undefined, kind: it.kind === 'npc' || it.kind === 'vendor' ? 'npc' : 'thing', mark: '' });
