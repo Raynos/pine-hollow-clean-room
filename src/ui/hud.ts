@@ -17,6 +17,7 @@ import { drawMinimap } from './mapview';
 import { NAV, navUpdate, realmOf, fogStep } from './atlas';
 import { Hints, hintText, type FireKind } from './hints';
 import { rewardCard } from './reward';
+import { nextLine } from './next';
 
 export type Layout = 'portrait' | 'landscape' | 'desktop';
 /** A labelled thing in the world: NPCs, interactables. `mark` is the quest glyph above the head. */
@@ -514,6 +515,8 @@ export class Hud {
         const mid = game.quests.currentMarker(qid); const mp = mid ? this.d.resolve(mid) : undefined;
         if (mp) { this.markerPos.x = mp.x; this.markerPos.y = mp.y; this.markerPos.z = mp.z; this.hasMarker = true; }
       }
+      const nx = nextLine(game.quests, qid ?? null, p.level);
+      if (nx) html += `<p class="next">${nx}</p>`;
       navUpdate(pos, this.hasMarker ? this.markerPos : null, performance.now());
       fogStep(pos, realmOf(pos));
       const hp2 = game.happenings.active;
