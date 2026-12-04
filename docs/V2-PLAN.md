@@ -611,15 +611,24 @@ the build keeps going.
   teleports in 57 minutes, eleven side quests, six bosses at 60%
   hits in 3.3 to 4.9 minutes, rider kept on pause, one ramp per
   lookout flight, cleanup; report in the scratchpad).
-- Running: lane T (the seven calls in `docs/PERF.md`, picture
-  unchanged, proof by pixel diff); lane U (camera pops, leaves
-  over the hunter at a gallop, the mounted lens in giants, the
-  view after the zipline, weak points on drawn heads, Vane's
-  circling); Astra batch 4 under hc (`ph-mount`, worktree
-  `astra-4`: the first fifteen minutes at a new player's aim,
-  saves, a trackpad audit, console and long frames, the flaky
-  Highbough test, review, cleanup). Jake on 2026-12-04: Astra has
-  plenty of usage, give it more; all looks stay with the lead.
+- Merged after that, main at 219 tests: lane T (`8799e92`:
+  the forest under its frame budget, first frame 610 calls and
+  2.35 M triangles to 339 and 1.92 M, picture unchanged; the
+  first frame is still over its triangle target); Astra batch 4
+  (`d23c468`: the starter rifle measured at a new player's aim,
+  Continue at all 78 story steps, 66 trackpad actions, an empty
+  console, the flaky Highbough test, solid quest props, three
+  file splits; report in the scratchpad).
+- Running: lane U (camera pops, leaves over the hunter at a
+  gallop, the mounted lens in giants, the view after the
+  zipline, weak points on drawn heads, Vane's circling); lane V
+  (gathering, crafting at a bench, caches, a puzzle per realm,
+  shop depth, the XP pace); Astra batch 5 under hc (`ph-mount`,
+  worktree `astra-5`: no hitch after the loading screen, load
+  time, people who turn to talk, prompt and hint queues,
+  mounting without a snap, hiding unseen town chunks, sound
+  measured, review). Jake on 2026-12-04: Astra has plenty of
+  usage, give it more; all looks stay with the lead.
 - Lane R's shortfalls, owed to a later engine lane: leaves over
   the hunter at a gallop (11 to 10), camera pops level (499 to
   494), the lens inside giants when mounted, the view behind the
@@ -672,9 +681,17 @@ the build keeps going.
   (`uCanopyScale.z`, realm `dapple`), bluer haze. The Lodge
   Rifle slung on the hero's back (`3973f8b`). Heartwood
   (`3d30d73`): dark cut floor, lit sap rings, bark walls.
-- Forest palette work (cooler greens, ferns, wet path, against
-  `target-first-frame.png`) waits for lane T's merge: it edits
-  the same files.
+- The lead after lane T's merge, all pushed: lit windows
+  (`cd37d74`), the thunderbore's lid (`c8cbda6`), first-person
+  gloves, sleeve and stock (`0b45e94`), grey-brown Kit bark
+  (`51b4c33`), and the forest against `target-first-frame.png`:
+  weeping birches (`a1bba53`, `scripts/gen-boughs.py`), a wet
+  grey-brown track with puddles (`397fa3a`), ferns through the
+  grass (`fc3c1db`). Owed there: more mist and light shafts,
+  lighter grass, puddles that reflect.
+- From Astra's batch 4, for the lead: thin hair casts a solid
+  shadow (no matching depth material); the loom hangs beyond
+  the archive floor.
 - Owed from lane K's notes: the aim tell is unproven at 30 m; a
   pop at 16 to 19 m where the simulated cloak becomes the still
   cape; the fall is always forward; the tracer starts at the sim's
