@@ -78,6 +78,8 @@ export class Actors {
   private readonly things: { it: Interactable; obj: THREE.Group; float: boolean }[] = [];
   private readonly rides: { it: Interactable; obj: THREE.Group }[] = [];
   private t = 0; private moteT = 0;
+  /** lane F hook: an NPC on its rounds (src/game/life/town.ts) gives its facing and pace here */
+  walk: ((ref: string) => { yaw: number; speed: number } | null) | null = null;
 
   constructor(private readonly director: Director, private readonly fx: Fx) {
     const cache = new Map<string, THREE.Group>();
@@ -106,7 +108,9 @@ export class Actors {
       const p = n.it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
       const vis = n.it.realm === realm && d2 < 90 * 90; n.rig.mesh.visible = vis; if (!vis) continue;
       const dx = player.x - p.x, dz = player.z - p.z;
-      if (dx * dx + dz * dz < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 4); }
+      const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
+      if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 5); n.pose.state = w.speed > 0.1 ? 'wander' : 'idle'; n.pose.pace = Math.min(1, w.speed / 2.5); n.pose.gait += w.speed * dt * 3.2; }
+      else if (dx * dx + dz * dz < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 4); }
       n.rig.mesh.position.set(p.x, p.y, p.z); n.rig.mesh.rotation.y = n.yaw;
       n.pose.time += dt; n.rig.pose(n.pose);
     }
