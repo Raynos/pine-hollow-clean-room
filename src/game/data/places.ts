@@ -63,6 +63,7 @@ export const PLACE_NAMES: Record<LocId, string> = {
   forge: 'The Great Forge',
   glimmer: 'Glimmerdeep',
   undertarn: 'The Undertarn',
+  tarn_approach: 'Undertarn Approach',
   crawlnest: 'The Crawl Nest',
   batroost: 'Dripwing Roost',
   foundry: 'The Foundry',

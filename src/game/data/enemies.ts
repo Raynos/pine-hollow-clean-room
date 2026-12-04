@@ -515,7 +515,7 @@ export const CAMPS: CampDef[] = [
   camp('c_sw_alder_wolves', 'alder_wood', 'stillwater', 12, [3, 4], [['sw_wolf', 2]], 120),
   camp('c_sw_mill', 'mill_wood', 'stillwater', 14, [3, 4], [['sw_wolf', 3]], 120),
   // Ashridge 4-6
-  camp('c_ar_track_w', 'hound_hollow', 'ashridge', 16, [4, 4], [['ar_hound', 3]], 110),
+  camp('c_ar_track_w', 'hound_hollow', 'ashridge', 16, [4, 4], [['ar_hound', 4]], 110),
   camp('c_ar_poachers', 'poachers', 'ashridge', 24, [4, 5], [['ar_gunner', 3], ['ar_skirm', 2]], 150, 0.1),
   camp('c_ar_poachers_pens', 'ash_pens', 'ashridge', 10, [4, 5], [['ar_hound', 3], ['ar_gunner', 1]], 150, 0.1),
   camp('c_ar_old_bridge', 'bridge_wood', 'ashridge', 14, [5, 5], [['ar_skirm', 3], ['ar_hound', 2]], 140),
@@ -534,6 +534,7 @@ export const CAMPS: CampDef[] = [
   camp('c_bk_glimmer', 'glimmer_drift', 'brakkenhold', 12, [8, 8], [['bk_crawler', 5]], 120),
   camp('c_bk_glimmer_high', 'shard_gallery', 'brakkenhold', 12, [8, 8], [['bk_bat', 3], ['bk_crawler', 2]], 130),
   camp('c_bk_undertarn', 'undertarn', 'brakkenhold', 22, [8, 9], [['bk_bat', 4]], 140),
+  camp('c_bk_tarn_approach', 'tarn_approach', 'brakkenhold', 6, [8, 9], [['bk_bat', 2]], 140),
   camp('c_bk_crawlnest', 'crawlnest', 'brakkenhold', 22, [8, 8], [['bk_crawler', 6]], 110, 0.1),
   camp('c_bk_crawlnest_deep', 'crawlnest', 'brakkenhold', 16, [9, 9], [['bk_crawler', 4], ['bk_bat', 2]], 130, 0.1),
   camp('c_bk_batroost', 'batroost', 'brakkenhold', 20, [8, 8], [['bk_bat', 5]], 130),

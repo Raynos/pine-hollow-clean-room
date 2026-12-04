@@ -8,7 +8,8 @@
 // window.__bot = { log, god, stop(), clock(), walk: { metres, tps } }
 (async () => {
   const p = window.__ph; if (!p) return 'no __ph';
-  const { QUESTS, WEAPONS } = await import('/src/game/data/index.ts');
+  const { QUESTS, WEAPONS, LOOT } = await import('/src/game/data/index.ts');
+  const side = window.__side && QUESTS[window.__side];
   const { realmAt } = await import('/src/game/director.ts');
   const q = p.game.quests, P = p.game.player, D = p.director;
   const timer = window.__botClock ?? { now: () => performance.now(), every: setInterval.bind(window), clear: clearInterval.bind(window) };
@@ -136,14 +137,27 @@
   const live = (e) => e.state !== 'dying' && e.state !== 'dead' && e.hp > 0;
   const nearest = (pred) => { const f = feet(); let best = null, bd = 1e9; for (const e of p.sim.enemies) { if (!live(e) || !pred(e)) continue; const d = Math.hypot(e.pos.x - f.x, e.pos.y - f.y, e.pos.z - f.z); if (d < bd) { bd = d; best = e; } } return best; };
   const fight = (pred, home) => {
-    let e = nearest(pred);
+    const f = feet();
+    if (home && Math.hypot(home.x - f.x, home.y - f.y, home.z - f.z) > 48) {
+      target = null;
+      goNear(home, 8);
+      return;
+    }
+    const relevant = e => pred(e) && (!home || Math.hypot(e.pos.x - home.x, e.pos.y - home.y, e.pos.z - home.z) < 60);
+    const visible = e => Math.hypot(e.pos.x - f.x, e.pos.z - f.z) < 32 &&
+      p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + e.def.height * 0.55, e.pos.z);
+    const e = nearest(e => relevant(e) && visible(e)) ?? nearest(relevant);
     if (!e) { target = null; if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 14) goNear(home, 8); return; }
-    const f = feet(); const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z);
+    const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z);
     if (!W && home && Math.abs(f.y - home.y) > 7 && Math.hypot(home.x - f.x, home.z - f.z) < 40) { tp(home.x, home.y, home.z); return; }   // strayed onto a ledge or a roof: back to the floor of the fight
     const sees = p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + (e.def.flies ? 0.5 : 1), e.pos.z);
     if (W) {
       // on foot: close in until it is in sight and within 26 m, then stand and shoot
-      if (!sees) goNear(e.pos, 2.5); else if (d > 26) goNear(e.pos, 20); else W.route = null;
+      if (!sees || d > 26) {
+        const end = W.route?.at(-1);
+        if (!end || Math.hypot(end.x - e.pos.x, end.y - e.pos.y, end.z - e.pos.z) > 6)
+          goNear(e.pos, sees ? 20 : 2.5);
+      } else W.route = null;
     } else if (e.def.flies) { if (home && Math.hypot(home.x - f.x, home.z - f.z, home.y - f.y) > 30) tp(home.x, home.y, home.z); else if (!sees && ++blind > 40) { blind = 0; const fy = p.world.floorY(e.pos.x, e.pos.y, e.pos.z); if (fy !== null && fy > e.pos.y - 12) tp(e.pos.x + 2, fy, e.pos.z + 2); } }
     else if (d > 26 || !sees) stand(e.pos, e.pos.y > p.groundHeight(e.pos.x, e.pos.z) + 2 || e.pos.y < -15 ? 3.5 : 13);
     target = e;
@@ -165,7 +179,7 @@
   const done = (id) => 'DONE ' + id + ' L' + P.level + ' t' + Math.round(bot.clock()) + ' deaths' + deaths + (W ? ' walked' + Math.round(W.metres) + 'm tps' + W.tps : '');
   p.bus.on('questDone', ({ quest }) => {
     log.push(done(quest));
-    if (quest === 'mq9_king') { log.push('THE_END'); bot.stop(); }
+    if (quest === (side?.id ?? 'mq9_king')) { log.push('THE_END'); bot.stop(); }
   });
   const a = timer.every(() => {
     if (bot.paused) return;   // a test drives the walker itself (bot.nav.go)
@@ -176,17 +190,31 @@
     if (p.hud.talking) { target = null; if (W) W.route = null; p.hud.advance(); return; }
     if (p.panels.open) p.panels.close();
     if (D.ride) { target = null; if (W) W.route = null; return; }
+    if (side && q.status(side.id) === 'available') {
+      const giver = D.interactables.find(it => it.id === 'npc:' + side.giver);
+      if (!last) { last = 'offer ' + side.id; log.push(last + ' L' + P.level); }
+      if (giver) use(giver, 2);
+      if (++stuck === 3000) log.push('STUCK ' + last + ' at ' + at());
+      return;
+    }
+    if (side && q.status(side.id) === 'active') q.track(side.id);
     const id = q.tracked;
     if (!id) { const g = D.interactables.find((i) => i.kind === 'npc' && i.mark === '!'); if (g) { if (!W && g.realm !== D.area.realm) tp(g.pos.x, g.pos.y, g.pos.z); use(g, 2); } else if (last !== 'idle') { last = 'idle'; log.push('idle L' + P.level + ' t' + Math.round(bot.clock())); } return; }
     const run = q.toJSON().active.find((r) => r.id === id); const def = QUESTS[id]; const step = def.steps[run.step];
     const key = id + ':' + step.id; if (key !== last) { last = key; stuck = 0; log.push(key + ' L' + P.level + ' t' + Math.round(bot.clock())); }
     const o0 = step.objectives[0];
     if (++stuck === 600) log.push('slow ' + key + ' at ' + at()); else if (stuck === (o0 && o0.kind === 'boss' ? 9000 : 3000)) log.push('STUCK ' + key + ' at ' + at());   // 2 min on a step is slow, 10 is stuck
+    if (log.at(-1)?.startsWith('STUCK ')) { bot.stop(); return; }
     const oi = step.objectives.findIndex((o, i) => q.objectiveOpen(id, i)); if (oi < 0) return; const o = step.objectives[oi];
     const home = step.marker ? D.resolve(step.marker) : null;
     if (o.kind !== 'kill' && o.kind !== 'boss' && o.kind !== 'defend' && o.kind !== 'collect') target = null;
     switch (o.kind) {
       case 'talk': { const it = D.interactables.find((i) => i.id === 'npc:' + o.npc); if (it) use(it, 2); break; }
+      case 'collect': {
+        fight(e => LOOT[e.def.loot]?.rolls.some(drop => drop.item === o.item), home);
+        if (!target && home) goNear(home, 6);
+        break;
+      }
       case 'reach': { const l = D.resolve(o.loc); if (l) { if (W) goNear(l, Math.max(1.5, Math.min(5, (o.radius ?? 14) * 0.3))); else tp(l.x + 1.5, l.y, l.z + 1.5); } break; }
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
@@ -208,7 +236,9 @@
   }, 200);
   // aim: not while walking a route (the stick follows the route then)
   const b = timer.every(() => {
-    const e = target; if (!e || !live(e) || (W && W.route)) return;
+    const e = target;
+    p.dbg.aim = !!e && live(e) && !W?.route;
+    if (!p.dbg.aim) return;
     const c = p.gfx.camera.position; const dx = e.pos.x - c.x, dy = e.pos.y + (e.def.height || 1.2) * 0.55 * ((e.scale || 1) / (e.def.scale || 1)) - c.y, dz = e.pos.z - c.z;
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.01;
   }, 30);
@@ -220,7 +250,20 @@
     if (lastF) { const m = Math.hypot(f.x - lastF.x, f.z - lastF.z); if (m < 5) W.metres += m; }
     lastF = { x: f.x, z: f.z };
     const r = W.route;
-    if (!r || P.dead || D.ride || p.hud.talking) { p.dbg.my = 0; p.dbg.mx = 0; p.dbg.sprint = false; return; }
+    if (!r || P.dead || D.ride || p.hud.talking) {
+      p.dbg.my = 0; p.dbg.mx = 0; p.dbg.sprint = false;
+      if (!r && target && live(target) && !P.dead && !D.ride && !p.hud.talking) {
+        const dx = f.x - target.pos.x, dz = f.z - target.pos.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.1 && d < 8 && Math.abs(f.y - target.pos.y) < 3) {
+          const x = f.x + 2 * dx / d, z = f.z + 2 * dz / d;
+          const ground = p.world.floorY(x, f.y + 0.8, z);
+          if (ground !== null && Math.abs(ground - f.y) < 0.9 &&
+              p.world.los(f.x, f.y + 0.8, f.z, x, f.y + 0.8, z)) p.dbg.my = -1;
+        }
+      }
+      return;
+    }
     let pt = r[W.i];
     while (W.i < r.length - 1 && Math.hypot(pt.x - f.x, pt.z - f.z) < 2.2 && Math.abs(pt.y - f.y) < 2.5) pt = r[++W.i];
     const dx = pt.x - f.x, dz = pt.z - f.z;

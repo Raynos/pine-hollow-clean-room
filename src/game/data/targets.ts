@@ -64,7 +64,7 @@ export const TARGETS: Record<string, TargetDef> = {
   archive_loom: { label: 'Song-loom', verb: 'Set the embers in the loom', prop: 'loom', at: [['archive', 7, 2]] },
   aerie_nest: {
     label: 'Clean nest', verb: 'Settle a fledgling', prop: 'nest',
-    at: [['aerie', 8, 0], ['aerie', -4, 7], ['aerie', -4, -7]],
+    at: [['aerie', -5, -1], ['aerie', 1, 2], ['aerie', 5, 2]],
   },
   listening_stone: {
     label: 'Loud stone', verb: 'Listen at the stone', prop: 'stone',
