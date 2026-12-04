@@ -1,5 +1,5 @@
 // Reading the fight and the bosses (lane D stage 2, steps 5 and 7): fixed wind-ups and shapes for
-// big attacks, con colours, pack flanks, legend tricks, and a Garrick Vane fight of 3 to 5 minutes.
+// big attacks, con colours, pack flanks, legend tricks, and every boss fight 3 to 5 minutes long.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { load, unload } from './load.mjs';
@@ -68,3 +68,39 @@ test('Garrick Vane takes 3 to 5 minutes with the lever rifle at level 6 (the mod
   const s = fightSeconds(hp, lever, weaponDamage(lever, b.level, 15, false), def.weakPoint.mult);
   assert.ok(s >= BOSSFIGHT.minSec && s <= BOSSFIGHT.maxSec, `${(s / 60).toFixed(1)} min`);
 });
+
+/**
+ * The weapon a hunter fights a boss with: the best (by the model) of the starting rifle and every
+ * weapon the main story has handed over before the quest with that boss in it. A world boss comes
+ * after the whole story. The hunter is at the boss's level.
+ */
+async function expected(bossId) {
+  const { fightSeconds } = await load('/src/game/ai/bosses.ts');
+  const { weaponDamage, enemyHp } = await load('/src/game/combat.ts');
+  const { BOSSES, ENEMIES, WEAPONS, QUESTS, MAIN_QUEST_ORDER, WORLD_BOSSES } = await load('/src/game/data/index.ts');
+  const { STARTER_WEAPON } = await load('/src/game/game.ts');
+  const b = BOSSES[bossId], def = ENEMIES[b.base], hp = enemyHp(def, b.level, { boss: b });
+  const owned = [STARTER_WEAPON];
+  for (const id of MAIN_QUEST_ORDER) {
+    const q = QUESTS[id];
+    if (!WORLD_BOSSES.includes(bossId) && q.steps.some((s) => s.objectives.some((o) => o.kind === 'boss' && o.boss === bossId))) break;
+    for (const w of q.reward.unlock ?? []) owned.push(w);
+  }
+  const secs = (w) => fightSeconds(hp, WEAPONS[w], weaponDamage(WEAPONS[w], b.level, 15, false), def.weakPoint.mult);
+  const best = owned.filter((w) => WEAPONS[w].level <= b.level).sort((x, y) => secs(x) - secs(y))[0];
+  return { best, s: secs(best), owned, secs };
+}
+
+for (const [id, name, weapon] of [
+  ['bs_chief', 'Garrick Vane', 'pistol'], ['bs_engine', 'The Taproot Engine', 'starstring'], ['bs_king', 'The Hollow King', 'starstring'],
+  ['bs_ashmantle', 'Ashmantle', 'starstring'], ['bs_tarnmother', 'The Tarnmother', 'starstring'], ['bs_stormcrest', 'Stormcrest', 'starstring'],
+]) {
+  test(`${name} takes 3 to 5 minutes with the best weapon the story has given by then (${weapon})`, async () => {
+    const { BOSSFIGHT } = await load('/src/game/ai/bosses.ts');
+    const r = await expected(id);
+    assert.equal(r.best, weapon, `the hunter holds ${r.owned.join(', ')}`);
+    assert.ok(r.s >= BOSSFIGHT.minSec && r.s <= BOSSFIGHT.maxSec, `${(r.s / 60).toFixed(1)} min with ${r.best}`);
+    // and no weapon the hunter holds makes it a rout
+    for (const w of r.owned) assert.ok(r.secs(w) >= BOSSFIGHT.minSec * 0.9, `${w}: ${(r.secs(w) / 60).toFixed(1)} min`);
+  });
+}
