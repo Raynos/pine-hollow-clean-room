@@ -52,6 +52,22 @@ test('a post on the arm, near the lens or near her, never pulls the view in', as
   assert.ok(cam.position.z < 2.0, `a wall 2 m behind: the lens at ${cam.position.z.toFixed(2)}`);
 });
 
+test('a lens craned high over her, close across the ground, does not hide her', async () => {
+  // shut in on every side 1 m out (a giant's root flare at her back, boughs over her): the arm cranes
+  // up over her head. On a tall phone screen the review saw her fade out there: the fade read the
+  // distance across the ground only, and a lens 0.7 m over her head counted as inside the hood
+  const { THREE, r, cam } = await rig(posts([], () => 1.0));
+  const feet = new THREE.Vector3(0, 0, 0);
+  for (let i = 0; i < 120; i++) r.update(DT, { ...input(feet), portrait: true });
+  const across = Math.hypot(cam.position.x, cam.position.z), over = cam.position.y - 1.77;
+  assert.ok(across < 0.55 && over > 0.6, `the lens craned over her: ${across.toFixed(2)} m out, ${over.toFixed(2)} m up`);
+  assert.ok(r.heroAlpha > 0.5, `lens ${over.toFixed(2)} m over her head: she is drawn at ${r.heroAlpha.toFixed(2)}`);
+  // but a lens at her hair (shut in 0.5 m out) still hides her: that is inside her head
+  const t = await rig(posts([], () => 0.5));
+  for (let i = 0; i < 120; i++) t.r.update(DT, { ...input(feet), portrait: true });
+  assert.ok(t.r.heroAlpha < 0.5, `a lens at her hair: she is drawn at ${t.r.heroAlpha.toFixed(2)}`);
+});
+
 test('the uprights cut are the thin ones on the line from the lens to her, or at the lens', async () => {
   const { pickOccluders } = await load('/src/game/occluders.ts');
   const u = (x, z, r, label = 'lodge') => ({ x, y: 1.5, z, hh: 1.5, r, handle: 1, label });

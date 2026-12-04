@@ -9,6 +9,10 @@ import { AHEAD, ARM, HOLD, POST, armPlan, easeArm, heroAlpha, keepPitch, type Ar
 const LENS = 0.24, SKIN = 0.05;
 /** lane N: the shortest arm a tree's crown pulls the lens in to (the boughs have no colliders) */
 const CROWN_MIN = 1.3;
+/** lane W: how far short of a crown's edge the lens is kept, metres. Half the lens's ball (lanes N to U)
+ *  left the lens in the boughs on 79 frames of the camera bot's run, 72 of them at a gallop, and more
+ *  once trunks no longer held the arm in among the trees; a margin past the ball buys the easing time. */
+const CROWN_PAD = 0.36;
 /** lane U: the fastest the keep-the-hunter-in-view tilt turns the view, radians a second */
 const TILT_RATE = 2.5;
 /** lane U: how far the pivot may duck out of something solid (metres tried, the floor over the feet) and how fast */
@@ -298,7 +302,7 @@ export class CameraRig {
         const d = this.armDir(this.probe, yaw + turn, pitch, this.crane, side, lift);
         const room = this.physics.sphereCastWhere(this.from, d, LENS, want, Layer.World, i.exclude, this.solid);
         let ahead = room < want ? Math.max(ARM.min * 0.5, room - SKIN) : want;
-        if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, LENS * 0.5); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
+        if (this.crowns && ahead > CROWN_MIN) { const c = this.crowns.enter(this.from, d, ahead, CROWN_PAD); if (c < ahead) ahead = Math.max(CROWN_MIN, c - SKIN); }
         if (ahead < w.ahead) { w.ahead = ahead; target = Math.min(target, ahead); }
       }
     }
@@ -306,7 +310,7 @@ export class CameraRig {
     // lane N: a crown on the arm: the lens stops at its edge, not among the needles (down to CROWN_MIN).
     // Lane U: eased in like the look-ahead (boughs have no collider to keep out of): cutting the arm at a
     // crown was nine in ten of the view's jumps at a gallop.
-    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, LENS * 0.5); if (c < target) target = w.crown = Math.max(CROWN_MIN, c - SKIN); }
+    if (third && this.crowns && target > CROWN_MIN) { const c = this.crowns.enter(this.pivot, this.dir, target, CROWN_PAD); if (c < target) target = w.crown = Math.max(CROWN_MIN, c - SKIN); }
     // lane R: eased in, held, eased out; never past what the sweep found clear (boom.ts easeArm)
     this.arm.dist = this.dist; this.dist = easeArm(this.arm, target, Math.min(free, hard), dt);
     w.target = target; w.dist = this.dist; w.crane = this.crane; w.px = this.pivot.x; w.py = this.pivot.y; w.pz = this.pivot.z;
@@ -329,7 +333,11 @@ export class CameraRig {
 
     cam.position.lerpVectors(this.tp, this.eye, fp);
     // the hunter fades out when the lens is in the hood
-    this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, cam.position.z - i.feet.z)) : 0;
+    // Lane W: by the lens's distance from her body (feet to the top of the head), not across the ground
+    // only: a lens craned up over her (a giant's root flare at her back, on a tall phone screen most of
+    // all) is a metre above the hood, yet it stood less than 0.55 m out across the ground and hid her
+    const top = this.pivot.y + 0.15, ly = cam.position.y, dy = ly > top ? ly - top : ly < i.feet.y ? i.feet.y - ly : 0;
+    this.heroAlpha = third ? heroAlpha(Math.hypot(cam.position.x - i.feet.x, dy, cam.position.z - i.feet.z)) : 0;
     // a craned lens looks down just enough to keep the hunter in the picture; aim (forward) is untouched
     let tilt = 0;
     if (this.crane > 0 && fp < 1) {

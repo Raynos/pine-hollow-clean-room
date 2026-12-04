@@ -43,7 +43,11 @@
     const C = L.CRAG, gy = L.groundHeight(C.x, C.z);
     const ring = (h, y) => { const q = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]].map(([x, z]) => [C.x + x, C.z + z]); let out = []; for (let i = 1; i < q.length; i++) out = out.concat(line(q[i - 1], q[i], y, 0.8)); return out; };
     const arena = [...ring(4.3, gy + 20.8), ...ring(4.0, gy + 15.6)];
-    return { porch: { pts: porch, turnEvery: 3 }, firstwalk: { pts: walk, turnEvery: 10 }, arena: { pts: arena, turnEvery: 4 } };
+    // the woods: the south track (the Birch Run, where the review's portrait lens went into the hunter
+    // beside a trunk), its wooded verges as much as its middle: the walk weaves 3 m either side of it
+    const sp = L.PATHS.find((q) => q.id === 'south'), ss = L.resample(sp.pts, 1.0, sp.closed);
+    const woods = ss.map((q, i) => { const a = ss[Math.max(0, i - 1)], b = ss[Math.min(ss.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, w = 3 * Math.sin(i / 9); return [q[0] - dz / l * w, q[1] + dx / l * w]; }).filter(([x, z]) => Math.abs(x) < 244 && Math.abs(z) < 244);
+    return { porch: { pts: porch, turnEvery: 3 }, firstwalk: { pts: walk, turnEvery: 10 }, arena: { pts: arena, turnEvery: 4 }, woods: { pts: woods, turnEvery: 6 } };
   }
 
   /** what the rays from the lens to points on a body meet: { thin, wall, self } shares (0..1) */
@@ -83,7 +87,7 @@
     startAt(0);
     rig.yaw = Math.atan2(pts[0][0] - pts[2][0], pts[0][1] - pts[2][1]); rig.pitch = 0.06; rig.snap(body.position);
     const intent = { x: 0, y: 1, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
-    const res = { name, metres: +total.toFixed(0), frames: 0, seen: 0, thin: 0, wall: 0, thinSum: 0, pop: 0, arm: 0, short: 0, stuck: 0, worst: [] };
+    const res = { name, metres: +total.toFixed(0), frames: 0, seen: 0, thin: 0, wall: 0, thinSum: 0, pop: 0, arm: 0, short: 0, hood: 0, inside: 0, stuck: 0, worst: [] };
     let idx = 0, t = 0, bestProg = 0, bestT = 0, nextTurn = r.turnEvery, spin = 0, lastArm = -1;
     const maxT = total / 1.5 + 60;
     while (t < maxT) {
@@ -109,6 +113,9 @@
       const c = cam.position, arm = Math.hypot(c.x - pos.x, c.y - pos.y - 1.62, c.z - pos.z);
       if (lastArm >= 0 && Math.abs(arm - lastArm) > 0.3) res.pop++;
       lastArm = arm; res.arm += arm; if (arm < 2.2) res.short++;
+      // the lens in the hood (the hunter faded out), and the lens inside a collider (a trunk it passed)
+      if (rig.fp < 0.5 && rig.heroAlpha < 0.5) res.hood++;
+      let inside = false; ph.overlapSphere(c, 0.18, 1 | 16, (_t, hd) => { if (hd !== body.collider && ph.labels.get(hd) !== 'terrain') inside = true; }); if (inside) res.inside++;
       if (rig.fp < 0.5 && rig.heroAlpha > 0.5) {
         res.seen++;
         RT.set(Math.cos(rig.yaw), 0, -Math.sin(rig.yaw));
@@ -122,6 +129,30 @@
     res.thinMean = res.seen ? +(res.thinSum / res.seen).toFixed(3) : null; delete res.thinSum;
     res.arm = res.frames ? +(res.arm / res.frames).toFixed(2) : null;
     return JSON.stringify(res);
+  };
+
+  /** Stand at every point of a grid (step metres) within r of (cx, cz) and look 16 ways, letting the arm
+   *  settle each time: how many of those views have the lens in the hood or inside something. */
+  S.probe = (cx, cz, r = 12, step = 2) => {
+    const p = window.__ph, pl = p.player, body = pl.body, ph = p.world.physics, rig = p.rig, cam = p.gfx.camera, dt = 1 / 30;
+    const out = { views: 0, hood: 0, inside: 0, short: 0, arm: 0, bad: [] };
+    for (let x = cx - r; x <= cx + r; x += step) for (let z = cz - r; z <= cz + r; z += step) {
+      if (Math.hypot(x - cx, z - cz) > r) continue;
+      const fy = p.world.floorY(x, p.groundHeight(x, z) + 1.5, z) ?? p.groundHeight(x, z);
+      let blocked = false; ph.overlapSphere({ x, y: fy + 0.9, z }, 0.35, 1, () => { blocked = true; }); if (blocked) continue;
+      pl.teleport(x, fy + 0.05, z);
+      for (let k = 0; k < 16; k++) {
+        rig.yaw = k * Math.PI / 8; rig.pitch = 0.06; rig.snap(body.position);
+        for (let f = 0; f < 45; f++) rig.update(dt, { feet: body.position, mounted: false, crouch: false, speed: 0, grounded: true, swimming: false, portrait: p.gfx.portrait, exclude: body.collider });
+        const c = cam.position, f = body.position, arm = Math.hypot(c.x - f.x, c.y - f.y - 1.62, c.z - f.z);
+        out.views++; out.arm += arm; if (arm < 2.2) out.short++;
+        let inside = false; ph.overlapSphere(c, 0.18, 1 | 16, (_t, hd) => { if (hd !== body.collider && ph.labels.get(hd) !== 'terrain') inside = true; });
+        if (inside) out.inside++;
+        if (rig.heroAlpha < 0.5) { out.hood++; if (out.bad.length < 10) out.bad.push({ x: +x.toFixed(1), z: +z.toFixed(1), yaw: +rig.yaw.toFixed(2), arm: +arm.toFixed(2), why: JSON.stringify(rig.why) }); }
+      }
+    }
+    out.arm = +(out.arm / Math.max(1, out.views)).toFixed(2);
+    return JSON.stringify(out);
   };
 
   S.talks = async (o = {}) => {

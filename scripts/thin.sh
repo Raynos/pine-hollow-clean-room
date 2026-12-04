@@ -23,7 +23,7 @@ sleep 4
 agent-browser eval "$(cat "$DIR/thinbot.js")" >/dev/null
 {
   echo '{'
-  for r in ${THIN_RUNS:-porch firstwalk arena}; do
+  for r in ${THIN_RUNS:-porch firstwalk arena woods}; do
     v=$(agent-browser eval "window.__thin.run('$r')")
     printf '"%s": %s,\n' "$r" "$v"
   done
