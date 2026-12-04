@@ -2,22 +2,16 @@
 // ride vehicles. Positions are read live from the director's interactables.
 import * as THREE from 'three';
 import type { Director, Interactable } from '../game/director';
-import { BIPEDS, buildBiped, type BipedSpec, type Pose, type RigInst, type Skin } from './rigs';
+import { Avatar, type AvatarPose } from '../game/avatar';
+import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
 import { Kit } from './kit';
 import { canoe } from './sites';
 import type { Fx } from '../fx/fx';
 
 type RGB = [number, number, number];
 const rgb = (h: number): RGB => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
-const DWARF: BipedSpec = { h: 1.34, shoulder: 0.3, limb: 0.078, torso: 0.25, head: 0.135, style: 'human', beard: true, hair: [0.16, 0.07, 0.025], skin: [0.27, 0.16, 0.11] };
-const ELF: BipedSpec = { h: 1.98, shoulder: 0.2, limb: 0.046, torso: 0.14, head: 0.1, style: 'human', ears: true, cloak: true, hair: [0.3, 0.28, 0.2], skin: [0.3, 0.24, 0.2], accent: [0.2, 0.22, 0.16] };
-const HUMAN: BipedSpec = { h: 1.78, shoulder: 0.22, limb: 0.055, torso: 0.17, head: 0.11, style: 'human' };
-const dim = (h: number, l: number): RGB => { const c = rgb(h), k = l / Math.max(0.01, (c[0] + c[1] + c[2]) / 3); return [c[0] * k, c[1] * k, c[2] * k]; };
-const LOOKS: Record<string, [BipedSpec, number, Skin]> = {
-  hunter: [{ ...HUMAN, hat: true, pack: true, accent: [0.16, 0.05, 0.02] }, 0x5a4a36, 'cloth'], ranger: [{ ...HUMAN, hood: true, cloak: true, pack: true }, 0x34482c, 'cloth'], trader: [{ ...HUMAN, accent: [0.2, 0.13, 0.04], hair: [0.1, 0.05, 0.02] }, 0x70503a, 'cloth'], miller: [{ ...HUMAN, hat: true, hair: [0.2, 0.19, 0.17] }, 0x8a8070, 'cloth'], sawyer: [{ ...HUMAN, beard: true, hair: [0.09, 0.04, 0.02] }, 0x6e3c2c, 'cloth'],
-  dwarf_miner: [DWARF, 0x5c4a3a, 'cloth'], dwarf_smith: [DWARF, 0x6a3e28, 'cloth'], dwarf_thane: [DWARF, 0x8a6a34, 'bronze'],
-  elf_archer: [ELF, 0x6f8a78, 'cloth'], elf_keeper: [ELF, 0x9aa6b0, 'cloth'], elf_speaker: [ELF, 0xc8ccb8, 'pale'],
-};
+/** an NPC nearer the camera than this is drawn as the full person; farther, at the phone level */
+const NPC_NEAR = 14;
 
 /** Quest props, built around the origin (y = 0 is the floor). */
 function prop(name: string): THREE.Group {
@@ -72,9 +66,15 @@ function vehicle(kind: string, deep = false): THREE.Group {
 }
 
 const _p = new THREE.Vector3();
+interface Npc {
+  it: Interactable; kind: NpcLook; look: Look;
+  near: Avatar | null; far: Avatar | null; cur: Avatar | null;
+  yaw: number; speed: number; stride: number; feet: THREE.Vector3; seen: boolean; stagger: number;
+}
 export class Actors {
   readonly group = new THREE.Group();
-  private readonly npcs: { it: Interactable; rig: RigInst; pose: Pose; yaw: number }[] = [];
+  private readonly npcs: Npc[] = [];
+  private frame = 0;
   private readonly things: { it: Interactable; obj: THREE.Group; float: boolean }[] = [];
   private readonly rides: { it: Interactable; obj: THREE.Group }[] = [];
   private t = 0; private moteT = 0;
@@ -87,10 +87,9 @@ export class Actors {
     for (const it of director.interactables) {
       i++;
       if (it.kind === 'npc' || it.kind === 'vendor') {
-        const [spec, tint, skin] = LOOKS[it.prop] ?? LOOKS.hunter;
-        const rig = buildBiped(spec, skin === 'cloth' ? dim(tint, 0.06) : rgb(tint), skin); rig.u.uH.value = rig.height; rig.mesh.frustumCulled = false; rig.mesh.visible = false;
-        this.group.add(rig.mesh);
-        this.npcs.push({ it, rig, yaw: i * 2.4, pose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 1, atk: 'melee', time: i * 3.7, hit: 0, phase: i, aggro: false, dying: 0 } });
+        // a person of their trade, built when first seen (src/chars/person.ts NPC_LOOKS)
+        const kind = NPC_LOOKS[it.prop] ?? NPC_LOOKS.hunter;
+        this.npcs.push({ it, kind, look: varyLook(kind.look, i * 7 + it.ref.length * 131 + it.ref.charCodeAt(0), it.prop === 'miller' || it.prop.startsWith('elf') || it.prop === 'dwarf_thane'), near: null, far: null, cur: null, yaw: i * 2.4, speed: 0, stride: 0, feet: new THREE.Vector3(), seen: false, stagger: i });
       } else if (it.kind === 'ride') {
         const obj = vehicle(it.prop, it.id.includes('deep')); obj.visible = false; this.group.add(obj); this.rides.push({ it, obj });
       } else if (it.kind !== 'board') {
@@ -104,15 +103,35 @@ export class Actors {
   update(dt: number, cam: THREE.Vector3, player: { x: number; y: number; z: number }): void {
     this.t += dt; this.moteT -= dt; const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
     const realm = this.director.area.realm;
+    this.frame++;
     for (const n of this.npcs) {
       const p = n.it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
-      const vis = n.it.realm === realm && d2 < 90 * 90; n.rig.mesh.visible = vis; if (!vis) continue;
-      const dx = player.x - p.x, dz = player.z - p.z;
+      const vis = n.it.realm === realm && d2 < 90 * 90;
+      if (!vis) { if (n.cur) { n.cur.group.visible = false; n.cur = null; } n.seen = false; continue; }
+      // the full person close by, the phone level beyond (with a band between, so it does not flicker)
+      const near = d2 < (n.cur && n.cur === n.near ? (NPC_NEAR + 3) ** 2 : NPC_NEAR ** 2);
+      let a = near ? n.near : n.far;
+      if (!a) {
+        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale });
+        a.group.name = 'npc:' + n.it.ref + (near ? ':near' : ':far');
+        if (!near) a.group.traverse((o) => { o.castShadow = false; });
+        this.group.add(a.group); if (near) n.near = a; else n.far = a;
+      }
+      if (n.cur !== a) { if (n.cur) n.cur.group.visible = false; a.group.visible = true; n.cur = a; n.seen = false; }
+      // far ones move at a quarter of the frames
+      const slow = d2 > 45 * 45, step = slow ? 4 : 1;
+      if (slow && n.seen && (this.frame + n.stagger) % 4 !== 0) continue;
+      const dx = player.x - p.x, dz = player.z - p.z, pd2 = dx * dx + dz * dz;
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
-      if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 5); n.pose.state = w.speed > 0.1 ? 'wander' : 'idle'; n.pose.pace = Math.min(1, w.speed / 2.5); n.pose.gait += w.speed * dt * 3.2; }
-      else if (dx * dx + dz * dz < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 4); }
-      n.rig.mesh.position.set(p.x, p.y, p.z); n.rig.mesh.rotation.y = n.yaw;
-      n.pose.time += dt; n.rig.pose(n.pose);
+      n.speed = w ? w.speed : 0;
+      if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
+      else if (pd2 < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 4); }
+      n.feet.set(p.x, p.y, p.z);
+      const moving = n.speed > 0.25, look = pd2 < 81 ? Math.atan2(dx, dz) : n.yaw;
+      const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
+      if (!moving) P.face = n.yaw + Math.PI;
+      a.update(n.seen ? dt * step : 0.016, n.feet, look + Math.PI, P, false);
+      n.seen = true;
     }
     for (const th of this.things) {
       const it = th.it, p = it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;

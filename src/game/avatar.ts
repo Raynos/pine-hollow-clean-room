@@ -35,13 +35,17 @@ export class Avatar {
   private wasGround = true; private lastVy = 0; private readonly vel = v3(); private started = false; private readonly lastFeet = v3();
   private readonly ground: GroundProbe;
 
-  /** `look`: another person on the same rig (the lodge's hunters, src/game/life/crowd.ts) */
-  constructor(o: { phone?: boolean; ground?: GroundProbe; look?: Look } = {}) {
+  private readonly worn: boolean;
+  /** `look`: another person on the same rig (the lodge's hunters, src/game/life/crowd.ts). `cloak` false: no
+   *  cloak on the back (townsfolk). `scale`: [girth, height] of the whole body (dwarves, elves). */
+  constructor(o: { phone?: boolean; ground?: GroundProbe; look?: Look; cloak?: boolean; scale?: [number, number] } = {}) {
+    this.worn = o.cloak ?? true;
     const P = this.person = buildPerson(o.look ?? HUNTER, o.phone ? 0.5 : 1); this.anim = new Animator(P);
     this.ground = o.ground ?? ((_x, _z, y, n) => { n?.set(0, 1, 0); return y; });
     this.group.add(P.root);
     const cm = charMaterial({ double: true });
-    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest')); this.group.add(this.cloak.mesh);
+    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest')); if (this.worn) this.group.add(this.cloak.mesh);
+    if (o.scale) P.root.scale.set(o.scale[0], o.scale[1], o.scale[0]);
     this.gear = new THREE.SkinnedMesh(buildGear(P, this.carry), P.mat); this.gear.bind(P.mesh.skeleton, P.mesh.bindMatrix);
     this.gear.castShadow = true; this.gear.receiveShadow = true; P.root.add(this.gear);
     // bodies are culled by a sphere round the hips, not by their rest-pose box (bible 7.10)
@@ -107,7 +111,7 @@ export class Avatar {
     }
     const w = shared.uWind.value, ws = w.z * 4 + w.w * 3;
     const floor = this.ground(feet.x, feet.z, feet.y);
-    this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor);
+    if (this.worn) this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor);
     // contact shadows: under each foot, fading as it lifts
     const cp = this.cpos.array as Float32Array, cc = this.ccol.array as Float32Array, n = _n, fx = _f, sx = _s;
     for (let i = 0; i < 2; i++) {

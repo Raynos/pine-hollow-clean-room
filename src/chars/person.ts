@@ -4,7 +4,7 @@
 // leather jerkin, belt and pouches, bracers, trousers tucked into cuffed boots, a hood whose cowl runs
 // out into a mantle over the shoulders. The cloak is cloth (cloth.ts); weapons and charms are gear.ts.
 import * as THREE from 'three';
-import { AX, AY, AZ, G, MAT, MeshB, Skel, clamp, ell, lerp, mul, rgb, samp, sm, v3, vnoise, w1, wJoint, wmix, type RGB, type V3, type W } from './build';
+import { AX, AY, AZ, G, MAT, MeshB, Skel, clamp, ell, lerp, mul, rgb, samp, sm, v3, vnoise, w1, wJoint, wmix, type RGB, type V3, type VOpt, type W } from './build';
 import { FACE, FACE0, Face, buildHead, type FaceLook } from './head';
 import { charMaterial, type CharU } from './material';
 
@@ -32,6 +32,39 @@ export const LIFE_LOOKS: Record<string, Look> = {
   mattias: { ...HUNTER, skin: 0xb48868, hair: 0x9a948a, eyes: 0x5a5a50, cloak: 0x3c4434, tunic: 0x6a6656, jerkin: 0x46382a, hood: false, face: { ...FACE0, eye: 0.94, jaw: 1.05, nose: 1.14, brow: 1.2, cheek: 0.94, asym: 0.04 } },
   bryn: { ...HUNTER, skin: 0x9a6e50, hair: 0x2a1a10, eyes: 0x3a2a18, cloak: 0x6a4a22, tunic: 0x7a6a4e, jerkin: 0x4e3424, face: { ...FACE0, eye: 1.06, jaw: 1.02, lips: 1.04 } },
 };
+
+/** The zone's named folk (src/world/actors.ts), by trade: the same rig in their own clothes. `cloak`: the
+ *  trade wears one. `scale`: [girth, height] of the whole body, for the dwarves and the elves. */
+export interface NpcLook { look: Look; cloak: boolean; scale?: [number, number] }
+const TOWN: Look = { ...HUNTER, hood: false };
+const DWARF: Look = { ...TOWN, skin: 0xb07a5a, hair: 0x5a3018, eyes: 0x3a2a1a, boots: 0x2a1e16, face: { ...FACE0, eye: 0.96, jaw: 1.2, nose: 1.2, brow: 1.2, cheek: 1.08 } };
+const ELF: Look = { ...HUNTER, skin: 0xdcc0a4, hair: 0xc8c0a0, eyes: 0x6a8a7a, boots: 0x3a382e, belt: 0x3a3426, metal: 0xb8b8a8, face: { ...FACE0, eye: 1.15, jaw: 0.9, nose: 0.92, cheek: 1.05, asym: 0.01 } };
+export const NPC_LOOKS: Record<string, NpcLook> = {
+  hunter: { look: { ...TOWN, tunic: 0x6e6450, jerkin: 0x4a3524, trousers: 0x3a3126 }, cloak: false },
+  ranger: { look: { ...HUNTER, cloak: 0x2e3a26, jerkin: 0x3e3020 }, cloak: true },
+  trader: { look: { ...TOWN, tunic: 0x8a7248, jerkin: 0x4e3622, trousers: 0x3c2e24, belt: 0x33200f }, cloak: false },
+  miller: { look: { ...TOWN, hair: 0x6e6a62, tunic: 0x9a927c, jerkin: 0x6a6048, trousers: 0x4a4436 }, cloak: false },
+  sawyer: { look: { ...TOWN, hair: 0x20140c, tunic: 0x6e4a38, jerkin: 0x4e2c20, trousers: 0x33291f }, cloak: false },
+  dwarf_miner: { look: { ...DWARF, tunic: 0x5c4a3a, jerkin: 0x3a2c20, trousers: 0x2e2822 }, cloak: false, scale: [1.2, 0.76] },
+  dwarf_smith: { look: { ...DWARF, hair: 0x2a1a10, tunic: 0x6a3e28, jerkin: 0x2e2420, trousers: 0x2a2420 }, cloak: false, scale: [1.24, 0.76] },
+  dwarf_thane: { look: { ...DWARF, hair: 0x9a8a70, tunic: 0x6a4a24, jerkin: 0x7a5a2a, trousers: 0x33281c, metal: 0xc09a40, cloak: 0x4a1e18 }, cloak: true, scale: [1.2, 0.78] },
+  elf_archer: { look: { ...ELF, cloak: 0x4a6052, tunic: 0x8a9a88, jerkin: 0x4e5a48, trousers: 0x3a4238 }, cloak: true, scale: [0.93, 1.05] },
+  elf_keeper: { look: { ...ELF, hood: false, cloak: 0x6a7480, tunic: 0x9aa6b0, jerkin: 0x5a6470, trousers: 0x40464e }, cloak: true, scale: [0.93, 1.05] },
+  elf_speaker: { look: { ...ELF, hood: false, hair: 0xe0dcc8, cloak: 0xa8a894, tunic: 0xc8ccb8, jerkin: 0x8a8c78, trousers: 0x5a5c50 }, cloak: true, scale: [0.93, 1.07] },
+};
+/** One person of a trade: the trade's clothes, their own skin, hair and face (from `seed`, any integer). */
+export function varyLook(base: Look, seed: number, keepHair = false): Look {
+  let s = (seed * 2654435761) >>> 0;
+  const r = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const tone = (hex: number, k: number): number => new THREE.Color(hex).multiplyScalar(k).getHex();
+  const HAIR = [0x2c1d13, 0x3a2416, 0x4a3320, 0x1a120c, 0x5a4a38, 0x4a2414];
+  const f = base.face, j = (v: number, a: number): number => v * (1 + (r() - 0.5) * a);
+  return {
+    ...base, skin: tone(base.skin, 0.8 + r() * 0.32), hair: keepHair ? base.hair : HAIR[Math.floor(r() * HAIR.length)],
+    tunic: tone(base.tunic, 0.88 + r() * 0.24), jerkin: tone(base.jerkin, 0.88 + r() * 0.24),
+    face: { eye: j(f.eye, 0.14), jaw: j(f.jaw, 0.2), nose: j(f.nose, 0.2), lips: j(f.lips, 0.16), brow: j(f.brow, 0.2), cheek: j(f.cheek, 0.12), asym: 0.01 + r() * 0.04 },
+  };
+}
 
 export interface Person {
   root: THREE.Group; mesh: THREE.SkinnedMesh; skel: Skel; bone: Record<string, THREE.Bone>; look: Look; face: Face;
@@ -285,6 +318,11 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
     // the clasp at the throat
     { const c = hpt(1.452, 0, -0.003, 0.16, 0.112, 0.118), rr = [[0.02, 0], [0.0185, 0.004], [0.012, 0.0075]].map(([r, z]) => B.ring(ell(v3(c.x, c.y, c.z + z), AX, AY, r, r, 10), w1(chest), { c: metal, m: MAT.metal }));
       B.loft(rr); B.cap(rr[2], v3(c.x, c.y, c.z + 0.0095), w1(chest), AZ, { c: metal, m: MAT.metal }); }
+  } else {
+    // bare-headed: the tunic's collar stands round the neck and a kerchief lies on the shoulders under it
+    const cw = (y: number): W => wmix([chest, sm(1.5, 1.45, y)], [neck, 1]);
+    const cr = (y: number, r: number, z: number, o: VOpt) => B.ring(ell(v3(0, y, z), AZ, AX, r * 1.06, r, sides(14, det), 2, (a) => fold(a, y, 6, 0.02)), cw(y), o);
+    B.loft([cr(1.405, 0.118, -0.016, { c: mul(tunic, 0.72), m: MAT.cloth, ao: 0.8 }), cr(1.44, 0.094, -0.014, { c: mul(tunic, 0.8), m: MAT.cloth }), cr(1.468, 0.074, -0.012, { c: mul(tunic, 0.86), m: MAT.cloth }), cr(1.502, 0.064, -0.01, { c: mul(tunic, 0.92), m: MAT.cloth }), cr(1.508, 0.059, -0.01, { c: mul(tunic, 0.8), m: MAT.cloth }), cr(1.49, 0.053, -0.01, { c: mul(tunic, 0.45), m: MAT.cloth, ao: 0.5 })]);
   }
 
   { // the canoe paddle rides a prop bone and is folded away to a point until the river
