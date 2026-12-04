@@ -65,6 +65,7 @@ import { allLocs } from './world/locs';
 import { RIDE_BY_ID } from './game/data/rides';
 import { Life } from './game/life/life';
 import { HobbyView } from './game/hobby/view';   // lane V: gathering, benches, caches, puzzles
+import { HomeView } from './game/home/view';   // lane Y: the lodge as a home (stash, bed, trophy wall)
 import { mineRoutes } from './world/mines';
 import { canopyRoutes } from './world/canopy';
 import { heartRoutes } from './world/heartwood';
@@ -253,6 +254,8 @@ async function boot(): Promise<void> {
     say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
   { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
   let hobbyFirst = false;
+  const home = new HomeView({ game, bus, scene: gfx.scene, enemies: () => sim.enemies, stash: () => { arsenal.equip(null); panels.show('stash'); } });
+  let homeFirst = false;
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
   bus.on('coins', ({ amount }) => { if (amount) audio.play('coin'); });
@@ -327,6 +330,7 @@ async function boot(): Promise<void> {
   hud.onUse = () => {
     if (!canUse()) return;
     if (life.use()) return;
+    if (homeFirst && home.use()) return;
     if (hobbyFirst && hobby.use()) return;
     if (mount.nearby) { mountAction(); return; }
     if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
@@ -450,7 +454,7 @@ async function boot(): Promise<void> {
     finally { pooled.removeFromParent(); pooled.clear(); }
   };
   await prepareEntry(player.body.position);
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, home, firstHop, atlas: { NAV, fog, buildLinks } };
   let firstDraw = true;
   let last = performance.now();
   const frame = (now: number) => {
@@ -582,6 +586,7 @@ async function boot(): Promise<void> {
     actors.update(dt, gfx.camera.position, feet);
     if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     if (!hold) hobby.update(dt, feet, director.area.realm);
+    if (!hold) home.update(dt, feet, director.area.realm, mount.aboard, !!director.ride || !!going);
     panels.update(dt);
     creatures.terrainVisible=world.terrain.group.visible;
     creatures.update(wdt); tellfx.update();
@@ -620,7 +625,8 @@ async function boot(): Promise<void> {
     const focus = director.focus;
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
     hobbyFirst = !!hobby.prompt && !life.prompt && !mount.nearby && (!focus || hobby.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z));
-    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
+    homeFirst = !!home.prompt && !life.prompt && !mount.nearby && (!focus || home.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z)) && (!hobbyFirst || home.dist < hobby.dist); if (homeFirst) hobbyFirst = false;
+    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
@@ -631,7 +637,7 @@ async function boot(): Promise<void> {
         if (!npc && (!it.active || it.spent)) continue;
         const m = markerOf.get(it.id)!; m.mark = it.mark; m.name = it.label; list.push(m);
       }
-      list.push(...life.markers, ...hobby.markers); hud.markers = list;
+      list.push(...life.markers, ...hobby.markers, ...home.markers); hud.markers = list;
       const a = director.area; const key = a.name + a.zone;
       if (key !== placeKey) { placeKey = key; const z = ZONES[a.zone]; hud.setPlace(a.name || z.name, 'Levels ' + z.levels[0] + ' – ' + z.levels[1]); }
     }
