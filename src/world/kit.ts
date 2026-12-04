@@ -48,10 +48,20 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign' | 'dyeR' | 'dyeT' | 'dyeY';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign' | 'dyeR' | 'dyeT' | 'dyeY' | 'wash';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
+/** A lantern's pool of light on the wall behind it. The pool of real lights is five, and a hall has twenty
+ *  lanterns: this is a 6 m quad a hand off the wall that multiplies the wall by 1 + the light a lantern 0.6 m
+ *  out would throw on it (inverse square, with the cosine), so the stone keeps its joints and colour. */
+function washMaterial(): THREE.Material {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor,
+    vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader: 'varying vec2 vU; void main() { vec2 q = ( vU - 0.5 ) * 6.0; float r2 = dot( q, q ); float f = 0.512 / pow( 0.64 + r2, 1.5 ) * ( 1.0 - smoothstep( 1.5, 3.0, sqrt( r2 ) ) ); gl_FragColor = vec4( vec3( 1.0, 0.6, 0.27 ) * f * 5.0, 1.0 ); }',
+  });
+}
 /** Dressed stone. The photos are tan to orange, and a tint cannot take that out (it only darkens): most of
  *  the colour is removed here, so stone is grey and takes the colour of whatever lights it. */
 function greyStone(name: string, color: number, keep = 0.28): THREE.Material {
@@ -196,6 +206,7 @@ const SPECS: Record<MatId, MatSpec> = {
   canvas: { make: () => clothMaterial(0xc4b494, 1, 'cv'), uv: 1, tag: 'leaf' },
   hide: { make: () => clothMaterial(0x86644a, 0.3, 'hd'), uv: 1, tag: 'leaf' },
   // dyed cloth: madder red, a deep teal, ochre (awnings, pennants, bolts on a stall)
+  wash: { make: washMaterial, uv: 6, tag: 'wood', shadow: false },
   dyeR: { make: () => lit(clothMaterial(0x8e3122, 0.7, 'dr'), 0x8e3122), uv: 1, tag: 'leaf' },
   dyeT: { make: () => lit(clothMaterial(0x2a5f66, 0.7, 'dt'), 0x2a5f66), uv: 1, tag: 'leaf' },
   dyeY: { make: () => lit(clothMaterial(0xb0842c, 0.7, 'dy'), 0xb0842c), uv: 1, tag: 'leaf' },

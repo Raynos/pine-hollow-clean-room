@@ -753,6 +753,9 @@ function sconce(k: Kit, x: number, y: number, z: number, nx: number, nz: number,
   const l = Math.hypot(nx, nz) || 1; nx /= l; nz /= l;
   k.beam('rust', x + nx * 0.05, y + 0.12, z + nz * 0.05, x + nx * 0.62, y + 0.2, z + nz * 0.62, 0.05);
   lantern(k, x + nx * 0.62, y - 0.2, z + nz * 0.62, { size: 0.3, intensity: o.i ?? 16, dist: o.d ?? 18, color: o.color ?? LANTERN });
+  // its pool of light on the wall
+  const cx = x + nx * 0.05, cz = z + nz * 0.05, tx = -nz * 3, tz = nx * 3, y0 = y - 3.2, y1 = y + 2.8;
+  k.quad('wash', [[cx - tx, y0, cz - tz], [cx + tx, y0, cz + tz], [cx + tx, y1, cz + tz], [cx - tx, y1, cz - tz]]);
 }
 /** lantern on a timber post with an arm */
 function postLamp(k: Kit, x: number, y: number, z: number, yaw = 0, h = 3, o: { i?: number; d?: number } = {}): void {
@@ -1286,7 +1289,7 @@ function corridorAndForge(k: Kit, glow: Kit): void {
   for (const dx of [-1.1, 0.1, 1.2]) glow.fires.push({ x: FX + dx, y: Y + 1.5, z: FZ - 0.4, size: 2.4 });
   glow.smokes.push({ x: FX, y: Y + 5.8, z: FZ - 3.2, size: 1.6 });
   glow.lamp(FX, Y + 3, FZ - 4.5, 0xff6a20, 54, 24, 0.25);
-  glow.lamp(FX, Y + 6.5, FZ - 9, 0xff8a3c, 260, 60, 0.12, true);   // lit, the furnace carries the whole hall
+  glow.lamp(FX, Y + 6.5, FZ - 9, 0xff8a3c, 120, 60, 0.12, true);   // lit, the furnace carries the whole hall
   for (const x of [FX - 10, FX + 10]) glow.lamp(x, Y + 1.6, 43, 0xff6a1c, 9, 9, 0.2);   // the two basins
   // bellows (the quest pulls its chain at forge + (-5, 3))
   const BX = -33.5, BZ = 58.5;

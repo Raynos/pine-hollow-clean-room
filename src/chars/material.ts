@@ -9,12 +9,15 @@ import { envMap, patchMaterial } from '../core/gfx';
 
 /** The room's sky, ground and sun as the fill sees them; `syncCharLight` copies them from the live lights. */
 export const charLight = {
-  uCharSky: { value: new THREE.Color(0.65, 0.83, 1.07) }, uCharGround: { value: new THREE.Color(0.25, 0.21, 0.14) }, uCharSun: { value: new THREE.Color(5.2, 4.0, 2.7) },
+  uCharSky: { value: new THREE.Color(0.65, 0.83, 1.07) }, uCharGround: { value: new THREE.Color(0.25, 0.21, 0.14) }, uCharSun: { value: new THREE.Color(5.2, 4.0, 2.7) }, uCharLift: { value: new THREE.Color(0, 0, 0) },
 };
 export function syncCharLight(hemi: THREE.HemisphereLight, sun: THREE.Light): void {
   charLight.uCharSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
   charLight.uCharGround.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity);
   charLight.uCharSun.value.copy(sun.color).multiplyScalar(sun.visible ? sun.intensity : 0);
+  // underground the only fill is a dim hemisphere, and a person in dark wool is a black cut-out against a lit wall:
+  // people get a warm fill of their own there, as if every hall's lamps reached them
+  charLight.uCharLift.value.setRGB(1.0, 0.8, 0.58).multiplyScalar(Math.max(0, 1 - hemi.intensity) * 0.9);
 }
 export interface CharU {
   uHoodAxis: { value: THREE.Vector3 }; uHair: { value: THREE.Color }; uDbg: { value: number };
@@ -52,13 +55,13 @@ export function charMaterial(o: { double?: boolean; canopy?: boolean; fx?: CharF
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
   const fx = o.fx;
   patchMaterial(mat, {
-    key: 'char5' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
+    key: 'char6' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
       for ( int k = 0; k < 4; k ++ ) { float b = skinIndex[ k ]; vDbg += skinWeight[ k ] * ( 0.5 + 0.5 * cos( b * 2.4 + vec3( 0.0, 2.1, 4.2 ) ) ); }
 #endif`,
-    fragmentPars: `uniform vec3 uCharSky; uniform vec3 uCharGround; uniform vec3 uCharSun; uniform vec3 uHoodAxis; uniform vec3 uHair; uniform float uDbg; uniform vec4 uEyeA; uniform vec4 uEyeB;
+    fragmentPars: `uniform vec3 uCharSky; uniform vec3 uCharGround; uniform vec3 uCharSun; uniform vec3 uCharLift; uniform vec3 uHoodAxis; uniform vec3 uHair; uniform float uDbg; uniform vec4 uEyeA; uniform vec4 uEyeB;
 varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n${NOISE}${fx ? '\nuniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein;' : ''}`,
     fragmentNormal: (fx ? FX_DISSOLVE : '') + /* glsl */ `
       float cm = vMat; vec3 rp = vRest;
@@ -177,7 +180,7 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
 #else
         float open = 1.0;
 #endif
-        outgoingLight += ( base * uCharSun * rnd * 0.35 * open * hs + lift * fill * vMsk.x ) * RECIPROCAL_PI;
+        outgoingLight += ( base * uCharSun * rnd * 0.35 * open * hs + lift * ( fill + uCharLift * ( 0.6 + 0.4 * normal.y ) ) * vMsk.x ) * RECIPROCAL_PI;
         if ( cm > 1.5 && cm < 2.5 ) outgoingLight += base * vec3( 0.5, 0.12, 0.06 ) * uCharSun * rnd * 0.25 * open * hs * RECIPROCAL_PI;
         vec3 vdir = normalize( vViewPosition );
         float rim = pow( 1.0 - saturate( dot( normal, vdir ) ), 3.0 );
