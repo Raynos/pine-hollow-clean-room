@@ -26,7 +26,9 @@
     const { realmAt } = await import('/src/game/director.ts');
     S.L = L; S.realmAt = realmAt; S.H = await import('/src/world/hinges.ts');
     const plan = await import('/src/world/plan.ts');
-    const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, water: 40, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true, houses: true }, opts));
+    const o = (S.opts = Object.assign({ lines: 200, lineLen: 60, water: 40, seed: 1234, bound: 244, roadDt: 1 / 60, roads: true, visits: true, houses: true, forest: true, realms: ['mines', 'canopy', 'heartwood'], arrivals: true }, opts));
+    // forest: false runs only the other realms (lane N): no forest roads, lines, crossings, visits or houses
+    if (!o.forest) { o.roads = o.visits = o.houses = false; o.lines = o.water = 0; }
     S.routes = []; S.done = 0; S.events = []; S.stats = []; S.climbs = [];
     const B = o.bound, inB = (x, z) => Math.abs(x) <= B && Math.abs(z) <= B;
     // (a) every road and track, both directions, at a run
@@ -123,6 +125,25 @@
         S.routes.push({ kind: 'visit', id: 'door:' + d.id + side, pts, mode: 'walk', dt: 1 / 60, goal: { id: d.id, x: d.x, y: d.y, z: d.z, reach: Math.min(2.2, d.r) } });
       }
     }
+    // (f) lane N: every walkable route of the mines, the canopy and the Heartwood (src/world/mines.ts
+    // mineRoutes, canopy.ts canopyRoutes, heartwood.ts heartRoutes), both ways at a run, each point
+    // [x, z, y] at its floor height; the bot steers by the nearest sample in 3D (a stair helix passes
+    // over itself)
+    const REALM = { mines: ['/src/world/mines.ts', 'mineRoutes'], canopy: ['/src/world/canopy.ts', 'canopyRoutes'], heartwood: ['/src/world/heartwood.ts', 'heartRoutes'] };
+    for (const realm of o.realms || []) {
+      const [mod, fn] = REALM[realm];
+      for (const rt of (await import(mod))[fn]()) {
+        const pts = [];
+        for (let i = 1; i < rt.pts.length; i++) {
+          const a = rt.pts[i - 1], b = rt.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+          for (let d = 0; d < l; d += 1) pts.push([a[0] + (b[0] - a[0]) * d / l, a[2] + (b[2] - a[2]) * d / l, a[1] + (b[1] - a[1]) * d / l]);
+        }
+        const e = rt.pts[rt.pts.length - 1]; pts.push([e[0], e[2], e[1]]);
+        if (pts.length < 3) continue;
+        S.routes.push({ kind: realm, id: realm + ':' + rt.id + '>', pts, mode: 'run', dt: 1 / 60 });
+        S.routes.push({ kind: realm, id: realm + ':' + rt.id + '<', pts: pts.slice().reverse(), mode: 'run', dt: 1 / 60 });
+      }
+    }
     const count = {}; for (const r of S.routes) count[r.kind] = (count[r.kind] || 0) + 1;
     return JSON.stringify(count);
   };
@@ -165,10 +186,14 @@
     // arclength
     const acc = new Float64Array(n); for (let i = 1; i < n; i++) acc[i] = acc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     const total = acc[n - 1];
-    const startAt = (i) => { const [x, z] = pts[i]; const fy = p.world.floorY(x, r.inside != null ? r.inside + 0.2 : L.groundHeight(x, z) + 1.5, z); pl.teleport(x, (fy ?? L.groundHeight(x, z)) + 0.05, z); };
+    const has3 = pts[0].length > 2, O3 = v3(), DN = new window.__ph.THREE.Vector3(0, -1, 0);
+    // a realm route's floor: a ray from just over its point (a ray from 1.5 m up would start inside a low mine roof)
+    const floor3 = (x, y, z) => { const h = ph.raycast(O3.set(x, y + 0.9, z), DN, 2.5, 1); return h ? h.point.y : y; };
+    const startAt = (i) => { const [x, z] = pts[i]; if (has3) { pl.teleport(x, floor3(x, pts[i][2], z) + 0.05, z); return; } const fy = p.world.floorY(x, r.inside != null ? r.inside + 0.2 : L.groundHeight(x, z) + 1.5, z); pl.teleport(x, (fy ?? L.groundHeight(x, z)) + 0.05, z); };
+    const dist = (q, pos) => has3 ? Math.hypot(q[0] - pos.x, q[1] - pos.z, (q[2] - pos.y) * 1.5) : Math.hypot(q[0] - pos.x, q[1] - pos.z);
     let si = 0;
     // a line or a visit can start inside something: move the start on until the body is clear
-    const clear = (i) => { const [x, z] = pts[i]; const gy = r.inside ?? L.groundHeight(x, z); let hit = false; O ??= v3(); ph.overlapSphere(O.set(x, gy + 1.0, z), 0.45, 1 | 16, (tag, h) => { const lb = ph.labels.get(h); if (lb !== 'terrain') hit = true; }); return !hit; };
+    const clear = (i) => { const [x, z] = pts[i]; const gy = has3 ? pts[i][2] : r.inside ?? L.groundHeight(x, z); let hit = false; O ??= v3(); ph.overlapSphere(O.set(x, gy + 1.0, z), 0.45, 1 | 16, (tag, h) => { const lb = ph.labels.get(h); if (lb !== 'terrain') hit = true; }); return !hit; };
     // a prompt within reach of the road is reached where the road is
     if (r.goal && Math.hypot(r.goal.x - pts[0][0], r.goal.z - pts[0][1]) < r.goal.reach) return { id: r.id, kind: r.kind, mode: r.mode, len: 0, slow: 0, stuck: 0, slide: 0, pop: 0, fall: 0, steep: 0, skips: 0, time: 0, end: 'reached', at: [pts[0][0], pts[0][1]] };
     while (si < n - 2 && !clear(si)) si++;
@@ -193,7 +218,7 @@
       const pos = body.position;
       // nearest route sample ahead of where we are (search a window forward)
       let bi = idx, bd = 1e9;
-      for (let i = idx; i < Math.min(n, idx + 40); i++) { const d = Math.hypot(pts[i][0] - pos.x, pts[i][1] - pos.z); if (d < bd) { bd = d; bi = i; } }
+      for (let i = idx; i < Math.min(n, idx + 40); i++) { const d = dist(pts[i], pos); if (d < bd) { bd = d; bi = i; } }
       idx = bi; prog = acc[idx];
       if (prog > bestProg + 1) { bestProg = prog; bestT = t; }
       // finished?
@@ -239,12 +264,15 @@
       // slide
       if (body.sliding) { if (slideT === 0) slideAt = { x: pos.x, y: pos.y, z: pos.z, touch: touching(pos, dirx, dirz), n: body.groundNormal.y }; slideT += dt; }
       else { if (slideT > 0.15) { res.slide++; ev('slide', slideAt, { dur: +slideT.toFixed(2), ny: +slideAt.n.toFixed(2), touch: slideAt.touch }); } slideT = 0; }
+      // off: a realm route's walker is 3 m under the route (fell through a deck, off a bridge, out of the world)
+      const off = has3 && pos.y < pts[idx][2] - 3;
+      if (off) { res.off = (res.off || 0) + 1; ev('off', pos, { routeY: +pts[idx][2].toFixed(2), touch: touching(pos, dirx, dirz) }); }
       // stuck: no progress for 2 s
-      if (t - bestT > 2) {
-        res.stuck++;
-        ev('stuck', pos, { prog: +(prog - acc[si]).toFixed(1), touch: touching(pos, dirx, dirz), swim: pl.swimming, wish: +wish.toFixed(2), barrier: mount?.barrier });
+      if (off || t - bestT > 2) {
+        if (!off) res.stuck++;
+        if (!off) ev('stuck', pos, { prog: +(prog - acc[si]).toFixed(1), touch: touching(pos, dirx, dirz), swim: pl.swimming, wish: +wish.toFixed(2), barrier: mount?.barrier });
         slowT = 0; slideT = 0; steepT = 0;
-        if (r.kind !== 'road') { res.end = 'stuck'; break; }
+        if (r.kind !== 'road' && !has3) { res.end = 'stuck'; break; }
         // roads: log it and carry on from 4 m further along
         let k = idx; while (k < n - 1 && acc[k] - acc[idx] < 4) k++;
         if (k >= n - 2) { res.end = 'stuck'; break; }
@@ -270,6 +298,52 @@
     return JSON.stringify({ done: S.done, of: S.routes.length, events: S.events.length });
   };
 
+  // ------------------------------------------------------------------ arrivals (lane N)
+  /** Every place the hunter is set down without walking there: the end of each ride (as main.ts
+   *  onRideEnd steps off), the far side of each door (facing its yaw) and each settlement's respawn
+   *  point (director.respawnPoint, facing respawnLook). Each must stand on ground (grounded after a
+   *  second standing still, no drop), not inside anything, with 3 m of open way ahead at chest
+   *  height and floor under it. */
+  S.arrivals = async () => {
+    const p = window.__ph, d = p.director, pl = p.player, body = pl.body, ph = p.world.physics, out = [];
+    const { DOORS } = await import('/src/world/doors.ts');
+    const { stepOff } = await import('/src/game/landing.ts');
+    const O = v3(), D = v3(), DN = new p.THREE.Vector3(0, -1, 0), g = ph.ground?.handle;
+    const intent = { x: 0, y: 0, yaw: 0, sprint: false, jump: false, crouch: false, aiming: false };
+    const check = (id, kind, x, y, z, fx, fz) => {
+      pl.teleport(x, y, z); pl.frozen = false;
+      const y0 = y;
+      for (let i = 0; i < 60; i++) { pl.update(1 / 60, intent); ph.step(1 / 60); }
+      const q = body.position, drop = +(y0 - q.y).toFixed(2);
+      let inside = null;
+      for (const h of [0.75, 1.2, 1.6]) ph.overlapSphere(O.set(q.x, q.y + h, q.z), 0.28, 1, (_t, c) => { if (c !== g && !inside) inside = ph.labels.get(c) || String(ph.tagOf(c)); });
+      const l = Math.hypot(fx, fz) || 1; D.set(fx / l, 0, fz / l);
+      const hit = ph.sphereCast(O.set(q.x, q.y + 1.2, q.z), D, 0.25, 3, 1, body.collider), ahead = hit ? +hit.dist.toFixed(2) : 3;
+      const fl = ph.raycast(O.set(q.x + D.x * 2, q.y + 1.2, q.z + D.z * 2), DN, 3, 1), floorAhead = !!fl && Math.abs(fl.point.y - q.y) < 1.2;
+      const realm = S.realmAt(x, y + 1, z);
+      const ok = body.grounded && drop < 0.6 && !inside && ahead >= 1.5 && floorAhead;
+      out.push({ id, kind, realm, ok, at: [+q.x.toFixed(2), +q.y.toFixed(2), +q.z.toFixed(2)], grounded: body.grounded, drop, inside, ahead, floorAhead });
+    };
+    for (const [id, sl] of d.rides) {
+      if (!sl.path && d.buildPath) d.buildPath(sl);
+      if (!sl.path) continue;
+      const P = sl.path.pts, n = P.length;
+      const x = P[n - 3], y = P[n - 2], z = P[n - 1];
+      const fx = P[n - 3] - P[n - 6], fz = P[n - 1] - P[n - 4];
+      // as main.ts onRideEnd steps off: the ride's end over a floor (else its destination), on that floor
+      const q = stepOff(p.world, x, y, z, d.rideDest(id));
+      check(id, 'ride', q.x, q.y + 0.05, q.z, fx, fz);
+    }
+    for (const dd of DOORS) check(dd.id, 'door', dd.x, dd.y + 0.15, dd.z, -Math.sin(dd.yaw), -Math.cos(dd.yaw));
+    for (const zn of d.sim.safeList()) {
+      d.fellAt.x = zn.x; d.fellAt.y = zn.y; d.fellAt.z = zn.z;
+      const r = d.respawnPoint(), lk = d.respawnLook;
+      check('respawn:' + zn.loc, 'respawn', r.x, r.y + 0.2, r.z, lk.x - r.x, lk.z - r.z);
+    }
+    S.arrived = out;
+    return JSON.stringify({ n: out.length, bad: out.filter((a) => !a.ok).map((a) => a.kind + ':' + a.id) });
+  };
+
   S.report = () => {
     const sum = {};
     for (const e of S.events) { const k = e.rk + ':' + e.kind; sum[k] = (sum[k] || 0) + 1; }
@@ -283,8 +357,10 @@
       lines: { routes: lines.length, clean: lines.filter((s) => s.end === 'end' && !s.slow && !s.slide && !s.pop).length, stopped: lines.filter((s) => s.end === 'stuck').length },
       water: (() => { const w = S.stats.filter((s) => s.kind === 'water'); return { routes: w.length, crossed: w.filter((s) => s.end === 'end').length, stopped: w.filter((s) => s.end === 'stuck').map((s) => s.id), bobs: w.reduce((n, s) => n + (s.bob || 0), 0) }; })(),
       houses: (() => { const h = S.stats.filter((s) => s.kind === 'house'); return { routes: h.length, clean: h.filter((s) => s.end === 'end' && !s.stuck && !s.slow && !s.pop).length, out: h.map((s) => s.id + ' ' + s.end + (s.slow ? ' slow' + s.slow : '') + (s.pop ? ' pop' + s.pop : '') + (s.stuck ? ' stuck' : '')) }; })(),
+      realms: (() => { const o = {}; for (const k of (S.opts.realms || [])) { const st = S.stats.filter((s) => s.kind === k), ev = S.events.filter((e) => e.rk === k); const c = {}; for (const e of ev) c[e.kind] = (c[e.kind] || 0) + 1; o[k] = { routes: st.length, metres: +st.reduce((n, s) => n + (s.len || 0), 0).toFixed(0), events: ev.length, kinds: c, errors: st.filter((s) => s.error).length }; } return o; })(),
+      arrivals: S.arrived || null,
       visits: { routes: visits.length, reached: visits.filter((s) => s.end === 'reached').length, stopped: visits.filter((s) => s.end !== 'reached').map((s) => s.id) },
-      routes: S.routes.map((r) => ({ id: r.id, kind: r.kind, a: r.pts[0].map((v) => +v.toFixed(1)), b: r.pts[r.pts.length - 1].map((v) => +v.toFixed(1)), pts: r.kind === 'road' && r.id.endsWith('>') ? r.pts.filter((_, i) => i % 4 === 0).map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]) : undefined })),
+      routes: S.routes.map((r) => ({ id: r.id, kind: r.kind, a: r.pts[0].map((v) => +v.toFixed(1)), b: r.pts[r.pts.length - 1].map((v) => +v.toFixed(1)), pts: (r.kind === 'road' || r.pts[0].length > 2) && r.id.endsWith('>') ? r.pts.filter((_, i) => i % 4 === 0).map((q) => [+q[0].toFixed(1), +q[1].toFixed(1)]) : undefined })),
       stats: S.stats,
       events: S.events,
     });

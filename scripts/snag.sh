@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Snag finder: walks the hunter along every road (both ways), ~200 random 60 m lines and up to every
-# prompt on the forest floor with the real controller (scripts/snagbot.js), then writes a JSON report
+# prompt on the forest floor, then every route of the mines, the canopy and the Heartwood (both ways),
+# and checks every ride end, door and respawn point with the real controller (scripts/snagbot.js), then writes a JSON report
 # and a top-down PNG with every snag marked (scripts/snagmap.mjs).
 # Usage: scripts/snag.sh <out-base> [init-opts-json]
 #   e.g. PH_PORT=5600 scripts/snag.sh docs/media/v2/stage1/snag-after '{"lines":200}'
-# writes <out-base>.json and <out-base>.png
+#   PH_PORT=5600 scripts/snag.sh docs/media/v2/stage3/snag-realms '{"forest":false}'   (realms only)
+# writes <out-base>.json and <out-base>.png (+ <out-base>-<realm>.png per realm)
 set -euo pipefail
 OUT="$1"; OPTS="${2:-{\}}"
 : "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
@@ -29,6 +31,8 @@ while :; do
   [ "$d" -ge "$o" ] && break
 done
 echo "wall: $(( $(date +%s) - T0 )) s"
+# every ride end, door far side and respawn point: standing on ground, facing open way (lane N)
+echo "arrivals: $(agent-browser eval "window.__snag.arrivals()")"
 agent-browser eval "window.__snag.report()" > "$OUT.raw"
 agent-browser errors 2>/dev/null | head -8 || true
 agent-browser close >/dev/null

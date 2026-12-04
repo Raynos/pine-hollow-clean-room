@@ -949,7 +949,10 @@ function dressAerie(k: Kit, d: Deck): void {
   const C3 = (r: number, y: number): [V3, number] => [[c[0], d.y + y, c[2]], r];
   frustum(k, 'bark', ...C3(R + 0.5, -0.02), ...C3(R + 0.28, 0.82), 20); frustum(k, 'bark', ...C3(R + 0.28, 0.82), ...C3(R - 0.1, 0.82), 20);
   frustum(k, 'bark', ...C3(R - 0.1, 0.82), ...C3(R - 0.75, 0.32), 20); frustum(k, 'silk', ...C3(R - 0.75, 0.32), ...C3(0.02, 0.38), 20);
-  for (let i = 0; i < 8; i++) { const f = (i / 8) * TAU; const p = polar(c[0], c[2], f, R + 0.1, d.y + 0.45); k.collider(p[0], p[1], p[2], 2 * (R + 0.4) * S(Math.PI / 8) + 0.1, 0.9, 0.7, 'wood', f); }
+  // the bowl's wall as drawn (lane N): sixteen staves whose outer faces lie on the wall at knee height
+  // (R + 0.38), corners and all inside it; eight wider boxes stuck out 0.15 m past the drawn base and
+  // left the ring walk a 0.74 m slot against the rail posts, which wedged the hunter
+  for (let i = 0; i < 16; i++) { const f = (i / 16) * TAU; const p = polar(c[0], c[2], f, R + 0.13, d.y + 0.45); k.collider(p[0], p[1], p[2], 2 * (R + 0.13) * Math.tan(Math.PI / 16) + 0.04, 0.9, 0.5, 'wood', f); }
   for (let i = 0; i < 3; i++) { const p = polar(c[0], c[2], i * 2.1, 0.6, d.y + 0.3); k.log('moon', p[0], p[1] + 0.04, p[2], p[0], p[1] + 0.34, p[2], 0.15, { seg: 8, r2: 0.07 }); }
   // owl perches out over the void
   for (const off of [-0.5, 0.5, 1.3]) { const p = onDeck(d, a + off, d.rOut - 0.4); const q = onDeck(d, a + off, d.rOut + 1.6); k.log('silver', p[0], d.y + 1.0, p[2], q[0], d.y + 1.6, q[2], 0.06, { seg: 5 }); k.beam('silver', q[0] - 0.35, d.y + 1.6, q[2], q[0] + 0.35, d.y + 1.6, q[2], 0.06, 0.06); }

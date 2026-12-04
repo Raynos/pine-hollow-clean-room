@@ -213,7 +213,8 @@ function plan(): Plan {
   const wellPitch = (Y_LOW - Y_L1) / WELL.turns;
   s.spiral(WELL.x, WELL.z, Y_L1, Y_LOW, WELL.rin, WELL.rout, WELL.turns, { thick: 2.2, mat: M_MASON });
   P.shapes.push({ t: 'ell', x: WELL.x, z: WELL.z, rx: WELL.r, rz: WELL.r, y: Y_LOW - 0.5, kind: 'shaft' });
-  P.route('well', [[40, Y_LOW, 43], [30, Y_LOW, 47], [29.2, Y_LOW, 52], [30, Y_LOW, 54], ...helix(WELL.x, WELL.z, WELL.walk, Y_L1, wellPitch, WELL.turns * 360 - 2, 6), [43, Y_L1, 51], [36, Y_L1, 47], [28, Y_L1, 46]]);
+  // (lane N: by 31.6, 55.3 to the stair's head, not over the well's lip)
+  P.route('well', [[40, Y_LOW, 43], [30, Y_LOW, 47], [29.2, Y_LOW, 52], [30, Y_LOW, 54], [31.6, Y_LOW, 55.3], ...helix(WELL.x, WELL.z, WELL.walk, Y_L1, wellPitch, WELL.turns * 360 - 2, 6), [43, Y_L1, 51], [36, Y_L1, 47], [28, Y_L1, 46]]);
 
   // ===== The under-works: hall corridor, the Great Forge, the Foundry
   P.room(10, Y_LOW, 48, 36, 8, 8);

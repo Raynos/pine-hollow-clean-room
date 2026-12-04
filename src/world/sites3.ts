@@ -94,8 +94,9 @@ function maw(physics: Physics, lamps: Lamps): THREE.Object3D[] {
   for (const s of [-1, 1]) { k.log('logs', s * 6.6, 0, -1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); k.log('logs', s * 6.6, 0, 1.2, s * 0.4, 6.2, 0, 0.15, { seg: 7 }); }
   k.log('logs', -1, 6.1, 0, 1, 6.1, 0, 0.2, { seg: 8 }); k.log('rope', 0, 6.0, 0, 0, 0.1, 0, 0.035, { seg: 5 }); k.lantern(0.5, 5.2, 0, { intensity: 9, dist: 13 });
   k.log('old', 6.2, 0.6, -2.6, 6.2, 0.6, -1.4, 0.4, { seg: 10 }); k.log('rust', 6.2, 0.6, -2.9, 6.2, 0.6, -2.6, 0.5, { seg: 8 }); crate(k, -7.6, 0, 0.6, 0.8, 0.5); barrel(k, -7.4, 0, 2.0, 0.9); // (on the far side from the trail in)
+  // the door's yaw is the way one climbing out faces: out of the gap, away from the pit (lane N: it faced the pit)
   const a = (2.5 / 11) * 6.283; const o = W(k, Math.sin(a) * 6.3, 0.3, Math.cos(a) * 6.3);
-  addDoor({ id: 'maw_outside', x: o.x, y: groundHeight(o.x, o.z), z: o.z, yaw: Math.atan2(-(o.x - p.x), -(o.z - p.z)) + Math.PI, r: 2.6, label: 'Climb down into the Maw', to: 'maw_inside' });
+  addDoor({ id: 'maw_outside', x: o.x, y: groundHeight(o.x, o.z), z: o.z, yaw: Math.atan2(-(o.x - p.x), -(o.z - p.z)), r: 2.6, label: 'Climb down into the Maw', to: 'maw_inside' });
   lamps.add(k.lamps, k.fires, k.smokes);
   return [k.finish(physics, 'maw'), rocks(physics, R, 'maw-rocks')];
 }

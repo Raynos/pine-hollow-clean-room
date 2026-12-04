@@ -172,9 +172,10 @@ export function heartRoutes(): { id: string; pts: P3[] }[] {
     const y = sap.segs[k].y0;
     routes.push({ id: `bridge${k}`, pts: [pol(sap.c, 7, LAND_C, y), pol(sap.c, 3.6, LAND_C, y), [sap.c[0], y, sap.c[1]], pol(sap.c, 9.6, LAND_C - Math.PI, y)] });
   }
-  // heart chamber: from the head of the ramp to the cradle and the sap lift
+  // heart chamber: from the head of the ramp to the cradle and the sap lift; round the dais's north
+  // side, as the ramp's balcony rail runs from the ramp's head to the dais (lane N: the line went through it)
   const cc = p.chamber.c, Fc = p.Fc;
-  routes.push({ id: 'heartchamber', pts: [pol(cc, 9, 300 * DEG, Fc), pol(cc, 7, 330 * DEG, Fc), pol(cc, 5, 300 * DEG, Fc), [cc[0] - 0.4, Fc, cc[1] - 1.5], pol(cc, 5, 200 * DEG, Fc), p.sapAhigh] });
+  routes.push({ id: 'heartchamber', pts: [pol(cc, 9, 300 * DEG, Fc), pol(cc, 7, 330 * DEG, Fc), pol(cc, 7.5, 10 * DEG, Fc), pol(cc, 5.5, 50 * DEG, Fc), pol(cc, 4, 100 * DEG, Fc), [cc[0] - 0.4, Fc, cc[1] - 1.5], pol(cc, 5, 200 * DEG, Fc), p.sapAhigh] });
   // upper rings: crown gate, round the floor to where the first ramp surfaces, up to the crown
   const A0 = p.A0, a0 = p.ax(A0);
   const emerge = (225 + 8) * DEG;
@@ -276,6 +277,10 @@ function buildScene(p: Plan): SdfScene {
   return s;
 }
 
+/** the overlapping strips of a landing smooth-union into a floor that bulges this far over their tops:
+ *  set them this much lower so the landing meets the ramp flush (lane N: a 0.22 m lip slowed the climb) */
+const LAND_SINK = 0.2;
+
 /** helix ledges, flat landings with balconies over the core, fungus shelves under the balconies */
 function climbSolids(s: SdfScene, cl: Climb, rOut: number): void {
   cl.segs.forEach((sg, k) => {
@@ -286,7 +291,7 @@ function climbSolids(s: SdfScene, cl: Climb, rOut: number): void {
     const N = 20, da = (TAU - ARC) / N, sx = 2 * rw * Math.sin(da / 2) + 0.22, rc = (rin + rw) / 2;
     for (let i = 0; i < N; i++) {
       const th = ARC + (i + 0.5) * da, c = pol(cl.c, rc, th, y);
-      s.slab(c[0], y, c[2], sx, rw - rin, 1.6, { yaw: th + Math.PI / 2, mat: M.floor, round: 0.08 });
+      s.slab(c[0], y - LAND_SINK, c[2], sx, rw - rin, 1.6, { yaw: th + Math.PI / 2, mat: M.floor, round: 0.08 });
     }
     s.blob(...pol(cl.c, rin + 1.6, LAND_C, y - 1.9) as P3, 2.4, 1.1, 2.4, { mat: M.fungus, noise: 0.5 });
   });
