@@ -118,7 +118,7 @@ export interface QuestDef {
   requires?: string[];       // quest ids that must be complete
   steps: QuestStep[]; reward: QuestReward; repeatable?: boolean;
 }
-export interface HappeningDef { id: string; name: string; zone: ZoneId; loc: LocId; radius: number; minLevel: number; duration: number; cooldown: number; quest: string; announce: string }
+export interface HappeningDef { id: string; name: string; zone: ZoneId; loc: LocId; radius: number; minLevel: number; duration: number; cooldown: number; quest: string; announce: string; /** lane F: never scheduled by chance, only by its own rule (src/game/life/herald.ts) */ scripted?: boolean }
 export interface CollectibleDef { id: string; name: string; set: string; loc: LocId; text: string }
 
 // ------------------------------------------------------------------------------------------------
