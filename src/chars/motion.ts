@@ -13,6 +13,7 @@ export type Ride = null | 'hang' | 'paddle' | 'sit' | 'stand';
 export interface MotionIn {
   dt: number; pos: V3; /** facing wanted: forward is (sin yaw, 0, cos yaw) */ yaw: number; vel: V3;
   grounded: boolean; crouch: boolean; swimming: boolean; ride: Ride; hold: Hold;
+  /** 0 to 1 through a climb over a log or low wall; absent or negative otherwise */ climb?: number;
   /** where the player looks: yaw as above, pitch up */ look: { yaw: number; pitch: number } | null;
   /** ground height under (x, z) near yHint; writes the normal when asked */ ground: (x: number, z: number, yHint: number, n?: V3) => number;
 }
@@ -49,7 +50,7 @@ export class Animator {
   private readonly sHold: [number, number] = [0, 0]; private readonly sRide: [number, number] = [0, 0]; private readonly sSwim: [number, number] = [0, 0];
   private readonly sHeadY: [number, number] = [0, 0]; private readonly sHeadP: [number, number] = [0, 0]; private readonly sTip: [number, number] = [0, 0]; private readonly sTipX: [number, number] = [0, 0];
   private gaze = 0; private gazeP = 0; private glance = 0; private glanceT = 2; private blink = 0; private blinkT = 3; private shiftT = 5; private shift = 1; private readonly sShift: [number, number] = [1, 0];
-  private ride: Ride = null; private hold: Hold = null; private yawRate = 0; private vy = 0; private readonly speeds = [0, 0, 0];
+  private ride: Ride = null; private hold: Hold = null; private climb = -1; private yawRate = 0; private vy = 0; private readonly speeds = [0, 0, 0];
   private readonly rq: Record<string, THREE.Quaternion> = {};
   private readonly rootQ = new THREE.Quaternion(); private readonly hipP = v3(); private readonly hipQ = new THREE.Quaternion();
   private readonly chP = v3(); private readonly chQ = new THREE.Quaternion();
@@ -77,7 +78,8 @@ export class Animator {
     const k = 1 - Math.exp(-dt / 0.09); this.acc.x += ((i.vel.x - this.vPrev.x) / dt - this.acc.x) * k; this.acc.z += ((i.vel.z - this.vPrev.z) / dt - this.acc.z) * k; this.vPrev.copy(i.vel); this.vy = i.vel.y;
     const dy = wrap(i.yaw - this.yaw), turn = dy * (1 - Math.exp(-12 * dt)); this.yaw += turn; this.yawRate = turn / dt;
     const yaw = this.yaw, F = _a.set(Math.sin(yaw), 0, Math.cos(yaw)).clone(), L = v3(Math.cos(yaw), 0, -Math.sin(yaw));
-    const ride = i.ride, free = !!ride || i.swimming, air = spring(this.sAir, i.grounded || free ? 0 : 1, 0.05, dt);
+    const cl = i.climb !== undefined && i.climb >= 0 ? Math.min(1, i.climb) : -1, climbing = cl >= 0; this.climb = cl;
+    const ride = i.ride, free = !!ride || i.swimming || climbing, air = spring(this.sAir, i.grounded || free ? 0 : 1, 0.05, dt);
     const run = spring(this.sRun, sm(2.2, 5.2, speed), 0.08, dt), sprint = sm(5.8, 7.4, speed), cr = spring(this.sCrouch, i.crouch && !ride ? 1 : 0, 0.09, dt);
     const swim = spring(this.sSwim, i.swimming ? 1 : 0, 0.15, dt), rideK = spring(this.sRide, ride && ride !== 'stand' ? 1 : 0, 0.12, dt), holdK = spring(this.sHold, i.hold ? 1 : 0, 0.08, dt);
     if (ride) this.ride = ride; if (i.hold) this.hold = i.hold;
@@ -172,6 +174,7 @@ export class Animator {
       else if (r === 'paddle') { hpitch = lerp(hpitch, 0.16, rideK); hips.position.set(0, lerp(hips.position.y, 0.5, rideK), lerp(hz0, -0.05, rideK)); }
       else if (r === 'sit') { hpitch = lerp(hpitch, 0.3, rideK); hips.position.set(0, lerp(hips.position.y, 0.46, rideK), lerp(hz0, -0.12, rideK)); }
     }
+    if (climbing) { hpitch += 0.5 * Math.sin(Math.PI * Math.min(1, cl * 1.25)); hips.position.y -= 0.14 * Math.sin(Math.PI * cl); }   // over the top on the hands, folded at the waist
     hips.rotation.set(hpitch, hipYaw, hipRoll + roll * 0.3, 'YXZ');
     this.hipP.copy(hips.position).applyQuaternion(this.rootQ).add(i.pos); this.hipQ.copy(this.rootQ).multiply(hips.quaternion);
     // ---- legs
@@ -186,6 +189,7 @@ export class Animator {
         else if (rideK > 0.5 && r === 'hang') { tp.set(s * 0.09, fi ? 0.24 : 0.15, (fi ? -0.2 : 0.06) + sway * 0.6); m = 1; }
         else if (rideK > 0.5 && r === 'paddle') { tp.set(s * 0.12, 0.1, -0.24); pitch = -1.25; m = 1; }
         else if (rideK > 0.5 && r === 'sit') { tp.set(s * 0.14, D.ankle, 0.2); pitch = 0; m = 1; }
+        else if (climbing) { const up = Math.sin(Math.PI * cl); if (fi === 0) { tp.set(s * 0.12, D.ankle + 0.42 * up, 0.12 + 0.2 * up); pitch = -0.2 * up; } else { tp.set(s * 0.1, D.ankle + 0.3 * sm(0.35, 0.8, cl) * (1 - sm(0.8, 1, cl)), -0.3 * up); pitch = -0.7 * up; } m = 1; }
         else if (free) { tp.set(s * 0.105, D.ankle, 0); pitch = 0; m = 1; }
         else { const fall = sm(2.5, -3, this.vy), lead = fi ? -1 : 1; tp.set(s * 0.1, hips.position.y - lerp(fi ? 0.74 : 0.6, 0.83, fall), lerp(lead * 0.2 + 0.04, lead * 0.07 + 0.03, fall)); pitch = lerp(-0.7, -0.25, fall); }
         tp.applyQuaternion(this.rootQ).add(i.pos);
@@ -239,7 +243,7 @@ export class Animator {
       const sw = Math.cos(ph2 - (ai ? 0.5 : 1.5) * Math.PI);
       const fall = sm(2.5, -3, this.vy);
       up.rotation.set(-armA * sw + 0.04 + 0.08 * cr - air * lerp(0.9, -0.2, fall) - idle * 0.03, -s * 0.3 * run * gait, s * (-0.055 + 0.13 * run * gait + air * lerp(0.35, 0.75, fall) + idle * 0.015 * breath), 'YXZ');
-      fo.rotation.set(-(0.3 + 1.2 * run * gait + 0.25 * cr + 0.3 * armA * Math.max(0, sw) + air * 0.7), 0, 0);
+      fo.rotation.set(-(0.17 + 0.13 * gait + 1.2 * run * gait + 0.25 * cr + 0.3 * armA * Math.max(0, sw) + air * 0.7), 0, 0);
       hd.rotation.set(0, 0, 0);
       let curl = fist;
       if (swim > 0.01) {   // a crawl: each arm reaches, pulls under the body, recovers over the water
@@ -280,6 +284,10 @@ export class Animator {
   private armTarget(ai: number, i: MotionIn, holdK: number, rideK: number, lookP: number, sway: number, t: number): { p: V3; pole: V3; q: THREE.Quaternion; k: number; curl: number } | null {
     const o = this._ik, s = ai ? -1 : 1, P = this.P, r = this.ride, aim = _q3.copy(this.rootQ).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), -lookP));
     const model = (x: number, y: number, z: number, pivot = false) => { o.p.set(x, y, z); if (pivot) o.p.sub(_x.set(0, 1.42, 0)).applyQuaternion(_q2.setFromAxisAngle(_y.set(1, 0, 0), -lookP)).add(_x.set(0, 1.42, 0)); return o.p.applyQuaternion(this.rootQ).add(i.pos); };
+    if (this.climb >= 0) {   // both hands plant on the top ahead, then push it down past the hips
+      const c = this.climb, k = Math.sin(Math.PI * Math.min(1, c * 1.15)); model(s * 0.2, lerp(1.12, 0.86, sm(0.25, 0.9, c)), lerp(0.42, 0.12, sm(0.2, 0.9, c)));
+      o.pole.set(s * 0.8, 0.2, -0.6).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(_q2.setFromEuler(new THREE.Euler(-1.25, 0, 0))); o.k = k; o.curl = 0.25; return o;
+    }
     if (rideK > 0.02 && r === 'hang') { model(s * 0.19, 1.985, 0.0); o.pole.set(s * 0.4, 0, 0.6).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(_q2.setFromAxisAngle(_x.set(1, 0, 0), Math.PI)); o.k = rideK; o.curl = 1.3; return o; }
     if (rideK > 0.02 && r === 'sit') { o.p.copy(this.knee[ai]).addScaledVector(UP, 0.075); o.pole.set(s * 0.8, 0, -0.5).applyQuaternion(this.rootQ); o.q.copy(this.rootQ).multiply(_q2.setFromEuler(new THREE.Euler(-0.9, 0, 0))); o.k = rideK; o.curl = 0.5; return o; }
     if (rideK > 0.02 && r === 'paddle') {

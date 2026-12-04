@@ -287,7 +287,7 @@ async function boot(): Promise<void> {
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
     if (!hz) avatar.update(dt, feet, rig.yaw, director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride }, rig.wantFP);
     // ---- simulation
-    probe.alive = !game.player.dead && !attract && !ending; probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
+    probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
     sim.update(dt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length so the camera never ends up inside one
     for (const e of sim.enemies) { const dx = e.pos.x - feet.x, dz = e.pos.z - feet.z; if (Math.abs(e.pos.y - feet.y) > 2.5) continue; const er = e.def.radius * e.scale / (e.def.scale ?? 1), min = 1.25 + er + Math.max(0, er - 1) * 2.5; /* the giants keep a little more distance, or they are all chest */ const d2 = dx * dx + dz * dz; if (d2 < min * min && d2 > 1e-4) { const d = Math.sqrt(d2), k = (min - d) / d; sim.shove(e, e.pos.x + dx * k, e.pos.z + dz * k); } }

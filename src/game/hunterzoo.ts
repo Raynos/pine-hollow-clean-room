@@ -1,6 +1,6 @@
 // The hunter's turntable: ?zoo=hunter shows the player's own avatar alone in the game's light, driven
 // by query values instead of the controller, so stills and strips repeat exactly.
-//   pose=idle|walk|run|sprint|crouch|jump|swim|hang|paddle|sit|lift|aim|turn   speed=<m/s>
+//   pose=idle|walk|run|sprint|crouch|jump|climb|swim|hang|paddle|sit|lift|aim|turn   speed=<m/s>
 //   at=x,z,yaw (where she stands or starts; yaw in degrees is the way she faces and walks)
 //   az=<deg round her, 0 is in front> dist=<m> h=<camera height> th=<target height> fov=<deg> face=1 (close-up)
 //   follow=0 (camera stays where it started)   spin=<deg/s>
@@ -56,7 +56,7 @@ export class HunterZoo {
       if (this.air) { this.vy -= (this.vy > 0 ? 22 : 30) * dt; this.y += this.vy * dt; if (this.y <= g && this.vy < 0) { this.y = g; this.air = false; p.vy = this.vy; } } else this.y = g;
     } else this.y = g;
     f.y = this.y;
-    p.speed = speed; p.moveYaw = this.yaw + Math.PI; p.grounded = !this.air; p.vy = this.air ? this.vy : 0; p.crouch = pose === 'crouch' || pose === 'sit' || pose === 'paddle'; p.swimming = pose === 'swim';
+    p.speed = speed; p.moveYaw = this.yaw + Math.PI; p.grounded = !this.air; p.vy = this.air ? this.vy : 0; p.crouch = pose === 'crouch' || pose === 'sit' || pose === 'paddle'; p.swimming = pose === 'swim'; p.climb = pose === 'climb' ? ((this.time % 1.2) < 0.4 ? (this.time % 1.2) / 0.4 : -1) : undefined;
     p.ride = pose === 'hang' ? 'hang' : pose === 'paddle' ? 'paddle' : pose === 'sit' || pose === 'lift' ? 'sit' : undefined; p.face = p.ride ? this.yaw + Math.PI : undefined;
     this.avatar.pitch = this.v.pitch;
     // the camera's heading, as the game gives it: by default she looks the way she faces

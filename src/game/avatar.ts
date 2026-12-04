@@ -12,7 +12,7 @@ import { Animator, type Ride } from '../chars/motion';
 import { HUNTER, buildPerson, type Person } from '../chars/person';
 import { ITEMS } from './data/items';
 
-export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; ride?: 'hang' | 'paddle' | 'sit' }
+export interface AvatarPose { speed: number; moveYaw: number; grounded: boolean; crouch: boolean; swimming: boolean; vy: number; stride: number; /** on a ride: the heading to face, and how the body rides */ face?: number; ride?: 'hang' | 'paddle' | 'sit'; /** 0 to 1 through a climb over a log or low wall (controller.climbing); absent or negative otherwise */ climb?: number }
 export type GroundProbe = (x: number, z: number, yHint: number, n?: V3) => number;
 
 function contactTexture(): THREE.Texture {
@@ -91,7 +91,7 @@ export class Avatar {
     if (p.grounded && !this.wasGround && !ride && !p.swimming) A.landed(Math.max(0, -this.lastVy));
     this.wasGround = p.grounded; this.lastVy = p.vy;
     A.update({
-      dt, pos: feet, yaw: target + Math.PI, vel: this.vel, grounded: p.grounded, crouch: p.crouch && !ride, swimming: p.swimming, ride,
+      dt, pos: feet, yaw: target + Math.PI, vel: this.vel, grounded: p.grounded, crouch: p.crouch && !ride, swimming: p.swimming, ride, climb: p.climb,
       hold: aiming ? holdOf(this.carry.drawn) : null, look: this.gaze ? { yaw: camYaw + Math.PI, pitch: this.pitch } : null, ground: this.ground,
     });
     for (const u of this.hoodU) u.value.copy(A.headFwd);
