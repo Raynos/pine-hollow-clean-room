@@ -107,6 +107,8 @@ export class PlayerController {
   frozen = false;
   /** Horizontal velocity a dodge holds this frame (m/s), or null (set by game/fight.ts). */
   dash: { x: number; z: number } | null = null;
+  /** Lane U: metres to put the hunter back by on the next move (a body that cannot give ground holds her off: EnemySim.hold), then cleared. */
+  readonly push = { x: 0, z: 0 };
   readonly events: ControllerEvents = { jumped: false, landed: 0, footstep: false, footSurface: 'ground', splash: false };
   surfaceTagHook?: (tag: unknown) => 'ground' | 'wood' | 'stone';
 
@@ -292,9 +294,10 @@ export class PlayerController {
     const vyBefore = v.y;
     const wasGrounded = body.grounded;
     this.disp.set(
-      clamp(pos.x + v.x * dt, -B, B) - pos.x,
+      clamp(pos.x + v.x * dt + this.push.x, -B, B) - pos.x,
       v.y * dt,
-      clamp(pos.z + v.z * dt, -B, B) - pos.z);
+      clamp(pos.z + v.z * dt + this.push.z, -B, B) - pos.z);
+    this.push.x = 0; this.push.z = 0;
     body.save();
     let a = body.move(this.disp);
     // Stopped by something narrow (a trunk, a post, a boulder, a corner): step round it, the way a

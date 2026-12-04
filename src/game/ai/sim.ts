@@ -2166,21 +2166,33 @@ export class EnemySim {
     }
     const k = need - d;
     if (this.canStand(m, m.pos.x + nx * k, m.pos.z + nz * k)) { this.commit(m, m.pos.x + nx * k, m.pos.z + nz * k); return true; }
-    return this.moveStep(m, nx * k, nz * k) > 0;
+    const moved = this.moveStep(m, nx * k, nz * k) > 0;
+    // lane U: what the body could not give (a wall, a rail, a deck's edge behind it) the hunter gives:
+    // the rest of the gap, along the same line, is what EnemySim.hold hands back to put the hunter off
+    const rest = need - this.bodyGap(m, px, pz) - m.half;
+    if (rest > 1e-3) { this.heldX -= nx * rest; this.heldZ -= nz * rest; }
+    return moved;
   }
 
   /**
    * Holds every grounded body at arm's length from a hunter standing at (x, y, z) (feet): the game
    * calls it after each update, so a hunter who walks or is knocked into a body, or a frame the
-   * world waits through (hit-stop), never leaves the eye inside one.
+   * world waits through (hit-stop), never leaves the eye inside one. A body that cannot give ground
+   * (backed to a wall, a rail, the edge of its deck) holds the hunter off instead: out gets the
+   * metres to put the hunter back by (lane U), for the controller's next move (Controller.push).
    */
-  hold(x: number, y: number, z: number): void {
+  hold(x: number, y: number, z: number, out?: { x: number; z: number }): void {
+    this.heldX = 0; this.heldZ = 0;
     for (let i = 0; i < this.mobs.length; i++) {
       const m = this.mobs[i];
       if (Math.abs(m.pos.x - x) > 12 || Math.abs(m.pos.z - z) > 12) continue;
       this.keepClear(m, x, y, z);
     }
+    if (out) { out.x = this.heldX; out.z = this.heldZ; }
+    this.heldX = 0; this.heldZ = 0;
   }
+  /** lane U: metres the hunter must be put back by bodies that could not give ground (EnemySim.hold out) */
+  private heldX = 0; private heldZ = 0;
 
   /** Nearest the drawn body comes to the hunter's axis at (x, z), metres (for tests and bots). */
   bodyGap(e: Enemy, x: number, z: number): number {

@@ -109,3 +109,40 @@ test('a pack rings the hunter: no two wolves near the hunter stand inside each o
   assert.ok(r.cross <= r.close2 * 0.05, `bodies cross in ${r.cross} of ${r.close2} frames`);
   assert.ok(r.hits >= 4, `the pack bites (${r.hits})`);
 });
+
+// Lane U (lane S's note): a body with its back to a wall cannot be pushed back, so a hunter who walked
+// on into it ended up with the eye inside it. Now what the body cannot give the hunter gives: EnemySim.hold
+// hands back the metres to put the hunter off (the game feeds them to the controller's next move).
+// A bear and Old Whitemuzzle, each backed to a cliff edge, the hunter walking straight at them for 5 s:
+// before, the body came to 87% and 84% of arm's length (it could only slide along the edge); now 100%.
+test('a hunter who walks into a body that cannot give ground is the one held off', async () => {
+  const { EnemySim } = await load('/src/game/ai/sim.ts');
+  const { EventBus } = await load('/src/game/events.ts');
+  const EDGE = 2.4;
+  const world = flat();
+  const g0 = world.ground;
+  world.ground = (x, yTop, z, depth, r, out) => (z + r > EDGE ? false : g0(x, yTop, z, depth, r, out));
+  world.floorY = (x, y, z) => (z > EDGE ? null : 0);
+  const bad = [];
+  for (const [def, opts] of [['ar_bear', {}], ['sw_wolf', { elite: 'el_whitemuzzle' }]]) {
+    let s = 5; const rng = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const sim = new EnemySim(world, { rng, bus: new EventBus(), camps: [], safe: [], bosses: {} });
+    const e = sim.spawn(def, { x: 0, y: 0, z: EDGE - 0.6 }, 3, opts);
+    e.yaw = Math.PI;   // facing the hunter, its back to the edge
+    const player = { pos: { x: 0, y: 0, z: -4 }, vel: { x: 0, y: 0, z: 0 }, alive: true, radius: 0.35, height: 1.8, level: 3, crouching: false, sinceShot: 99 };
+    const push = { x: 0, z: 0 }, dt = 1 / 60;
+    let worst = Infinity;
+    for (let i = 0; i < 5 * 60; i++) {
+      const dx = e.pos.x - player.pos.x, dz = e.pos.z - player.pos.z, l = Math.hypot(dx, dz) || 1;
+      player.pos.x += (dx / l) * 3 * dt + push.x; player.pos.z += (dz / l) * 3 * dt + push.z;
+      push.x = push.z = 0;
+      e.hp = e.maxHp;
+      sim.update(dt, player);
+      sim.hold(player.pos.x, player.pos.y, player.pos.z, push);
+      // the eye as the next frame's move leaves it (the push is applied with it)
+      worst = Math.min(worst, sim.bodyGap(e, player.pos.x + push.x, player.pos.z + push.z) / e.clear);
+    }
+    if (worst < 0.9) bad.push(`${def}: nearest body ${(worst * e.clear).toFixed(2)} m of ${e.clear.toFixed(2)}`);
+  }
+  assert.deepEqual(bad, []);
+});

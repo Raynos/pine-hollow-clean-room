@@ -446,7 +446,7 @@ async function boot(): Promise<void> {
     sim.update(wdt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length, drawn body and all,
     // so the camera never ends up inside one (src/game/ai/tuning.ts armsLength, EnemySim.hold)
-    if (probe.alive) sim.hold(feet.x, feet.y, feet.z);
+    if (probe.alive) sim.hold(feet.x, feet.y, feet.z, player.push);   // lane U: a body with no ground to give holds her off
     game.update(sdt, feet, locPos);
     director.view = rig; director.update(sdt, feet);
     const ride = director.ride;
