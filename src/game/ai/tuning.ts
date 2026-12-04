@@ -84,6 +84,14 @@ export const SIM = {
   maxShots: 160,
   maxTelegraphs: 64,
   returnHeal: 0.5,
+  /**
+   * Seconds a boss waits with the hunter out of its fight (beyond its leash, or unseen) before it
+   * dismisses its adds and walks home. It never heals: its wounds and the phase it reached are kept
+   * however the fight ends, so walking away buys nothing but the hunter's own breath. While the hunter
+   * is beyond the leash the boss takes no damage, so it cannot be shot from where it cannot answer;
+   * a short step out does not clear its adds. The hunter falling ends the fight at once (same rule).
+   */
+  bossOut: 30,
   maxBossAdds: 6,
   bossRespawn: 300,
   shotGravity: 12,

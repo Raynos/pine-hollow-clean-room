@@ -96,6 +96,8 @@ class Mob implements Enemy {
   slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
   noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
+  // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
+  outT = 0; away = false;
   // relation to the player, refreshed every tick
   pd = 0; pdx = 0; pdz = 1; gap = 0; pdy = 0;
 
@@ -332,8 +334,8 @@ export class EnemySim {
     const hl = hypot(info.dir.x, info.dir.z);
     if (hl > 1e-6) { m.lastHitDir.x = info.dir.x / hl; m.lastHitDir.y = 0; m.lastHitDir.z = info.dir.z / hl; }
     m.hitFlash = 1;
-    if (m.state === 'return') {
-      // evading: immune while it walks home
+    if (m.state === 'return' || (m.boss && this.beyondLeash(m))) {
+      // evading: immune while it walks home, and a boss while the hunter shoots from beyond its leash
       this.bus.emit('enemyHit', { enemyId: m.id, info: { weapon: info.weapon, damage: 0, crit: false, killed: false, pos: v3(info.point.x, info.point.y, info.point.z), dir: v3(info.dir.x, info.dir.y, info.dir.z), part: info.part } });
       return;
     }
@@ -465,7 +467,7 @@ export class EnemySim {
   private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
 
   /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
-  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)); }
+  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)); }
 
   // =============================================================================================
   // attack slots (slots.ts)
@@ -682,7 +684,7 @@ export class EnemySim {
       default:
         this.fight(m, dt);
     }
-    if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m); }
+    if (m.aggro) { this.reachCheck(m, dt); this.leashCheck(m, dt); } else { m.outT = 0; m.away = false; }
   }
 
   /**
@@ -809,9 +811,10 @@ export class EnemySim {
     }
   }
 
-  private leashCheck(m: Mob): void {
+  private leashCheck(m: Mob, dt: number): void {
     if (m.state === 'return' || m.state === 'dying') return;
     if (!this.alive) { this.startReturn(m); return; }
+    if (m.boss) { this.bossLeash(m, dt); return; }
     // the hunter reached safe ground: a camp enemy gives up and goes home
     if (this.safeIn && this.bound(m)) { this.startReturn(m); return; }
     const c = m.leashC;
@@ -824,7 +827,27 @@ export class EnemySim {
     if (m.seeAge > SIM.loseSight) this.startReturn(m);
   }
 
+  /**
+   * A boss and a hunter out of its fight (SIM.bossOut): beyond the leash (its arena plus 10 m, or 30 m
+   * above or below it) or unseen. The boss holds its arena with its adds and its wounds; while the
+   * hunter is beyond the leash it takes no damage (no shooting in from outside). Back within
+   * SIM.bossOut seconds, the fight goes on as it was; past that, it dismisses its adds and walks home,
+   * keeping its wounds and the phase it reached (src/game/ai/bosses.ts).
+   */
+  private bossLeash(m: Mob, dt: number): void {
+    m.away = this.beyondLeash(m);
+    if (m.away || m.seeAge > SIM.loseSight) m.outT += dt; else m.outT = 0;
+    if (m.outT >= SIM.bossOut) this.startReturn(m);
+  }
+
+  /** the hunter is beyond a mob's leash: further than its radius from the leash centre, or 30 m above or below it */
+  private beyondLeash(m: Mob): boolean {
+    const c = m.leashC, dx = this.px - c.x, dz = this.pz - c.z, R = m.leashR;
+    return dx * dx + dz * dz > R * R || Math.abs(this.py - c.y) > 30;
+  }
+
   private startReturn(m: Mob): void {
+    m.outT = 0; m.away = false;
     this.cancelAttack(m);
     m.aggro = false; m.alertT = -1; m.retT = 0; m.intent = -1; m.mode = M_NONE;
     this.setState(m, 'return', 0);

@@ -1,8 +1,10 @@
 // Bosses and legends (lane D stage 2, step 7). Pure rules and tables; sim.ts applies them.
 //
-// Bosses: one life. A boss never closes its wounds. If the hunter falls or walks away, the boss
-// goes home with the health it has left and the fight resumes at the phase it reached (its say
-// line and its adds come again). Chosen over a full reset: a 3-5 minute fight lost in its last
+// Bosses: one life. A boss never closes its wounds. If the hunter falls, or is out of the fight
+// (beyond the leash, or unseen) for SIM.bossOut seconds (src/game/ai/tuning.ts), the boss dismisses
+// its adds and goes home with the health it has left, and the fight resumes at the phase it reached
+// (its say line and its adds come again). A shorter step out changes nothing, and from beyond the
+// leash a boss can neither be hurt nor notice the hunter, so walking away buys only the hunter's breath. Chosen over a full reset: a 3-5 minute fight lost in its last
 // minute to one misread tell should not cost the whole fight again on a trackpad, and the boss
 // still fights at full strength in its later phases. Every big attack has a fixed wind-up and a
 // ground shape (tells.ts); each phase break plays a short slow motion (hitstop.ts) so it reads.
