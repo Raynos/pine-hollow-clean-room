@@ -561,4 +561,21 @@ the build keeps going.
 - Seen and owed: far tree impostors have blocky outlines; grass
   grows through the lift's deck; the horse's coat is too orange
   under the new grade; hair on bare heads is a cap with two locks.
-
+- Merged: lane N (`805441e`: a walk grid baked from the colliders,
+  the snag bot through the mines, canopy and Heartwood with all 35
+  arrivals clean, enemy shots that hit the lodge's hunters, far
+  hunts settled by rule, finds and sights saved, the camera stops
+  at a tree's crown; 144 tests). Its notes for the lead are in
+  `docs/SOLID.md`: a trestle leg in the batroost tunnel's walk,
+  the aerie nest's base, Heartwood landings 0.2 m lower, no
+  colliders on the Heartchamber's root tendrils.
+- Round 2 loops, all eight views now looped at least once: the
+  forge's fireplace and corner, dark iron, caged lanterns
+  (`d93fd68`); the Heartwood's baked sap light (`636c786`); grey
+  dressed stone and eased sun shafts (`c8cab76`); Mossfall and all
+  water (`8ba564a`); the sky (`4f865dd`).
+- Running: lane H (the story by bot), lane P (frame budget, in the
+  tree code), lane K (the poachers and Garrick Vane on the person
+  rig; the lead tunes their look after the merge).
+- Next for the free slot when H and P merge: an interim blind
+  review on the R1 rubric, to rank what is furthest from 8.
