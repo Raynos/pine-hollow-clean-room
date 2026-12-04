@@ -114,7 +114,8 @@ export class World {
 
   // ------------------------------------------------------------------ queries (WorldQuery for the AI)
   floorY(x: number, yHint: number, z: number): number | null {
-    const hit = this.physics.raycast(this.o.set(x, yHint + 1.5, z), World.DOWN, 7, Layer.World);
+    // doorways of settlement buildings are warded: no floor for a creature there
+    const hit = this.physics.raycast(this.o.set(x, yHint + 1.5, z), World.DOWN, 7, Layer.World | Layer.Ward);
     return hit ? hit.point.y : null;
   }
   los(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
@@ -155,7 +156,7 @@ export class World {
   /** How far a creature body (a capsule of radius r from y0 to y1 above the feet) moves along unit (dx, dz) before it touches the world. */
   sweep(x: number, y: number, z: number, r: number, y0: number, y1: number, dx: number, dz: number, dist: number): number {
     const hh = Math.max(0, (y1 - y0) / 2 - r);
-    const hit = this.physics.capsuleCast(x, y + (y0 + y1) / 2, z, hh, r, dx, 0, dz, dist, Layer.World);
+    const hit = this.physics.capsuleCast(x, y + (y0 + y1) / 2, z, hh, r, dx, 0, dz, dist, Layer.World | Layer.Ward);   // a warded doorway stops a creature like a wall
     return hit ? hit.dist : dist;
   }
   /** True when a creature body (spheres of radius r from y0 to y1 above the feet) overlaps nothing in the world. */

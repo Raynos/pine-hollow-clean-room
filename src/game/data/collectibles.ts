@@ -5,6 +5,7 @@ export const COLLECTIBLE_SETS: Record<string, { name: string; realm: string; rew
   journal: { name: 'Hesketh\'s Journal', realm: 'forest', reward: 'ch_ember_coin' },
   runes: { name: 'Brakken Rune-Stones', realm: 'mines', reward: 'ch_thane_cog' },
   songleaves: { name: 'Silverbough Songleaves', realm: 'canopy', reward: 'ch_moonleaf' },
+  notes: { name: 'Notes Left Indoors', realm: 'forest', reward: 'tonic_resin' },
 };
 
 export const COLLECTIBLES: CollectibleDef[] = [
@@ -17,6 +18,11 @@ export const COLLECTIBLES: CollectibleDef[] = [
   { id: 'jn_6', set: 'journal', name: 'Journal, page 6', loc: 'lookout_top', text: 'Fire in the lookout. We lost the top landings and a bear cub got singed. Nobody died. Lucky.' },
   { id: 'jn_7', set: 'journal', name: 'Journal, page 7', loc: 'falls', text: 'Heard a bell under Mossfall. The dwarves are down there, closer than anyone at the lodge believes.' },
   { id: 'jn_8', set: 'journal', name: 'Journal, page 8', loc: 'rootdoor', text: 'Put my hand on the Heartpine\'s roots. It was warm. Something inside it was breathing slow.' },
+
+  // Notes left indoors: one in each of the forest floor's hub buildings (src/world/rooms.ts FINDS).
+  { id: 'nt_lodge', set: 'notes', name: 'Torn ledger leaf', loc: 'lodge', text: 'Bunks for twelve, beds for four, hunters for none this winter. If the Warden asks, the stores are full. They are not.' },
+  { id: 'nt_mill', set: 'notes', name: 'Miller\'s tally', loc: 'mill', text: 'Three sacks short again. Not rats. Rats do not shut the door behind them.' },
+  { id: 'nt_saw', set: 'notes', name: 'Foreman\'s warning', loc: 'sawmill', text: 'Night crew walked off. Said the logs from the Hush hum when the blade bites. I told them wood does not hum. Then I heard it.' },
 
   // Brakken rune-stones: the hold's founding records, carved by the undermasters' heirs.
   { id: 'rn_1', set: 'runes', name: 'Rune-Stone of the Gate', loc: 'gatehall', text: 'Here we cut the first door. The stone said yes, so we kept cutting.' },

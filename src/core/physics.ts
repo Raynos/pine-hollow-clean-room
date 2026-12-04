@@ -18,8 +18,10 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { footingY } from '../game/footing';
 
-/** Collision membership bits (16 available). */
-export const enum Layer { World = 1, Enemy = 2, Player = 4, Trigger = 8, Prop = 16 }
+/** Collision membership bits (16 available). `Ward`: the doorways of a safe settlement's buildings,
+ *  solid to enemies only (the enemy floor query must include it; the hunter, the camera, bullets and
+ *  line of sight ignore it). */
+export const enum Layer { World = 1, Enemy = 2, Player = 4, Trigger = 8, Prop = 16, Ward = 32 }
 
 /** Default mask for gameplay queries (bullets, line of sight): everything solid but the player. */
 export const DEFAULT_QUERY_MASK = Layer.World | Layer.Enemy | Layer.Prop;

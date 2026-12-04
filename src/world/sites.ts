@@ -2,63 +2,29 @@
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { Kit, type MatId } from './kit';
+import { SITE_YAW, building } from './plan';
+import { logShell } from './shell';
+import { furnish } from './rooms';
 import { crossings, groundHeight, poi, POND } from './layout';
 import type { Lamps } from './lamps';
 
 let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
-export interface CabinOpts {
-  /** wall height */ h?: number; rise?: number; r?: number; foundation?: number;
-  /** door on the +x wall at this z offset (null = no door) */ door?: number | null;
-  /** windows per wall: z offsets on the east/west walls, x offsets on the north/south walls */
-  east?: number[]; west?: number[]; north?: number[]; south?: number[];
-  chimney?: 'n' | 's' | null; lit?: boolean; roof?: MatId; wall?: MatId; over?: number;
-}
-/** Log cabin centred at local (cx, cz), w along x, d along z, ridge along z. Floor top at y + foundation. */
-export function cabin(k: Kit, cx: number, y: number, cz: number, w: number, d: number, o: CabinOpts = {}): number {
-  const h = o.h ?? 2.7, r = o.r ?? 0.16, f = o.foundation ?? 0.5, rise = o.rise ?? w * 0.36, lit = o.lit ?? true, wall = o.wall ?? 'logs';
-  const hx = w / 2, hz = d / 2, fy = y + f;
-  k.box('stone', cx, y + f / 2 - 0.4, cz, w + 0.5, f + 0.8, d + 0.5);
-  k.box('planks', cx, fy + 0.02, cz, w - 0.2, 0.06, d - 0.2, { solid: false });
-  const win = (list: number[] | undefined): [number, number, number, number][] => (list ?? []).map((p) => [p - 0.6, p + 0.6, 1.05, 2.05]);
-  const eo: [number, number, number, number][] = win(o.east?.map((z) => z + hz));
-  if (o.door !== null && o.door !== undefined) eo.push([o.door + hz - 0.62, o.door + hz + 0.62, 0, 2.1]);
-  k.logWall(cx + hx, cz - hz, cx + hx, cz + hz, fy, h, r, eo, wall);
-  k.logWall(cx - hx, cz - hz, cx - hx, cz + hz, fy, h, r, win(o.west?.map((z) => z + hz)), wall);
-  k.logWall(cx - hx, cz - hz, cx + hx, cz - hz, fy + r * 0.9, h - r * 0.9, r, win(o.north?.map((x) => x + hx)), wall);
-  k.logWall(cx - hx, cz + hz, cx + hx, cz + hz, fy + r * 0.9, h - r * 0.9, r, win(o.south?.map((x) => x + hx)), wall);
-  for (const z of o.east ?? []) k.window(cx + hx, fy + 1.55, cz + z, 1.2, 1.0, Math.PI / 2, lit);
-  for (const z of o.west ?? []) k.window(cx - hx, fy + 1.55, cz + z, 1.2, 1.0, Math.PI / 2, lit);
-  for (const x of o.north ?? []) k.window(cx + x, fy + 1.55, cz - hz, 1.2, 1.0, 0, lit);
-  for (const x of o.south ?? []) k.window(cx + x, fy + 1.55, cz + hz, 1.2, 1.0, 0, lit);
-  if (o.door !== null && o.door !== undefined) {
-    k.box('dark', cx + hx - 0.02, fy + 1.05, cz + o.door, 0.1, 2.1, 1.24); // door
-    k.box('old', cx + hx + 0.02, fy + 2.2, cz + o.door, 0.2, 0.16, 1.6, { solid: false });
-    for (const s of [-1, 1]) k.box('old', cx + hx + 0.02, fy + 1.05, cz + o.door + s * 0.7, 0.2, 2.2, 0.14, { solid: false });
-    k.box('bronze', cx + hx + 0.06, fy + 1.05, cz + o.door + 0.42, 0.05, 0.16, 0.05, { solid: false });
-  }
-  // roof, gables, ceiling
-  k.gable(cx, fy + h, cz, w, d, rise, { mat: o.roof ?? 'roof', gableMat: 'planks', over: o.over ?? 0.7 });
-  for (const s of [-1, 1]) { k.beam('dark', cx - hx - 0.5, fy + h - 0.05, cz + s * (hz + 0.55), cx, fy + h + rise * 1.12, cz + s * (hz + 0.55), 0.12, 0.2); k.beam('dark', cx + hx + 0.5, fy + h - 0.05, cz + s * (hz + 0.55), cx, fy + h + rise * 1.12, cz + s * (hz + 0.55), 0.12, 0.2); }
-  k.box('black', cx, fy + h - 0.1, cz, w - 0.3, 0.05, d - 0.3, { solid: false });
-  if (o.chimney) {
-    const s = o.chimney === 'n' ? -1 : 1; const top = fy + h + rise + 1.1;
-    k.box('stone', cx, (y + top) / 2 - 0.3, cz + s * (hz + 0.35), 1.5, top - y + 0.6, 1.0);
-    k.box('stone', cx, top + 0.1, cz + s * (hz + 0.35), 1.75, 0.22, 1.25, { solid: false });
-    k.smoke(cx, top + 0.5, cz + s * (hz + 0.35), 1);
-  }
-  return fy;
-}
-
+// Props: y = 0 means "on the terrain": the prop seats on the lowest ground under it (Kit.seat), so it
+// never hangs off a slope; any other y is a deck or a floor and is taken as given.
+const onGround = (k: Kit, x: number, y: number, z: number, r: number): number => (y === 0 ? k.seat(x, z, r) : y);
 export function crate(k: Kit, x: number, y: number, z: number, s: number, yaw = 0): void {
+  y = onGround(k, x, y, z, s * 0.6);
   k.box('old', x, y + s / 2, z, s, s, s, { yaw });
   for (const e of [-1, 1]) { k.box('dark', x, y + s / 2 + e * (s / 2 - 0.04), z, s + 0.04, 0.07, s + 0.04, { yaw, solid: false }); }
 }
 export function barrel(k: Kit, x: number, y: number, z: number, s = 1): void {
+  y = onGround(k, x, y, z, 0.33 * s);
   k.log('planks', x, y, z, x, y + 0.9 * s, z, 0.33 * s, { seg: 10, solid: true });
   for (const h of [0.14, 0.45, 0.76]) k.log('rust', x, y + h * s, z, x, y + (h + 0.05) * s, z, 0.345 * s, { seg: 10 });
 }
 export function woodpile(k: Kit, x: number, y: number, z: number, len: number, yaw: number): void {
+  y = onGround(k, x, y, z, len / 2);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (let row = 0; row < 4; row++) for (let i = 0; i < Math.floor(len / 0.3) - row; i++) {
     const o = -len / 2 + 0.15 + i * 0.3 + row * 0.15; const r = 0.13 + rnd() * 0.03;
@@ -67,11 +33,14 @@ export function woodpile(k: Kit, x: number, y: number, z: number, len: number, y
   k.collider(x, y + 0.5, z, len, 1, 0.9, 'wood', yaw);
 }
 export function bench(k: Kit, x: number, y: number, z: number, yaw: number, len = 1.8): void {
+  y = onGround(k, x, y, z, len / 2);
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  k.log('bark', x - c * len / 2, y + 0.32, z + s * len / 2, x + c * len / 2, y + 0.32, z - s * len / 2, 0.2, { seg: 8, solid: true });
+  k.log('bark', x - c * len / 2, y + 0.32, z + s * len / 2, x + c * len / 2, y + 0.32, z - s * len / 2, 0.2, { seg: 8 });
+  k.collider(x, y + 0.26, z, len, 0.52, 0.4, 'wood', yaw); // ground to seat top: nothing to slip under
   for (const e of [-0.6, 0.6]) k.log('bark', x + c * e * len / 2 - s * 0.25, y + 0.1, z - s * e * len / 2 - c * 0.25, x + c * e * len / 2 + s * 0.25, y + 0.1, z - s * e * len / 2 + c * 0.25, 0.12, { seg: 6 });
 }
 export function stall(k: Kit, x: number, y: number, z: number, yaw: number, cloth: MatId = 'canvas'): void {
+  y = onGround(k, x, y, z, 1.6);
   const c = Math.cos(yaw), s = Math.sin(yaw); const P = (lx: number, ly: number, lz: number): [number, number, number] => [x + lx * c + lz * s, y + ly, z - lx * s + lz * c];
   for (const [px, pz, ph] of [[-1.4, -0.9, 2.5], [1.4, -0.9, 2.5], [-1.4, 0.9, 2.1], [1.4, 0.9, 2.1]]) { const a = P(px, 0, pz), b = P(px, ph, pz); k.log('old', a[0], a[1], a[2], b[0], b[1], b[2], 0.06, { seg: 6, solid: true }); }
   k.quad(cloth, [P(-1.7, 2.02, 1.3), P(1.7, 2.02, 1.3), P(1.7, 2.62, -1.2), P(-1.7, 2.62, -1.2)], true);
@@ -82,6 +51,7 @@ export function stall(k: Kit, x: number, y: number, z: number, yaw: number, clot
   const l = P(-1.3, 2.0, 1.1); k.lantern(l[0], l[1], l[2], { intensity: 6, dist: 9 });
 }
 export function lampPost(k: Kit, x: number, y: number, z: number, yaw = 0, h = 2.6): void {
+  y = onGround(k, x, y, z, 0.3);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   k.log('old', x, y - 0.2, z, x, y + h, z, 0.075, { seg: 6, solid: true });
   k.beam('old', x, y + h - 0.12, z, x + s * 0.55, y + h - 0.02, z + c * 0.55, 0.06);
@@ -89,6 +59,7 @@ export function lampPost(k: Kit, x: number, y: number, z: number, yaw = 0, h = 2
   k.lantern(x + s * 0.5, y + h - 0.42, z + c * 0.5);
 }
 export function signpost(k: Kit, x: number, y: number, z: number, arms: number[]): void {
+  y = onGround(k, x, y, z, 0.2);
   k.log('old', x, y - 0.2, z, x, y + 2.4, z, 0.07, { seg: 6, solid: true });
   arms.forEach((a, i) => { const hh = y + 2.15 - i * 0.3; k.box('planks', x + Math.sin(a) * 0.45, hh, z + Math.cos(a) * 0.45, 0.04, 0.2, 0.95, { yaw: a, solid: false }); });
 }
@@ -104,9 +75,10 @@ export function canoe(k: Kit, x: number, y: number, z: number, yaw: number, len 
 function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   const p = poi('lodge'); const y = groundHeight(p.x, p.z);
   // local +x faces the trail and the pond
-  const k = new Kit(p.x, y, p.z, -0.9);
-  // main hall: ridge along z, 9.5 wide, 15 long, porch on +x
-  const fy = cabin(k, -3, 0, 0, 9.5, 15, { h: 3.3, r: 0.18, foundation: 0.7, door: 0, east: [-4.6, 4.6], west: [-5, 0, 5], north: [-2.2, 2.2], south: [-2.2, 2.2], chimney: 'n', rise: 3.6, over: 0.9 });
+  const k = new Kit(p.x, y, p.z, SITE_YAW.lodge);
+  // main hall: ridge along z, 9.5 wide, 15 long, porch on +x (src/world/plan.ts)
+  const fy = logShell(k, building('lodge'), { windows: { e: [-4.6, 4.6], w: [-5, 0, 5], n: [-2.2, 2.2] }, chimney: 'n', over: 0.9 }); // (the south wall is the bunk room's)
+  furnish(k, 'lodge');
   // porch deck, posts, shed roof, steps
   k.box('planks', 3.3, fy - 0.08, 0, 3.2, 0.16, 15.4); k.box('stone', 3.3, fy / 2 - 0.3, 0, 3.0, fy + 0.3, 15.0, { solid: false });
   for (let i = 0; i < 6; i++) { const z = -7.4 + i * 2.96; k.log('logs', 4.7, fy, z, 4.7, fy + 2.75, z, 0.13, { seg: 8, solid: true }); if (i < 5 && i !== 2) k.fence('old', [[4.7, fy, z], [4.7, fy, z + 2.96]], 0.95, { solid: true }); }
@@ -124,13 +96,13 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   k.campfire(11.5, 0, 1.5, 1.2);
   bench(k, 11.5, 0, 4.3, 0, 2.2); bench(k, 14.2, 0, 1.2, Math.PI / 2, 2.2); bench(k, 11.2, 0, -1.4, 0.2, 2.2);
   // hunting board
-  for (const s of [-1, 1]) k.log('old', 8.2, -0.2, 7.2 + s * 1.3, 8.2, 2.7, 7.2 + s * 1.3, 0.09, { seg: 6, solid: true });
+  for (const s of [-1, 1]) k.log('old', 8.2, k.seat(8.2, 7.2 + s * 1.3, 0.1) - 0.2, 7.2 + s * 1.3, 8.2, 2.7, 7.2 + s * 1.3, 0.09, { seg: 6, solid: true });
   k.box('planks', 8.2, 1.6, 7.2, 0.1, 1.5, 2.5); k.box('roof', 8.2, 2.75, 7.2, 0.9, 0.08, 3.1, { solid: false });
   for (let i = 0; i < 7; i++) k.box('pale', 8.27, 1.2 + (i % 3) * 0.42 + rnd() * 0.1, 6.25 + (i % 4) * 0.62 + rnd() * 0.08, 0.02, 0.32, 0.26, { roll: 0, pitch: (rnd() - 0.5) * 0.2, solid: false });
   k.lantern(8.45, 2.5, 7.2, { intensity: 6, dist: 8 });
   stall(k, 9.5, 0, -7.5, -0.5); stall(k, 17.6, 0, 1.5, -1.57, 'hide'); // (the hide stall stood on the trail in)
   woodpile(k, -9.2, 0, 4, 4, Math.PI / 2); woodpile(k, -9.2, 0, -2, 3, Math.PI / 2);
-  k.log('bark', -9, 0.25, 8, -9, 0.6, 8, 0.38, { seg: 10, solid: true }); k.box('rust', -9, 0.75, 8, 0.05, 0.4, 0.3, { roll: 0.4, solid: false });
+  { const b = k.seat(-9, 8, 0.38); k.log('bark', -9, b - 0.05, 8, -9, b + 0.6, 8, 0.38, { seg: 10, solid: true }); k.box('rust', -9, b + 0.75, 8, 0.05, 0.4, 0.3, { roll: 0.4, solid: false }); } // chopping block
   lampPost(k, 7.5, 0, 3.4, 1.2); lampPost(k, 16.5, 0, 6, -2.2); lampPost(k, 17.5, 0, -3, -1.2);
   crate(k, 12.6, 0, -8.6, 0.8, 0.3); crate(k, 13.5, 0, -8.9, 0.6, 1.1); barrel(k, 7.4, 0, -9.2); barrel(k, 8.2, 0, -9.5, 0.9);
   // paddock rails behind
@@ -161,6 +133,7 @@ function dock(physics: Physics, lamps: Lamps): THREE.Group {
 }
 
 export function hideRack(k: Kit, x: number, y: number, z: number, yaw: number): void {
+  y = onGround(k, x, y, z, 1.0);
   const c = Math.cos(yaw), s = Math.sin(yaw);
   for (const e of [-1, 1]) k.log('old', x + c * e * 1.1, y - 0.1, z - s * e * 1.1, x + c * e * 1.1, y + 1.9, z - s * e * 1.1, 0.05, { seg: 5, solid: true });
   k.log('old', x - c * 1.2, y + 1.8, z + s * 1.2, x + c * 1.2, y + 1.8, z - s * 1.2, 0.04, { seg: 5 });
@@ -183,8 +156,9 @@ function tannerCamp(physics: Physics, lamps: Lamps): THREE.Group {
   return k.finish(physics, 'camp1');
 }
 function rangerCabin(physics: Physics, lamps: Lamps): THREE.Group {
-  const p = poi('cabin'); const k = new Kit(p.x, groundHeight(p.x, p.z), p.z, 2.6);
-  const fy = cabin(k, 0, 0, 0, 5.2, 6.4, { door: -0.6, east: [1.9], west: [0], south: [0], chimney: 's', foundation: 0.45, rise: 2.0 });
+  const p = poi('cabin'); const k = new Kit(p.x, groundHeight(p.x, p.z), p.z, SITE_YAW.cabin);
+  // (the south window stood behind the chimney: it looks north now, to the watch platform)
+  const fy = logShell(k, building('cabin'), { windows: { e: [1.9], w: [0], n: [0] }, chimney: 's' }); furnish(k, 'cabin');
   k.box('planks', 3.5, fy - 0.07, 0, 1.9, 0.14, 5.4); k.stairs('planks', 5.6, 0, -0.6, 4.45, fy, -0.6, 1.5);
   for (const z of [-2.6, 2.6]) k.log('logs', 4.3, fy, z, 4.3, fy + 2.3, z, 0.1, { seg: 7, solid: true });
   k.box('roof', 3.55, fy + 2.5, 0, 2.5, 0.1, 6.2, { roll: -0.22 }); k.lantern(4.2, fy + 1.95, -1.9, { intensity: 9, dist: 12 });
@@ -192,9 +166,10 @@ function rangerCabin(physics: Physics, lamps: Lamps): THREE.Group {
   k.campfire(8, 0, 1.5, 0.9); bench(k, 8, 0, 3.8, 0, 1.8); k.anchor('npc:ranger', 6.4, 0.2);
   // watch platform on stilts beside the cabin
   for (const [x, z] of [[-1.3, -8.2], [1.3, -8.2], [-1.3, -5.8], [1.3, -5.8]]) k.log('bark', x, -0.2, z, x, 5.2, z, 0.12, { seg: 7, solid: true });
-  k.box('planks', 0, 4.0, -7, 3.2, 0.12, 3.0); k.fence('old', [[-1.5, 4.06, -8.4], [1.5, 4.06, -8.4], [1.5, 4.06, -5.6]], 0.95); k.fence('old', [[-1.5, 4.06, -5.6], [-1.5, 4.06, -8.4]], 0.95);
+  k.box('planks', 0, 4.0, -7, 3.2, 0.12, 3.0); k.fence('old', [[-1.5, 4.06, -8.4], [1.5, 4.06, -8.4], [1.5, 4.06, -5.6], [-1.5, 4.06, -5.6]], 0.95); k.fence('old', [[-1.5, 4.06, -7.1], [-1.5, 4.06, -8.4]], 0.95);
   k.box('roof', 0, 5.35, -7, 3.8, 0.1, 3.6, { roll: 0.12, solid: false });
-  k.stairs('old', 0.6, 0, -2.4, 0.6, 4.0, -5.5, 0.9, { rail: true });
+  // (the flight used to start inside the cabin and climb out through its north wall: it rises from the west now)
+  k.stairs('old', -6.6, 0, -6.4, -1.7, 4.0, -6.4, 0.9, { rail: true });
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'cabin');
 }

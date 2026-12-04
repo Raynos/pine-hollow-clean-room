@@ -30,6 +30,8 @@ import { realmAt, placeName, Director, RESPAWN_DELAY } from './game/director';
 import { Actors } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
+import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
+import { HERE, roomAt } from './world/plan';
 import { CART_PATH, DEEP_LIFT_PATH, MINE_DOORS, minesMap } from './world/mines';
 import { HEART_DOORS, heartMap, heartMapProject } from './world/heartwood';
 import { CANOPY_ZIPS, LIFT_PATH, canopyMap } from './world/canopy';
@@ -241,6 +243,7 @@ async function boot(): Promise<void> {
       if (!doorOpen(nearDoor) || !to) { audio.play('ui_error'); hud.line(nearDoor.lockedLabel ?? 'The way is shut', ''); return; }
       arsenal.equip(null); going = { to, t: 0, done: false }; audio.play(nearDoor.id.startsWith('gate') ? 'door_stone' : 'door_wood'); return;
     }
+    { const f = player.body.position, hg = director.focus ? null : nearestHinge(f.x, f.y, f.z); if (hg) { toggleHinge(hg, f.x, f.z); return; } }
     const f = director.focus; const r = director.use(); if (!r) return;
     if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) hud.say(r.lines, true); }
     else if (r.kind === 'vendor') { arsenal.equip(null); panels.show('vendor', r.npc); }
@@ -268,7 +271,7 @@ async function boot(): Promise<void> {
   let attractT = 0;
   let lastWeapon: WeaponId | null = null;
   const dbg = { mx: 0, my: 0, sprint: false, jump: false, crouch: false, fire: false, aim: false, reload: false };
-  (window as unknown as Record<string, unknown>).__ph = { avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { here: HERE, avatar, gfx, world, player, get mount() { return mount; }, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, firstHop, atlas: { NAV, fog, buildLinks } };
   const fi = { fire: false, firePressed: false, fireReleased: false, aim: false, reload: false, sprinting: false, speed: 0, grounded: true, vy: 0, lookX: 0, lookY: 0, touch: false };
   let wasFire = false;
   const latch = new TriggerLatch(); let latchW: WeaponId | null = null;
@@ -324,6 +327,7 @@ async function boot(): Promise<void> {
     hud.mounted = mount.aboard;
     physics.step(dt);
     const feet = player.body.position, v = player.velocity;
+    HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
     const speed = Math.hypot(v.x, v.z);
     stride += speed * dt * 1.7;
     if (speed > 0.3) moveYaw = Math.atan2(-v.x, -v.z);
@@ -334,6 +338,8 @@ async function boot(): Promise<void> {
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { audio.play(ev.landed > 9 ? 'land_hard' : 'land_soft'); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
+    // hinged doors: walked into or walked at, they give way; left alone they shut (src/world/hinges.ts)
+    { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(dt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }
 
     // desktop clicks switch held actions on and off (src/game/trigger.ts); touch and pads hold
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
@@ -348,6 +354,8 @@ async function boot(): Promise<void> {
     fi.aim = trigger.aim; fi.reload = input.pressed('reload') || dbg.reload; dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.update(dt, fi);
+    // a room too tight for the arm (under 3.2 m across inside) is seen in first person
+    if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     if (!mount.aboard && mountedCombat.pending) rig.fp = 1;
     rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
@@ -371,7 +379,10 @@ async function boot(): Promise<void> {
       let want = q.has('rain') ? 1 : 0;
       if (wx.t > wx.next) { if (!wx.len) wx.len = 80 + Math.random() * 50; want = 1; if (wx.t > wx.next + wx.len) { wx.next = wx.t + 280 + Math.random() * 260; wx.len = 0; want = 0; } }
       wx.rain += (want - wx.rain) * Math.min(1, dt * 0.08);
-      env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open ? wx.rain : 0;
+      // indoors (src/world/plan.ts): no rain falls, the haze thins, the room sounds like a room, and the
+      // camera arm comes in to a tight over-the-shoulder view
+      env.indoors = !!HERE.room; rig.distScale = HERE.room ? 0.62 : 1; rig.craneOk = !HERE.room;
+      env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open && !HERE.room ? wx.rain : 0;
     }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
     { const c = gfx.camera.position, dx = c.x - feet.x, dz = c.z - feet.z, l = Math.hypot(dx, dz) || 1, r = Math.min(1.3, l * 0.6); env.lantern.position.set(feet.x + (dx / l) * r, feet.y + 1.9, feet.z + (dz / l) * r); }
@@ -416,7 +427,8 @@ async function boot(): Promise<void> {
     if (hz) hz.camera(gfx.camera);
     // ---- prompt, markers, place label
     const focus = director.focus;
-    hud.prompt = ride || game.player.dead || going ? null : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
+    const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
+    hud.prompt = ride || game.player.dead || going ? null : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];

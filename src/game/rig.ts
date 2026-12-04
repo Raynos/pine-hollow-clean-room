@@ -20,6 +20,8 @@ export class CameraRig {
   adsZoom = 0.7; adsTime = 0.22;
   /** extra distance multiplier (rides, vistas) and optional override target for scripted moments */
   distScale = 1;
+  /** Off indoors: under a roof the arm shortens straight back instead of craning up into the rafters. */
+  craneOk = true;
   readonly eye = new THREE.Vector3();
   readonly forward = new THREE.Vector3();
   readonly right = new THREE.Vector3();
@@ -126,7 +128,7 @@ export class CameraRig {
     const third = this.fp < 0.5;
     let craneWant = 0;
     const straight = this.reach(this.armDir(this.dir, yaw, pitch, 0, side, lift), want, i.exclude);
-    if (third && straight < Math.min(want, ARM.craneAt)) {
+    if (third && this.craneOk && straight < Math.min(want, ARM.craneAt)) {
       for (const c of this.cranes) c.free = this.reach(this.armDir(this.probe, yaw, pitch, c.a, side, lift), want, i.exclude);
       for (const s of this.sides) s.free = this.reach(this.armDir(this.probe, yaw + s.turn * s.a, pitch, ARM.cranes[0], side, lift), want, i.exclude);
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });

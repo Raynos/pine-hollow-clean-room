@@ -9,6 +9,8 @@ export const PLACE_NAMES: Record<LocId, string> = {
   // forest floor (the POI clearings are named in layout.ts)
   track_s: 'The Birch Run',
   pond_n: 'Amber Shore',
+  cabin_yard: 'The Ranger\'s Woodlot', // the cabin's wolf pack dens here, beside the cabin, not on it
+  mill_yard: 'Millrace Meadow',          // and the mill's
   wolfden: 'Greyjaw Den',
   boarwallow: 'Bristle Wallow',
   beaverdam: 'Castor Weir',
@@ -99,7 +101,7 @@ export const PLACE_NAMES: Record<LocId, string> = {
 /** Zone of every forest-floor location; the player's zone is that of the nearest one. */
 export const FOREST_ZONES: Record<LocId, ZoneId> = {
   start: 'stillwater', track_s: 'stillwater', lodge: 'stillwater', dock: 'stillwater', camp1: 'stillwater',
-  cabin: 'stillwater', mill: 'stillwater', pond_n: 'stillwater', wolfden: 'stillwater', boarwallow: 'stillwater',
+  cabin: 'stillwater', mill: 'stillwater', cabin_yard: 'stillwater', mill_yard: 'stillwater', pond_n: 'stillwater', wolfden: 'stillwater', boarwallow: 'stillwater',
   beaverdam: 'stillwater', blind: 'stillwater', track_e: 'stillwater', river_bend: 'stillwater',
   sawmill: 'ashridge', poachers: 'ashridge', falls: 'ashridge', bearcave: 'ashridge', track_w: 'ashridge',
   old_bridge: 'ashridge', cragfoot: 'ashridge', lookout_l1: 'ashridge', lookout_l2: 'ashridge',
