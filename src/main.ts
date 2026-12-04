@@ -240,6 +240,15 @@ async function boot(): Promise<void> {
     director.placeRealm(realm);
     actors.placeRealm(realm);
   };
+  // On the way back from the Speaker, prepare the Root Hall before the
+  // hunter reaches its door. Its camp can now populate on the hall floor
+  // while the hunter is still outside the ordinary spawn exclusion radius.
+  const prepareRootHall = () => {
+    if (game.quests.stepIndex('mq9_king') >= 1 && !world.ready('heartwood'))
+      void world.ensureRealm('heartwood').catch(showError);
+  };
+  bus.on('questStep', ({quest}) => { if (quest === 'mq9_king') prepareRootHall(); });
+  prepareRootHall();
   gfx.scene.add(actors.group);
   if (q.has('props')) {
     const origin = new THREE.Vector3(at[0], groundHeight(at[0], at[1]), at[1]);
