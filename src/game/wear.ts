@@ -29,6 +29,9 @@ float wrCell( vec3 p ) {
   }
   return d;
 }
+// 1 while a detail of f cycles a metre is wider than a few pixels, 0 once it is finer than the pixel grid: finer
+// than that it does not blur away, it sparkles (white dashes down a barrel, studs on a glove)
+float wrLod( float f ) { return 1.0 - smoothstep( 0.16, 0.42, f * length( fwidth( vWearP ) ) ); }
 // how sharply the surface turns here, in radians per metre: about 80 on a barrel, 500 on a bevel
 float wrEdge( vec3 n ) { return length( fwidth( n ) ) / max( length( fwidth( vViewPosition ) ), 1e-6 ); }
 // tilts the normal by the slope of a height h (metres of relief per metre do not matter here: k sets it)
@@ -46,9 +49,9 @@ const BODY: Record<Wear, string> = {
   vec3 p = vWearP;
   float edge = smoothstep( 110.0, 420.0, wrEdge( normal ) );
   float blot = wrN( p * 34.0 ) * 0.55 + wrN( p * 120.0 ) * 0.45;
-  float scr = wrN( vec3( p.x * 800.0, p.y * 800.0, p.z * 40.0 ) );
-  float fine = wrN( p * 1000.0 );
-  float pit = smoothstep( 0.76, 0.92, wrN( p * 420.0 ) );
+  float scr = mix( 0.5, wrN( vec3( p.x * 800.0, p.y * 800.0, p.z * 40.0 ) ), wrLod( 800.0 ) );
+  float fine = mix( 0.5, wrN( p * 1000.0 ), wrLod( 1000.0 ) );
+  float pit = smoothstep( 0.76, 0.92, wrN( p * 420.0 ) ) * wrLod( 420.0 );
   float rub = clamp( edge * ( 0.45 + 0.9 * blot ) + smoothstep( 0.6, 0.86, blot ) * 0.5 + smoothstep( 0.8, 0.95, scr ) * 0.35, 0.0, 1.0 );
   vec3 bare = vec3( 0.36, 0.37, 0.38 ) * ( 0.8 + 0.4 * fine );
   diffuseColor.rgb = mix( diffuseColor.rgb * ( 0.72 + 0.56 * blot ), max( diffuseColor.rgb, bare ), rub * WEAR );
@@ -59,15 +62,15 @@ const BODY: Record<Wear, string> = {
   wood: /* glsl */ `{
   vec3 p = vWearP;
   float edge = smoothstep( 60.0, 260.0, wrEdge( normal ) );
-  float pore = smoothstep( 0.6, 0.9, wrN( vec3( p.x * 800.0, p.y * 800.0, p.z * 70.0 ) ) );
+  float pore = smoothstep( 0.6, 0.9, wrN( vec3( p.x * 800.0, p.y * 800.0, p.z * 70.0 ) ) ) * wrLod( 800.0 ) * 0.7;
   float streak = wrN( vec3( p.x * 260.0, p.y * 260.0, p.z * 9.0 ) );
   float blot = wrN( p * 26.0 );
-  float ding = smoothstep( 0.8, 0.92, wrN( p * 150.0 ) ) * smoothstep( 0.45, 0.7, wrN( p * 31.0 + 9.0 ) );
+  float ding = smoothstep( 0.8, 0.92, wrN( p * 150.0 ) ) * smoothstep( 0.45, 0.7, wrN( p * 31.0 + 9.0 ) ) * wrLod( 150.0 );
   diffuseColor.rgb = mix( vec3( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) ), diffuseColor.rgb, 0.8 );   // walnut is brown, not orange
   diffuseColor.rgb *= ( 0.7 + 0.5 * streak ) * ( 0.84 + 0.3 * blot ) * ( 1.0 - 0.4 * pore );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.5 + vec3( 0.03, 0.022, 0.012 ), edge * ( 0.3 + 0.5 * blot ) * WEAR );
   diffuseColor.rgb *= 1.0 - 0.6 * ding;
-  roughnessFactor = clamp( roughnessFactor + ( streak - 0.5 ) * 0.3 + pore * 0.3 + ding * 0.3 + edge * 0.15, 0.2, 1.0 );
+  roughnessFactor = clamp( roughnessFactor + ( streak - 0.5 ) * 0.3 + pore * 0.3 + ding * 0.3 + edge * 0.4, 0.3, 1.0 );   // (a rubbed edge is dry: at 0.15 the sun drew a white dashed line down every bevel of a stock)
   normal = wrBump( normal, streak * 0.4 - pore - ding * 2.0, 0.00022 );
 }`,
   leather: /* glsl */ `{
@@ -80,11 +83,11 @@ const BODY: Record<Wear, string> = {
   // worked leather folds: broad wrinkles across the part, deep enough to shade
   float wr = wrN( vec3( p.x * 16.0, p.y * 110.0, p.z * 150.0 ) + wrN( p * 30.0 ) * 0.5 ), fold = smoothstep( 0.1, 0.0, abs( wr - 0.5 ) );   // soft creases across the part, where the noise crosses its middle
   float blot = wrN( p * 60.0 ) * 0.6 + wrN( p * 210.0 ) * 0.4;
-  float scuff = clamp( edge * ( 0.3 + blot ) + smoothstep( 0.62, 0.9, blot ) * 0.55, 0.0, 1.0 );
+  float scuff = clamp( edge * ( 0.3 + blot ) + smoothstep( 0.55, 0.85, wrN( p * 18.0 + 3.0 ) ) * 0.3, 0.0, 1.0 );   // (rubbed in palm-wide patches: by the fine blotches it was pale dots, like studs)
   diffuseColor.rgb *= ( 0.82 + 0.24 * grain ) * ( 0.8 + 0.4 * blot ) * ( 1.0 - 0.14 * crease ) * ( 1.0 - 0.3 * fold );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.45 + vec3( 0.02, 0.016, 0.012 ), scuff * WEAR );
-  roughnessFactor = clamp( roughnessFactor + ( 0.5 - grain ) * 0.3 + scuff * 0.22 - ( 1.0 - scuff ) * 0.08, 0.3, 1.0 );
-  normal = wrBump( normal, grain * 0.8 - crease * 0.6, 0.0004 * ( 1.0 - gone ) );
+  roughnessFactor = clamp( roughnessFactor + ( 0.5 - grain ) * 0.14 + scuff * 0.22 - ( 1.0 - scuff ) * 0.08, 0.3, 1.0 );
+  normal = wrBump( normal, grain * 0.8 - crease * 0.6, 0.0002 * ( 1.0 - gone ) );
   normal = wrBump( normal, -fold, 0.0004 );
 }`,
   cloth: /* glsl */ `{
@@ -106,7 +109,7 @@ const BODY: Record<Wear, string> = {
 /** Gives a plain standard material the wear of its kind. `amount` 0..1.5 scales rubbed edges and scuffs. */
 export function worn<T extends THREE.MeshStandardMaterial>(mat: T, kind: Wear, amount = 1): T {
   return patchMaterial(mat, {
-    key: `wear:${kind}:${amount}`,
+    key: `wear3:${kind}:${amount}`,
     vertexPars: 'varying vec3 vWearP;',
     vertexMain: 'vWearP = position;',
     fragmentPars: PARS,

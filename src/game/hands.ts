@@ -111,7 +111,9 @@ export function arm(M: HandMats, s: ArmSpec): THREE.Group {
   const tube = (mat: THREE.Material, rTop: number, rBot: number, len: number, y: number, seg = 16): THREE.Mesh => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, len, seg).translate(0, -len / 2, 0), mat); m.position.y = -y; fore.add(m); return m; };
   tube(M.leather, 0.03, 0.039, 0.075, -0.012).scale.z = 0.8;       // the glove's gauntlet: narrower than the hand at the wrist
   tube(M.dark, 0.0398, 0.0405, 0.013, 0.048).scale.z = 0.8;        // its strap
-  const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.013, 0.004), M.brass); buckle.position.set(0, -0.0545, 0.0325); fore.add(buckle);
+  // a buckle is a frame and a tongue (a solid brass tile read as a yellow label)
+  const buckle = new THREE.Mesh(new THREE.TorusGeometry(0.0082, 0.0014, 6, 4), M.brass); buckle.position.set(0, -0.0545, 0.0335); buckle.rotation.z = Math.PI / 4; fore.add(buckle);
+  { const tongue = new THREE.Mesh(new THREE.BoxGeometry(0.0125, 0.0016, 0.0016), M.dark); tongue.position.set(0, -0.0545, 0.0342); fore.add(tongue); }
   tube(M.sleeve, 0.033, 0.044, 0.46, 0.055);                        // the sleeve (slimmer: at 10 cm across it read as a canvas tube)
   for (const [y, r] of [[0.1, 0.0372], [0.2, 0.0396]] as const) { const fold = new THREE.Mesh(new THREE.TorusGeometry(r, 0.0045, 6, 18).rotateX(Math.PI / 2), M.sleeve); fold.position.y = -y; fold.rotation.z = 0.12; fore.add(fold); }
   if (s.bracer) {
