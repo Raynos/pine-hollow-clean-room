@@ -90,7 +90,7 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
   const vert = (x: number, y: number, z: number, front: boolean, a: number): number => {
     const hl = hairline(a), h = sm(hl - 0.004, hl + 0.007, y), d = o.hood ? clamp(sm(0.118, 0.02, z) * 0.6 + sm(-0.03, 0.09, y) * 0.4, 0, 1) : 0;
     const c: RGB = [lerp(o.skin[0], o.hair[0], h), lerp(o.skin[1], o.hair[1], h), lerp(o.skin[2], o.hair[2], h)];
-    return B.v(v3(origin.x + x, origin.y + y, origin.z + z + (h > 0.5 ? 0.003 : 0)), w1(head), { c, m: MAT.skin, ao: 1 - 0.5 * d, hood: d, fx: x, fy: front && h < 0.3 ? y : -1 });
+    return B.v(v3(origin.x + x, origin.y + y, origin.z + z + (h > 0.5 ? 0.003 : 0)), w1(head), { c, m: MAT.skin, ao: 1 - 0.5 * d, hood: d, fx: x, fy: front ? y : -1 });
   };
   const grid: number[][] = [];
   for (let j = 0; j < ys.length; j++) {
@@ -158,6 +158,6 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
   for (const sg of [1, -1]) for (const [x0, z0, len, r, ph] of [[0.066, 0.05, 0.15, 0.011, 0], [0.071, 0.028, 0.19, 0.012, 2.1], [0.058, 0.066, 0.1, 0.008, 4.2]]) {
     const path: V3[] = [];
     for (let i = 0; i <= 7; i++) { const t = i / 7; path.push(v3(origin.x + sg * (x0 + 0.004 * Math.sin(t * 5 + ph) - 0.006 * t * t), origin.y + 0.05 - len * t, origin.z + z0 + 0.006 * Math.sin(t * 4 + ph * 2) + 0.012 * t)); }
-    B.tube(path, (t) => [r * (1 - 0.75 * t * t) * 0.55, r * (1 - 0.75 * t * t)], 5, w1(head), { up: v3(sg, 0, 0.3), caps: true, of: { c: o.hair, m: MAT.hair, ao: 0.8, hood: o.hood ? 0.4 : 0 } });
+    B.tube(path, (t) => [r * (1 - 0.75 * t * t) * 0.8, r * (1 - 0.75 * t * t)], 6, w1(head), { up: v3(sg, 0, 0.3), caps: true, of: { c: o.hair, m: MAT.hair, ao: 0.8, hood: o.hood ? 0.4 : 0 } });
   }
 }

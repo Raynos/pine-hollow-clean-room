@@ -6,11 +6,17 @@ import * as THREE from 'three';
 import { MAT, clamp, lerp, sm, v3, type RGB, type V3 } from './build';
 
 export interface Cap { a: V3; b: V3; r: number }
-const COLS = 13, ROWS = 14, H = 1 / 60;
+const COLS = 17, ROWS = 14, H = 1 / 60;
 /** the hang at rest, in the person's own space: u across the back from the left shoulder, v down */
 export function cloakRest(u: number, v: number, out: V3 = v3()): V3 {
-  const spread = (75 + 15 * v) * Math.PI / 180, a = Math.PI + (u - 0.5) * 2 * spread;
-  return out.set(Math.sin(a) * (0.222 + 0.05 * v), 1.345 - v * 0.93, -0.004 - 0.03 * v + Math.cos(a) * (0.15 + 0.075 * v));
+  // more cloth at the hem than the hang needs, so it falls in folds
+  const spread = (66 + 10 * v) * Math.PI / 180, a = Math.PI + (u - 0.5) * 2 * spread;
+  return out.set(Math.sin(a) * (0.23 + 0.06 * v), 1.335 - v * 0.88, -0.004 + Math.cos(a) * (0.16 + 0.07 * v));
+}
+/** The folds the cloth falls in: drawn, not simulated (a free hem will not hold a pleat). Signed depth in metres along the sheet's normal. */
+function fold(u: number, v: number): number {
+  const w = Math.pow(v, 0.75);
+  return (Math.sin(u * Math.PI * 2 * 4.5 + 0.8 * Math.sin(v * 3.1) + 0.4) * 0.03 + Math.sin(u * Math.PI * 2 * 8 + 1.3 + v * 2) * 0.008) * w * (0.35 + 0.65 * Math.sin(u * Math.PI));
 }
 
 export class Cloak {
@@ -21,7 +27,7 @@ export class Cloak {
   private readonly p = new Float32Array(this.n * 3); private readonly q = new Float32Array(this.n * 3); private readonly nr = new Float32Array(this.n * 3);
   private readonly rest: V3[] = []; private readonly con: number[] = [];
   private readonly pos: THREE.BufferAttribute; private readonly sub: Float32Array; private readonly SC = COLS * 2 - 1; private readonly SR = ROWS * 2 - 1;
-  private acc = 0; private fresh = true; private t = 0;
+  private acc = 0; private fresh = true; private t = 0; private readonly fd: Float32Array; private readonly chord: number[];
 
   constructor(mat: THREE.Material, color: RGB, private readonly chestRest: V3) {
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) this.rest.push(cloakRest(i / (COLS - 1), j / (ROWS - 1)));
@@ -33,12 +39,14 @@ export class Cloak {
     }
     const SC = this.SC, SR = this.SR, g = new THREE.BufferGeometry(), nv = SC * SR, col = new Float32Array(nv * 3), rst = new Float32Array(nv * 3), mt = new Float32Array(nv), msk = new Float32Array(nv * 4), idx: number[] = [], tmp = v3();
     for (let j = 0; j < SR; j++) for (let i = 0; i < SC; i++) {
-      const k = j * SC + i, u = i / (SC - 1), v = j / (SR - 1), sh = (1 - 0.3 * sm(0.78, 1, v)) * (0.92 + 0.16 * Math.sin(u * 17) * Math.sin(v * 5 + u * 3));
+      const k = j * SC + i, u = i / (SC - 1), v = j / (SR - 1), sh = (1 - 0.25 * sm(0.8, 1, v)) * (0.92 + 0.1 * Math.sin(u * 17) * Math.sin(v * 5 + u * 3)) * (0.8 + 6.5 * (fold(u, v) + 0.03 * Math.pow(v, 0.75)));
       col[k * 3] = color[0] * sh; col[k * 3 + 1] = color[1] * sh; col[k * 3 + 2] = color[2] * sh * (1 - 0.15 * sm(0.8, 1, v));
       cloakRest(u, v, tmp); rst[k * 3] = tmp.x; rst[k * 3 + 1] = tmp.y; rst[k * 3 + 2] = tmp.z; mt[k] = MAT.cloth;
       msk[k * 4] = lerp(0.55, 1, sm(0, 0.12, v)); msk[k * 4 + 3] = -1;
       if (i < SC - 1 && j < SR - 1) idx.push(k, k + SC, k + 1, k + 1, k + SC, k + SC + 1);
     }
+    this.fd = new Float32Array(nv); this.chord = [];
+    for (let j = 0; j < SR; j++) { this.chord.push(cloakRest(0, j / (SR - 1)).distanceTo(cloakRest(1, j / (SR - 1)))); for (let i = 0; i < SC; i++) this.fd[j * SC + i] = fold(i / (SC - 1), j / (SR - 1)); }
     this.sub = new Float32Array(nv * 3); this.pos = new THREE.BufferAttribute(this.sub, 3); this.pos.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pos); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aRest', new THREE.BufferAttribute(rst, 3)); g.setAttribute('aMat', new THREE.BufferAttribute(mt, 1)); g.setAttribute('aMsk', new THREE.BufferAttribute(msk, 4));
@@ -62,8 +70,8 @@ export class Cloak {
         const x = p[k * 3], y = p[k * 3 + 1], z = p[k * 3 + 2], vx = (x - q[k * 3]) / H, vy = (y - q[k * 3 + 1]) / H, vz = (z - q[k * 3 + 2]) / H;
         // air: the cloth feels the wind and its own motion along its normal, and a little drag along itself
         const fl = Math.sin(this.t * 5.1 + k * 0.7) * 0.5, ax = wx * gust + fl * wz * 0.3 - vx, ay = -vy, az = wz * gust - fl * wx * 0.3 - vz;
-        const nx = this.nr[k * 3], ny = this.nr[k * 3 + 1], nz = this.nr[k * 3 + 2], dn = (ax * nx + ay * ny + az * nz) * 4.2;
-        const fx = nx * dn + ax * 0.5, fy = ny * dn + ay * 0.5 - 9.2, fz = nz * dn + az * 0.5;
+        const nx = this.nr[k * 3], ny = this.nr[k * 3 + 1], nz = this.nr[k * 3 + 2], dn = (ax * nx + ay * ny + az * nz) * 1.1;
+        const fx = nx * dn + ax * 0.3, fy = ny * dn + ay * 0.3 - 9.4, fz = nz * dn + az * 0.3;
         q[k * 3] = x; q[k * 3 + 1] = y; q[k * 3 + 2] = z;
         p[k * 3] = x + vx * H * 0.985 + fx * H * H; p[k * 3 + 1] = y + vy * H * 0.985 + fy * H * H; p[k * 3 + 2] = z + vz * H * 0.985 + fz * H * H;
       }
@@ -126,7 +134,13 @@ export class Cloak {
       const o = (j * SC + i) * 3, a = (Math.max(0, j - 3) * SC + i) * 3, b = ((j - 1) * SC + i) * 3, c = ((j + 1) * SC + i) * 3, d = (Math.min(SR - 1, j + 3) * SC + i) * 3;
       for (let m = 0; m < 3; m++) s[o + m] = cr(s[a + m], s[b + m], s[c + m], s[d + m]);
     }
-    this.pos.needsUpdate = true; const g = this.mesh.geometry; g.computeVertexNormals(); g.boundingSphere!.center.set(cx, cy - 0.3, cz); g.boundingSphere!.radius = 1.7;
+    // the drawn folds: along the sheet's own normal, shallower where the cloth is pulled wide
+    const g = this.mesh.geometry; g.computeVertexNormals(); const nn = (g.getAttribute('normal') as THREE.BufferAttribute).array as Float32Array;
+    for (let j = 0; j < SR; j++) {
+      const a = (j * SC) * 3, b = (j * SC + SC - 1) * 3, wide = Math.hypot(s[b] - s[a], s[b + 1] - s[a + 1], s[b + 2] - s[a + 2]) / this.chord[j], k = clamp(2.2 - 1.2 * wide, 0.25, 1.15);
+      for (let i = 0; i < SC; i++) { const o = (j * SC + i) * 3, d = this.fd[j * SC + i] * k; s[o] += nn[o] * d; s[o + 1] += nn[o + 1] * d; s[o + 2] += nn[o + 2] * d; }
+    }
+    this.pos.needsUpdate = true; g.computeVertexNormals(); g.boundingSphere!.center.set(cx, cy - 0.3, cz); g.boundingSphere!.radius = 1.7;
   }
 }
 const _t = v3();

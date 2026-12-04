@@ -14,8 +14,8 @@ export interface Look {
   hood: boolean; face: FaceLook;
 }
 export const HUNTER: Look = {
-  skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x3a2a1c,
-  cloak: 0x4b5a3a, tunic: 0x8d7c5e, jerkin: 0x5c3d27, trousers: 0x3b352b, boots: 0x33261c, belt: 0x2a1e16, metal: 0xa08040,
+  skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
+  cloak: 0x3f4632, tunic: 0x746a55, jerkin: 0x4c3324, trousers: 0x38322a, boots: 0x30241b, belt: 0x2a1e16, metal: 0xa08040,
   hood: true, face: FACE0,
 };
 
@@ -31,8 +31,8 @@ export interface Person {
 }
 
 // y, half width, front depth, back depth, centre z: the jerkin over the tunic
-const TORSO = [[0.755, 0.2, 0.15, 0.15, 0], [0.8, 0.196, 0.146, 0.148, 0], [0.86, 0.187, 0.138, 0.142, 0], [0.93, 0.176, 0.128, 0.134, 0], [0.985, 0.16, 0.116, 0.12, 0], [1.02, 0.15, 0.11, 0.112, 0],
-  [1.06, 0.148, 0.11, 0.11, 0.002], [1.12, 0.152, 0.116, 0.112, 0.004], [1.2, 0.164, 0.128, 0.116, 0.006], [1.28, 0.174, 0.134, 0.12, 0.008], [1.34, 0.178, 0.13, 0.122, 0.006], [1.39, 0.176, 0.12, 0.118, 0.002], [1.43, 0.16, 0.105, 0.108, 0], [1.465, 0.1, 0.085, 0.09, -0.004]];
+const TORSO = [[0.755, 0.2, 0.15, 0.15, 0], [0.8, 0.196, 0.146, 0.148, 0], [0.86, 0.187, 0.138, 0.142, 0], [0.93, 0.176, 0.128, 0.134, 0], [0.985, 0.157, 0.114, 0.12, 0], [1.02, 0.144, 0.106, 0.11, 0],
+  [1.06, 0.14, 0.105, 0.107, 0.002], [1.12, 0.146, 0.113, 0.11, 0.004], [1.2, 0.161, 0.131, 0.116, 0.006], [1.28, 0.173, 0.141, 0.121, 0.008], [1.34, 0.178, 0.134, 0.123, 0.006], [1.39, 0.176, 0.12, 0.118, 0.002], [1.43, 0.16, 0.105, 0.108, 0], [1.465, 0.1, 0.085, 0.09, -0.004]];
 function hpt(y: number, a: number, cz: number, rx: number, rzF: number, rzB: number, p = 2.3, k = 1): V3 {
   const e = 2 / p, sa = Math.sin(a), ca = Math.cos(a);
   return v3(Math.sign(sa) * Math.abs(sa) ** e * rx * k, y, cz + Math.sign(ca) * Math.abs(ca) ** e * (ca > 0 ? rzF : rzB) * k);
@@ -215,7 +215,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
   // ---- the hood, its cowl and the mantle over the shoulders: one cloth shell with an opening for the face
   if (look.hood) {
     // y, half width, front depth, back depth, centre z
-    const HR = [[1.285, 0.246, 0.158, 0.168, -0.004], [1.33, 0.243, 0.152, 0.162, -0.004], [1.385, 0.232, 0.138, 0.15, -0.004], [1.425, 0.205, 0.122, 0.135, -0.004], [1.455, 0.16, 0.108, 0.118, -0.003], [1.485, 0.118, 0.1, 0.108, -0.002], [1.512, 0.098, 0.101, 0.104, 0],
+    const HR = [[1.275, 0.262, 0.158, 0.172, -0.004], [1.325, 0.262, 0.154, 0.167, -0.004], [1.385, 0.258, 0.145, 0.156, -0.004], [1.43, 0.25, 0.132, 0.144, -0.004], [1.467, 0.215, 0.114, 0.126, -0.003], [1.492, 0.14, 0.101, 0.109, -0.002], [1.512, 0.098, 0.101, 0.104, 0],
       [1.528, 0.092, 0.1, 0.11, 0.002], [1.55, 0.094, 0.103, 0.118, 0.002], [1.575, 0.098, 0.107, 0.125, 0.002], [1.605, 0.103, 0.112, 0.131, 0.002], [1.635, 0.106, 0.117, 0.134, 0.002], [1.665, 0.107, 0.122, 0.134, 0.002], [1.695, 0.106, 0.127, 0.13, 0.002], [1.72, 0.102, 0.131, 0.124, 0.002], [1.742, 0.096, 0.133, 0.116, 0.002],
       [1.762, 0.085, 0.118, 0.104, 0], [1.778, 0.066, 0.092, 0.085, -0.004], [1.789, 0.04, 0.058, 0.055, -0.008]];
     const jb = 7, jt = 15, nh = det >= 1 ? 28 : 18, half = nh / 2, m = det >= 1 ? 3 : 2, uni = (m / half) * Math.PI;
@@ -227,7 +227,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
       if (y >= 1.56) { const t = sm(-0.05, -0.125, p.z) * sm(1.56, 1.62, y) * (1 - sm(1.73, 1.79, y)) * 0.75; return wmix([head, 1 - t], [hoodTip, t]); }
       if (y >= 1.5) { const k = sm(1.5, 1.56, y); return wmix([neck, 1 - k], [head, k]); }
       if (y >= 1.45) { const k = sm(1.45, 1.5, y); return wmix([chest, 1 - k], [neck, k]); }
-      const sd = p.x > 0 ? 'L' : 'R', ax = Math.abs(p.x), cl = sm(0.13, 0.21, ax) * 0.55, up = sm(0.17, 0.245, ax) * sm(1.42, 1.3, y) * 0.4;
+      const sd = p.x > 0 ? 'L' : 'R', ax = Math.abs(p.x), cl = sm(0.13, 0.21, ax) * 0.55, up = sm(0.15, 0.25, ax) * sm(1.45, 1.3, y) * 0.62;
       return wmix([chest, 1 - cl - up], [S.i('clav' + sd), cl], [S.i('upper' + sd), up]);
     };
     const shell = (inner: boolean): number[][] => {
@@ -240,7 +240,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1): Person {
           const a = Math.sign(k) * (ak <= m ? ps * ak / m : ps + ((ak - m) / (half - m)) * (Math.PI - ps));
           const mant = j < 5, kf = mant ? 1 + 0.035 * Math.sin(a * 9 + j * 1.7) * sm(1.46, 1.3, y0) : j < jb ? fold(a, y0, 5, 0.04) : fold(a, y0, 8, 0.012);
           const y = y0 - (j === 0 ? 0.022 * Math.sin(a) ** 2 + 0.008 * Math.sin(a * 9) : 0) - (j >= jt - 1 && j <= jt ? 0.012 * sm(0.5, 0, Math.abs(a)) : 0);
-          const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a))), 2.2, kf);
+          const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a))), lerp(3.1, 2.2, sm(1.43, 1.5, y0)), kf);
           row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.85 : 1), ao: j < 2 ? 0.9 : 1 }));
         }
         rows.push(row);

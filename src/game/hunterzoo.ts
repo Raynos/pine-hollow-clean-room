@@ -29,7 +29,9 @@ export class HunterZoo {
     const gear = q.has('gear') ? q.get('gear')!.split(',').filter(Boolean) : ['bow', 'lever', 'revolver'], hw = q.get('hw') ?? (this.pose === 'aim' ? gear[0] ?? null : null);
     avatar.setCarry(gear, hw, q.has('charms') ? q.get('charms')!.split(',') : ['charm', 'feather']);
     avatar.setHidden(false);
-    (window as unknown as Record<string, unknown>).__hz = { set: (k: string, n: number) => { this.v[k] = n; }, adv: (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) this.step(1 / 60); return this.stats(); }, stats: () => this.stats(), zoo: this };
+    (window as unknown as Record<string, unknown>).__hz = { set: (k: string, n: number) => { this.v[k] = n; }, adv: (s: number) => { for (let t = 0; t < s - 1e-6; t += 1 / 60) this.step(1 / 60); return this.stats(); }, stats: () => this.stats(), zoo: this,
+      pose: (name: string, speed?: number) => { this.pose = name; this.speed = speed ?? SPEED[name] ?? 0; },
+      carry: (g: string, held?: string) => avatar.setCarry(g.split(',').filter(Boolean), held ?? null, ['charm', 'feather']) };
     this.step(1 / 60); this.cam0.copy(this.feet);
     // let the cloth and the springs come to rest before the first frame
     if (this.pose === 'idle' || this.hold) for (let i = 0; i < 90; i++) this.step(1 / 60);

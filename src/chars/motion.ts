@@ -78,14 +78,14 @@ export class Animator {
     const dy = wrap(i.yaw - this.yaw), turn = dy * (1 - Math.exp(-12 * dt)); this.yaw += turn; this.yawRate = turn / dt;
     const yaw = this.yaw, F = _a.set(Math.sin(yaw), 0, Math.cos(yaw)).clone(), L = v3(Math.cos(yaw), 0, -Math.sin(yaw));
     const ride = i.ride, free = !!ride || i.swimming, air = spring(this.sAir, i.grounded || free ? 0 : 1, 0.05, dt);
-    const run = spring(this.sRun, sm(3.4, 5.4, speed), 0.08, dt), sprint = sm(5.8, 7.4, speed), cr = spring(this.sCrouch, i.crouch && !ride ? 1 : 0, 0.09, dt);
+    const run = spring(this.sRun, sm(2.2, 5.2, speed), 0.08, dt), sprint = sm(5.8, 7.4, speed), cr = spring(this.sCrouch, i.crouch && !ride ? 1 : 0, 0.09, dt);
     const swim = spring(this.sSwim, i.swimming ? 1 : 0, 0.15, dt), rideK = spring(this.sRide, ride && ride !== 'stand' ? 1 : 0, 0.12, dt), holdK = spring(this.sHold, i.hold ? 1 : 0, 0.08, dt);
     if (ride) this.ride = ride; if (i.hold) this.hold = i.hold;
     const moving = speed > 0.25 && i.grounded && !free;
     const tx = speed > 0.05 ? i.vel.x / sp0 || 0 : F.x, tz = speed > 0.05 ? i.vel.z / sp0 || 0 : F.z;   // travel direction
     // ---- the gait clock: cadence from speed, the stride as long as the ground covered
-    const hz = 0.86 + 0.13 * Math.min(speed, 7.5) + 0.12 * sprint;
-    const reach = 0.86 - 0.07 * run, duty = moving ? clamp((reach * hz) / speed, 0.2, 0.62) : 0.6, S = moving ? (speed * duty) / hz : 0;
+    const hz = 1.0 + 0.185 * Math.min(speed, 7.6);
+    const reach = 0.74 - 0.04 * run, duty = moving ? clamp((reach * hz) / speed, 0.2, 0.62) : 0.6, S = moving ? (speed * duty) / hz : 0;
     if (moving && !this.moving) this.phase = 0.76;
     if (moving) this.phase = (this.phase + hz * dt) % 1;
     this.moving = moving;
@@ -141,7 +141,7 @@ export class Animator {
     const shift = spring(this.sShift, this.shift, 0.45, dt) * idle;
     const ph2 = this.phase * Math.PI * 2, gait = moving ? 1 : 0;
     const fwdAcc = this.acc.x * F.x + this.acc.z * F.z, sideAcc = this.acc.x * L.x + this.acc.z * L.z;
-    const lean = spring(this.sLean, (0.03 + 0.1 * run + 0.1 * sprint) * gait + clamp(fwdAcc * 0.011, -0.2, 0.24) * (1 - air), 0.1, dt);
+    const lean = spring(this.sLean, (0.05 + 0.1 * run + 0.1 * sprint) * gait + clamp(fwdAcc * 0.011, -0.2, 0.24) * (1 - air), 0.1, dt);
     const roll = spring(this.sRoll, clamp(-this.yawRate * speed * 0.014 - sideAcc * 0.006, -0.22, 0.22), 0.12, dt);
     this.land[1] += (-this.land[0] * 120 - this.land[1] * 14) * dt; this.land[0] = clamp(this.land[0] + this.land[1] * dt, -0.34, 0.06);
     const T = 0.5 / Math.max(hz, 2), u = (this.phase * 2 + 1.5 - duty) % 1, bounce = moving ? run * 0.55 * 9.81 * T * T * 0.25 * (4 * u * (1 - u) - 0.5) : 0;
@@ -233,13 +233,13 @@ export class Animator {
     sp.updateMatrix(); ch.updateMatrix();
     const spP = _a, spQ = _q; chain(sp, this.hipP, this.hipQ, spP, spQ); chain(ch, spP, spQ, this.chP, this.chQ);
     // ---- arms
-    const armA = (0.22 + 0.5 * run + 0.25 * sprint) * gait * (1 - air), fist = Math.max(0.35 + 0.5 * run, air * 0.6);
+    const armA = (0.34 + 0.42 * run + 0.25 * sprint) * gait * (1 - air), fist = Math.max(0.4 + 0.5 * run, air * 0.6);
     for (let ai = 0; ai < 2; ai++) {
       const n = ai ? 'R' : 'L', s = ai ? -1 : 1, up = b['upper' + n], fo = b['fore' + n], hd = b['hand' + n];
       const sw = Math.cos(ph2 - (ai ? 0.5 : 1.5) * Math.PI);
       const fall = sm(2.5, -3, this.vy);
-      up.rotation.set(-armA * sw + 0.04 + 0.08 * cr - air * lerp(0.9, -0.2, fall) - idle * 0.03, -s * 0.3 * run * gait, s * (0.06 + 0.07 * run + air * lerp(0.35, 0.75, fall) + idle * 0.02 * breath), 'YXZ');
-      fo.rotation.set(-(0.22 + 1.25 * run * gait + 0.25 * cr + 0.3 * armA * Math.max(0, sw) + air * 0.7), 0, 0);
+      up.rotation.set(-armA * sw + 0.04 + 0.08 * cr - air * lerp(0.9, -0.2, fall) - idle * 0.03, -s * 0.3 * run * gait, s * (-0.055 + 0.13 * run * gait + air * lerp(0.35, 0.75, fall) + idle * 0.015 * breath), 'YXZ');
+      fo.rotation.set(-(0.3 + 1.2 * run * gait + 0.25 * cr + 0.3 * armA * Math.max(0, sw) + air * 0.7), 0, 0);
       hd.rotation.set(0, 0, 0);
       let curl = fist;
       if (swim > 0.01) {   // a crawl: each arm reaches, pulls under the body, recovers over the water

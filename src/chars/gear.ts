@@ -125,14 +125,14 @@ export function buildGear(P: Person, carry: Carry): THREE.BufferGeometry {
   void back;
   if (bowId) {
     // the quiver over the right shoulder, on the cloak; its strap crosses the chest
-    const base = v3(-0.035, 1.03, -0.262), mouth = v3(-0.15, 1.5, -0.222), ax = v3().copy(mouth).sub(base);
+    const base = v3(-0.035, 1.03, -0.222), mouth = v3(-0.15, 1.5, -0.212), ax = v3().copy(mouth).sub(base);
     part((b) => quiver(b, ax.length()), place(base, ax, back), chest);
     strap(B, P, 1.435, 1.1, -1, [0.13, 0.08, 0.045]);
-    if (has(bowId)) part((b) => bowModel(b, bowId === 'starstring'), place(v3(0.075, 1.23, -0.275), v3(1, 0.28, 0), v3(-0.28, 1, 0.03)), chest);
+    if (has(bowId)) part((b) => bowModel(b, bowId === 'starstring'), place(v3(0.075, 1.23, -0.212), v3(1, 0.28, 0), v3(-0.28, 1, 0.0)), chest);
   }
   if (longId) {
     // slung muzzle up over the left shoulder, lying flat on the back
-    const dir = v3(0.33, 1, 0.045).normalize(), o = v3(-0.05, 1.08, -0.275 - (bowId ? 0.035 : 0));
+    const dir = v3(0.33, 1, 0.045).normalize(), o = v3(-0.05, 1.08, -0.208 - (bowId ? 0.04 : 0));
     part((b) => longgun(b, longId), place(o, dir, v3(-1, 0.3, 0)), chest);
     strap(B, P, 1.44, 1.12, 1, [0.1, 0.075, 0.05], 0.013);
   }

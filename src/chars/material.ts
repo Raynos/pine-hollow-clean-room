@@ -34,7 +34,7 @@ export function charMaterial(o: { double?: boolean; canopy?: boolean } = {}): { 
   };
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
   patchMaterial(mat, {
-    key: 'char2' + (o.double ? 'd' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>) },
+    key: 'char4' + (o.double ? 'd' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
@@ -55,8 +55,8 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
         roughnessFactor = 0.95 - 0.3 * uWet;
       } else if ( cm < 1.5 ) {
         float scuff = smoothstep( 0.55, 0.8, phN( rp * 27.0 + 3.7 ) ), grain = phN( rp * 520.0 );
-        diffuseColor.rgb *= ( 0.72 + 0.5 * chN1 ) * mix( 1.0, 0.86 + 0.28 * grain, chFine );
-        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.7 + 0.012, scuff * 0.4 );
+        diffuseColor.rgb *= ( 0.86 + 0.24 * chN1 ) * mix( 1.0, 0.86 + 0.28 * grain, chFine );
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 1.5 + 0.008, scuff * 0.22 );
         chH = ( chN2 - 0.5 ) * 0.0012 + ( grain - 0.5 ) * 0.0004 * chFine;
         roughnessFactor = 0.66 - 0.16 * scuff - 0.2 * uWet;
       } else if ( cm < 2.5 ) {
@@ -122,8 +122,8 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
         float ndl = dot( normal, sunV );
         float rnd = clamp( ( ndl + wrap ) / ( wrap + 1.0 ), 0.0, 1.0 ) - max( ndl, 0.0 );
         vec3 fill0 = uCharSky * 0.55 + uCharGround * 0.6;
-        vec3 fill = mix( fill0, vec3( dot( fill0, vec3( 0.3, 0.5, 0.2 ) ) ), 0.5 ) * wrap * 1.7;
-        vec3 base = diffuseColor.rgb, lift = mix( base, sqrt( base ), 0.5 );
+        vec3 fill = mix( fill0, vec3( dot( fill0, vec3( 0.3, 0.5, 0.2 ) ) ), 0.7 ) * wrap * 0.75;
+        vec3 base = diffuseColor.rgb, lift = mix( base, sqrt( base ), 0.22 );
 #ifdef PH_CANOPY
         float open = smoothstep( 0.5, 0.9, phCanopyShade() );
 #else

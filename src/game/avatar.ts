@@ -32,7 +32,7 @@ export class Avatar {
   private readonly gear: THREE.SkinnedMesh; private readonly contact: THREE.Mesh; private readonly cpos: THREE.BufferAttribute; private readonly ccol: THREE.BufferAttribute;
   private readonly mats: THREE.Material[]; private readonly caps: Cap[] = []; private readonly capBones: [string, string, number, number][];
   private hidden = false; private carryKey = '?'; private carry: Carry = { loadout: [], drawn: null, charms: [] };
-  private wasGround = true; private lastVy = 0; private readonly vel = v3();
+  private wasGround = true; private lastVy = 0; private readonly vel = v3(); private started = false; private readonly lastFeet = v3();
   private readonly ground: GroundProbe;
 
   constructor(o: { phone?: boolean; ground?: GroundProbe } = {}) {
@@ -51,7 +51,7 @@ export class Avatar {
     const cmat = new THREE.MeshBasicMaterial({ map: contactTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.contact = new THREE.Mesh(cg, cmat); this.contact.frustumCulled = false; this.contact.renderOrder = 1; this.group.add(this.contact);
     this.mats = [P.mat, cm.mat]; this.dbgU = [P.u.uDbg, cm.u.uDbg]; this.hoodU = [P.u.uHoodAxis, cm.u.uHoodAxis];
-    this.capBones = [['hips', 'chest', 0.125, 0.07], ['hips', 'chest', 0.125, -0.07], ['thighL', 'shinL', 0.1, 0], ['thighR', 'shinR', 0.1, 0], ['shinL', 'footL', 0.075, 0], ['shinR', 'footR', 0.075, 0], ['upperL', 'foreL', 0.062, 0], ['upperR', 'foreR', 0.062, 0], ['foreL', 'handL', 0.05, 0], ['foreR', 'handR', 0.05, 0]];
+    this.capBones = [['hips', 'chest', 0.125, 0.07], ['hips', 'chest', 0.125, -0.07], ['hips', 'hips', 0.158, 0.055], ['hips', 'hips', 0.158, -0.055], ['thighL', 'shinL', 0.1, 0], ['thighR', 'shinR', 0.1, 0], ['shinL', 'footL', 0.075, 0], ['shinR', 'footR', 0.075, 0], ['upperL', 'foreL', 0.062, 0], ['upperR', 'foreR', 0.062, 0], ['foreL', 'handL', 0.05, 0], ['foreR', 'handR', 0.05, 0]];
     for (const c of this.capBones) this.caps.push({ a: v3(), b: v3(), r: c[2] });
   }
   private readonly dbgU: { value: number }[]; private readonly hoodU: { value: THREE.Vector3 }[];
@@ -81,7 +81,9 @@ export class Avatar {
   }
 
   update(dt: number, feet: THREE.Vector3, camYaw: number, p: AvatarPose, aiming: boolean): void {
-    const A = this.anim, moving = p.speed > 0.3, mine = A.yaw - Math.PI;
+    const A = this.anim, moving = p.speed > 0.3, mine = this.started ? A.yaw - Math.PI : camYaw;
+    if (!this.started || this.lastFeet.distanceTo(feet) > 3) this.cloak.reset();
+    this.started = true; this.lastFeet.copy(feet);
     // face the way she travels; face the camera's heading with a weapon up; keep her own heading at rest
     const target = p.face !== undefined ? p.face : aiming ? camYaw : moving ? p.moveYaw : mine;
     this.vel.set(-Math.sin(p.moveYaw) * p.speed, p.vy, -Math.cos(p.moveYaw) * p.speed);
@@ -97,10 +99,14 @@ export class Avatar {
     const b = this.person.bone;
     for (let i = 0; i < this.caps.length; i++) {
       const c = this.capBones[i], cap = this.caps[i]; cap.a.setFromMatrixPosition(b[c[0]].matrixWorld); cap.b.setFromMatrixPosition(b[c[1]].matrixWorld);
-      if (c[3]) { const e = b.chest.matrixWorld.elements; cap.a.x += e[0] * c[3]; cap.a.z += e[2] * c[3]; cap.b.x += e[0] * c[3]; cap.b.y += 0.12; cap.b.z += e[2] * c[3]; }
+      if (c[3]) {
+        const e = b.chest.matrixWorld.elements, h = b.hips.matrixWorld.elements; cap.a.x += e[0] * c[3]; cap.a.z += e[2] * c[3]; cap.b.x += e[0] * c[3]; cap.b.z += e[2] * c[3];
+        if (c[0] === c[1]) { cap.b.x -= h[4] * 0.2; cap.b.y -= h[5] * 0.2; cap.b.z -= h[6] * 0.2; } else cap.b.y += 0.12;   // the skirt of the jerkin under the hips; the ribs up to the shoulders
+      }
     }
     const w = shared.uWind.value, ws = w.z * 4 + w.w * 3;
-    this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, (x, z) => this.ground(x, z, feet.y));
+    const floor = this.ground(feet.x, feet.z, feet.y);
+    this.cloak.update(dt, b.chest.matrixWorld, this.caps, w.x * ws, w.y * ws, () => floor);
     // contact shadows: under each foot, fading as it lifts
     const cp = this.cpos.array as Float32Array, cc = this.ccol.array as Float32Array, n = _n, fx = _f, sx = _s;
     for (let i = 0; i < 2; i++) {
