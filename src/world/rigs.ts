@@ -2,11 +2,12 @@
 // every frame from simulation state. Rigs are modelled facing +Z; all bones rest world-aligned,
 // so rotation.x pitches (negative swings a hanging limb forward), .y yaws, .z rolls.
 import * as THREE from 'three';
-import { envMap, patchMaterial, texPair } from '../core/gfx';
+import { envMap, patchMaterial, tex, texPair } from '../core/gfx';
 import type { Archetype, Vec3 } from '../game/types';
 import { BEAR, BOAR, KING, STAG, WOLF, buildBeast } from './beasts';
 import { buildCrawler } from './crawlers';
 import { buildPersonRig } from './personrig';
+import { CELL } from './treegen';
 
 export type RGB = [number, number, number];
 export interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1: number; sx: number; sy: number; c?: RGB; g?: number }
@@ -100,6 +101,42 @@ export class RigBuilder {
     const bi = this.bi(bone);
     this.rings(profile.map(([t, r]) => ({ p: a.clone().lerp(b, t), r, b0: bi, b1: bi, w1: 0, sx: o.sx ?? 1, sy: o.sy ?? 1, c: o.c, g: o.g })), o.seg ?? 8, { flat: o.flat });
   }
+  /** A tube through any path, each point with its own girth and its own bone (or two): a stem that winds round
+   *  a trunk, a root that leaves a foot, a finger. */
+  strand(path: [THREE.Vector3, number, Bind][], o: { seg?: number; sx?: number; sy?: number; c?: RGB; g?: number } = {}): void {
+    this.rings(path.map(([q, r, bn]) => { const two = typeof bn !== 'string'; return { p: q, r, b0: this.bi(two ? bn[0] : bn), b1: this.bi(two ? bn[1] : bn), w1: two ? bn[2] : 0, sx: o.sx ?? 1, sy: o.sy ?? 1, c: o.c, g: o.g }; }), o.seg ?? 6);
+  }
+  /** A bough of needles: a bent card cut from the forest's foliage atlas (`cell`, src/world/treegen.ts CELL), growing
+   *  from `base` along `dir` and spread along `side`. Only the bark skin draws it (it is marked with a glow of -1). */
+  frond(bone: string, base: THREE.Vector3, dir: THREE.Vector3, side: THREE.Vector3, len: number, width: number, cell: readonly number[], tint: RGB, o: { bend?: number; segs?: number; nrm?: THREE.Vector3 } = {}): void {
+    const segs = o.segs ?? 2, s0 = this.pos.length / 3, b = this.bi(bone), n = o.nrm ?? Yv, bend = o.bend ?? 0.2;
+    for (let j = 0; j <= segs; j++) {
+      const t = j / segs, ao = 0.5 + 0.5 * Math.sqrt(t);
+      for (let k = 0; k < 3; k++) {
+        const sx = k - 1;
+        _p.copy(base).addScaledVector(dir, len * t).addScaledVector(side, sx * width * 0.5); _p.y -= bend * len * t * t + (k !== 1 ? 0.08 * width : 0);
+        this.pos.push(_p.x, _p.y, _p.z); this.uv.push(cell[0] + cell[2] * k * 0.5, cell[1] + cell[3] * t); this.col.push(tint[0] * ao, tint[1] * ao, tint[2] * ao); this.glow.push(-1);
+        this.si.push(b, 0, 0, 0); this.sw.push(1, 0, 0, 0);
+        _t.copy(n).addScaledVector(side, sx * 0.45).normalize(); this.lent.push(s0 + j * 3 + k, _t.x, _t.y, _t.z);
+      }
+    }
+    for (let j = 0; j < segs; j++) for (let k = 0; k < 2; k++) { const a = s0 + j * 3 + k, c = a + 3; this.idx.push(a, a + 1, c, a + 1, c + 1, c); }
+  }
+  /** A curtain of twigs or lichen: its top edge runs from `base` along `dir`, and it hangs `drop` (a drape cell of the atlas). */
+  hang(bone: string, base: THREE.Vector3, dir: THREE.Vector3, len: number, drop: number, cell: readonly number[], tint: RGB): void {
+    const s0 = this.pos.length / 3, b = this.bi(bone);
+    _t.set(dir.z, 0.7, -dir.x).normalize();
+    for (let j = 0; j <= 2; j++) {
+      const t = j / 2;
+      _p.copy(base).addScaledVector(dir, len * t);
+      for (let k = 0; k < 2; k++) {
+        this.pos.push(_p.x, _p.y - (k ? drop * (1 - 0.3 * t) : 0), _p.z); this.uv.push(cell[0] + cell[2] * t, cell[1] - (k ? cell[3] : 0));
+        const ao = k ? 0.75 : 1; this.col.push(tint[0] * ao, tint[1] * ao, tint[2] * ao); this.glow.push(-1); this.si.push(b, 0, 0, 0); this.sw.push(1, 0, 0, 0);
+        this.lent.push(s0 + j * 2 + k, _t.x, _t.y, _t.z);
+      }
+    }
+    for (let j = 0; j < 2; j++) { const a = s0 + j * 2; this.idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+  }
   /** flat two-sided panel (wings, ears, leaves) between four points, bound per-corner: to one bone, or to
    *  two with a weight ([a, b, w]: w is b's share), as the skin under it is, so it stays on the skin in a bend */
   panel(pts: [THREE.Vector3, Bind][], c?: RGB, g = 0, lend?: THREE.Vector3): void {
@@ -151,10 +188,10 @@ export function skinMaterial(skin: Skin): { mat: THREE.MeshStandardMaterial; u: 
   });
   if (skin === 'spirit') { mat.transparent = false; }
   patchMaterial(mat, {
-    key: 'skin8-' + skin, nra: !!tp, canopy: true, uniforms: u as unknown as Record<string, THREE.IUniform>,
-    vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;',
-    vertexMain: 'vRest = aRest; vGlow = aGlow;',
-    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;\n${GLSL_NOISE}`,
+    key: 'skin13-' + skin, nra: !!tp, canopy: true, uniforms: (skin === 'bark' ? { ...u, uBough: { value: tex('tex/boughs.webp', true, false) } } : u) as unknown as Record<string, THREE.IUniform>,
+    vertexPars: 'attribute vec3 aRest; attribute float aGlow; varying vec3 vRest; varying float vGlow;' + (skin === 'bark' ? ' varying vec2 vLeafUv;' : ''),
+    vertexMain: 'vRest = aRest; vGlow = aGlow;' + (skin === 'bark' ? ' vLeafUv = uv;' : ''),
+    fragmentPars: `uniform vec3 uGlow; uniform float uGlowAmt; uniform float uFlash; uniform float uDissolve; uniform float uVein; uniform float uH; uniform float uFace; uniform float uSleek; varying vec3 vRest; varying float vGlow;${skin === 'bark' ? ' uniform sampler2D uBough; varying vec2 vLeafUv;' : ''}\n${GLSL_NOISE}`,
     fragmentColor: /* glsl */ `
       float phDn = phN( vRest * 7.0 ) * 0.7 + phN( vRest * 19.0 ) * 0.3;
       if ( uDissolve > 0.0 && phDn < uDissolve * 1.15 - 0.08 ) discard;
@@ -184,12 +221,26 @@ ${skin === 'fur' ? `
         float lum = dot( diffuseColor.rgb, vec3( 0.3333 ) );
         float chk = ( 1.0 - smoothstep( 0.0, 0.07, abs( phN( vec3( vRest.x * 54.0, vRest.y * 54.0, vRest.z * 6.0 ) ) - 0.5 ) ) ) * smoothstep( 0.35, 0.6, phN( vRest * 3.1 + 2.0 ) );
         diffuseColor.rgb = mix( vec3( lum ), diffuseColor.rgb, vGlow > 0.01 ? 1.0 : 0.3 ) * 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) ) * ( 1.0 - 0.62 * chk * step( vGlow, 0.01 ) );
+      }` : skin === 'bark' ? /* glsl */ `
+      if ( vGlow < -0.5 ) {
+        // a bough of needles, cut from the forest's own foliage (RigBuilder.frond)
+        vec4 lf = texture2D( uBough, vLeafUv ); if ( lf.a < 0.4 ) discard;
+        diffuseColor.rgb = lf.rgb * 2.3;
+      } else {
+        diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );
+        // old bark is grey-brown and furrowed along the stem: dark in the furrow, pale and dry on the ridge
+        { float fw = phN( vec3( vRest.x * 34.0, vRest.y * 4.5, vRest.z * 34.0 ) ) * 0.7 + phN( vec3( vRest.x * 90.0, vRest.y * 12.0, vRest.z * 90.0 ) ) * 0.3;
+          float lum = dot( diffuseColor.rgb, vec3( 0.3333 ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( lum ) * vec3( 1.06, 1.0, 0.92 ), 0.68 ) * mix( 0.3, 1.25, smoothstep( 0.34, 0.6, fw ) ); }
+        // moss in patches, thicker toward the ground
+        float ms = smoothstep( 0.6, 0.74, phN( vRest * 2.2 + 4.0 ) * 0.62 + phN( vRest * 9.0 ) * 0.38 + 0.1 * ( 1.0 - clamp( vRest.y / max( uH, 0.5 ), 0.0, 1.0 ) ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.36, 0.07 ) * ( 0.45 + 0.9 * phN( vRest * 55.0 ) ) * ( 0.7 + 0.6 * phN( vRest * 170.0 ) ), ms * 0.75 );
       }` : 'diffuseColor.rgb *= 2.3 * ( 0.8 + 0.4 * phDn ) * ( 0.82 + 0.36 * phN( vRest * vec3( 210.0, 60.0, 210.0 ) ) );'}`,
     fragmentEnd: /* glsl */ `
       {
         float vn = abs( phN( vRest * 5.5 + 3.1 ) - 0.5 ) + abs( phN( vRest * 13.0 ) - 0.5 ) * 0.35;
         float veins = ( 1.0 - smoothstep( 0.0, 0.05, vn ) ) * smoothstep( 0.35, 0.6, phN( vRest * 2.3 + 7.0 ) ) * uVein;
-        ${skin === 'fur' ? 'veins = ( 1.0 - smoothstep( 0.0, 0.1, abs( phBark - 0.5 ) ) ) * 0.3 * uVein;' : ''}
+        ${skin === 'fur' ? 'veins = ( 1.0 - smoothstep( 0.0, 0.1, abs( phBark - 0.5 ) ) ) * 0.3 * uVein;' : skin === 'bark' ? '{ float sv = abs( phN( vec3( vRest.x * 8.0, vRest.y * 1.5, vRest.z * 8.0 ) + 3.1 ) - 0.5 ); veins = ( 1.0 - smoothstep( 0.0, 0.013, sv ) ) * smoothstep( 0.5, 0.72, phN( vRest * 1.2 + 7.0 ) ) * uVein * step( -0.5, vGlow ); }   // sap in long seams that run with the stems' : ''}
         float pulse = 0.7 + 0.3 * sin( uTime * 2.2 + vRest.y * 3.0 + vRest.z * 2.0 );
         float edge = uDissolve > 0.0 ? ( 1.0 - smoothstep( 0.0, 0.12, phDn - ( uDissolve * 1.15 - 0.08 ) ) ) : 0.0;
         // (lit amber keeps its colour as it brightens: past the knee the glow would clip to cream, and a king's antlers were pale sticks)
@@ -309,43 +360,138 @@ function human(R: RigBuilder, s: BipedSpec, base: RGB, hip: number, sh: number):
   if (s.ears) for (const sx of [-1, 1]) R.panel([[V(sx * Hd * 0.78, sh + Hd * 1.3, 0), 'head'], [V(sx * Hd * 0.8, sh + Hd * 1.62, Hd * 0.1), 'head'], [V(sx * Hd * 1.25, sh + Hd * 2.15, -Hd * 0.35), 'head']], skinC);
 }
 
+/**
+ * The hollowed treant: a fir that got up. Its bole is a core with six stems wound round it, all twisting one way;
+ * each leg is a lesser bole whose stems leave it at the ground as roots; its arms are limbs with a knot for a
+ * fist and twigs for fingers. A face is grown into the top of the bole (a scowling brow, a nose, lit sockets, a
+ * gash of a mouth, a beard of rootlets and lichen), an iron band is grown into its neck, and it wears the top of
+ * a fir: tiers of real boughs from the forest's foliage. (It was a tapered post under sixteen plain green cards.)
+ */
+function treant(R: RigBuilder, s: BipedSpec, base: RGB, hip: number, sh: number): void {
+  const T = s.torso, L = s.limb, armLen = s.h * 0.44;
+  const m = (c: RGB, k: number): RGB => [c[0] * k, c[1] * k, c[2] * k];
+  const dark = m(base, 0.5), deep = m(base, 0.16), needle: RGB = [0.3, 0.38, 0.24], lichen: RGB = [0.24, 0.27, 0.2];
+  let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  const ys = hip + (sh - hip) * 0.45, yc = sh - T * 0.3;
+  /** the bones a point of the bole hangs from, by its height */
+  const tb = (y: number): Bind => {
+    if (y < hip) return 'root';
+    if (y < ys) return ['root', 'spine', clamp01(((y - hip) / (ys - hip) - 0.5) * 2) * 0.5];
+    if (y < yc) { const t = (y - ys) / (yc - ys); return t < 0.3 ? ['spine', 'root', 0.5 * (1 - t / 0.3)] : ['spine', 'chest', clamp01((t - 0.6) / 0.4) * 0.5]; }
+    const t = (y - yc) / 0.3; return t < 1 ? ['chest', 'spine', 0.5 * (1 - t)] : 'chest';
+  };
+  // ---- the bole and the stems wound round it
+  R.limb(['root', 'spine', 'chest'], V(0, sh + 0.25, 0), [T * 0.74, T * 0.78, T * 0.82, T * 0.7], { seg: 12, sy: 0.94, c: dark, pre: [V(0, hip - 0.42, 0), T * 0.5] });
+  for (let i = 0; i < 6; i++) {
+    const a0 = (i / 6) * 6.283 + rnd() * 0.5, tw = 1.5 + rnd() * 0.6, y0 = hip - 0.34 - rnd() * 0.15, y1 = sh + 0.1 + rnd() * 0.3, r0 = 0.15 + rnd() * 0.06, shade = 0.72 + rnd() * 0.4;
+    const path: [THREE.Vector3, number, Bind][] = [];
+    for (let j = 0; j <= 12; j++) {
+      const t = j / 12, y = y0 + (y1 - y0) * t, a = a0 + tw * t, rr = T * (0.8 + 0.1 * S(t * 7 + i * 2.1)) * (t > 0.85 ? 1 - (t - 0.85) * 1.6 : 1) * (t < 0.12 ? 0.7 + t * 2.5 : 1);
+      path.push([V(S(a) * rr, y, C(a) * rr * 0.94), r0 * (0.85 + 0.3 * S(t * 3.14)) * (j === 0 || j === 12 ? 0.5 : 1), tb(y)]);
+    }
+    R.strand(path, { seg: 7, c: m(base, shade) });
+  }
+  // the hollowing: an amber-lit cavity eaten into the chest, seen between the stems
+  R.blob('chest', V(0, sh - T * 0.95, T * 0.5), V(0, sh - T * 0.95, T * 0.86), [[0, T * 0.5], [1, T * 0.3]], { seg: 8, sy: 1.7, g: 1, c: [0.12, 0.05, 0.01] });
+  // an iron band grown into the neck
+  R.blob('chest', V(0, sh - 0.02, 0), V(0, sh + 0.13, 0), [[0, T * 1.13], [0.15, T * 1.17], [0.85, T * 1.17], [1, T * 1.13]], { seg: 14, sy: 0.96, c: [0.07, 0.065, 0.06] });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283 + 0.3; R.blob('chest', V(S(a) * T * 1.15, sh + 0.055, C(a) * T * 1.1), V(S(a) * T * 1.22, sh + 0.055, C(a) * T * 1.17), [[0, 0.035], [1, 0.03]], { seg: 5, c: [0.05, 0.045, 0.04] }); }
+  for (const sx of [-1, 1]) {
+    const n = sx < 0 ? 'l' : 'r';
+    // ---- a leg: a lesser bole, and stems that leave it at the ground as roots
+    const lx = sx * T * 0.55, l0 = 'l' + n + '0', l1 = 'l' + n + '1', kn = hip * 0.5;
+    R.limb([l0, l1], V(lx, 0.04, 0.02), [L * 1.7, L * 1.4, L * 1.75], { seg: 9, c: dark });
+    const lb = (y: number): Bind => y > hip ? 'root' : y > kn ? [l0, l1, clamp01((1 - (y - kn) / (hip - kn) - 0.5) * 2) * 0.5] : [l1, l0, 0.5 * clamp01(1 - (kn - y) / 0.3)];
+    for (let i = 0; i < 4; i++) {
+      const a0 = (i / 4) * 6.283 + 0.6 + sx * 0.4, tw = sx * (0.9 + rnd() * 0.4), r0 = 0.11 + rnd() * 0.04, reach = 0.5 + rnd() * 0.35, a1 = a0 + tw;
+      const path: [THREE.Vector3, number, Bind][] = [];
+      for (let j = 0; j <= 9; j++) { const t = j / 9, y = (hip + 0.2) * (1 - t) + 0.12 * t, a = a0 + tw * t, rr = L * (1.42 + 0.5 * t * t); path.push([V(lx + S(a) * rr, y, 0.02 + C(a) * rr), r0 * (j === 0 ? 0.5 : 1), lb(y)]); }
+      path.push([V(lx + S(a1) * (L * 2 + reach * 0.5), 0.08, 0.02 + C(a1) * (L * 2 + reach * 0.5)), r0 * 0.85, l1]);
+      path.push([V(lx + S(a1) * (L * 2 + reach), 0.0, 0.02 + C(a1) * (L * 2 + reach)), r0 * 0.3, l1]);
+      R.strand(path, { seg: 6, c: m(base, 0.5 + rnd() * 0.3) });
+    }
+    // ---- an arm: a burl for a shoulder, a limb with creeper round it, a knot for a fist, twigs for fingers
+    const a0n = 'a' + n + '0', a1n = 'a' + n + '1', ax = sx * (s.shoulder + 0.03), ye = sh - armLen * 0.5, yh = sh - armLen;
+    R.blob('chest', V(sx * s.shoulder * 0.5, sh - 0.2, 0), V(sx * (s.shoulder + 0.14), sh + 0.02, 0), [[0, 0.26], [0.6, 0.29], [1, 0.17]], { seg: 8, c: dark });
+    R.limb([a0n, a1n], V(ax, yh, 0.02), [L * 1.05, L * 0.8, L * 0.95], { seg: 8, c: dark });
+    const ab = (y: number): Bind => y > ye ? [a0n, a1n, clamp01((1 - (y - ye) / (sh - ye) - 0.5) * 2) * 0.5] : [a1n, a0n, 0.5 * clamp01(1 - (ye - y) / 0.25)];
+    for (let i = 0; i < 3; i++) {
+      const a0 = i * 2.09 + rnd(), tw = sx * (1.6 + rnd() * 0.8), path: [THREE.Vector3, number, Bind][] = [];
+      for (let j = 0; j <= 8; j++) { const t = j / 8, y = sh - 0.05 - (armLen - 0.1) * t, a = a0 + tw * t, rr = L * (0.95 - 0.16 * S(t * 3.14)); path.push([V(ax + S(a) * rr, y, 0.02 + C(a) * rr), (0.06 + 0.018 * S(t * 5 + i)) * (j === 0 || j === 8 ? 0.5 : 1), ab(y)]); }
+      R.strand(path, { seg: 5, c: m(base, 0.55 + rnd() * 0.35) });
+    }
+    R.blob(a1n, V(ax, yh + 0.22, 0.02), V(ax, yh - 0.14, 0.06), [[0, L * 0.95], [0.5, L * 1.45], [1, L * 0.85]], { seg: 8, c: m(base, 0.62) });
+    for (let k = 0; k < 4; k++) {
+      const f = (k - 1.5) * 0.13;
+      R.strand([[V(ax + f * 0.6, yh - 0.02, 0.07), 0.085, a1n], [V(ax + f * 1.5 + sx * 0.04, yh - 0.36 - rnd() * 0.1, 0.22 + rnd() * 0.08), 0.06, a1n], [V(ax + f * 1.7 + sx * 0.02, yh - 0.64 - rnd() * 0.14, 0.13 + rnd() * 0.1), 0.016, a1n]], { seg: 5, c: dark });
+    }
+    R.strand([[V(ax - sx * 0.1, yh + 0.05, 0.13), 0.075, a1n], [V(ax - sx * 0.27, yh - 0.2, 0.27), 0.05, a1n], [V(ax - sx * 0.25, yh - 0.42, 0.22), 0.015, a1n]], { seg: 5, c: dark });
+    // lichen hangs from the forearm
+    for (let k = 0; k < 2; k++) R.hang(a1n, V(ax - 0.22, ye - 0.1 - k * 0.35, 0.02 + (k ? -0.08 : 0.1)), V(1, 0, k ? 0.25 : -0.2).normalize(), 0.5, 0.42 + rnd() * 0.2, k ? CELL.drapeB : CELL.drapeA, lichen);
+    // broken boughs stand on the shoulder; one still carries green
+    const b1 = V(sx * s.shoulder * (1.3 + rnd() * 0.3), sh + 0.6 + rnd() * 0.35, -0.3);
+    R.strand([[V(sx * s.shoulder * 0.8, sh, -0.08), 0.17, 'chest'], [V(sx * s.shoulder * 1.02, sh + 0.34, -0.2), 0.11, 'chest'], [b1, 0.055, 'chest']], { seg: 6, c: dark });
+    R.strand([[V(sx * s.shoulder * 0.45, sh + 0.1, -0.22), 0.12, 'chest'], [V(sx * s.shoulder * 0.62, sh + 0.75 + rnd() * 0.3, -0.5), 0.03, 'chest']], { seg: 5, c: dark });
+    for (let k = 0; k < 3; k++) { const a = sx * (0.6 + k * 0.9) + rnd() * 0.4, d = V(S(a), 0.25 - k * 0.2, C(a) * 0.7 - 0.3).normalize(); R.frond('chest', b1.clone().addScaledVector(d, -0.08), d, V(d.z, 0, -d.x).normalize(), 0.62, 0.5, CELL.spruce, needle, { bend: 0.25 }); }
+  }
+  // ---- the face, grown into the top of the bole
+  const yb = sh + 0.72, fz = 0.4;
+  R.blob('head', V(0, sh + 0.04, 0.03), V(0, sh + 1.04, 0), [[0, 0.44], [0.3, 0.47], [0.72, 0.45], [1, 0.36]], { seg: 14, c: m(base, 0.72) });
+  for (const sx of [-1, 1]) {
+    // a brow that scowls, a deep socket under it with a lit eye, a cheek
+    R.strand([[V(sx * 0.42, yb + 0.1, 0.16), 0.07, 'head'], [V(sx * 0.27, yb + 0.05, fz + 0.03), 0.1, 'head'], [V(sx * 0.03, yb - 0.08, fz + 0.12), 0.085, 'head']], { seg: 6, c: m(base, 0.55) });
+    R.blob('head', V(sx * 0.17, yb - 0.14, fz - 0.02), V(sx * 0.17, yb - 0.15, fz + 0.07), [[0, 0.1], [1, 0.085]], { seg: 8, sy: 0.8, c: deep });
+    R.blob('head', V(sx * 0.17, yb - 0.15, fz + 0.04), V(sx * 0.17, yb - 0.15, fz + 0.095), [[0, 0.045], [0.6, 0.04], [1, 0.02]], { seg: 10, g: 1, c: [0.12, 0.06, 0.015] });
+    R.blob('head', V(sx * 0.24, yb - 0.44, fz - 0.16), V(sx * 0.27, yb - 0.3, fz + 0.02), [[0, 0.1], [0.6, 0.15], [1, 0.08]], { seg: 7, c: m(base, 0.66) });
+  }
+  R.blob('head', V(0, yb - 0.04, fz + 0.08), V(0, yb - 0.44, fz + 0.2), [[0, 0.06], [0.75, 0.105], [1, 0.06]], { seg: 7, sx: 0.8, c: m(base, 0.6) });
+  R.strand([[V(-0.2, yb - 0.6, fz - 0.03), 0.03, 'head'], [V(-0.08, yb - 0.56, fz + 0.05), 0.055, 'head'], [V(0.08, yb - 0.56, fz + 0.05), 0.055, 'head'], [V(0.2, yb - 0.6, fz - 0.03), 0.03, 'head']], { seg: 6, sy: 0.7, c: deep });
+  // a beard of rootlets and lichen
+  for (let i = 0; i < 7; i++) {
+    const x = (i - 3) * 0.075 + (rnd() - 0.5) * 0.03, l = 0.34 + rnd() * 0.42 - Math.abs(i - 3) * 0.05, z0 = fz + 0.03 - Math.abs(i - 3) * 0.03;
+    R.strand([[V(x, yb - 0.66, z0 - 0.04), 0.05, 'head'], [V(x * 1.2, yb - 0.66 - l * 0.5, z0 + 0.1), 0.036, 'head'], [V(x * 1.3 + (rnd() - 0.5) * 0.08, yb - 0.66 - l, z0 + 0.07), 0.01, 'head']], { seg: 5, c: m(base, 0.45 + rnd() * 0.3) });
+  }
+  R.hang('head', V(-0.3, yb - 0.66, fz + 0.01), V(1, 0, 0.12).normalize(), 0.3, 0.5, CELL.drapeA, lichen);
+  R.hang('head', V(0.02, yb - 0.66, fz + 0.03), V(1, 0, -0.14).normalize(), 0.3, 0.46, CELL.drapeB, lichen);
+  // ---- the crown: the top of a fir, tier on tier of boughs
+  const top = sh + 0.98, up = V(0, 1, 0);
+  R.blob('head', V(0, top - 0.12, 0), V(0, top + 1.8, -0.03), [[0, 0.36], [0.25, 0.2], [0.8, 0.08], [1, 0.025]], { seg: 8, c: dark });
+  for (let tier = 0; tier < 6; tier++) {
+    const u = tier / 5, y = top + 0.12 + u * 1.4, nb = 8 - tier, len = 1.2 - 0.68 * u, shade = 0.62 + 0.38 * u;
+    for (let b = 0; b < nb; b++) {
+      const a = (b / nb) * 6.283 + tier * 0.7 + rnd() * 0.3, fore = Math.max(0, C(a)), l = len * (0.85 + rnd() * 0.3) * (tier < 2 ? 1 - 0.45 * fore : 1), droop = -0.3 + 0.14 * u + (tier < 2 ? 0.34 * fore : 0);   // the boughs over the face are short and lift: it looks out from under them
+      const dir = V(S(a), droop, C(a)).normalize(), side = V(C(a), 0, -S(a)), p0 = V(S(a) * 0.1, y, C(a) * 0.1), nrm = V(S(a) * 0.5, 1, C(a) * 0.5).normalize(), tint = m(needle, shade * (0.9 + rnd() * 0.2));
+      R.strand([[p0.clone().add(V(0, -0.05, 0)), 0.05, 'head'], [p0.clone().addScaledVector(dir, l * 0.4).add(V(0, -0.07, 0)), 0.03, 'head'], [p0.clone().addScaledVector(dir, l * 0.7).add(V(0, -l * 0.1, 0)), 0.012, 'head']], { seg: 4, c: m(base, 0.2) });
+      R.frond('head', p0.clone().addScaledVector(dir, 0.08), dir, side, l, l * 0.78, CELL.spruce, tint, { bend: 0.22, nrm });
+      for (const sg of [-1, 1]) {
+        const a2 = a + sg * 0.55, d2 = V(S(a2), droop - 0.06, C(a2)).normalize();
+        R.frond('head', p0.clone().addScaledVector(dir, l * 0.26).add(V(0, -0.03, 0)), d2, V(C(a2), 0, -S(a2)), l * 0.7, l * 0.55, CELL.spruce, m(tint, 0.9), { bend: 0.25, nrm });
+      }
+    }
+  }
+  for (let i = 0; i < 3; i++) { const a = i * 2.09 + 0.4; R.frond('head', V(0, top + 1.42, 0), V(S(a) * 0.22, 1, C(a) * 0.22).normalize(), V(C(a), 0, -S(a)), 0.72, 0.5, CELL.spruce, needle, { bend: 0, nrm: up }); }
+}
+
 export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): SkinRig {
   const R = new RigBuilder(); R.color = base;
   const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5], light: RGB = [Math.min(1, base[0] * 1.4), Math.min(1, base[1] * 1.4), Math.min(1, base[2] * 1.3)];
   const H = s.h, hip = H * 0.52, sh = H * 0.82, boxy = s.style === 'automaton' || s.style === 'engine';
-  const seg = boxy ? 4 : 8, hum = s.style === 'human';
+  const seg = boxy ? 4 : 8, hum = s.style === 'human', plain = !hum && !boxy && s.style !== 'treant';
   R.bone('root', null, 0, hip, 0); R.bone('spine', 'root', 0, hip + (sh - hip) * 0.45, 0); R.bone('chest', 'spine', 0, sh - s.torso * 0.3, 0); R.bone('head', 'chest', 0, sh + s.head * 0.9, 0);
   for (const sx of [-1, 1]) {
     const n = sx < 0 ? 'l' : 'r';
     const armLen = H * (s.style === 'treant' || s.style === 'engine' ? 0.44 : 0.36);
     R.bone('a' + n + '0', 'chest', sx * s.shoulder, sh, 0); R.bone('a' + n + '1', 'a' + n + '0', sx * (s.shoulder + 0.02), sh - armLen * 0.5, 0);
-    if (!hum && !boxy) R.limb(['a' + n + '0', 'a' + n + '1'], V(sx * (s.shoulder + 0.03), sh - armLen, 0.02), [s.limb * 1.25, s.limb, s.limb * (s.style === 'treant' ? 1.6 : boxy ? 1.3 : 0.8)], { seg, c: s.style === 'human' ? base : dark });
+    if (plain) R.limb(['a' + n + '0', 'a' + n + '1'], V(sx * (s.shoulder + 0.03), sh - armLen, 0.02), [s.limb * 1.25, s.limb, s.limb * (s.style === 'treant' ? 1.6 : boxy ? 1.3 : 0.8)], { seg, c: s.style === 'human' ? base : dark });
     R.bone('l' + n + '0', 'root', sx * s.torso * 0.55, hip, 0); R.bone('l' + n + '1', 'l' + n + '0', sx * s.torso * 0.55, hip * 0.5, 0.02);
-    if (!hum && !boxy) R.limb(['l' + n + '0', 'l' + n + '1'], V(sx * s.torso * 0.55, 0.02, 0), [s.limb * 1.6, s.limb * 1.2, s.limb * (boxy || s.style === 'treant' ? 1.7 : 1.0)], { seg, c: dark });
-    if (!hum && !boxy) R.blob('l' + n + '1', V(sx * s.torso * 0.55, 0.06, -s.limb), V(sx * s.torso * 0.55, 0.04, s.limb * 2.6), [[0, s.limb * 0.9], [0.5, s.limb * 1.2], [1, s.limb * 0.7]], { seg: boxy ? 4 : 6, sy: 0.6, c: dark });
+    if (plain) R.limb(['l' + n + '0', 'l' + n + '1'], V(sx * s.torso * 0.55, 0.02, 0), [s.limb * 1.6, s.limb * 1.2, s.limb * (boxy || s.style === 'treant' ? 1.7 : 1.0)], { seg, c: dark });
+    if (plain) R.blob('l' + n + '1', V(sx * s.torso * 0.55, 0.06, -s.limb), V(sx * s.torso * 0.55, 0.04, s.limb * 2.6), [[0, s.limb * 0.9], [0.5, s.limb * 1.2], [1, s.limb * 0.7]], { seg: boxy ? 4 : 6, sy: 0.6, c: dark });
   }
   // torso
   if (hum) {
     human(R, s, base, hip, sh);
   } else if (s.style === 'treant') {
-    R.limb(['root', 'spine', 'chest'], V(0, sh + s.torso * 0.5, 0), [s.torso * 0.8, s.torso, s.torso * 1.15, s.torso * 0.6], { seg: 10, sy: 0.85 });
-    R.blob('head', V(0, sh + 0.1, 0.1), V(0, sh + s.head * 2.4, 0.16), [[0, s.head * 1.1], [0.5, s.head], [1, s.head * 0.5]], { seg: 8 });
-    for (const sx of [-1, 1]) R.blob('head', V(sx * s.head * 0.45, sh + s.head * 1.2, s.head * 0.95), V(sx * s.head * 0.5, sh + s.head * 1.25, s.head * 1.12), [[0, 0.05], [1, 0.03]], { g: 1, seg: 6, c: [0.1, 0.06, 0.02] });
-    let sd = 5; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-    for (let i = 0; i < 16; i++) { const a = rnd() * 6.28, r = 0.3 + rnd() * 0.9, y = sh + s.head * 1.6 + rnd() * 1.1; const p = V(S(a) * r * 0.6, y, C(a) * r * 0.6 - 0.1);
-      R.blob('head', V(S(a) * 0.1, sh + s.head * 1.6, C(a) * 0.1), p, [[0, 0.07], [1, 0.02]], { seg: 4, c: dark });
-      for (let k = 0; k < 3; k++) { const q = p.clone().add(V((rnd() - 0.5) * 0.5, rnd() * 0.3, (rnd() - 0.5) * 0.5)); R.panel([[q.clone().add(V(-0.3, 0, 0)), 'head'], [q.clone().add(V(0.3, 0, 0.1)), 'head'], [q.clone().add(V(0, 0.2, -0.45)), 'head'], [q.clone().add(V(0.1, 0.5, 0.3)), 'head']], [0.07 + rnd() * 0.04, 0.14 + rnd() * 0.06, 0.05], 0); } }
-    // the hollowing: an amber-lit cavity eaten into the chest, broken boughs on the shoulders, twig hands, root feet, moss
-    R.blob('chest', V(0, sh - s.torso * 0.45, s.torso * 0.74), V(0, sh - s.torso * 0.45, s.torso * 1.0), [[0, s.torso * 0.36], [1, s.torso * 0.2]], { seg: 8, sy: 1.6, g: 1, c: [0.12, 0.05, 0.01] });
-    for (const sx of [-1, 1]) {
-      const n = sx < 0 ? 'l' : 'r', ax = sx * (s.shoulder + 0.03), ay = sh - H * 0.44, lx = sx * s.torso * 0.55;
-      R.blob('chest', V(sx * s.shoulder * 0.85, sh + 0.05, -0.08), V(sx * s.shoulder * (1.35 + rnd() * 0.3), sh + 0.55 + rnd() * 0.4, -0.3), [[0, 0.17], [0.6, 0.1], [1, 0.06]], { seg: 6, c: dark });
-      R.blob('chest', V(sx * s.shoulder * 0.5, sh + 0.2, -0.2), V(sx * s.shoulder * 0.7, sh + 0.8 + rnd() * 0.3, -0.5), [[0, 0.12], [1, 0.03]], { seg: 5, c: dark });
-      for (let k = 0; k < 4; k++) { const f = (k - 1.5) * 0.11; R.blob('a' + n + '1', V(ax + f * 0.5, ay + 0.06, 0.02), V(ax + f * 1.6 + sx * 0.05, ay - 0.42 - rnd() * 0.18, 0.16 + rnd() * 0.12), [[0, 0.075], [0.5, 0.05], [1, 0.012]], { seg: 5, c: dark }); }
-      for (let k = 0; k < 4; k++) { const a = (k / 4) * 3.6 - 1.8 + (rnd() - 0.5) * 0.4; R.blob('l' + n + '1', V(lx, 0.16, 0.05), V(lx + S(a) * (0.5 + rnd() * 0.25), 0.02, 0.1 + C(a) * (0.55 + rnd() * 0.25)), [[0, 0.15], [0.6, 0.09], [1, 0.03]], { seg: 5, sy: 0.7, c: dark }); }
-      for (let k = 0; k < 5; k++) { const q = V(sx * s.shoulder * (0.5 + rnd() * 0.5), sh + 0.16 + rnd() * 0.1, -0.25 + rnd() * 0.5), w = 0.2 + rnd() * 0.16;
-        R.panel([[q.clone().add(V(-w, 0, -w)), 'chest'], [q.clone().add(V(w, 0.03, -w)), 'chest'], [q.clone().add(V(-w, 0.03, w)), 'chest'], [q.clone().add(V(w, -0.05, w)), 'chest']], [0.05 + rnd() * 0.03, 0.11 + rnd() * 0.05, 0.03], 0); }
-    }
+    treant(R, s, base, hip, sh);
   } else if (s.style === 'sentinel') {
     R.limb(['root', 'spine', 'chest'], V(0, sh + 0.04, 0), [s.torso * 0.7, s.torso * 0.6, s.torso * 1.1, s.torso * 0.5], { sy: 0.7, seg: 8 });
     R.blob('head', V(0, sh, 0), V(0, sh + s.head * 2.6, 0.02), [[0, s.head * 0.6], [0.4, s.head], [0.8, s.head * 0.8], [1, s.head * 0.2]], { seg: 8, c: light });
