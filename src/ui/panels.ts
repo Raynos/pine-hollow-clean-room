@@ -146,7 +146,7 @@ export class Panels {
     if (id === 'quests' && !this.selQuest && !this.selSet) this.selQuest = this.d.game.quests.tracked ?? this.d.game.quests.active()[0] ?? null;
     if (id === 'quests' && this.selQuest && this.d.game.quests.status(this.selQuest) !== 'active') this.selQuest = null;
     if (!was) {
-      this.el.classList.add('on'); this.d.root.classList.add('cine'); this.d.input.uiMode = true; sfx('ui_open');
+      this.el.classList.add('on'); this.d.root.classList.add('cine'); this.d.input.uiMode = true; audio.setPaused(true); sfx('ui_open');
       this.frame.classList.remove('in'); void this.frame.offsetWidth; this.frame.classList.add('in');
     } else if (was !== id) sfx('ui_tap');
     this.el.dataset.l = this.d.layout(); this.el.dataset.p = id;
@@ -161,7 +161,7 @@ export class Panels {
     if (!this._open) return;
     this._open = null; this.closedAt = performance.now();
     this.el.classList.remove('on'); this.d.root.classList.remove('cine'); this.d.input.uiMode = false;
-    sfx('ui_close');
+    audio.setPaused(false); sfx('ui_close');
     this.d.onClose?.();
   }
 
@@ -590,16 +590,16 @@ export class Panels {
       case 'cancelnew': this.confirmNew = false; break;
       case 'confirmnew': g.newGame(); location.reload(); return;
       case 'vtab': this.vendTab = arg as 'buy' | 'sell'; this.sellArm = ''; break;
-      case 'buy': ok = p.buy(arg); if (ok) { this.flash = arg; sfx('coin'); g.touch(); } break;
+      case 'buy': ok = p.buy(arg); if (ok) { this.flash = arg; g.touch(); } break;
       case 'sell': {
         const d = ITEMS[arg];
         const risky = !!d && (RARITY_RANK[d.rarity] >= 3 || p.charms.includes(arg) || d.kind === 'charm');
         if (risky && this.sellArm !== arg) { this.sellArm = arg; break; }
-        this.sellArm = ''; ok = p.sell(arg); if (ok) { this.flash = arg; sfx('coin'); g.touch(); }
+        this.sellArm = ''; ok = p.sell(arg); if (ok) { this.flash = arg; g.touch(); }
         break;
       }
-      case 'sellall': { let n = 0; while (p.sell(arg)) n++; ok = n > 0; if (ok) { sfx('coin'); g.touch(); } break; }
-      case 'accept': ok = g.quests.start(arg); if (ok) { sfx('quest_accept'); g.touch(); } break;
+      case 'sellall': { let n = 0; while (p.sell(arg)) n++; ok = n > 0; if (ok) { g.touch(); } break; }
+      case 'accept': ok = g.quests.start(arg); if (ok) { g.touch(); } break;
       default: return;
     }
     if (a !== 'abandon') this.abandonArm = '';

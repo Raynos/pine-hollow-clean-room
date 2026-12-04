@@ -258,3 +258,26 @@ test('mix: each wind-up cue stands out of a fight in some octave band', (t) => {
     assert.ok(rise >= 6, `windup_${k} rises only ${rise.toFixed(1)} dB over the fight`);
   }
 });
+
+test('a simultaneous mob attack is capped while the tells and menu stay audible', async () => {
+  const {AudioEngine} = await load('/src/audio/audio.ts');
+  const {CREATURES} = await types();
+  const ac = mockContext(), engine = AudioEngine.offline(ac);
+  const pos = {x:1, y:0, z:-4};
+  for (const c of CREATURES) engine.play(c + '_attack', {pos});
+  assert.equal(engine.voices.length, 4);
+  engine.play('windup_melee', {pos});
+  assert.equal(engine.voices.length, 5);
+  ac.currentTime += 0.05;
+  engine.play('king_attack', {pos});
+  assert.equal(engine.voices.length, 6);
+  engine.setPaused(true);
+  assert.equal(engine.worldBus.gain.value, 0);
+  engine.play('rifle_fire'); engine.play('quest_complete');
+  assert.equal(engine.voices.at(-1).id, 'quest_complete');
+  assert.equal(engine.voices.length, 7);
+  engine.setPaused(false);
+  assert.equal(engine.worldBus.gain.value, 1);
+  engine.play('rifle_fire'); assert.equal(engine.voices.at(-1).id, 'rifle_fire');
+  engine.dispose();
+});

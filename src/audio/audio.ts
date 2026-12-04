@@ -107,7 +107,15 @@ export class AudioEngine implements Audio3D {
   private ac: BaseAudioContext | null = null;
   private isOffline = false;
   /** measuring taps (pre: the summed mix before the master compressor and limiter) */
-  taps: { pre: AudioNode } | null = null;
+  taps: Record<'pre' | 'sfx' | 'ambience' | 'music' | 'reverb' | 'echo' | 'menu', AudioNode> | null = null;
+  private paused = false;
+  private worldBus!: GainNode;
+  private menuBus!: GainNode;
+  private menuUntil = 0;
+  private pauseTimer?: ReturnType<typeof setTimeout>;
+  private hidden(): boolean {
+    return !this.isOffline && typeof document !== 'undefined' && document.hidden;
+  }
   private supported: boolean;
   private bank!: Bank;
   private vols: Volumes = loadVolumes();
@@ -143,6 +151,8 @@ export class AudioEngine implements Audio3D {
   private musicEng: Music | null = null;
 
   private voices: Voice[] = [];
+  private attackWindow = -1;
+  private attacksInWindow = 0;
   private last: Partial<Record<SfxId, number>> = {};
   private loops = new Map<string, LoopRun>();
   private loopList: LoopRun[] = [];
@@ -176,7 +186,7 @@ export class AudioEngine implements Audio3D {
     try {
       if (!this.ac) this.init();
       const ac = this.ac as AudioContext | null;
-      if (!ac) return;
+      if (!ac || this.hidden() || this.paused) return;
       if (ac.state !== 'running') void ac.resume().catch(() => undefined);
       // iOS: a silent buffer started inside the gesture fully unlocks output
       const b = ac.createBufferSource();
@@ -232,17 +242,19 @@ export class AudioEngine implements Audio3D {
     comp.connect(lim);
     const pre = G(0.8, comp);
 
-    this.sfxBus = G(this.vols.sfx, pre);
-    this.duckA = G(1, pre);
+    this.worldBus = G(this.paused ? 0 : 1, pre);
+    this.menuBus = G(this.vols.sfx, pre);
+    this.sfxBus = G(this.vols.sfx, this.worldBus);
+    this.duckA = G(1, this.worldBus);
     this.cueA = G(1, this.duckA);
     // every bed is trimmed by what the forest bed needs (scripts/audio-mix.mjs)
     this.ambBus = G(this.vols.ambience, G(dbGain(TRIMS['amb:forest'] ?? 0), this.cueA));
-    this.duckM = G(1, pre);
+    this.duckM = G(1, this.worldBus);
     this.cueM = G(1, this.duckM);
     this.musicBus = G(this.vols.music, this.cueM);
 
     // environment reverb: two convolvers, crossfaded on env change
-    this.revOut = G(ENV_SPECS[this.env].wet * this.wetness, pre);
+    this.revOut = G(ENV_SPECS[this.env].wet * this.wetness, this.worldBus);
     this.revIn = G(1);
     this.sfxRev = G(this.vols.sfx, this.revIn);
     this.ambRev = G(this.vols.ambience, this.revIn);
@@ -256,7 +268,7 @@ export class AudioEngine implements Audio3D {
 
     // echo: twin filtered feedback delays (slap off tree line / walls), panned apart
     this.echoIn = G(this.vols.sfx);
-    this.echoOut = G(ENV_SPECS[this.env].echo.level, pre);
+    this.echoOut = G(ENV_SPECS[this.env].echo.level, this.worldBus);
     this.echoOut.connect(this.revIn);
     const e = ENV_SPECS[this.env].echo;
     this.d1 = ac.createDelay(2); this.d2 = ac.createDelay(2);
@@ -277,7 +289,7 @@ export class AudioEngine implements Audio3D {
 
     this.ambience = new Ambience(ac, this.bank, this.ambBus, this.ambRev);
     this.musicEng = new Music(ac, this.bank, this.musicBus, this.bank.ir('music', MUSIC_IR));
-    this.taps = { pre };
+    this.taps = { pre, sfx: this.sfxBus, ambience: this.duckA, music: this.duckM, reverb: this.revOut, echo: this.echoOut, menu: this.menuBus };
 
     // apply state requested before unlock
     this.ambience.setEnv(this.env, now);
@@ -288,24 +300,42 @@ export class AudioEngine implements Audio3D {
   }
 
   private lifecycle(ac: AudioContext): void {
-    // lifecycle: tab hidden → suspend; iOS interruptions → resume on next gesture
     document.addEventListener('visibilitychange', this.onVisibility);
     ac.onstatechange = () => {
-      const st = ac.state as string;
-      if ((st === 'suspended' || st === 'interrupted') && document.visibilityState === 'visible') {
+      if ((ac.state as string) === 'interrupted' && !this.paused && !this.hidden())
         this.needsResume = true;
-        void ac.resume().then(() => { this.needsResume = false; }).catch(() => undefined);
-      }
     };
-    const gesture = () => { if (this.needsResume || ac.state !== 'running') { if (document.visibilityState === 'visible') void ac.resume().catch(() => undefined); } };
-    for (const ev of ['pointerdown', 'touchend', 'keydown', 'mousedown']) window.addEventListener(ev, gesture, { capture: true, passive: true });
+    const gesture = () => {
+      if (!this.paused && !this.hidden() && (this.needsResume || ac.state !== 'running'))
+        void ac.resume().then(() => { this.needsResume = false; }).catch(() => undefined);
+    };
+    const events = ['pointerdown', 'touchend', 'keydown', 'mousedown'];
+    for (const ev of events) window.addEventListener(ev, gesture, { capture: true, passive: true });
+    this.offs.push(() => {
+      document.removeEventListener('visibilitychange', this.onVisibility);
+      for (const ev of events) window.removeEventListener(ev, gesture, true);
+      ac.onstatechange = null; clearTimeout(this.pauseTimer);
+    });
+  }
+
+  setPaused(paused: boolean): void {
+    if (this.paused === paused) return;
+    this.paused = paused;
+    if (this.worldBus) this.worldBus.gain.value = paused ? 0 : 1;
+    this.onVisibility();
   }
 
   private onVisibility = (): void => {
-    const ac = this.ac;
-    if (!ac || this.isOffline || !(ac instanceof AudioContext)) return;
-    if (document.visibilityState === 'hidden') void ac.suspend().catch(() => undefined);
-    else void ac.resume().catch(() => { this.needsResume = true; });
+    const ac = this.ac as AudioContext | null;
+    if (!ac || this.isOffline || ac.state === 'closed') return;
+    clearTimeout(this.pauseTimer);
+    const remaining = this.menuUntil - performance.now();
+    if (this.hidden() || (this.paused && remaining <= 0)) {
+      void ac.suspend().catch(() => undefined);
+    } else {
+      void ac.resume().catch(() => { this.needsResume = true; });
+      if (this.paused) this.pauseTimer = setTimeout(this.onVisibility, Math.ceil(remaining));
+    }
   };
 
   // ───────────────────────── listener / env ─────────────────────────
@@ -389,7 +419,9 @@ export class AudioEngine implements Audio3D {
 
   play(id: SfxId, opts?: PlayOpts): void {
     const ac = this.ac;
-    if (!ac || ac.state === 'closed') return;
+    if (!ac || ac.state === 'closed' || this.hidden()) return;
+    const feedback = id.startsWith('ui_') || id.startsWith('quest_') || id === 'coin' || id === 'level_up';
+    if (this.paused && !feedback) return;
     const def = SFX[id];
     if (!def) return;
     try {
@@ -408,6 +440,13 @@ export class AudioEngine implements Audio3D {
       const audible = level * (pos ? ref / Math.max(ref, d) : 1);
       if (audible < 0.002) return;
       const pri = def.cue ? 6 : def.pri ?? 1;
+      // Several species can strike on the same frame. Preserve their distinct
+      // wind-up cues while bounding the number of overlapping attack voices.
+      const crowdAttack = !!pos && id.endsWith('_attack');
+      if (crowdAttack) {
+        if (now - this.attackWindow >= 0.04) { this.attackWindow = now; this.attacksInWindow = 0; }
+        if (this.attacksInWindow >= 4) return;
+      }
 
       if (this.voices.length >= MAX_VOICES) {
         // steal the quietest / most-finished voice
@@ -422,6 +461,7 @@ export class AudioEngine implements Audio3D {
         this.kill(this.voices[worst], now);
         this.voices.splice(worst, 1);
       }
+      if (crowdAttack) this.attacksInWindow++;
       this.last[id] = t;
 
       const vin = ac.createGain();
@@ -434,7 +474,7 @@ export class AudioEngine implements Audio3D {
         vin.connect(lp); lp.connect(pn); pn.connect(this.sfxBus);
         nodes.push(lp, pn);
       } else {
-        vin.connect(this.sfxBus);
+        vin.connect(feedback ? this.menuBus : this.sfxBus);
       }
       // the wet part falls off at half the rate of the dry (3 dB, not 6, per doubling), so far
       // sounds are wetter but still quieter: a shot 100 m off is mostly echo, and well under yours
@@ -460,6 +500,10 @@ export class AudioEngine implements Audio3D {
       };
       let dur = 1;
       try { dur = def.f(c); } catch { /* a broken voice must never break the game */ }
+      if (feedback && !this.isOffline) {
+        this.menuUntil = Math.max(this.menuUntil, performance.now() + 1000 * (t - now + dur + 0.03));
+        if (this.paused) this.onVisibility();
+      }
       this.voices.push({ id, in: vin, nodes, srcs: c.srcs, start: t, end: t + dur + 0.15, level: audible, pri });
       if (def.duck) this.duck(def.duck * Math.min(1, audible), t);
       if (def.cue) this.cueDuck(t, Math.max(0.3, opts?.len ?? dur * 0.6), Math.min(1, audible * 2));
@@ -596,6 +640,7 @@ export class AudioEngine implements Audio3D {
    * listening to the game bus for hits, kills, alerts, attacks and hurts.
    */
   watch(dt: number, enemies: readonly Enemy[], hp: number, maxHp: number): void {
+    if (this.paused || this.hidden()) return;
     try {
       this.combat ??= new CombatAudio({ play: (id, o) => this.play(id, o), listenerPos: () => this.listener, setThreat: (t) => { this.threat = t; } }, bus);
       this.combat.update(dt, enemies, hp, maxHp);
@@ -673,6 +718,7 @@ export class AudioEngine implements Audio3D {
     if (!ac) return;
     const now = ac.currentTime;
     this.master.gain.setTargetAtTime(this.vols.master, now, 0.05);
+    this.menuBus.gain.setTargetAtTime(this.vols.sfx, now, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.vols.sfx, now, 0.05);
     this.sfxRev.gain.setTargetAtTime(this.vols.sfx, now, 0.05);
     this.echoIn.gain.setTargetAtTime(this.vols.sfx, now, 0.05);
@@ -685,7 +731,7 @@ export class AudioEngine implements Audio3D {
 
   update(_dt: number): void {
     const ac = this.ac;
-    if (!ac || (!this.isOffline && ac.state !== 'running')) return;
+    if (!ac || this.paused || this.hidden() || (!this.isOffline && ac.state !== 'running')) return;
     try {
       const now = ac.currentTime;
       // retire finished voices (in-place compaction, no allocation)

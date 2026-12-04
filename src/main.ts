@@ -242,6 +242,10 @@ async function boot(): Promise<void> {
   actors.walk = (ref) => life.walkOf(ref);
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
+  bus.on('coins', ({ amount }) => { if (amount) audio.play('coin'); });
+  bus.on('questStarted', () => audio.play('quest_accept'));
+  bus.on('questStep', () => audio.play('quest_step'));
+  bus.on('questDone', () => audio.play('quest_complete'));
   bus.on('levelUp', () => { audio.play('level_up'); fx.burst(player.body.position.clone().setY(player.body.position.y + 1), 60, 4, 1.4, 0.07, [3, 2.2, 0.8], 2.5, 1); });
   const probe = { pos: player.body.position, vel: player.velocity, alive: true, radius: 0.35, height: 1.8, level: 1, crouching: false, sinceShot: 99 };
   creatures.focus = probe.pos;

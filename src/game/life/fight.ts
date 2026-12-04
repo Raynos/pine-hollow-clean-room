@@ -292,7 +292,6 @@ export class Fight {
     this.d.bus.emit('hunterHelped', { id: h.def.id, pos });
     this.d.bus.emit('toast', { text: `${h.def.name}: "${THANKS[(h.rng() * THANKS.length) | 0]}"`, kind: 'good' });
     this.d.game.player.addCoins(coins);   // the HUD says "+n silver"
-    audio.play('coin', { volume: 0.6 });
     return true;
   }
 }
