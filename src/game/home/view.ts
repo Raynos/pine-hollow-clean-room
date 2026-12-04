@@ -11,10 +11,11 @@ import type { Realm, Vec3 } from '../types';
 import type { Marker } from '../../ui/hud';
 import type { Enemy } from '../ai/types';
 import { ZONES } from '../data';
-import { Kit, ANCHORS } from '../../world/kit';
+import { ANCHORS, bakeLampLight } from '../../world/kit';
 import { HOME_BED, HOME_STASH, TROPHY_YAW, trophySpots } from '../../world/homeplan';
 import { footprints, toLocal } from '../../world/plan';
 import { TROPHY_BY_ID, trophyOf, type TrophyDef } from './data';
+import { trophyShape } from './trophies';
 
 const STASH_REACH = 1.9, BED_REACH = 2.0, PLATE_RANGE = 2.6, SHOW = 30, SEE = 40;
 /** The back room and the loft lie past the partition (building frame v > this): the chest and the bed are named only from there. */
@@ -25,23 +26,14 @@ export interface HomeDeps {
   game: Game; bus: EventBus; scene: THREE.Object3D;
   /** the live enemies (rare, legend and boss sightings) */
   enemies: () => readonly Enemy[];
+  /** the world's lamps, for the trophy wall's light */
+  lamps: () => { x: number; y: number; z: number; color: number; intensity: number; dist: number }[];
   /** open the stash panel */
   stash: () => void;
 }
 
 interface Spot { kind: 'stash' | 'bed'; x: number; y: number; z: number; reach: number }
 interface Wall { id: string; x: number; y: number; z: number; won: THREE.Group | null; plaque: THREE.Group | null; plate: Marker }
-
-/** A trophy's stand-in: a plaque board with the beast's head block on it (bigger for a boss). */
-function trophyShape(t: TrophyDef, won: boolean): THREE.Group {
-  const k = new Kit(0, 0, 0, 0), big = t.kind === 'boss' ? 1.2 : 1;
-  k.box('planks', 0, 0, 0.03, 0.42 * big, 0.36 * big, 0.05, { solid: false });
-  if (won) {
-    k.box(t.kind === 'boss' ? 'bronze' : 'hide', 0, 0.02, 0.17, 0.2 * big, 0.2 * big, 0.24 * big, { solid: false });
-    k.box('bronze', 0, -0.14 * big, 0.065, 0.24, 0.04, 0.02, { solid: false });
-  }
-  return k.finish(null, (won ? 'home:trophy:' : 'home:plaque:') + t.id);
-}
 
 export class HomeView {
   readonly group = new THREE.Group();
@@ -75,8 +67,9 @@ export class HomeView {
   }
 
   private shape(w: Wall, won: boolean): THREE.Group {
-    const g = trophyShape(TROPHY_BY_ID[w.id], won);
-    g.position.set(w.x, w.y, w.z); g.rotation.y = TROPHY_YAW; g.visible = false; g.userData = { home: w.id };
+    // built in place and baked with the hall's lamps: a piece moved by its group stays unlit (it was black)
+    const g = trophyShape(TROPHY_BY_ID[w.id], won, w.x, w.y, w.z, TROPHY_YAW);
+    bakeLampLight(g, this.d.lamps()); g.visible = false; g.userData = { home: w.id };
     this.group.add(g);
     return g;
   }

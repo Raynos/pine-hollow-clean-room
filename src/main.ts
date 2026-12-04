@@ -257,7 +257,7 @@ async function boot(): Promise<void> {
     say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
   { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
   let hobbyFirst = false;
-  const home = new HomeView({ game, bus, scene: gfx.scene, enemies: () => sim.enemies, stash: () => { arsenal.equip(null); panels.show('stash'); } });
+  const home = new HomeView({ game, bus, scene: gfx.scene, enemies: () => sim.enemies, lamps: () => world.lamps.lamps, stash: () => { arsenal.equip(null); panels.show('stash'); } });
   let homeFirst = false;
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
