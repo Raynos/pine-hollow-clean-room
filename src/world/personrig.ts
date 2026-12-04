@@ -147,7 +147,7 @@ const G0 = v3(-0.128, 1.374, 0.305);
 /** the gun's grip from the right wrist, and the left wrist on the fore-end, in the gun's frame (chars/gear.ts places the drawn gun) */
 const GRIP_R = v3(0.022, 0.004, 0.105), FORE_L = v3(0.028, -0.014, 0.215);
 /** a pistol's grip from the wrist; the two-handed hold's right wrist and the left's offset from it */
-const PGRIP = v3(0.022, 0.034, 0.13), PW0 = v3(-0.07, 1.41, 0.5), PSUP = v3(0.035, -0.025, -0.03);
+const PW0 = v3(-0.07, 1.41, 0.5), PSUP = v3(0.035, -0.025, -0.03);
 /** muzzles in the right hand's own frame (rest axes: fingers down -y) */
 const MUZZLE: Record<string, V3> = { lever: v3(0.022, -0.845, 0.04), pistol: v3(0.022, -0.26, 0.08), revolver: v3(0.022, -0.33, 0.086) };
 const POT_TOP = v3(0.035, -0.23, 0.01);
@@ -189,7 +189,7 @@ class PersonRig implements RigInst {
   private crouchK = 0;
   private readonly feet = v3(); private readonly gp = v3(); private readonly gn = v3(0, 1, 0);
   private readonly ap: AvatarPose = { speed: 0, moveYaw: 0, grounded: true, crouch: false, swimming: false, vy: 0, stride: 0 };
-  private dying = 0; private readonly fallQ = new THREE.Quaternion(); private fallSide = 0;
+  private dying = 0; private fallSide = 0;
   private hitF = 0; private hitS = 0; private fallBack = false;
   private readonly post = (b: Record<string, THREE.Bone>, root: THREE.Object3D): void => this.lay(b, root);
 

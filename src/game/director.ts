@@ -227,7 +227,7 @@ export class Director {
       // a boss fight is its own checkpoint: fall to one and you get up at the edge of its arena, not back at the last hub
       b.on('bossStart', (e) => { const a = BOSSES[e.boss]?.arena; if (a && worldLoc(a)) g.setSafe(a); }),
       // walking onto a settlement's safe ground checks the hunter in there (Continue comes back to it; the save is written)
-      b.on('safeGround', (e) => { if (e.inside && !g.player.dead && g.player.safeLoc !== e.loc) g.setSafe(e.loc); }),
+      b.on('safeGround', (e) => { if (!g.quiet && e.inside && !g.player.dead && g.player.safeLoc !== e.loc) g.setSafe(e.loc); }),
     );
   }
 
@@ -518,6 +518,16 @@ export class Director {
     this.focusE = null;
     this.sampleRide(s, 0);
     this.game.bus.emit('rideStart', { ride: s.def.id });
+    return true;
+  }
+
+  /** Restore travel only on a ride available at the restored quest step. */
+  resumeRide(id: string, seconds: number): boolean {
+    if (!this.warm) this.warmUp();
+    this.refresh();
+    const s = this.rides.get(id);
+    if (!s || !s.entry.it.active || !Number.isFinite(seconds) || seconds < 0 || !this.startRide(s)) return false;
+    this.sampleRide(s, Math.min(seconds, s.path!.dur));
     return true;
   }
 

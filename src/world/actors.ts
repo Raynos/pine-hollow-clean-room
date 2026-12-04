@@ -4,12 +4,12 @@ import * as THREE from 'three';
 import type { Director, Interactable } from '../game/director';
 import { Avatar, type AvatarPose } from '../game/avatar';
 import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
+import { wrapAngle } from '../core/noise';
 import { Kit } from './kit';
 import { canoe } from './sites';
 import type { Fx } from '../fx/fx';
+import { Layer, type Physics } from '../core/physics';
 
-type RGB = [number, number, number];
-const rgb = (h: number): RGB => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 /** an NPC nearer the camera than this is drawn as the full person; farther, at the phone level */
 const NPC_NEAR = 14;
 
@@ -108,10 +108,30 @@ interface Npc {
   near: Avatar | null; far: Avatar | null; cur: Avatar | null;
   yaw: number; speed: number; stride: number; feet: THREE.Vector3; seen: boolean; stagger: number;
 }
+/** Fixed footprints at the prop's placed floor and yaw. Collectibles float freely. */
+function placeFootprint(physics: Physics, name: string, x: number, y: number, z: number, yaw: number): void {
+  const desk = name === 'ledger', stone = name === 'stone';
+  if (!desk && !stone && !['strongbox', 'cache', 'vault'].includes(name)) return;
+  const scale = name === 'vault' ? 1.5 : 1;
+  const hx = (desk ? 0.42 : stone ? 0.36 : 0.45) * scale;
+  const hy = (desk ? 0.49 : stone ? 0.98 : 0.38) * scale;
+  const hz = (desk ? 0.29 : stone ? 0.23 : 0.28) * scale;
+  physics.addBox(x, y + hy, z, hx, hy, hz,
+    { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) },
+    stone ? 'stone' : 'wood', Layer.Prop);
+}
+
 /** Props set in a ring, for looking at them alone (`?props=ledger,strongbox` on the hunter turntable). */
-export function propRing(names: string[], r = 1.7): THREE.Group {
+export function propRing(names: string[], r = 1.7, physics?: Physics, origin = new THREE.Vector3()): THREE.Group {
   const g = new THREE.Group();
-  names.forEach((n, i) => { const o = prop(n), a = (i / names.length) * Math.PI * 2; o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); o.rotation.y = a; g.add(o); });
+  g.position.copy(origin);
+  names.forEach((name, i) => {
+    const o = prop(name), yaw = (i / names.length) * Math.PI * 2;
+    o.position.set(Math.sin(yaw) * r, 0, Math.cos(yaw) * r);
+    o.rotation.y = yaw;
+    g.add(o);
+    if (physics) placeFootprint(physics, name, origin.x + o.position.x, origin.y, origin.z + o.position.z, yaw);
+  });
   return g;
 }
 
@@ -138,7 +158,7 @@ export class Actors {
     b.head.rotation.x += 0.07 * k * Math.max(0, Math.sin(t * 3.1)) * Math.max(0, Math.sin(t * 0.7));
   };
 
-  constructor(private readonly director: Director, private readonly fx: Fx) {
+  constructor(private readonly director: Director, private readonly fx: Fx, physics: Physics) {
     const cache = new Map<string, THREE.Group>();
     let i = 0;
     for (const it of director.interactables) {
@@ -152,6 +172,7 @@ export class Actors {
       } else if (it.kind !== 'board') {
         let src = cache.get(it.prop); if (!src) { src = prop(it.prop); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);
+        if (it.kind !== 'collectible') placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
         this.things.push({ it, obj, float: it.kind === 'collectible' });
       }
     }
@@ -183,9 +204,9 @@ export class Actors {
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
       n.speed = w ? w.speed : 0;
       const talk = this.talking === n.it.ref;
-      if (talk) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
-      else if (w) { let dy = w.yaw - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
-      else if (pd2 < 64) { const want = Math.atan2(dx, dz); let dy = want - n.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); n.yaw += dy * Math.min(1, dt * step * 4); }
+      if (talk) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * 5); n.speed = 0; }
+      else if (w) { const dy = wrapAngle(w.yaw - n.yaw); n.yaw += dy * Math.min(1, dt * step * 5); n.stride += w.speed * dt * step * 1.7; }
+      else if (pd2 < 64) { const want = Math.atan2(dx, dz); const dy = wrapAngle(want - n.yaw); n.yaw += dy * Math.min(1, dt * step * 4); }
       n.feet.set(p.x, p.y, p.z);
       const moving = n.speed > 0.25, look = pd2 < 81 ? Math.atan2(dx, dz) : n.yaw;
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };

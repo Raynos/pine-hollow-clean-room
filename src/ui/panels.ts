@@ -10,8 +10,8 @@ import type { Bonuses } from '../game/combat';
 import { weaponDamage, reloadTime } from '../game/combat';
 import { bus } from '../game/events';
 import { COLLECTIBLES, COLLECTIBLE_SETS, ELITES, BOSSES, ENEMIES, HUNT_BOARD, ITEMS, NPCS, QUESTS, WEAPONS, WEAPON_ORDER, ZONES } from '../game/data';
-import { CHARM_SLOTS, INVENTORY_SLOTS, LOADOUT_SLOTS } from '../game/player';
-import { POIS, WORLD_HALF } from '../world/layout';
+import { CHARM_SLOTS, INVENTORY_SLOTS } from '../game/player';
+import { POIS } from '../world/layout';
 import { audio, type SfxId, type Volumes } from '../audio/audio';
 import { icon } from './icons';
 import { GLYPH, itemIcon } from './itemicons';
@@ -653,7 +653,12 @@ class MapPane {
     const up = (e: PointerEvent): void => { this.ptrs.delete(e.pointerId); };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('lostpointercapture', up);
     cv.addEventListener('wheel', (e) => {
-      e.preventDefault(); const r = cv.getBoundingClientRect();
+      e.preventDefault();
+      if (!e.ctrlKey && e.deltaMode === 0) {
+        this.cx += e.deltaX / this.s; this.cz += e.deltaY / this.s;
+        this.clamp(); this.dirty = true; return;
+      }
+      const r = cv.getBoundingClientRect();
       const k = Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0016));
       this.zoomAt(e.clientX - r.left, e.clientY - r.top, k); this.dirty = true;
     }, { passive: false });

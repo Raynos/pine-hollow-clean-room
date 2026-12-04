@@ -23,6 +23,8 @@ export interface SaveData {
   /** the sights and hidden paths on the walk come upon (their xp is paid once) */
   sights?: string[];
   mounts?: string[];
+  beaten?: string[];
+  journey?: Journey;
   /** elite/boss id -> epoch ms when it is back */
   defeated: Record<string, number>;
   safeLoc: string;
@@ -31,6 +33,12 @@ export interface SaveData {
   charts?: Record<string, string>;
   /** where the hunter stood (feet) and faced when this was written; Continue uses it on safe ground */
   at?: SavedPlace | null;
+}
+
+export interface Journey {
+  weapon: string | null;
+  ride?: { id: string; seconds: number };
+  mount?: SavedPlace & { id: string; aboard: boolean };
 }
 
 /** A spot in the world and the way the camera faced (CameraRig yaw). */
@@ -79,8 +87,20 @@ export function parseSave(raw: unknown): SaveData | null {
     safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
     settings,
     charts: isObj(raw.charts) ? Object.fromEntries(Object.entries(raw.charts).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},
-    at: parsePlace(raw.at),
+    at: parsePlace(raw.at), beaten: strs(raw.beaten ?? Object.keys(defeated)),
+    journey: parseJourney(raw.journey),
   };
+}
+
+function parseJourney(value: unknown): Journey | undefined {
+  if (!isObj(value)) return undefined;
+  const out: Journey = { weapon: typeof value.weapon === 'string' ? value.weapon : null };
+  const r = value.ride, m = value.mount, spot = parsePlace(m);
+  if (isObj(r) && typeof r.id === 'string' && typeof r.seconds === 'number'
+    && Number.isFinite(r.seconds) && r.seconds >= 0) out.ride = { id: r.id, seconds: r.seconds };
+  if (spot && isObj(m) && typeof m.id === 'string')
+    out.mount = { ...spot, id: m.id, aboard: m.aboard === true };
+  return out;
 }
 
 export class SaveManager {

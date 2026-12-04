@@ -16,7 +16,7 @@ import { FindsView } from './findsview';
 import { locPos } from '../../world/locs';
 import { audio } from '../../audio/audio';
 import { Crowd, type CrowdWorld } from './crowd';
-import { Town, TASKS, roundsFor, type TownCtx, type Person } from './town';
+import { Town, TASKS, roundsFor, type TownCtx, type TownDef, type Person } from './town';
 import { WalkGrid } from './walkgrid';
 import { walkProbe } from './walkprobe';
 import type { Physics } from '../../core/physics';
@@ -48,6 +48,7 @@ export class Life {
   readonly finds: FindsView | null;
   /** the townsfolk's rounds, made once their homes are placed */
   town: Town | null = null;
+  private readonly townDefs: TownDef[] = [];
   private townIts: Interactable[] = [];
   private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set(), people: [] };
   /** where people walk (lane N): baked round the settlements and wherever a hunter's body walks */
@@ -143,8 +144,15 @@ export class Life {
         return Math.abs(y - it.pos.y) < 1.2 && w.los(it.pos.x, it.pos.y + 0.8, it.pos.z, x, y + 0.8, z);
       };
       const taken: { x: number; z: number }[] = list.map((it) => ({ x: it.pos.x, z: it.pos.z }));
-      const defs = list.map((it) => { const r = roundsFor(it.ref, { x: it.pos.x, z: it.pos.z }, this.d.seed ?? 1, clear(it), taken.filter((q) => q.x !== it.pos.x || q.z !== it.pos.z), nav ?? undefined); taken.push(...r.posts.slice(1)); return r; });
-      this.town = new Town(defs, this.d.seed ?? 1, nav);
+      // Plan one person's posts per frame. Later people still avoid all
+      // earlier posts, in precisely the original order.
+      for (const def of this.townDefs) taken.push(...def.posts.slice(1));
+      const it = list[this.townDefs.length];
+      const avoid = taken.filter((q) => q.x !== it.pos.x || q.z !== it.pos.z);
+      this.townDefs.push(roundsFor(it.ref, { x: it.pos.x, z: it.pos.z },
+        this.d.seed ?? 1, clear(it), avoid, nav ?? undefined));
+      if (this.townDefs.length < list.length) return;
+      this.town = new Town(this.townDefs, this.d.seed ?? 1, nav);
     }
     const c = this.townCtx, th = c.threats as { x: number; z: number }[], biz = c.business as Set<string>;
     c.player.x = feet.x; c.player.z = feet.z; th.length = 0; biz.clear(); c.talkWith = this.talkWith;

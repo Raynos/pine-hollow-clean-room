@@ -7,6 +7,19 @@ import { load, unload } from './load.mjs';
 
 after(unload);
 
+test('a static realm chart is painted once until its registration changes', async () => {
+  const { LAYERS, registerMapLayer } = await load('/src/ui/atlas.ts');
+  const bounds = { minX: -40, maxX: 40, minZ: -40, maxZ: 40 };
+  let count = 0;
+  const paint = () => ({ sequence: ++count });
+  registerMapLayer('heartwood', paint, bounds);
+  const first = LAYERS.get('heartwood').canvas();
+  for (let i = 0; i < 100; i++) assert.equal(LAYERS.get('heartwood').canvas(), first);
+  registerMapLayer('heartwood', paint, bounds);
+  assert.notEqual(LAYERS.get('heartwood').canvas(), first);
+  assert.equal(count, 2);
+});
+
 const line = (x0, z0, x1, z1, step = 4) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / step)); return Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); };
 
 test('road graph: crossing roads meet; a trail that ends near a road is tied to it', async () => {

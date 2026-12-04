@@ -1,7 +1,7 @@
 // The forest: ~9k instanced trees with three LOD tiers, the giant firs, and the baked canopy shade.
 import * as THREE from 'three';
 import { patchMaterial, pbr, tex, shared, SUN_DIR, LEAF_LIGHT } from '../core/gfx';
-import { trees, Species, GRID_HALF, GIANTS, type TreeInst } from './layout';
+import { trees, Species, GRID_HALF, type TreeInst } from './layout';
 import { buildSpruce, buildPine, buildBirch, buildGiant, GIANT_CLEAR, type TreeModel } from './treegen';
 import { mulberry32 } from '../core/noise';
 import { crownFade, crownGate, cullOff, flattenCards, GIANT_CROWN, GIANT_FAR, type LodRange } from './lod';
@@ -93,7 +93,6 @@ export class Forest {
   private cells = new Map<number, number[]>();
   private billboards!: THREE.InstancedMesh;
   private billCell!: THREE.InstancedBufferAttribute;
-  private billScale = new Float32Array(0);
   private lastX = 1e9; private lastZ = 1e9; private lastY = 1e9;
   private leafMats: THREE.MeshStandardMaterial[] = [];
   private barkMats: THREE.Material[] = [];
@@ -144,7 +143,6 @@ export class Forest {
     // per-tree matrices + spatial cells
     const n = this.all.length;
     this.mats = new Float32Array(n * 16);
-    this.billScale = new Float32Array(n * 2);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < n; i++) {
       const t = this.all[i];

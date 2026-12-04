@@ -2,6 +2,7 @@
 // Heartpine, the Whisper Lift landing, Mossfall, the lost camp in the Hush and the crag zipline.
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
+import { wrapAngle } from '../core/noise';
 import { Kit } from './kit';
 import { groundHeight, poi, CRAG, WATERFALL } from './layout';
 import type { Lamps } from './lamps';
@@ -16,7 +17,7 @@ interface Rock { x: number; y: number; z: number; sx: number; sy: number; sz: nu
 function rocks(physics: Physics, list: Rock[], name: string): THREE.Mesh {
   const pos: number[] = [], idx: number[] = []; const v = new THREE.Vector3(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
   for (const r of list) {
-    const g = new THREE.IcosahedronGeometry(1, 3).toNonIndexed(); const p = g.getAttribute('position'); const base = pos.length / 3; const ph = rnd() * 40; const yaw = r.yaw ?? rnd() * 6.28;
+    const g = new THREE.IcosahedronGeometry(1, 3); const p = g.getAttribute('position'); const base = pos.length / 3; const ph = rnd() * 40; const yaw = r.yaw ?? rnd() * 6.28;
     q.setFromAxisAngle(up, yaw);
     for (let i = 0; i < p.count; i++) {
       v.fromBufferAttribute(p as THREE.BufferAttribute, i);
@@ -106,7 +107,7 @@ function rootDoor(physics: Physics, lamps: Lamps, roots: number[]): THREE.Group 
   // stand in the widest gap between two great roots on the south side
   const ang: number[] = []; for (let i = 8; i < roots.length; i += 40) ang.push(Math.atan2(roots[i], roots[i + 2]));
   ang.sort((p, q) => p - q); let a = 0.24, best = 1e9;
-  for (let i = 0; i < ang.length; i++) { const p = ang[i], q = i + 1 < ang.length ? ang[i + 1] : ang[0] + 6.283; const mid = (p + q) / 2; const wrapped = Math.atan2(Math.sin(mid), Math.cos(mid)); const score = Math.abs(wrapped) - (q - p) * 0.8; if (score < best) { best = score; a = wrapped; } }
+  for (let i = 0; i < ang.length; i++) { const p = ang[i], q = i + 1 < ang.length ? ang[i + 1] : ang[0] + 6.283; const mid = (p + q) / 2; const wrapped = wrapAngle(mid); const score = Math.abs(wrapped) - (q - p) * 0.8; if (score < best) { best = score; a = wrapped; } }
   const R0 = 27.6; const cx = Math.sin(a) * R0, cz = Math.cos(a) * R0; const y = groundHeight(cx + Math.sin(a) * 2, cz + Math.cos(a) * 2); const k = new Kit(cx, y, cz, a);
   for (const s of [-1, 1]) {
     k.log('bark', s * 5.2, -1, 3.6, s * 3.4, 4.2, 0.6, 1.25, { seg: 10, r2: 0.95, solid: true }); k.log('bark', s * 3.4, 4.2, 0.6, s * 0.6, 8.2, -0.8, 0.95, { seg: 10, r2: 0.75 });

@@ -3,7 +3,7 @@
 // rideEnd) plus a small API for things only the world knows (talk, reach, defend completion).
 import type { DialogueLine, GameEvents, LocId, Objective, QuestDef, Vec3, WeaponId } from './types';
 import { bus as defaultBus, type EventBus } from './events';
-import { BOSSES, CAMPS, ELITES, ITEMS, MAIN_QUEST_ORDER, NPCS, QUESTS, WEAPONS } from './data';
+import { BOSSES, CAMPS, ELITES, HAPPENINGS, ITEMS, MAIN_QUEST_ORDER, NPCS, QUESTS, WEAPONS } from './data';
 import type { PlayerState } from './player';
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'done';
@@ -320,10 +320,11 @@ export class QuestLog {
     this.advance(r);
   }
 
-  private beginStep(r: Run): void {
+  private beginStep(r: Run, notify = false): void {
     const st = r.def.steps[r.step];
     r.have.length = st.objectives.length;
     r.have.fill(0);
+    if (notify) this.bus.emit('questStep', { quest: r.def.id, step: r.step });
     if (st.onStart) this.lines.push(...st.onStart);
     if (st.objectives.length === 0) this.advance(r);
   }
@@ -333,8 +334,7 @@ export class QuestLog {
     if (st.onDone) this.lines.push(...st.onDone);
     if (r.step + 1 >= r.def.steps.length) { this.complete(r); return; }
     r.step++;
-    this.bus.emit('questStep', { quest: r.def.id, step: r.step });
-    this.beginStep(r);
+    this.beginStep(r, true);
   }
 
   private complete(r: Run): void {
@@ -380,12 +380,17 @@ export class QuestLog {
         if (QUESTS[k] && typeof v === 'number' && v > 0) this.done.set(k, Math.floor(v));
       }
     }
+    let eventLoaded = false;
     if (Array.isArray(j.active)) {
       for (const a of j.active as unknown[]) {
         if (!a || typeof a !== 'object') continue;
         const { id, step, have } = a as { id?: unknown; step?: unknown; have?: unknown };
         const def = typeof id === 'string' ? QUESTS[id] : undefined;
-        if (!def || this.run(def.id) || def.kind === 'happening') continue;
+        if (!def || this.run(def.id)) continue;
+        if (def.kind === 'happening') {
+          if (eventLoaded || !HAPPENINGS.some(h => h.quest === def.id)) continue;
+          eventLoaded = true;
+        }
         const s = typeof step === 'number' && step >= 0 && step < def.steps.length ? Math.floor(step) : 0;
         const objs = def.steps[s].objectives;
         const h = objs.map((o, i) => {

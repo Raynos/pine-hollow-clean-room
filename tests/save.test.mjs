@@ -131,6 +131,10 @@ test('Continue stands the hunter on safe ground they saved on, else at their las
   assert.ok(Number.isFinite(r.yaw));
 
   // walking onto a settlement's safe ground checks the hunter in
+  game.quiet = true;
+  bus.emit('safeGround', { loc: 'camp1', inside: true });
+  assert.equal(game.player.safeLoc, 'lodge', 'the title cannot change a loaded checkpoint');
+  game.quiet = false;
   bus.emit('safeGround', { loc: 'camp1', inside: true });
   assert.equal(game.player.safeLoc, 'camp1');
   const camp = m.loc('camp1').pos;
@@ -138,4 +142,57 @@ test('Continue stands the hunter on safe ground they saved on, else at their las
   assert.ok(Math.hypot(r.x - camp.x, r.z - camp.z) < 30, 'at Tanner\'s Camp');
   dir.dispose();
   game.dispose();
+});
+
+test('the live journey and kill history survive cooldown expiry and older saves', async () => {
+  const m = await mods(), game = new m.Game({ bus: new m.EventBus(), persist: false });
+  game.newGame(false);
+  game.liveJourney = () => ({ weapon: 'rifle', ride: { id: 'canoe_run', seconds: 4.5 } });
+  game.beaten.add('bs_chief'); game.defeated.set('bs_chief', 1);
+  game.player.ammo.rifle = 2;
+  const save = m.parseSave(JSON.parse(JSON.stringify(game.snapshot())));
+  game.restore(save);
+  assert.deepEqual(game.journey, game.liveJourney());
+  assert.equal(game.player.magazine('rifle'), 2);
+  assert.ok(game.beaten.has('bs_chief'));
+  assert.equal(game.isDefeated('bs_chief'), false);
+  const legacy = m.parseSave({ v: 1, defeated: { el_whitemuzzle: 1000 }, player: { hp: 0 } });
+  game.restore(legacy);
+  assert.ok(game.player.dead);
+  game.respawn();
+  assert.equal(game.player.hp, game.player.maxHp);
+  assert.deepEqual([...game.beaten], ['el_whitemuzzle']);
+  assert.equal(game.journey, undefined);
+  game.dispose();
+});
+
+test('Continue resumes a running happening with its counters and time left', async () => {
+  const m = await mods(), game = new m.Game({ bus: new m.EventBus(), persist: false });
+  const { HAPPENINGS } = await load('/src/game/data/index.ts');
+  game.newGame(false);
+  const index = HAPPENINGS.findIndex(e => e.id === 'hp_first_howl');
+  assert.ok(game.happenings.begin(index));
+  game.happenings.update(14, {x:0,y:0,z:0}, () => undefined);
+  const slot = JSON.parse(JSON.stringify(game.snapshot()));
+  assert.ok(slot.happenings.active.remaining < HAPPENINGS[index].duration);
+  game.restore(slot);
+  assert.deepEqual(game.quests.toJSON(), slot.quests);
+  assert.equal(game.happenings.active.timeLeft, slot.happenings.active.remaining);
+  game.newGame(false);
+  assert.equal(game.happenings.active, null);
+  game.dispose();
+});
+
+test('a save taken in the step notification contains the new counters', async () => {
+  const m = await mods(), bus = new m.EventBus();
+  const g = new m.Game({ bus, persist: false });
+  g.newGame(false);
+  let step;
+  bus.on('questStep', ({ quest }) => {
+    step = g.snapshot().quests.active.find(q => q.id === quest);
+  });
+  g.quests.completeObjective('mq1_tracks', 0);
+  assert.equal(step.step, 1);
+  assert.deepEqual(step.have, [0]);
+  g.dispose();
 });

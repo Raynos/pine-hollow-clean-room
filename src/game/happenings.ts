@@ -19,7 +19,10 @@ export interface HappeningHost {
 
 export interface ActiveHappening { id: string; name: string; loc: LocId; timeLeft: number; duration: number; wave: number; waves: number; alive: number }
 export interface DefenseStatus { running: boolean; quest: string; wave: number; waves: number; alive: number }
-export interface HappeningsJSON { cooldowns: Record<string, number>; gap: number; /** lane F: happenings lost and not yet won back */ scars?: string[] }
+export interface HappeningsJSON {
+  cooldowns: Record<string, number>; gap: number; scars?: string[];
+  active?: { id: string; remaining: number };
+}
 
 /** Seconds after (re)loading before the first happening may start. */
 export const FIRST_GAP = 45;
@@ -84,7 +87,7 @@ export class Happenings {
 
   reset(): void {
     this.cooldowns.fill(0);
-    this.gap = FIRST_GAP;
+    this.gap = FIRST_GAP; this.away = this.gone = this.scan = 0;
     this.cur = -1;
     this.inBoss = false;
     this.hI = -1; this.scars.clear();
@@ -258,13 +261,21 @@ export class Happenings {
   toJSON(): HappeningsJSON {
     const cooldowns: Record<string, number> = {};
     for (let i = 0; i < HAPPENINGS.length; i++) if (this.cooldowns[i] > 0) cooldowns[HAPPENINGS[i].id] = Math.round(this.cooldowns[i]);
-    return { cooldowns, gap: Math.round(Math.max(this.gap, 0)), scars: [...this.scars] };
+    const active = this.cur < 0 ? undefined : { id: HAPPENINGS[this.cur].id, remaining: this.timeLeft };
+    return { cooldowns, active, gap: Math.round(Math.max(this.gap, 0)), scars: [...this.scars] };
   }
 
   fromJSON(raw: unknown): void {
     this.reset();
-    if (!raw || typeof raw !== 'object') return;
-    const j = raw as { cooldowns?: unknown; gap?: unknown; scars?: unknown };
+    const j = (raw && typeof raw === 'object' ? raw : {}) as Partial<HappeningsJSON>;
+    // Earlier saves recorded active quest counters but omitted the event clock.
+    this.cur = HAPPENINGS.findIndex(h => this.quests.status(h.quest) === 'active');
+    if (this.cur >= 0) {
+      const d = HAPPENINGS[this.cur], a = j.active;
+      this.doneAtStart = this.quests.timesDone(d.quest);
+      this.timeLeft = a?.id === d.id && Number.isFinite(a.remaining)
+        ? Math.max(0, Math.min(d.duration, a.remaining)) : d.duration;
+    }
     if (Array.isArray(j.scars)) for (const id of j.scars) if (typeof id === 'string' && HAPPENINGS.some((h) => h.id === id)) this.scars.add(id);
     if (j.cooldowns && typeof j.cooldowns === 'object') {
       const c = j.cooldowns as Record<string, unknown>;

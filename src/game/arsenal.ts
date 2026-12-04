@@ -38,7 +38,6 @@ export class Arsenal {
   current: WeaponId | null = null;
   /** what is in hand right now (lags `current` by the lower/raise animation) */
   shown: WeaponId | null = null;
-  readonly ammo: Partial<Record<WeaponId, number>> = {};
   /** 0..1 */
   draw = 0;
   reloadT = 0; reloading = false;
@@ -81,13 +80,14 @@ export class Arsenal {
   private readonly aimFrom = new THREE.Vector3(); private readonly aimAt = new THREE.Vector3(); private readonly launchD = new THREE.Vector3();
   private t = 0;
 
-  constructor(private readonly gfx: Gfx, private readonly physics: Physics, private readonly rig: CameraRig, private readonly fx: Fx, private readonly defs: Record<WeaponId, WeaponDef>, private readonly surfaceOf: (tag: unknown) => Surface) {
+  constructor(private readonly gfx: Gfx, private readonly physics: Physics, private readonly rig: CameraRig, private readonly fx: Fx, private readonly defs: Record<WeaponId, WeaponDef>, private readonly surfaceOf: (tag: unknown) => Surface,
+    readonly ammo: Partial<Record<WeaponId, number>> = {}) {
     gfx.viewScene.add(this.holder, fx.viewGroup);
     for (let i = 0; i < 24; i++) this.shots.push({ alive: false, def: defs.bow, pos: new THREE.Vector3(), vel: new THREE.Vector3(), mesh: null, age: 0, mult: 1, pierce: 0, visOff: new THREE.Vector3(), last: null, stuck: 0, glow: false, clear: 0, nearE: null, nearAt: 0, nearPt: { x: 0, y: 0, z: 0 } });
   }
 
   def(): WeaponDef | null { return this.shown ? this.defs[this.shown] : null; }
-  give(id: WeaponId): void { if (!this.owned.includes(id)) { this.owned.push(id); this.ammo[id] = this.defs[id].mag; } }
+  give(id: WeaponId): void { if (!this.owned.includes(id)) { this.owned.push(id); this.ammo[id] ??= this.defs[id].mag; } }
   equip(id: WeaponId | null): void {
     if (id === this.current) return;
     if (id && !this.owned.includes(id)) return;

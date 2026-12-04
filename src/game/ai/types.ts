@@ -1,6 +1,24 @@
 // Public contract of the enemy simulation (no three.js, no DOM).
 // The renderer reads Enemy / EnemyShot / Telegraph every frame and must treat them as read-only.
-import type { AttackDef, BossDef, EliteDef, EnemyDef, Vec3, WeaponId } from '../types';
+import type { AttackDef, BossDef, CampDef, EliteDef, EnemyDef, Vec3, WeaponId } from '../types';
+import type { EventBus } from '../events';
+import type { SafeDef } from './safe';
+
+/** A cone laid on the ground for a big swing: from pos, facing (dx, dz), reach metres, half-angle in degrees; the hit lands at t == dur. */
+export interface ConeTell { owner: number; pos: Vec3; dx: number; dz: number; reach: number; half: number; t: number; dur: number }
+
+export interface EnemySimOpts {
+  rng?: () => number;
+  /** defaults to the game-wide bus */
+  bus?: EventBus;
+  /** data tables (default: src/game/data) — handy for headless tests */
+  enemies?: Record<string, EnemyDef>;
+  elites?: Record<string, EliteDef>;
+  bosses?: Record<string, BossDef>;
+  camps?: CampDef[];
+  /** settlements with safe ground (default: every NPC home, src/game/ai/safe.ts) */
+  safe?: SafeDef[];
+}
 
 export interface WorldQuery {
   /** walkable floor height at (x,z) nearest below yHint+1.5; null when there is no floor (void/wall) */

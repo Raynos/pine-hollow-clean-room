@@ -431,6 +431,7 @@ export class PlayerState {
     if (Array.isArray(j.discovered)) for (const l of j.discovered) if (typeof l === 'string') this.discovered.add(l);
     if (typeof j.safeLoc === 'string' && j.safeLoc) this.safeLoc = j.safeLoc;
     this.recalcBonuses();
-    this.hp = Math.max(1, Math.min(this.maxHp, num(j.hp, this.maxHp)));
+    this.dead = j.hp === 0;
+    this.hp = this.dead ? 0 : Math.max(1, Math.min(this.maxHp, num(j.hp, this.maxHp)));
   }
 }
