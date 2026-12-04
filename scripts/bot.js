@@ -233,6 +233,11 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
       if (now-emptySince < 3) return false;
       const remote = pos => Math.hypot(pos.x-home.x,pos.y-home.y,pos.z-home.z) >= 37;
       let point = trail.findLast(remote);
+      if (!point && realmAt(home.x,home.y+1,home.z) === 'forest') {
+        // A resumed save may start inside the pack with no approach history.
+        point = NAV.N.filter(n => remote(n) && Math.abs(n.y-home.y)<3)
+          .sort((a,b) => Math.hypot(a.x-f.x,a.z-f.z)-Math.hypot(b.x-f.x,b.z-f.z))[0];
+      }
       if (!point && realmAt(home.x,home.y+1,home.z) === 'heartwood')
         point = D.resolve('sapway');
       if (!point) return false;
@@ -410,7 +415,7 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
   const s = W ? timer.every(() => {
     const f = feet();
     if (lastF) { const m = Math.hypot(f.x - lastF.x, f.z - lastF.z); if (m < 5) W.metres += m; }
-    lastF = { x: f.x, z: f.z };
+    lastF = { x: f.x, y: f.y, z: f.z };
     const prior = trail.at(-1);
     if (!prior || Math.hypot(f.x-prior.x,f.y-prior.y,f.z-prior.z)>4) {
       trail.push(lastF);
