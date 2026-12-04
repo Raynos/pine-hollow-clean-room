@@ -14,4 +14,3 @@ export function stubDom() {
   globalThis.window ??= globalThis;
   globalThis.Image ??= class { constructor() { this.width = 1; this.height = 1; } addEventListener() {} set src(_v) {} };
 }
-
