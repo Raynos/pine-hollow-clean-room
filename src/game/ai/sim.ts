@@ -94,7 +94,7 @@ class Mob implements Enemy {
   lodAcc = 0; step = 0; floorRef = 0; retT = 0; wx = 0; wz = 0;
   prefLo = 12; prefHi = 24;
   // body (walkers): knee-high step, body-sweep radius, fall speed, whether the feet are on walkable ground
-  stepH = 0.45; rb = 0.45; vy = 0; onWalk = true; moved = 0;
+  stepH = 0.45; rb = 0.45; vy = 0; onWalk = true; moved = 0; knockY = 0;
   // attack slots: when it took its slot, last began an attack, was last hit by the hunter; its hold ring
   slotAt = 0; attackAt = -99; hitT = -99; holdR = 12;
   /** a legend's or boss's last weak-point flinch (FLINCH.bigGap) */
@@ -2075,7 +2075,7 @@ export class EnemySim {
   // =============================================================================================
   // locomotion
 
-  private setState(m: Mob, s: EnemyState, dur: number): void { m.state = s; m.stateTime = 0; m.stateDur = dur; }
+  private setState(m: Mob, s: EnemyState, dur: number): void { if ((s === 'stagger' || s === 'dying') && m.state !== 'stagger' && m.state !== 'dying') m.knockY = m.floorRef; m.state = s; m.stateTime = 0; m.stateDur = dur; }
   private moveState(m: Mob, s: EnemyState): void { if (m.state !== s) this.setState(m, s, 0); }
   private toCombat(m: Mob): void { this.setState(m, 'chase', 0); }
   private facePlayer(m: Mob): void { m.faceYaw = yawOf(m.pdx, m.pdz); m.hasFace = true; }
@@ -2449,6 +2449,10 @@ export class EnemySim {
     // never onto a roof, a rock top or a prop; a body caught on one may only step down off it
     if (!gh.walkable && (m.onWalk || gh.y > base - 0.05)) return false;
     if (gh.ny < SLOPE_COS && gh.y > base + 0.02) return false;
+    // lane R4-B: knocked back (a stagger or a flinch) or sliding dead, a body keeps to the floor it was
+    // on: walkable ground no more than a step below where the blow found it (knockY), never off a
+    // landing, a deck or a bank, nor down a flight of stairs
+    if ((m.state === 'stagger' || m.state === 'dying') && (gh.y < m.knockY - m.stepH || !gh.walkable)) return false;
     // stepping down: the body must clear the edge it drops past (it may not slide down through a deck or a bank)
     if (gh.y < base - 0.1 && w.clear && !w.clear(x, gh.y, z, m.rb * 0.95, m.stepH, Math.max(m.h, m.stepH + 2 * m.rb + 0.05))) return false;
     if (m.boss) {
