@@ -144,6 +144,30 @@ test('riding: gaits by speed, a hoof id for every gait and ground, paired strike
   for (const h of hooves) { assert.equal(h.id, 'hoof_trot_stone'); assert.ok(h.o.pos && h.o.volume > 0 && h.o.volume <= 1); }
 });
 
+test('riding: the real rig strikes every hoof once a stride at every gait (60 fps)', async () => {
+  // Front hooves at a gallop used to lose 40-60% of their strikes (see scripts/mount-hoofbeats.mjs).
+  const { Mount } = await load('/src/game/mount.ts');
+  const { MOUNTS } = await load('/src/game/data/mounts.ts');
+  const { setHoofWater } = await load('/src/audio/riding.ts');
+  const horse = MOUNTS.find((m) => m.id === 'horse');
+  const strides = 20, dt = 1 / 60;
+  try {
+    for (const [i, gait] of ['walk', 'trot', 'gallop'].entries()) {
+      const floor = { point: { y: 0 }, normal: { x: 0, y: 1, z: 0 }, tag: 'ground' };
+      const mount = new Mount({ physics: { raycast: () => floor } }, { body: { grounded: false } }, horse);
+      mount.state = 'ridden'; mount.speed = horse.speeds[gait];
+      const per = Math.round(horse.strides[i] / mount.speed / dt);
+      let n = 0;
+      setHoofWater(() => { n++; return false; });  // called once per strike, before merging
+      for (let f = 0; f < per * (strides + 1); f++) {
+        if (f === per) n = 0;                       // one stride to settle
+        mount.position.z -= mount.speed * dt; mount.draw(dt);
+      }
+      assert.ok(Math.abs(n - 4 * strides) <= 2, `${gait}: ${n} strikes in ${strides} strides`);
+    }
+  } finally { setHoofWater(() => false); }
+});
+
 test('doors: the creak lasts the swing, heavy doors sound lower, a flung door bangs, the latch clicks', async () => {
   const { swingTime, doorSwing, doorShut, FLING } = await load('/src/audio/doors.ts');
   const { SWING } = await load('/src/world/swing.ts');
