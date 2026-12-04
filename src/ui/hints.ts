@@ -2,6 +2,34 @@
 // (remembered per browser). Replaces the permanent key list the desktop HUD used to carry. The text
 // fits the device: key caps on desktop, gestures and the button's own icon on touch.
 import { icon } from './icons';
+import { inCone } from '../game/ai/tells';
+import type { EnemySim } from '../game/ai/sim';
+import type { WorldQuery } from '../game/ai/types';
+import type { Vec3 } from '../game/types';
+
+/** Match the live footprint, then test cover from its owner to the hunter. */
+export function aimedTell(sim: Pick<EnemySim, 'telegraphs' | 'cones' | 'enemies'>, p: Vec3, los: WorldQuery['los']): boolean {
+  const visible = (id: number) => {
+    const e = sim.enemies.find(e => e.id === id);
+    return !!e && e.state === 'windup' && los(e.pos.x, e.pos.y + e.def.height * e.scale * .7, e.pos.z, p.x, p.y + 1, p.z);
+  };
+  for (const tell of sim.telegraphs) {
+    if (tell.t >= tell.dur) continue;
+    const dx = p.x - tell.pos.x, dz = p.z - tell.pos.z;
+    let x = dx, z = dz, height = tell.pos.y;
+    if (tell.shape === 'line') {
+      const d = tell.dir, horizontal = d.x * d.x + d.z * d.z;
+      if (!horizontal) continue;
+      const along = (dx * d.x + dz * d.z) / horizontal;
+      if (along < 0 || along > tell.length) continue;
+      x -= along * d.x; z -= along * d.z; height += along * d.y;
+    }
+    if (height < p.y - 1 || height > p.y + 2.1) continue;
+    if (Math.hypot(x,z) <= tell.radius + .3 && visible(tell.owner)) return true;
+  }
+  return sim.cones.some(c => c.t < c.dur && Math.abs(c.pos.y-p.y) < 2 &&
+    inCone(p.x-c.pos.x,p.z-c.pos.z,c.dx,c.dz,c.reach+.3,c.half) && visible(c.owner));
+}
 
 export type HintId = 'move' | 'draw' | 'fire' | 'aim' | 'reload' | 'interact' | 'map' | 'mount' | 'bow' | 'dodge';
 export type FireKind = 'draw' | 'charge' | 'auto' | 'semi';
@@ -81,13 +109,20 @@ export class Hints {
    * `busy`: a prompt or a blow just taken; no new hint starts, but one showing stays up. A hint taken
    * down by a blow came back after the fight, so "X to dodge" showed twice (docs/REVIEW-R3-INTERIM.md).
    */
-  update(dt: number, blocked: boolean, busy = false): void {
+  update(dt: number, blocked: boolean, busy = false, danger = false): void {
     const display = blocked ? 'none' : '';
     if (this.el.style.display !== display) this.el.style.display = display;
+    if (danger && !blocked && !busy && !this.seen.has('dodge')) {
+      if (this.cur) this.queue.unshift(this.cur);
+      this.cur = 'dodge'; this.t = 5;
+      this.seen.add('dodge'); this.save();
+      this.el.innerHTML = this.text('dodge'); this.el.classList.add('on');
+    }
     if (this.cur) {
       this.t -= dt;
+      if (this.cur === 'dodge' && this.seen.has('dodge') && !danger) this.t = 0;
       // barely seen (under two of its five seconds): again later, but only once
-      if (blocked && this.t > 3 && !this.again.has(this.cur)) { this.again.add(this.cur); this.el.classList.remove('on'); this.queue.unshift(this.cur); this.cur = null; this.t = -0.5; return; }
+      if (blocked && this.cur !== 'dodge' && this.t > 3 && !this.again.has(this.cur)) { this.again.add(this.cur); this.el.classList.remove('on'); this.queue.unshift(this.cur); this.cur = null; this.t = -0.5; return; }
       if (this.t <= 0 || blocked) { this.el.classList.remove('on'); this.seen.add(this.cur); this.save(); this.cur = null; this.t = -0.5; }
       return;
     }

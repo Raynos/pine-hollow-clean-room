@@ -16,7 +16,7 @@ import { ITEMS, NPCS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
 import { icon } from './icons';
 import { drawMinimap } from './mapview';
 import { NAV, navUpdate, realmOf, fogStep } from './atlas';
-import { Hints, hintText, type FireKind } from './hints';
+import { Hints, aimedTell, hintText, type FireKind } from './hints';
 import { rewardCard } from './reward';
 import { nextLine } from './next';
 
@@ -554,7 +554,8 @@ export class Hud {
     if (this.playT > 150) H.want('map');
     // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
     // (nor over a reward card, which would cover it on a phone)
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')));
+    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')),
+      (!H.has('dodge') || H.showing === 'dodge') && aimedTell(sim,pos,this.d.los));
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
     this.slow -= dt;
