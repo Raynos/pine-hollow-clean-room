@@ -888,6 +888,9 @@ function liftHead(k: Kit, G: Glow): void {
   k.log('bronze', cx - 0.25, apex + 0.6, cz, cx + 0.25, apex + 0.6, cz, 1.9, { seg: 24 });
   k.log('rust', cx - 0.4, apex + 0.6, cz, cx + 0.4, apex + 0.6, cz, 0.22, { seg: 8 });
   for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.283; k.beam('rust', cx, apex + 0.6, cz, cx, apex + 0.6 + Math.sin(a) * 1.8, cz + Math.cos(a) * 1.8, 0.06, 0.06); }
+  // The controls stay on the landings when the car is at the other stop.
+  k.anchor('ride:deep_lift', cx, cz - 11, Y);
+  k.anchor('ride:deep_lift_up', cx + 3, cz - 4, Y_L1);
   // guide rails down the shaft at the platform corners, and hoist cables
   for (const [dx, dz] of [[-1.85, -1.85], [1.85, -1.85], [-1.85, 1.85], [1.85, 1.85]]) k.beam('rust', cx + dx, Y_L1, cz + dz, cx + dx, apex - 0.6, cz + dz, 0.16, 0.16);
   for (let y = Y_L1 + 6; y < Y; y += 10) for (const s of [-1, 1]) k.beam('rust', cx - 1.85, y, cz + s * 1.85, cx + 1.85, y, cz + s * 1.85, 0.1, 0.1);

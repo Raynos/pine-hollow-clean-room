@@ -155,7 +155,7 @@
     const hop = (here !== there || (here !== 'forest' && Math.abs(y - f.y) > 38))
       ? p.firstHop(f, { x, y, z }) : null;
     if (hop) {
-      if (Math.hypot(f.x - hop.x, f.y - hop.y, f.z - hop.z) < 2) {
+if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - hop.z) < 2) {
         W.route = null; target = null;
         p.rig.yaw = Math.atan2(f.x - hop.x, f.z - hop.z);
         p.hud.onUse();
@@ -250,7 +250,7 @@
       target = null; goNear(home, 3); return;
     }
     if (W && home && realmAt(home.x,home.y+0.5,home.z)!=='forest' &&
-        Math.abs(f.y-home.y)>6) {
+        f.y < home.y-6) {
       // A bird above the next deck is not a waypoint. Reach the deck by
       // its stairs before acquiring a target, including after being knocked off.
       target = null; goNear(home, 3); return;
@@ -297,6 +297,10 @@
         const scale=2.25/Math.hypot(dx,dz);
         stance={x:it.pos.x+dx*scale,y:it.pos.y,z:it.pos.z+dz*scale};
       }
+      const end = W.route?.at(-1);
+      if ((it.kind === 'npc' || it.kind === 'vendor') && end &&
+          Math.hypot(end.x-stance.x,end.y-stance.y,end.z-stance.z)<6 &&
+          Math.hypot(feet().x-stance.x,feet().z-stance.z)>8) return;
       if (goNear(stance, stance!==it.pos ? 0.4 : 1.2)) {
         const f = feet();
         p.rig.yaw = Math.atan2(f.x - it.pos.x, f.z - it.pos.z);
