@@ -18,7 +18,7 @@ export interface Place {
 
 let PLACES: Place[] | null = null;
 /** Camps the lodge's hunters leave alone: the first pack is the new hunter's own first fight (the first quest sends her to it). */
-const LEFT_ALONE = new Set(['c_sw_reeds']);
+const LEFT_ALONE = new Set(['c_sw_reeds', 'c_sw_pond_n']);
 
 /** Every camp on the forest floor that is always there, and a fire beside each forest settlement. */
 export function places(): Place[] {

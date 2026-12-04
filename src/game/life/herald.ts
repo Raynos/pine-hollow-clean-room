@@ -18,8 +18,10 @@ import type { HunterSim } from './hunters';
 /** The first happening and its rule. */
 export const FIRST = {
   id: 'hp_first_howl',
-  /** it may be heralded once the player has spoken with the warden (mq1's step 'pond' or later) */
-  quest: 'mq1_tracks', step: 2,
+  /** it may be heralded once the first pack is down (mq1's step 'root' or later): heralded at 'pond',
+   *  it called the hunter 110 m east to the reed turn in the middle of her first fight in the west
+   *  reeds, and the walking bot, like a new player, missed both the happening and half the pack */
+  quest: 'mq1_tracks', step: 4,
   /** ...and is within this many metres of the reed turn */
   near: 110,
   /** whatever else, it is heralded by this much play time, wherever the player is on the forest floor */
