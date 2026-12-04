@@ -19,8 +19,24 @@ function prop(name: string): THREE.Group {
   switch (name) {
     case 'root': for (let i = 0; i < 6; i++) { const a = i * 1.05; k.log('bark', 0, 0.25, 0, Math.sin(a) * 1.5, -0.1, Math.cos(a) * 1.5, 0.2, { r2: 0.05, seg: 6 }); } k.log('bark', 0, 0, 0, 0.1, 0.8, 0, 0.3, { r2: 0.16, seg: 7 }); k.box('ember', 0.12, 0.62, 0.2, 0.2, 0.26, 0.16, { yaw: 0.5 }); k.box('ember', -0.2, 0.3, -0.16, 0.14, 0.2, 0.14, { yaw: 1.1 }); break;
     case 'tracks': for (let i = 0; i < 4; i++) { const x = (i % 2 ? 0.2 : -0.2), z = i * 0.5 - 0.8; k.box('ember', x, 0.03, z, 0.13, 0.02, 0.16, { yaw: 0.2 }); k.box('ember', x - 0.07, 0.03, z - 0.13, 0.05, 0.02, 0.06); k.box('ember', x + 0.07, 0.03, z - 0.13, 0.05, 0.02, 0.06); } break;
-    case 'ledger': k.box('old', 0, 0.35, 0, 0.8, 0.7, 0.6); k.box('pale', 0, 0.74, 0, 0.42, 0.07, 0.3, { yaw: 0.3 }); k.box('hide', 0, 0.78, 0, 0.44, 0.02, 0.32, { yaw: 0.3 }); break;
-    case 'strongbox': case 'cache': case 'vault': { const s = name === 'vault' ? 1.5 : 1; k.box('rust', 0, 0.3 * s, 0, 0.9 * s, 0.6 * s, 0.6 * s); k.box('bronze', 0, 0.63 * s, 0, 0.95 * s, 0.08 * s, 0.65 * s); k.box('bronze', 0, 0.3 * s, 0.31 * s, 0.16 * s, 0.22 * s, 0.03); k.box(name === 'vault' ? 'moon' : 'glow', 0, 0.3 * s, 0.33 * s, 0.05 * s, 0.09 * s, 0.02); break; }
+    case 'ledger': {
+      // a standing desk, the ledger open on its slope, an inkpot with its quill, a candle burnt low
+      for (const [x, z] of [[-0.34, -0.2], [0.34, -0.2], [-0.34, 0.2], [0.34, 0.2]]) k.log('old', x, 0, z, x * 0.94, 0.9, z * 0.9, 0.035, { seg: 6 });
+      k.box('old', 0, 0.3, 0, 0.7, 0.04, 0.42, { solid: false }); k.box('old', 0, 0.86, 0, 0.78, 0.06, 0.5); k.box('old', 0, 0.96, 0.02, 0.84, 0.04, 0.58, { pitch: 0.26 }); k.box('old', 0, 0.9, 0.3, 0.84, 0.05, 0.03, { solid: false });
+      k.box('hide', 0, 0.99, 0.02, 0.52, 0.016, 0.37, { pitch: 0.26, solid: false });
+      for (const s of [-1, 1]) { k.box('pale', s * 0.127, 1.008, 0.02, 0.24, 0.026, 0.33, { pitch: 0.26, roll: -s * 0.05, solid: false }); for (let i = 0; i < 6; i++) k.box('black', s * 0.127 + (i % 2) * 0.012, 1.026 - (i - 2.5) * 0.0105, 0.02 + (i - 2.5) * 0.041, 0.17 - (i % 3) * 0.03, 0.003, 0.006, { pitch: 0.26, solid: false }); }
+      k.log('black', 0.33, 0.89, -0.13, 0.33, 0.95, -0.13, 0.035, { seg: 8, r2: 0.025 }); k.log('pale', 0.33, 0.94, -0.13, 0.4, 1.24, -0.2, 0.004, { seg: 4, r2: 0.012 });
+      k.log('pale', -0.32, 0.89, -0.13, -0.32, 0.99, -0.13, 0.022, { seg: 7 }); k.log('bronze', -0.32, 0.885, -0.13, -0.32, 0.9, -0.13, 0.05, { seg: 8 }); k.box('glow', -0.32, 1.015, -0.13, 0.014, 0.04, 0.014, { solid: false });
+      break; }
+    case 'strongbox': case 'cache': case 'vault': {
+      // an oak chest with a barrel lid, bound in iron: three straps, a lock plate with its hasp, a ring at each end
+      const s = name === 'vault' ? 1.5 : 1;
+      k.box('old', 0, 0.25 * s, 0, 0.9 * s, 0.5 * s, 0.56 * s); k.log('old', -0.45 * s, 0.5 * s, 0, 0.45 * s, 0.5 * s, 0, 0.28 * s, { seg: 14 });
+      for (const x of [-0.33, 0, 0.33]) { k.log('rust', (x - 0.035) * s, 0.5 * s, 0, (x + 0.035) * s, 0.5 * s, 0, 0.292 * s, { seg: 14 }); k.box('rust', x * s, 0.25 * s, 0, 0.07 * s, 0.5 * s, 0.585 * s, { solid: false }); }
+      for (const e of [-1, 1]) { k.log('rust', e * 0.452 * s, 0.5 * s, 0, e * 0.462 * s, 0.5 * s, 0, 0.285 * s, { seg: 14 }); k.box('rust', e * 0.46 * s, 0.25 * s, 0, 0.02 * s, 0.5 * s, 0.57 * s, { solid: false }); k.log('rust', e * 0.47 * s, 0.36 * s, -0.07 * s, e * 0.5 * s, 0.26 * s, 0, 0.012 * s, { seg: 4 }); k.log('rust', e * 0.47 * s, 0.36 * s, 0.07 * s, e * 0.5 * s, 0.26 * s, 0, 0.012 * s, { seg: 4 }); }
+      for (const [x, y] of [[-0.42, 0.04], [0.42, 0.04], [-0.42, 0.46], [0.42, 0.46], [-0.17, 0.04], [0.17, 0.04]]) k.log('rust', x * s, y * s, 0.28 * s, x * s, y * s, 0.298 * s, 0.022 * s, { seg: 6 });
+      k.box('rust', 0, 0.4 * s, 0.288 * s, 0.15 * s, 0.17 * s, 0.018 * s, { solid: false }); k.box('rust', 0, 0.5 * s, 0.3 * s, 0.05 * s, 0.12 * s, 0.014 * s, { solid: false }); k.box('ember', 0, 0.39 * s, 0.299 * s, 0.022 * s, 0.045 * s, 0.006, { solid: false });
+      break; }
     case 'lock': case 'seal': k.log('stone', 0, 1.4, -0.15, 0, 1.4, 0.15, 1.3, { seg: 16 }); k.log('bronze', 0, 1.4, 0.12, 0, 1.4, 0.2, 0.9, { seg: 16 }); k.log('stone', 0, 1.4, 0.14, 0, 1.4, 0.23, 0.7, { seg: 12 }); k.box(name === 'seal' ? 'moon' : 'ember', 0, 1.4, 0.24, 0.08, 0.7, 0.02); k.box(name === 'seal' ? 'moon' : 'ember', 0, 1.4, 0.24, 0.5, 0.08, 0.02); break;
     case 'valve': k.log('rust', 0, 0, 0, 0, 1.1, 0, 0.09, { seg: 7 }); k.log('rust', 0, 1.1, -0.05, 0, 1.1, 0.05, 0.36, { seg: 12 }); k.log('bronze', 0, 1.1, -0.08, 0, 1.1, 0.1, 0.08, { seg: 7 }); k.box('ember', 0, 0.5, 0.1, 0.1, 0.1, 0.03); break;
     case 'switch': case 'wheel': k.box('rust', 0, 0.12, 0, 0.5, 0.24, 0.7); k.log('rust', 0, 0.2, 0, 0.12, 1.25, -0.35, 0.04, { seg: 6 }); k.log('bronze', 0.12, 1.25, -0.35, 0.14, 1.42, -0.4, 0.07, { seg: 7 }); k.box('ember', 0, 0.26, 0.2, 0.12, 0.03, 0.12); break;
@@ -29,7 +45,16 @@ function prop(name: string): THREE.Group {
     case 'well': k.log('silver', 0, 0, 0, 0, 0.06, 0, 0.42, { seg: 14, r2: 0.34 }); k.log('silver', 0, 0.06, 0, 0, 0.84, 0, 0.13, { seg: 10, r2: 0.07 }); k.log('silver', 0, 0.84, 0, 0, 0.9, 0, 0.07, { seg: 10, r2: 0.16 });
       k.log('bronze', 0, 0.9, 0, 0, 1.02, 0, 0.2, { seg: 20, r2: 0.56 }); k.log('bronze', 0, 1.02, 0, 0, 1.05, 0, 0.56, { seg: 20, r2: 0.58 }); k.log('moonpool', 0, 1.03, 0, 0, 1.056, 0, 0.52, { seg: 20 });
       for (let i = 0; i < 3; i++) { const a = i * 2.094; k.box('moon', Math.sin(a) * 0.57, 1.0, Math.cos(a) * 0.57, 0.05, 0.07, 0.02, { yaw: a, solid: false }); } break;
-    case 'stone': k.box('rock', 0, 0.9, 0, 0.7, 1.8, 0.45, { pitch: 0.06, roll: -0.04 }); for (let j = 0; j < 3; j++) k.box('moon', 0, 0.7 + j * 0.4, 0.24, 0.06 + (j % 2) * 0.16, 0.22, 0.02, { pitch: 0.06 }); break;
+    case 'stone': {
+      // a listening stone: a leaning menhir footed with smaller stones, three moon-lit marks down its face
+      k.stone('rock', 0, 0.95, 0, 0.82, 2.1, 0.5, 0.2); k.stone('rock', 0.42, 0.14, 0.16, 0.5, 0.34, 0.4, 1.1); k.stone('rock', -0.4, 0.1, -0.12, 0.42, 0.26, 0.36, 2.3); k.stone('rock', -0.1, 0.08, 0.3, 0.34, 0.2, 0.3, 0.6);
+      for (let j = 0; j < 3; j++) {
+        // three cut marks: a stem with two rising arms, a chevron, a stem with two falling arms
+        const y = 0.72 + j * 0.4, z = 0.258 - j * 0.014, m = (x: number, dy: number, w: number, h: number, roll: number): void => { k.box('moon', x, y + dy, z, w, h, 0.012, { roll, solid: false }); };
+        if (j !== 1) { m(0, 0, 0.026, 0.22, 0); for (const d of [-1, 1]) m(d * 0.04, (j ? -1 : 1) * 0.045, 0.024, 0.12, d * (j ? 0.75 : -0.75)); }
+        else for (const d of [-1, 1]) m(0, d * 0.045, 0.024, 0.14, d * 0.85);
+      }
+      break; }
     case 'cradle': for (let i = 0; i < 5; i++) { const a = i * 1.257; k.log('bark', Math.sin(a) * 1.1, 0, Math.cos(a) * 1.1, Math.sin(a + 0.5) * 0.5, 1.5, Math.cos(a + 0.5) * 0.5, 0.11, { r2: 0.04, seg: 6 }); } k.log('ember', 0, 0.9, 0, 0, 1.25, 0, 0.2, { seg: 8, r2: 0.12 }); break;
     case 'sluice': for (const s of [-0.7, 0.7]) k.log('old', s, 0, 0, s, 2.0, 0, 0.08, { seg: 6 }); k.box('old', 0, 2.0, 0, 1.7, 0.12, 0.14); k.box('dark', 0, 0.7, 0, 1.3, 1.1, 0.07); k.log('rust', 0, 1.3, 0, 0, 2.3, 0, 0.03, { seg: 5 }); k.log('rust', 0, 2.3, -0.04, 0, 2.3, 0.04, 0.26, { seg: 10 }); break;
     case 'log': k.log('pale', -0.9, 0.2, 0, 0.9, 0.24, 0.2, 0.2, { seg: 8 }); k.box('ember', 0.2, 0.42, 0.06, 0.22, 0.16, 0.18, { yaw: 0.6 }); break;
@@ -38,9 +63,18 @@ function prop(name: string): THREE.Group {
     case 'loom': for (const s of [-0.9, 0.9]) k.log('pale', s, 0, 0, s, 2.2, 0, 0.06, { seg: 6 }); k.box('pale', 0, 2.2, 0, 2.0, 0.1, 0.1); k.box('pale', 0, 0.5, 0, 2.0, 0.1, 0.1); for (let i = 0; i < 9; i++) k.box('moon', -0.7 + i * 0.175, 1.35, 0, 0.012, 1.6, 0.012); break;
     case 'nest': for (let i = 0; i < 16; i++) { const a = i * 0.4; k.log('bark', Math.sin(a) * 0.7, 0.1 + (i % 3) * 0.08, Math.cos(a) * 0.7, Math.sin(a + 0.9) * 0.75, 0.16 + (i % 2) * 0.1, Math.cos(a + 0.9) * 0.75, 0.035, { seg: 5 }); } k.log('pale', -0.1, 0.12, 0, -0.1, 0.34, 0, 0.11, { seg: 7, r2: 0.07 }); k.log('moon', 0.16, 0.12, 0.1, 0.16, 0.3, 0.1, 0.09, { seg: 7, r2: 0.05 }); break;
     case 'tag': k.log('dark', 0, 0, 0, 0, 0.9, 0, 0.04, { seg: 5 }); k.box('bronze', 0, 0.95, 0.03, 0.2, 0.28, 0.02); k.box('ember', 0, 0.95, 0.045, 0.1, 0.03, 0.01); break;
-    case 'scroll': k.log('pale', -0.16, 1.0, 0, 0.16, 1.0, 0, 0.05, { seg: 7 }); k.box('glow', 0, 1.0, 0, 0.2, 0.02, 0.12); break;
-    case 'rune': k.box('stone', 0, 1.0, 0, 0.26, 0.34, 0.06); k.box('ember', 0, 1.0, 0.035, 0.05, 0.22, 0.01); k.box('ember', 0, 1.04, 0.035, 0.16, 0.04, 0.01); break;
-    case 'leaf': k.box('moon', 0, 1.0, 0, 0.2, 0.012, 0.34, { yaw: 0.4, roll: 0.3 }); k.box('pale', 0, 1.0, 0, 0.012, 0.014, 0.4, { yaw: 0.4, roll: 0.3 }); break;
+    case 'scroll':
+      // a rolled scroll on its rod, tied with a red band, a wax seal on the band
+      k.log('pale', -0.17, 1.0, 0, 0.17, 1.0, 0, 0.048, { seg: 10 }); k.log('pale', -0.16, 0.99, 0.03, 0.16, 0.975, 0.075, 0.012, { seg: 5 });
+      for (const e of [-1, 1]) { k.log('bronze', e * 0.17, 1.0, 0, e * 0.21, 1.0, 0, 0.018, { seg: 7 }); k.log('bronze', e * 0.21, 1.0, 0, e * 0.235, 1.0, 0, 0.03, { seg: 8, r2: 0.012 }); }
+      k.log('dyeR', -0.025, 1.0, 0, 0.025, 1.0, 0, 0.051, { seg: 10 }); k.log('ember', 0, 1.0, 0.048, 0, 1.0, 0.058, 0.02, { seg: 8 }); break;
+    case 'rune':
+      // a hand-sized stone tablet, worn round, its rune cut deep and still warm
+      k.stone('rock', 0, 1.0, 0, 0.3, 0.42, 0.11, 0); k.box('ember', 0, 1.0, 0.052, 0.022, 0.22, 0.012, { solid: false }); k.box('ember', 0.04, 1.055, 0.052, 0.1, 0.02, 0.012, { roll: 0.6, solid: false }); k.box('ember', -0.04, 0.955, 0.052, 0.1, 0.02, 0.012, { roll: 0.6, solid: false }); break;
+    case 'leaf':
+      // a songleaf: a long silver leaf, cupped along its midrib, a stalk at its base
+      for (const s of [-1, 1]) for (let i = 0; i < 5; i++) { const z0 = -0.2 + i * 0.08, z1 = z0 + 0.08, w = (t: number): number => 0.105 * Math.sin(Math.PI * Math.min(1, (t + 0.2) / 0.42)) ** 0.8; k.quad('silk', [[0, 1.0, z0], [0, 1.0, z1], [s * w(z1), 1.0 + 0.035 * w(z1) / 0.105, z1], [s * w(z0), 1.0 + 0.035 * w(z0) / 0.105, z0]], true); }
+      k.log('pale', 0, 1.002, -0.27, 0, 1.002, -0.2, 0.006, { seg: 4 }); k.log('moon', 0, 1.003, -0.2, 0, 1.003, 0.2, 0.006, { seg: 4, r2: 0.002 }); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) k.log('moon', 0, 1.004, -0.13 + i * 0.08, s * 0.06, 1.022, -0.08 + i * 0.08, 0.0025, { seg: 3 }); break;
     default: break;
   }
   return k.finish(null, 'prop:' + name);
@@ -74,6 +108,13 @@ interface Npc {
   near: Avatar | null; far: Avatar | null; cur: Avatar | null;
   yaw: number; speed: number; stride: number; feet: THREE.Vector3; seen: boolean; stagger: number;
 }
+/** Props set in a ring, for looking at them alone (`?props=ledger,strongbox` on the hunter turntable). */
+export function propRing(names: string[], r = 1.7): THREE.Group {
+  const g = new THREE.Group();
+  names.forEach((n, i) => { const o = prop(n), a = (i / names.length) * Math.PI * 2; o.position.set(Math.sin(a) * r, 0, Math.cos(a) * r); o.rotation.y = a; g.add(o); });
+  return g;
+}
+
 export class Actors {
   readonly group = new THREE.Group();
   private readonly npcs: Npc[] = [];

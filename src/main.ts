@@ -40,7 +40,7 @@ import { ELITES, ENEMIES, NPCS, QUESTS, ZONES } from './game/data';
 import { showEnding } from './ui/ending';
 import { DeathNote } from './ui/deathnote';
 import { realmAt, placeName, Director, RESPAWN_DELAY, RESPAWN_GRACE } from './game/director';
-import { Actors } from './world/actors';
+import { Actors, propRing } from './world/actors';
 import { ANCHORS } from './world/kit';
 import { DOORS, RIDE_PATHS, addDoor, door, type Door } from './world/doors';
 import { nearestHinge, toggleHinge, updateHinges, isShut } from './world/hinges';
@@ -191,6 +191,7 @@ async function boot(): Promise<void> {
   });
   const actors = new Actors(director, fx);
   gfx.scene.add(actors.group);
+  if (q.has('props')) { const g = propRing(q.get('props')!.split(',')); g.position.set(at[0], groundHeight(at[0], at[1]), at[1]); gfx.scene.add(g); }
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
   actors.walk = (ref) => life.walkOf(ref);
