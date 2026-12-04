@@ -15,7 +15,7 @@
 // 3 crystal-lit rock. The cave shader blends triplanar texture pairs by id; see caveMaterial().
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
-import { patchMaterial, texPair } from '../core/gfx';
+import { patchMaterial, shared, texPair } from '../core/gfx';
 import { bakeLampLight, Kit, type MatId } from './kit';
 import type { Lamps } from './lamps';
 import { SdfScene, heightUnder, type SdfField, type V3 } from './sdf';
@@ -540,7 +540,8 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         diffuseColor.rgb = alb * ao;
         // baked lamp light: firelight pooled on stone reads gold, not red, and never clips
         float cvLl = dot( vCvLit, vec3( 0.3333 ) );
-        vec3 cvLit = mix( cvLl * vec3( 1.12, 0.9, 0.66 ), vCvLit, 0.3 ) / ( 1.0 + cvLl * 0.3 );
+        float cvWarm = smoothstep( 0.0, 0.3, ( vCvLit.r - vCvLit.b ) / max( cvLl, 1e-4 ) );
+        vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.7 * cvWarm ) / ( 1.0 + cvLl * 0.3 );
         cvEmit += diffuseColor.rgb * cvLit * uCvBake;
         cvNrm = normalize( n + dn * 0.85 );
       }`,
@@ -555,7 +556,31 @@ function caveMaterial(): THREE.MeshStandardMaterial {
 let CRYS_MAT: THREE.Material | null = null;
 /** unlit vertex-coloured HDR material: crystals, fungi, ore glints, daylight */
 function crystalMaterial(): THREE.Material {
-  return (CRYS_MAT ??= Object.assign(new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }), { name: 'mines:crystal' }));
+  if (CRYS_MAT) return CRYS_MAT;
+  // Unlit, but cut: each face has its own brightness by how it faces the eye, a bright edge where it
+  // turns away, and light that seems to sit inside it. The colour is held under the clip, so a violet
+  // crystal is violet at its tip and not white.
+  const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }); m.name = 'mines:crystal';
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shared.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrV; varying vec3 vCrW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvCrV = - mvPosition.xyz; vCrW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCrV; varying vec3 vCrW; uniform float uTime;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      {
+        vec3 fn = normalize( cross( dFdx( vCrV ), dFdy( vCrV ) ) ), vd = normalize( vCrV );
+        float facing = abs( dot( fn, vd ) ), edge = pow( 1.0 - facing, 3.0 );
+        vec3 c = diffuseColor.rgb; float l = dot( c, vec3( 0.3333 ) );
+        c /= 1.0 + l * 0.9;                                           // hold the hue under the clip
+        c = max( mix( vec3( dot( c, vec3( 0.3333 ) ) ), c, 1.5 ), 0.0 );     // and deepen it
+        // light inside: bands that shift as the eye moves round the crystal
+        float inner = 0.5 + 0.5 * sin( dot( vCrW, vec3( 5.1, 3.3, 4.7 ) ) + dot( vd, fn ) * 9.0 + uTime * 0.35 );
+        float facet = 0.55 + 0.45 * fract( sin( dot( floor( fn * 3.0 + 0.5 ), vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
+        diffuseColor.rgb = c * ( 0.3 + 0.55 * facing * facet + 0.5 * inner * inner ) + ( c * 1.6 + 0.2 ) * edge;
+      }`);
+  };
+  m.customProgramCacheKey = () => 'mines-crystal';
+  return (CRYS_MAT = m);
 }
 let WATER_MAT: THREE.Material | null = null;
 function waterMaterial(): THREE.Material {
@@ -606,7 +631,7 @@ class Glow {
   }
   cluster(b: THREE.Vector3, nrm: THREE.Vector3, count: number, size: number, a: THREE.Color, c2: THREE.Color, R: () => number): void {
     const lc = a.clone().lerp(c2, 0.5); lc.multiplyScalar(1 / Math.max(lc.r, lc.g, lc.b, 1e-3));
-    bakeLight(b.x + nrm.x * (0.6 + size * 0.5), b.y + nrm.y * (0.6 + size * 0.5), b.z + nrm.z * (0.6 + size * 0.5), lc.getHex(), Math.min(60, 3 + size * size * 2.2), 5 + size * 3.5);
+    bakeLight(b.x + nrm.x * (0.6 + size * 0.5), b.y + nrm.y * (0.6 + size * 0.5), b.z + nrm.z * (0.6 + size * 0.5), lc.getHex(), Math.min(90, 6 + size * size * 3.6), 6 + size * 3.8);
     for (let i = 0; i < count; i++) {
       const d = nrm.clone().add(new THREE.Vector3(R() - 0.5, R() - 0.5, R() - 0.5).multiplyScalar(i === 0 ? 0.3 : 1.3)).normalize();
       const s = size * (i === 0 ? 1 : 0.35 + R() * 0.55);
@@ -1380,7 +1405,7 @@ function glimmerdeep(k: Kit, G: Glow): void {
   }
   // floor clusters near the loc
   for (let i = 0; i < 26; i++) { const a = R() * 6.283, r = 6 + R() * 20, x = GLIM.x + Math.cos(a) * r, z = GLIM.z + Math.sin(a) * r; if (routeDist(x, Y_GLIM, z) < 3.2 || cartDist(x, Y_GLIM + 1, z) < 3) continue; const y = floorAt(x, Y_GLIM, z); if (Math.abs(y - Y_GLIM) > 2) continue; G.cluster(new THREE.Vector3(x, y, z), new THREE.Vector3(0, 1, 0), 5, 1.4 + R() * 2.4, R() < 0.5 ? cyan : violet, ice, R); }
-  for (const [x, z, c] of [[-80, -52, 0x7fe8ff], [-100, -70, 0xc890ff], [-96, -50, 0x7fe8ff], [-74, -74, 0xb080ff]]) k.lamp(x, Y_GLIM + 5, z, c, 30, 30, 0.08);
+  for (const [x, z, c] of [[-80, -52, 0x7fe8ff], [-100, -70, 0xc890ff], [-96, -50, 0x7fe8ff], [-74, -74, 0xb080ff]]) k.lamp(x, Y_GLIM + 5, z, c, 30, 30, 0.08, true);
   // the stop at the end of the line: plank platform, buffer, lantern posts
   const end = CART_PATH[CART_PATH.length - 1];
   k.box('planks', end[0] - 1.5, Y_GLIM + 0.3, end[2] + 2.3, 7, 0.12, 2.4, { yaw: Math.PI / 2 - 0.25 });
