@@ -73,7 +73,7 @@ for (const realm of ['mines', 'canopy', 'heartwood']) {
       // its nearest route point, horizontally: close, at its height, and nothing solid between
       let best = null, bd = Infinity;
       for (const p of pts) { if (Math.abs(p.y - s.y) > 1) continue; const d = Math.hypot(p.x - s.x, p.z - s.z); if (d < bd) { bd = d; best = p; } }
-      assert.ok(best && bd < 4.5 && bd > 0.5, `${s.id}: ${bd.toFixed(2)} m from the route`);
+      assert.ok(best && bd < (s.kind === 'sap' ? 13 : 4.5) && bd > 0.5, `${s.id}: ${bd.toFixed(2)} m from the route`);
       assert.ok(probe.clear(best.x, best.y + 1.2, best.z, s.x, s.y + 0.5, s.z), `${s.id} seen from the route`);
     }
   });
@@ -84,12 +84,27 @@ test('the canopy: sap on the trunk side of a deck, silverleaf at the rim', async
   for (const n of out.nodes) {
     const r = routes.canopy.find((q) => n.id.includes(q.id + ':'));
     assert.ok(r, n.id);
-    const cx = r.pts.reduce((a, p) => a + p[0], 0) / r.pts.length, cz = r.pts.reduce((a, p) => a + p[2], 0) / r.pts.length;
-    // the deck's mean point lies toward the trunk: sap is nearer to it than the route is, silverleaf farther
     let near = Infinity; for (const p of r.pts) near = Math.min(near, Math.hypot(p[0] - n.x, p[2] - n.z));
-    const toC = Math.hypot(n.x - cx, n.z - cz);
-    const routeToC = Math.min(...r.pts.map((p) => Math.hypot(p[0] - cx, p[2] - cz)));
-    if (n.kind === 'sap') assert.ok(toC < routeToC + 3, `${n.id} toward the trunk`);
-    assert.ok(near < 5);
+    if (n.kind === 'sap') {
+      const bark = Math.hypot(n.x-r.trunk.x,n.z-r.trunk.z)-r.trunk.radius;
+      assert.ok(bark > 0 && bark < 0.2, n.id+' touches the trunk face');
+      const {probe} = await lay('canopy');
+      const angle = n.yaw;
+      for (let d=0.5; d<near; d+=0.5) {
+        const x=n.x+Math.sin(angle)*d, z=n.z+Math.cos(angle)*d;
+        const floor=probe.floor(x,n.y+1,z,2);
+        assert.ok(floor!==null && Math.abs(floor-n.y)<0.5,n.id+' continuous deck');
+      }
+    } else assert.ok(near < 5);
   }
+});
+
+test('the root gap used before the tree is drawn matches its built collider', async () => {
+  const {stubDom} = await import('../scripts/canvas-stub.mjs');
+  stubDom();
+  const {Heartpine,heartRoots} = await load('/src/world/heartpine.ts');
+  const isolated = heartRoots();
+  const tree = new Heartpine();
+  assert.equal(isolated.length,13*10*4);
+  assert.deepEqual(isolated,tree.rootSamples);
 });

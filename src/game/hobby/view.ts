@@ -34,6 +34,7 @@ const REALMS: Realm[] = ['forest', 'mines', 'canopy', 'heartwood'];
 export interface HobbyDeps {
   game: Game; bus: EventBus; scene: THREE.Object3D; physics: Physics;
   routes: RealmRoutes;
+  ready(realm: Realm): boolean;
   /** show lines in the talk box (a puzzle's note) */
   say: (lines: DialogueLine[]) => void;
   /** open the crafting panel at a bench */
@@ -75,10 +76,6 @@ export class HobbyView {
   constructor(private readonly d: HobbyDeps) {
     this.group.name = 'hobby';
     this.probe = physicsProbe(d.physics);
-    for (const b of Object.values(BENCHES)) {
-      const a = ANCHORS[b.anchor]; if (!a) continue;
-      this.add({ kind: 'bench', id: 'bench:' + b.id, realm: b.realm, x: a.x, y: a.y, z: a.z, reach: BENCH_REACH, obj: null, bench: b.id });
-    }
     d.scene.add(this.group);
     d.bus.on('playerHurt', () => this.stop('You flinch and drop what you were gathering.'));
     this.marks();
@@ -87,8 +84,13 @@ export class HobbyView {
   /** Lay a realm's hobbies the first time the hunter is in it (the forest about 80 ms, a realm a few):
    *  the cost falls in the realm's entry, not in the game's start. */
   private layOut(realm: Realm): void {
-    if (this.laid.has(realm)) return;
+    if (this.laid.has(realm) || !this.d.ready(realm)) return;
     this.laid.add(realm);
+    for (const b of Object.values(BENCHES)) {
+      if (b.realm !== realm) continue;
+      const a = ANCHORS[b.anchor]; if (!a) continue;
+      this.add({ kind: 'bench', id: 'bench:' + b.id, realm: b.realm, x: a.x, y: a.y, z: a.z, reach: BENCH_REACH, obj: null, bench: b.id });
+    }
     const r = layRealm(realm, this.d.routes, this.probe);
     this.nodes.push(...r.nodes); this.caches.push(...r.caches); if (r.puzzle) this.puzzles.push(r.puzzle);
     for (const n of r.nodes) this.add({ kind: 'node', id: n.id, realm: n.realm, x: n.x, y: n.y, z: n.z, reach: HARVEST_REACH, obj: this.place(nodeShape(n.kind), n.x, n.y, n.z, n.yaw), node: n });

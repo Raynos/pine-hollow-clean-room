@@ -6,7 +6,7 @@ export const HOBBY_MARKS: HobbyMark[] = [];
 
 /** Draw one mark at canvas (x, y): a bench is an anvil-dark disc with a gold ring, a puzzle a
  *  hollow gold diamond, a sensed cache a gold '?', a found cache a small filled gold square. */
-export function drawHobbyMark(ctx: CanvasRenderingContext2D, m: HobbyMark, x: number, y: number, gold: string): void {
+export function drawHobbyMark(ctx: CanvasRenderingContext2D, m: Pick<HobbyMark, 'kind'>, x: number, y: number, gold: string): void {
   ctx.save(); ctx.translate(x, y);
   ctx.lineWidth = 1.5; ctx.strokeStyle = gold; ctx.fillStyle = 'rgba(22,18,10,0.92)';
   if (m.kind === 'bench') { ctx.beginPath(); ctx.arc(0, 0, 4.6, 0, 6.283); ctx.fill(); ctx.stroke(); ctx.fillStyle = gold; ctx.fillRect(-2, -1, 4, 2); }

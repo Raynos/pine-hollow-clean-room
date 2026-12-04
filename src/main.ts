@@ -258,7 +258,7 @@ async function boot(): Promise<void> {
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
   actors.walk = (ref) => life.walkOf(ref);
   // the hobbies in the world (src/game/hobby/view.ts, lane V); a shot spends the load in the gun
-  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
+  const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, ready: realm => world.ready(realm), routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
     say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
   { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
   let hobbyFirst = false;

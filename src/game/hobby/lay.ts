@@ -16,7 +16,7 @@ import { layFinds, roads } from '../life/finds';
 import { CACHES, PUZZLES, type CacheDef, type NodeKind, type PuzzleDef } from './data';
 
 export type P3 = [number, number, number];
-export interface Route { id: string; pts: P3[] }
+export interface Route { id: string; pts: P3[]; trunk?: { x: number; z: number; radius: number } }
 
 /** What the placement asks of the collision world (built over Physics by ./view.ts, and in the tests). */
 export interface SiteProbe {
@@ -174,14 +174,35 @@ function realmNodes(realm: Exclude<Realm, 'forest'>, routes: Route[], probe: Sit
     let k = 0;
     for (const r of routes) {
       if (!r.id.startsWith('ring_g')) continue;
-      const L = routeLength(r), cx = r.pts.reduce((a, p) => a + p[0], 0) / r.pts.length, cz = r.pts.reduce((a, p) => a + p[2], 0) / r.pts.length;
+      const trunk = r.trunk;
+      if (!trunk) continue;
+      const L = routeLength(r);
       const kinds: NodeKind[] = L > 60 ? ['sap', 'silverleaf'] : [k++ % 2 ? 'silverleaf' : 'sap'];
       kinds.forEach((kind, j) => {
-        for (const t of [0.15, 0.4, 0.65, 0.9]) {
+        for (const t of [0.15, 0.4, 0.65, 0.9, 0.02, 0.27, 0.52, 0.77]) {
           const p = walk(r, L, L * ((t + j * 0.5) % 1))[0]; if (!p || inDanger(danger, p.x, p.y, p.z)) continue;
-          // which side of the route is the trunk: sap on that side only, silverleaf on the other
-          const inward = (-p.hz * (cx - p.x) + p.hx * (cz - p.z)) > 0 ? 1 : -1, side = kind === 'sap' ? inward : -inward;
-          const s = beside(p, kind === 'sap' ? [1.2, 0.9, 1.5] : [0.9, 0.6, 1.2], probe, side, [...out, ...avoid], 12, true);
+          const dx = p.x - trunk.x, dz = p.z - trunk.z;
+          const inward = p.hz * dx - p.hx * dz > 0 ? 1 : -1;
+          let s;
+          if (kind === 'sap') {
+            const angle = Math.atan2(dx, dz);
+            const radius = trunk.radius + 0.15;
+            const x = trunk.x + Math.sin(angle) * radius, z = trunk.z + Math.cos(angle) * radius;
+            const y = probe.floor(x, p.y + 1.6, z, 3.2);
+            if (y === null || Math.abs(y - p.y) > 0.5 || inDanger(danger, x, y, z) ||
+                !probe.clear(p.x, p.y + 1.2, p.z, x, y + 0.45, z) ||
+                [...out,...avoid].some(q => Math.abs(q.y-y)<6 && Math.hypot(q.x-x,q.z-z)<12)) continue;
+            const dist = Math.hypot(dx,dz)-radius;
+            let walkable = true;
+            for (let d=0.5; d<dist; d+=0.5) {
+              const floor = probe.floor(x+Math.sin(angle)*d,y+1,z+Math.cos(angle)*d,2);
+              if (floor===null || Math.abs(floor-y)>0.45) { walkable=false; break; }
+            }
+            if (!walkable) continue;
+            s = { x, y, z, yaw: angle };
+          } else {
+            s = beside(p, [0.9, 0.6, 1.2], probe, -inward, [...out, ...avoid], 12, true);
+          }
           if (s) { out.push({ id: `node:canopy:${r.id}:${kind}`, realm, kind, ...s }); break; }
         }
       });
