@@ -41,4 +41,3 @@ export async function browserSession(port, label) {
   };
   return {call,evaluate,wait,on:(k,v)=>listeners.set(k,v),close(){clearInterval(heartbeat);sock.close();browser('close');}};
 }
-

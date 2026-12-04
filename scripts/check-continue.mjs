@@ -1,4 +1,4 @@
-// PH_PORT=... node scripts/check-continue.mjs [story-saves.json]
+// PH_PORT=... node scripts/check-continue.mjs [story-saves.json [--handins]]
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { browserSession } from './browser-session.mjs';
@@ -10,9 +10,11 @@ const {MAIN_QUEST_ORDER,QUESTS}=await load('/src/game/data/index.ts');
 const {realmAt}=await load('/src/game/director.ts');
 await unload();
 const file=process.argv[2];
-const cases=file?MAIN_QUEST_ORDER.flatMap(q=>QUESTS[q].steps.map((_,i)=>q+':'+i)):
+const handins=process.argv[3]==='--handins';
+const cases=handins?MAIN_QUEST_ORDER.map(q=>q+':-1'):
+  file?MAIN_QUEST_ORDER.flatMap(q=>QUESTS[q].steps.map((_,i)=>q+':'+i)):
   ['fight','cart_glimmer','whisper_lift','canoe_run','zip_crag','mounted','summoned','dead','talk','panel','legacy'];
-const b=await browserSession(port,file?'continue-slots':'continue-states');
+const b=await browserSession(port,handins?'continue-handins':file?'continue-slots':'continue-states');
 const read=()=>JSON.parse(localStorage.getItem('ph.save.v1'));
 const readSlot='('+read.toString()+')()';
 try {
@@ -119,8 +121,19 @@ try {
       if(name==='mounted'||name==='summoned')same('mount state',name==='mounted'?'ridden':'waiting',actual.mount);
       for(const k of Object.keys(s.defeated))if(s.defeated[k]>Date.now())same(k,s.defeated[k],actual.s.defeated[k]);
     }
-    same('quests',s.quests.active,actual.s.quests.active);
-    same('tracked',s.quests.tracked,actual.s.quests.tracked);
+    const active=[...s.quests.active];
+    let tracked=s.quests.tracked;
+    if(handins){
+      // The hand-in event follows the reward and precedes the next offer.
+      // Continue should offer the next eligible main quest exactly once.
+      const next=MAIN_QUEST_ORDER.find(id=>!s.quests.done[id] &&
+        !active.some(q=>q.id===id) &&
+        (QUESTS[id].requires??[]).every(req=>s.quests.done[req]));
+      if(next) active.push({id:next,step:0,have:QUESTS[next].steps[0].objectives.map(()=>0)});
+      tracked=next??active[0]?.id??null;
+    }
+    same('quests',active,actual.s.quests.active);
+    same('tracked',tracked,actual.s.quests.tracked);
     same('completed',s.quests.done,actual.s.quests.done);
     same('talk closed',false,!!actual.talking);same('panel closed',false,!!actual.panel);
     console.log(name, checks.length?'FAIL '+JSON.stringify(checks):'PASS',spot.from);
