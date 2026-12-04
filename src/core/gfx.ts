@@ -1,4 +1,5 @@
 // Renderer, lighting rig, atmosphere and the HDR post chain (bloom, light shafts, AgX grade).
+import {Resolution} from './resolution';
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 
@@ -253,7 +254,7 @@ export class Gfx {
   private quad = new THREE.Mesh(FS_TRI);
   private postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial; private mRays: THREE.ShaderMaterial; private mFinal: THREE.ShaderMaterial;
-  private frameMs = 16; private scaleTimer = 0;
+  private readonly resolution = new Resolution();
   private nextScale: number | null = null;
   private scaleDeadline = 0;
   private scaleFence: WebGLSync | null = null;
@@ -504,16 +505,9 @@ export class Gfx {
   render(dt: number): void {
     const r = this.renderer;
     r.info.reset();
-    // dynamic resolution: hold 60 fps on the phone
-    this.frameMs += (dt * 1000 - this.frameMs) * 0.05;
-    this.scaleTimer += dt;
-    if (this.scaleTimer > 1.5) {
-      this.scaleTimer = 0;
-      let scale = this.resScale;
-      if (this.frameMs > 19.5) scale = Math.max(0.55, scale - 0.08);
-      else if (this.frameMs < 17.2) scale = Math.min(1, scale + 0.04);
-      if (scale !== this.resScale && this.nextScale === null) this.scaleDeadline = performance.now() + 250;
-      this.nextScale = scale === this.resScale ? null : scale;
+    const scale=this.resolution.sample(dt,this.resScale,this.quality.phone);
+    if(scale!==this.resScale && this.nextScale===null){
+      this.nextScale=scale;this.scaleDeadline=performance.now()+250;
     }
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x000000, 1);
