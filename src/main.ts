@@ -423,9 +423,9 @@ async function boot(): Promise<void> {
     rig.update(dt, { feet, mounted: mount.aboard, crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     if (hz) hz.update(dt); else avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
-    if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard
+    if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard && mount.seatK > 0.45   // lane R: on foot to the flank, then astride
       ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }
-      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed, moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing, face: talkFace ?? undefined }, rig.wantFP || rig.tpAim);
+      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed: mount.aboard ? 1.6 : speed, moveYaw: mount.aboard ? mount.yaw : moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing, face: talkFace ?? (mount.aboard ? mount.yaw : undefined) }, rig.wantFP || rig.tpAim);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
     probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;

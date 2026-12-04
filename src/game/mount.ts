@@ -12,6 +12,8 @@ import type { Pose } from '../world/rigs';
 
 const down = new THREE.Vector3(0, -1, 0);
 const tau = Math.PI * 2;
+/** lane R: mounting and dismounting (s); the share of it spent stepping to the flank; how far out the flank is (m) */
+export const MOUNT_T = 0.75, DISMOUNT_T = 0.6, STEP = 0.4, FLANK = 0.62;
 
 export class Mount {
   inRealm = true;
@@ -19,6 +21,13 @@ export class Mount {
   readonly animal: ReturnType<typeof buildMount>;
   readonly position = new THREE.Vector3();
   readonly riderFeet = new THREE.Vector3();
+  /** lane R: how far into the saddle the rider is (0 on the ground, 1 seated): past ~0.45 the rider sits astride */
+  get seatK(): number {
+    if (this.state === 'ridden') return 1;
+    if (this.state !== 'mounting' && this.state !== 'dismounting') return 0;
+    const k = this.duration > 0 ? this.timer / this.duration : 1;
+    return this.state === 'mounting' ? k : 1 - k;
+  }
   get speeds() { return this.def.speeds; }
   yaw = 0;
   speed = 0;
@@ -135,14 +144,14 @@ export class Mount {
   }
 
   action(view: number): string | null {
-    if (this.state === 'ridden') return this.leave(0.55) ? null : 'Find clear ground to dismount';
+    if (this.state === 'ridden') return this.leave(DISMOUNT_T) ? null : 'Find clear ground to dismount';
     if (this.aboard || this.state === 'called') return null;
     const feet = this.player.body.position;
     if (this.nearby) {
       const end = this.path(feet, this.position.x, this.position.z);
       if (!end || Math.abs(end.y - this.position.y) > 0.45) return 'Move closer to the saddle';
       this.shore.copy(feet);
-      this.timer = 0; this.duration = 0.55;
+      this.timer = 0; this.duration = MOUNT_T;
       this.state = transition(this.state, 'board');
       return null;
     }
@@ -306,10 +315,21 @@ export class Mount {
     this.spine.localToWorld(this.riderFeet);
     this.riderFeet.y -= 0.55; // crouched hips at 0.66 m, pelvis radius 0.13 m
     if (this.state === 'mounting' || this.state === 'dismounting') {
-      let t = THREE.MathUtils.smoothstep(this.timer / this.duration, 0, 1);
-      if (this.state === 'mounting') t = 1-t;
-      this.riderFeet.lerp(this.shore, t);
-      this.riderFeet.y += Math.sin(Math.PI*t)*0.17;
+      // lane R: a step to the animal's flank, then up and over into the saddle (dismounting: the same
+      // path backwards). u runs 0 (on the ground, at the shore) to 1 (seated).
+      const k = this.timer / this.duration, u = this.state === 'mounting' ? k : 1 - k;
+      const sx = this.riderFeet.x, sy = this.riderFeet.y, sz = this.riderFeet.z;
+      // the flank on the shore's side: beside the seat, across the animal's back
+      const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw), side = (this.shore.x - sx) * rx + (this.shore.z - sz) * rz >= 0 ? 1 : -1;
+      const fx = sx + rx * side * FLANK, fz = sz + rz * side * FLANK, fy = this.position.y;
+      if (u < STEP) {
+        const v = THREE.MathUtils.smoothstep(u / STEP, 0, 1);
+        this.riderFeet.set(this.shore.x + (fx - this.shore.x) * v, this.shore.y + (fy - this.shore.y) * v, this.shore.z + (fz - this.shore.z) * v);
+      } else {
+        const v = (u - STEP) / (1 - STEP), e = 1 - (1 - v) * (1 - v);   // up fast, over slower
+        const o = THREE.MathUtils.smoothstep(v, 0.15, 1);
+        this.riderFeet.set(fx + (sx - fx) * o, fy + (sy - fy) * e + Math.sin(Math.PI * v) * 0.22, fz + (sz - fz) * o);
+      }
     }
   }
 
