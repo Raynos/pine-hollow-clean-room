@@ -10,7 +10,7 @@ interface Env { sun: number; fill: number; hemi: number; sky: [number, number, n
 const ENVS: Record<EnvId, Env> = {
   forest: { sun: 5.6, fill: 1.3, hemi: 1.6, sky: [0.57, 0.66, 0.72], ground: [0.24, 0.2, 0.1], fog: [0.53, 0.57, 0.5], scatter: 1, density: 0.0035, exposure: 1.36, rays: 1, bloom: 1, sat: 0.96, surface: true },
   canopy: { sun: 4.7, fill: 1.2, hemi: 1.6, sky: [0.6, 0.7, 0.86], ground: [0.26, 0.24, 0.13], fog: [0.5, 0.62, 0.74], scatter: 1.35, density: 0.0026, exposure: 1.3, rays: 1.15, bloom: 1.1, surface: true },
-  crown: { sun: 5.0, fill: 0.9, hemi: 1.1, sky: [0.56, 0.62, 0.8], ground: [0.34, 0.22, 0.1], fog: [0.6, 0.58, 0.56], scatter: 1.1, density: 0.0016, exposure: 1.1, rays: 0.8, bloom: 1.0, sat: 1.06, surface: true },
+  crown: { sun: 5.0, fill: 0.9, hemi: 1.1, sky: [0.56, 0.62, 0.8], ground: [0.34, 0.22, 0.1], fog: [0.58, 0.66, 0.78], scatter: 1.1, density: 0.0016, exposure: 1.1, rays: 0.8, bloom: 1.0, sat: 1.06, surface: true },
   mines: { sun: 0, fill: 0, hemi: 0.26, sky: [0.36, 0.44, 0.58], ground: [0.26, 0.19, 0.12], fog: [0.026, 0.036, 0.052], scatter: 0, density: 0.0095, exposure: 1.45, rays: 0, bloom: 1.15, sat: 0.94, surface: false },   // (sat was 0.7 while the stone ran orange; it is grey now)
   heartwood: { sun: 0, fill: 0, hemi: 0.4, sky: [0.4, 0.3, 0.2], ground: [0.3, 0.18, 0.09], fog: [0.05, 0.03, 0.015], scatter: 0, density: 0.006, exposure: 1.4, rays: 0, bloom: 1.05, sat: 0.92, surface: false },   // (the fill was teal: inside the tree all light is sap)
 };

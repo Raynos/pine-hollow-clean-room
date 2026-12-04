@@ -20,16 +20,21 @@ export class Sky {
           vec3 d = normalize( vDir );
           float h = max( d.y, 0.0 );
           float s = max( dot( d, uSun ), 0.0 );
-          vec3 zen = vec3( 0.2, 0.42, 0.86 ) * 1.5;
-          vec3 hor = vec3( 0.86, 0.88, 0.86 ) * 2.0;
-          vec3 sky = mix( hor, zen, pow( h, 0.42 ) );
+          vec3 zen = vec3( 0.16, 0.36, 0.8 ) * 1.3;
+          vec3 hor = vec3( 0.66, 0.76, 0.9 ) * 1.6;
+          vec3 sky = mix( hor, zen, pow( h, 0.5 ) );
           float s2 = s * s, s8 = s2 * s2 * s2 * s2;
           sky += vec3( 1.0, 0.62, 0.3 ) * ( s8 * 0.8 + s8 * s8 * s8 * s8 * 2.2 ) * uScatter;
-          // cirrus
-          vec2 cuv = d.xz / ( d.y + 0.18 );
-          float c = fbm( cuv * vec2( 1.1, 2.4 ) + vec2( uTime * 0.003, 0.0 ) );
-          float cl = smoothstep( 0.48, 0.82, c ) * smoothstep( 0.03, 0.3, d.y );
-          sky = mix( sky, vec3( 2.4, 2.1, 1.8 ) * ( 0.7 + s8 ), cl * 0.55 );
+          // clouds: soft morning cumulus drifting, bright on the side that faces the sun, grey-blue under
+          vec2 cuv = d.xz / ( d.y + 0.22 ), drift = vec2( uTime * 0.004, 0.0 );
+          float c = fbm( cuv * vec2( 0.9, 1.5 ) + drift ), cs = fbm( cuv * vec2( 0.9, 1.5 ) + drift + uSun.xz * 0.16 );
+          float cl = smoothstep( 0.5, 0.7, c ) * smoothstep( 0.02, 0.25, d.y );
+          float lit = clamp( ( c - cs ) * 5.0 + 0.55, 0.0, 1.0 );
+          vec3 cc = mix( vec3( 0.74, 0.8, 0.95 ) * 1.05, vec3( 2.2, 1.98, 1.72 ), lit ) * ( 0.8 + 0.6 * s8 );
+          sky = mix( sky, cc, cl * 0.82 );
+          // high thin cirrus above them
+          float ci = fbm( cuv * vec2( 0.5, 3.4 ) + 11.0 + drift * 0.5 );
+          sky = mix( sky, vec3( 1.9, 1.8, 1.7 ), smoothstep( 0.55, 0.85, ci ) * smoothstep( 0.2, 0.6, d.y ) * 0.3 * ( 1.0 - cl ) );
           // sun disc
           sky += vec3( 40.0, 28.0, 15.0 ) * smoothstep( 0.99955, 0.9998, s ) * uScatter;
           // haze toward the horizon

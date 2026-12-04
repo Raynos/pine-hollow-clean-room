@@ -396,7 +396,7 @@ export function heartwoodMaterial(): THREE.MeshStandardMaterial {
         float vGate = smoothstep( 0.32, 0.58, hwN( p * 0.07 + 7.0 ) ) * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained );
         hwGlow = vec3( 1.0, 0.36, 0.05 ) * veins * amount * pulse * mix( 0.35, 1.0, stutter ) * ( 1.0 - 0.8 * drained ) * 1.2;
         hwGlow += col * vec3( 1.0, 0.5, 0.16 ) * smoothstep( 0.09, 0.0, vn ) * vGate * 0.9;
-        hwGlow += vec3( 1.0, 0.36, 0.05 ) * late * up * 0.15 * amount;
+        hwGlow += vec3( 1.0, 0.36, 0.05 ) * late * up * 0.15 * amount * ( 1.0 - 0.85 * arenaK );   // (in daylight on the crown the rings are wood, not light)
         // the crown floor: wavy channels of sap all running to the centre, where the king drinks
         if ( arenaK > 0.0 ) {
           vec2 d = p.xz - uArena; float rA = length( d );
