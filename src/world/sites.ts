@@ -1,4 +1,5 @@
 // The built places of the forest floor, authored with the construction kit.
+import { workbench } from './workbench';
 import * as THREE from 'three';
 import type { Physics } from '../core/physics';
 import { Kit, kitBurn, kitHold, type MatId } from './kit';
@@ -122,6 +123,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   for (const s of [-1, 1]) { k.log('pale', 1.9, fy + 2.75, s * 0.12, 2.05, fy + 3.0, s * 0.55, 0.035, { seg: 5, r2: 0.02 }); k.log('pale', 2.05, fy + 3.0, s * 0.55, 2.0, fy + 3.3, s * 0.72, 0.022, { seg: 5, r2: 0.01 }); k.log('pale', 2.0, fy + 2.9, s * 0.36, 2.1, fy + 3.18, s * 0.34, 0.02, { seg: 5, r2: 0.008 }); }
   // porch furniture
   bench(k, 2.3, fy, -4.6, Math.PI / 2, 1.9); barrel(k, 2.2, fy, 6.6); barrel(k, 2.9, fy, 6.9, 0.85); crate(k, 2.3, fy, -6.7, 0.7, 0.2); crate(k, 2.25, fy + 0.7, -6.7, 0.5, 0.5);
+  workbench(k, 2.2, fy, -2.65, Math.PI / 2, { len: 1.9 });   // the hunter's bench, on the wall between the window and the door
   // yard: fire circle with log benches, hunt board, stalls, woodpile, lamp posts
   k.campfire(11.5, 0, 1.5, 1.2);
   bench(k, 11.5, 0, 4.3, 0, 2.2); bench(k, 14.2, 0, 1.2, Math.PI / 2, 2.2); bench(k, 11.2, 0, -1.4, 0.2, 2.2);
@@ -138,7 +140,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   // paddock rails behind
   k.fence('old', [[-9, 0, -9], [-13, 0, -6], [-14, 0, 0], [-13, 0, 7], [-9.5, 0, 10.5]], 1.05);
   signpost(k, 18.5, 0, 9, [[-0.2, 'Stillwater Dock'], [2.2, 'South Track'], [-1.32, 'Barrow Sawmill'], [3.67, 'The Heartpine']]);   // (bearings worked from the map, less the lodge's turn)
-  k.anchor('npc:warden', 3.5, 2.1, fy).anchor('bench:lodge', 3.2, -4.6, fy).anchor('npc:huntmaster', 9.8, 5.2).anchor('board:hunt', 9.3, 7.2).anchor('npc:quartermaster', 10.9, -5.6);
+  k.anchor('npc:warden', 3.5, 2.1, fy).anchor('bench:lodge', 3.3, -2.65, fy).anchor('npc:huntmaster', 9.8, 5.2).anchor('board:hunt', 9.3, 7.2).anchor('npc:quartermaster', 10.9, -5.6);
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'lodge');
 }

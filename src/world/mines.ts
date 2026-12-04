@@ -13,6 +13,7 @@
 //
 // Material ids written into the cave mesh (aCave.x): 0 natural rock, 1 masonry, 2 worked ore rock,
 // 3 crystal-lit rock. The cave shader blends triplanar texture pairs by id; see caveMaterial().
+import { workbench } from './workbench';
 import { caveLight, restoreLamp } from './cavelight';
 import {packedCave} from './cavepack';
 import * as THREE from 'three';
@@ -1030,6 +1031,7 @@ function corridorAndForge(k: Kit, glow: Kit): void {
     sconce(k, px - 1.85, Y + 3.6, 40.4, -1, 0, { i: 20, d: 18 });
   }
   k.anchor('npc:smith', -20, 47.2, Y);
+  workbench(k, -24.7, Y, 46.2, Math.PI / 2, { smith: true });
   k.anchor('bench:forge', -23.2, 46.2, Y);   // lane V: the hunter's bench, by the quench barrel (src/game/hobby)
   // the forge's hands: one at the far anvil, one at the bellows, one by the coal
   k.anchor('npc:striker', -36.7, 47.2, Y).anchor('npc:bellowshand', -31.2, 57.2, Y).anchor('npc:prentice', -15.6, 65.2, Y);
