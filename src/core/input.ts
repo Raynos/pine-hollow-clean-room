@@ -15,11 +15,11 @@ import { clamp } from './noise';
 
 export type Button = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'interact' | 'reload' | 'holster'
   | 'weaponNext' | 'weaponPrev' | 'slot1' | 'slot2' | 'slot3' | 'slot4' | 'dodge' | 'map' | 'inventory'
-  | 'quests' | 'menu' | 'skill1' | 'skill2';
+  | 'mount' | 'gait' | 'quests' | 'menu' | 'skill1' | 'skill2';
 
 const BUTTONS: readonly Button[] = ['fire', 'aim', 'jump', 'sprint', 'crouch', 'interact', 'reload', 'holster',
   'weaponNext', 'weaponPrev', 'slot1', 'slot2', 'slot3', 'slot4', 'dodge', 'map', 'inventory', 'quests', 'menu',
-  'skill1', 'skill2'];
+  'skill1', 'skill2', 'mount', 'gait'];
 const IDX = {} as Record<Button, number>;
 BUTTONS.forEach((b, i) => { IDX[b] = i; });
 /** Buttons that still work while `uiMode` is on (so menus can be closed). */
@@ -34,7 +34,7 @@ export const KEY_MAP: Record<string, Button> = {
   ControlRight: 'crouch', KeyE: 'interact', KeyF: 'interact', KeyR: 'reload', KeyQ: 'holster', KeyX: 'holster',
   Digit1: 'slot1', Digit2: 'slot2', Digit3: 'slot3', Digit4: 'slot4', KeyM: 'map', KeyI: 'inventory',
   KeyB: 'inventory', KeyJ: 'quests', KeyL: 'quests', Escape: 'menu', AltLeft: 'dodge', AltRight: 'dodge',
-  KeyZ: 'skill1', KeyV: 'skill2',
+  KeyH: 'mount', KeyG: 'gait', KeyZ: 'skill1', KeyV: 'skill2',
 };
 const MOVE_KEYS: Record<string, [number, number]> = {
   KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0],

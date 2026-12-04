@@ -141,6 +141,8 @@
 .ph-btn svg { width: 54%; height: 54%; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .ph-btn.down { background: radial-gradient(circle, rgba(227, 194, 122, 0.55), rgba(227, 194, 122, 0.18)); border-color: var(--gold); transform: scale(0.94); }
 .ph-btn.fire { width: 84px; height: 84px; border-color: rgba(255, 190, 150, 0.6); background: radial-gradient(circle at 50% 35%, rgba(150, 60, 44, 0.62), rgba(40, 14, 10, 0.62)); }
+.ph-btn.mount { width: 46px; height: 46px; left: calc(84px + var(--sl)); bottom: calc(196px + var(--sb)); color: var(--gold); }
+#ui[data-layout="landscape"] .ph-btn.mount { left: calc(210px + var(--sl)); bottom: calc(22px + var(--sb)); }
 .ph-btn.fire.down { background: radial-gradient(circle, rgba(255, 130, 90, 0.75), rgba(160, 50, 30, 0.5)); }
 .ph-btn.on { border-color: var(--gold); color: var(--gold); box-shadow: 0 0 10px rgba(227, 194, 122, 0.45); }
 .ph-btn small { position: absolute; bottom: -15px; left: -10px; right: -10px; text-align: center; font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--mute); }

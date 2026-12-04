@@ -3,10 +3,10 @@
 // fits the device: key caps on desktop, gestures and the button's own icon on touch.
 import { icon } from './icons';
 
-export type HintId = 'move' | 'draw' | 'fire' | 'aim' | 'reload' | 'interact' | 'map';
+export type HintId = 'move' | 'draw' | 'fire' | 'aim' | 'reload' | 'interact' | 'map' | 'mount';
 export type FireKind = 'draw' | 'charge' | 'auto' | 'semi';
 const KEY = 'ph.hints';
-const ORDER: HintId[] = ['move', 'interact', 'draw', 'fire', 'aim', 'reload', 'map'];
+const ORDER: HintId[] = ['mount', 'move', 'interact', 'draw', 'fire', 'aim', 'reload', 'map'];
 
 const k = (s: string): string => `<kbd>${s}</kbd>`;
 const ic = (id: string): string => `<i class="ic">${icon(id)}</i>`;
@@ -16,6 +16,7 @@ export function hintText(id: HintId, touch: boolean, toggle: boolean, fire: Fire
   if (touch) {
     switch (id) {
       case 'move': return 'Drag on the left of the screen to walk; push to the rim to run';
+      case 'mount': return `${ic('mount')} Tap the horseshoe to call, ride or dismount`;
       case 'draw': return `${ic('draw')} Tap the draw button to take your weapon in hand`;
       case 'fire': return fire === 'draw' || fire === 'charge' ? `${ic('fire')} Hold fire to draw, let go to loose` : fire === 'auto' ? `${ic('fire')} Hold fire to keep shooting` : `${ic('fire')} Tap fire to shoot; drag it to aim`;
       case 'aim': return `${ic('aim')} Tap aim to raise your sights; tap again to lower`;
@@ -26,6 +27,7 @@ export function hintText(id: HintId, touch: boolean, toggle: boolean, fire: Fire
   }
   switch (id) {
     case 'move': return `${k('W')}${k('A')}${k('S')}${k('D')} to walk &middot; ${k('Shift')} to run &middot; ${k('Space')} to jump`;
+    case 'mount': return `${k('H')} to call, ride or dismount · ${k('G')} to cycle riding speed`;
     case 'draw': return `${k('1')} to draw your weapon &middot; ${k('Q')} to put it away`;
     case 'fire': {
       if (fire === 'semi') return `${k('Click')} to fire`;

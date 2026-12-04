@@ -73,6 +73,10 @@ export class Hud {
   private readonly seen = new Map<number, number>(); private frame = 0; private plateCut = 60; private plateN = 0;
   /** first-use hints (shown once each) */
   readonly hints: Hints;
+  setMountOwned(owned: boolean): void {
+    this.btn.mount.classList.toggle('hide', !owned);
+    if (owned) this.hints.want('mount');
+  }
   private readonly caption: HTMLElement; private captionT = 0; private readonly vit: HTMLElement;
   // vitals shown only when they matter: health in a fight or when hurt, experience when it moves
   private combatT = 0; private xpT = 0; private xpSeen = -1; private playT = 0; private moved = 0; private armedT = 0; private lastX = 0; private lastZ = 0;
@@ -123,6 +127,9 @@ export class Hud {
     this.tap(mk('aim', 'aim'), () => { this.aimToggle = !this.aimToggle; d.input.setButton('aim', this.aimToggle); });
     this.hold(mk('jump', 'jump'), 'jump', false); this.hold(mk('reload', 'reload'), 'reload', false); this.hold(mk('crouch', 'crouch'), 'crouch', false);
     this.hold(mk('swap', 'swap'), 'weaponNext', false); this.hold(mk('draw', 'holster'), 'holster', false);
+    const mount = mk('mount', 'mount');
+    mount.title = 'Call, ride or dismount';
+    this.hold(mount, 'mount', false); mount.classList.add('hide');
     const tonic = mk('tonic', 'tonic'); this.tonicCd = el('div', 'cd', '', tonic); this.tonicCt = el('div', 'ct', '', tonic);
     this.tap(tonic, () => this.useTonic());
     // prompt + talk

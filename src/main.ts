@@ -213,8 +213,15 @@ async function boot(): Promise<void> {
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
   hud.onMenu = (m) => panels.toggle(m);
+  const mountAction = () => {
+    if (hud.talking || panels.open || game.player.dead || going || director.ride || attract || ending) return;
+    const message = mount.action(rig.yaw);
+    if (message) hud.line(message, '');
+  };
+  hud.setMountOwned(q.has('all'));
   hud.onUse = () => {
     if (hud.talking || panels.open || going) return;
+    if (mount.nearby) { mountAction(); return; }
     if (mount.aboard && (nearDoor || director.focus?.kind === 'ride')) { hud.line('Dismount here first', ''); return; }
     if (!director.focus && nearDoor) {
       const to = door(nearDoor.to);
@@ -285,6 +292,8 @@ async function boot(): Promise<void> {
     if (input.pressed('skill1')) hud.useTonic();
     if (!hud.talking) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
+    if (input.pressed('mount') && q.has('all')) mountAction();
+    if (input.pressed('gait') && mount.state === 'ridden') mount.cruise = (mount.cruise+1)%4;
     if (input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
@@ -379,7 +388,7 @@ async function boot(): Promise<void> {
     }
     // ---- prompt, markers, place label
     const focus = director.focus;
-    hud.prompt = ride || game.player.dead || going ? null : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
+    hud.prompt = ride || game.player.dead || going ? null : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
