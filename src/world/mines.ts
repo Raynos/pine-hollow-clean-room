@@ -543,7 +543,7 @@ function caveMaterial(): THREE.MeshStandardMaterial {
         // baked lamp light: firelight pooled on stone reads gold, not red, and never clips
         float cvLl = dot( vCvLit, vec3( 0.3333 ) );
         float cvWarm = smoothstep( 0.0, 0.3, ( vCvLit.r - vCvLit.b ) / max( cvLl, 1e-4 ) );
-        vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.7 * cvWarm ) * ( cvLl / ( cvLl + 0.55 ) ) * 1.25 / ( 1.0 + cvLl * 0.3 );
+        vec3 cvLit = mix( vCvLit, cvLl * vec3( 1.12, 0.9, 0.66 ), 0.87 * cvWarm ) * ( cvLl / ( cvLl + 0.55 ) ) * 1.25 / ( 1.0 + cvLl * 0.3 );
         cvEmit += diffuseColor.rgb * cvLit * uCvBake;
         cvNrm = normalize( n + dn * 0.85 );
       }`,

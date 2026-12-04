@@ -462,7 +462,8 @@ export class Gfx {
     // light shafts from the quarter-res scene
     this.sunScreen.copy(this.camera.position).addScaledVector(SUN_DIR, 500).project(this.camera);
     const fwd = this.camera.getWorldDirection(_v).dot(SUN_DIR);
-    const onScreen = fwd > 0 ? THREE.MathUtils.smoothstep(fwd, 0.05, 0.5) : 0;
+    // (staring into the sun the shafts cover the whole frame and wash it yellow: they ease off there)
+    const onScreen = fwd > 0 ? THREE.MathUtils.smoothstep(fwd, 0.05, 0.5) * (1 - 0.5 * THREE.MathUtils.smoothstep(fwd, 0.55, 0.92)) : 0;
     this.mRays.uniforms.tSrc.value = mips[Math.min(2, mips.length - 1)].texture;
     (this.mRays.uniforms.uSun.value as THREE.Vector2).set(this.sunScreen.x * 0.5 + 0.5, this.sunScreen.y * 0.5 + 0.5);
     this.mRays.uniforms.uAmt.value = onScreen * this.fx.rays * 1.6;

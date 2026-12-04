@@ -52,6 +52,13 @@ export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blo
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
+/** Dressed stone. The photos are tan to orange, and a tint cannot take that out (it only darkens): most of
+ *  the colour is removed here, so stone is grey and takes the colour of whatever lights it. */
+function greyStone(name: string, color: number, keep = 0.28): THREE.Material {
+  const p = texPair(name);
+  const m = new THREE.MeshStandardMaterial({ map: p.map, normalMap: p.nra, roughness: 1, metalness: 0, color });
+  return patchMaterial(m, { nra: true, canopy: true, key: name + ':grey', fragmentColor: `{ float g = dot( diffuseColor.rgb, vec3( 0.3333 ) ); diffuseColor.rgb = mix( vec3( g ) * vec3( 1.0, 0.985, 0.94 ), diffuseColor.rgb, ${keep.toFixed(2)} ); }` });
+}
 /** Rope: three laid strands, drawn as a small tiling texture (a rope's u runs round it, its v is metres along it). */
 function ropeMaterial(): THREE.Material {
   // (a data texture, not a canvas: the kit is also built headless, by the tests)
@@ -107,11 +114,11 @@ const SPECS: Record<MatId, MatSpec> = {
   dark: { make: () => pbr('wood_old', { color: 0x5a4a3c }), uv: 2.2, tag: 'wood' },
   mosswood: { make: () => pbr('wood_moss'), uv: 2.4, tag: 'wood' },
   pale: { make: () => pbr('wood_pale', { color: 0xe6e2d2, roughness: 0.7 }), uv: 2.4, tag: 'wood' },
-  stone: { make: () => pbr('stone_wall', { color: 0xb2b8ba }), uv: 2.6, tag: 'stone' },   // (cooled: the texture alone is brick orange in warm light)
+  stone: { make: () => greyStone('stone_wall', 0xc4c4c4), uv: 2.6, tag: 'stone' },   // (cooled: the texture alone is brick orange in warm light)
   rock: { make: () => pbr('rock_mossy'), uv: 3.4, tag: 'stone' },
   char: { make: () => pbr('wood_old', { color: 0x2c2622 }), uv: 2.2, tag: 'wood' },
-  blocks: { make: () => pbr('stone_blocks', { color: 0x8c9198 }), uv: 3.2, tag: 'stone' },   // (the texture is tan: cooled to grey stone)
-  floor: { make: () => pbr('stone_floor', { color: 0x8a949c }), uv: 3.0, tag: 'stone' },
+  blocks: { make: () => greyStone('stone_blocks', 0x989898), uv: 3.2, tag: 'stone' },   // (the texture is tan: cooled to grey stone)
+  floor: { make: () => greyStone('stone_floor', 0xa8a8a8), uv: 3.0, tag: 'stone' },
   roof: { make: shakes, uv: 2.4, tag: 'stone' },
   rust: { make: () => pbr('metal_rust', { metalness: 0.6, color: 0x80604c }), uv: 2.0, tag: 'metal' },   // (the texture is pale ochre: lit, it read as cream wood)
   plate: { make: () => pbr('metal_plate', { metalness: 0.9, color: 0x9a9a9a }), uv: 2.0, tag: 'metal' },
