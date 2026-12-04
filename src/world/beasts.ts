@@ -56,7 +56,7 @@ export const WOLF: BeastSpec = {
   ears: { at: [0.052, 0.885, 0.745], h: 0.105, w: 0.07, out: 0.25 },
   eye: [0.052, 0.846, 0.838], eyeR: 0.0125,
   fur: { body: 0.085, ruff: 0.12, ridge: 0.1, tail: 0.13 },
-  coat: { back: 0.5, pale: [0.56, 0.5, 0.42], under: 0.75, legs: 0.32, mask: 0.6 },
+  coat: { back: 0.44, pale: [0.44, 0.39, 0.33], under: 0.6, legs: 0.3, mask: 0.6 },
   fangs: true, tailUp: 0.9, headLow: 0.25,
 };
 
@@ -398,7 +398,10 @@ export function buildBeast(s: BeastSpec, base: RGB): RigInst {
         // the head rides low, lifts to look round, and now and then goes down to the ground scent
         const scent = sm(S(p.time * 0.23 + 1.7), 0.72, 0.95) * (1 - trot);
         headP = s.headLow + S(p.time * 0.6) * 0.1 + scent * 0.75; headY = S(p.time * 0.37) * 0.4 * (1 - scent) * (1 - trot);
-      } else if (p.aggro) ears = -0.35;
+      } else if (p.aggro && !s.tame) {
+        // hostile and not yet striking: the head comes down level with the back, the jaw parts, the body sinks a little
+        ears = -0.35; headP = s.headLow + 0.3 * (1 - gallop * 0.6); jaw = 0.1 + 0.05 * S(p.time * 2.3); crouch = 0.06 * (1 - trot);
+      }
       if (p.dying > 0) { const d = ease(p.dying * 1.6); roll = d * 1.38; crouch = d * 0.5; headP = d * 0.6; jaw = 0.4 * d; ears = -0.6 * d; }
       const bounce = (gallop * S(g * 2) * 0.05 + (1 - gallop) * Math.abs(S(g + PI / 4)) * 0.014) * amp * h;
       Bn.root.position.set(S(p.time * 0.43) * 0.006 * (1 - trot), h - crouch * h + bounce, lungeZ);
