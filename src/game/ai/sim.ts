@@ -11,7 +11,7 @@ import type {
 import { assignSlots, capFor, holdRadius, type SlotCandidate } from './slots';
 import { SAFE, safeAt, safeZones, type SafeDef, type SafeZone } from './safe';
 import { LEGEND, trickDue, type LegendTrick } from './bosses';
-import { TELLS, flankAngle, inCone, tellShape, tellWindup, type Tier } from './tells';
+import { TELLS, flankAngle, inCone, missCost, tellShape, tellWindup, type Tier } from './tells';
 import { FLINCH, MOTION, SIM, STAGGER, STRIKE_REACH, WEAK_ON_HEAD, armsLength, defaultProjectileSpeed, eyeClear, isMelee, telegraphOf, type Motion } from './tuning';
 import { TAU, approachAngle, clamp, hypot, pointSegDist2, raySphere, rayVCapsule, segSegDist2, wrapAngle, yawOf } from './geom';
 
@@ -1769,7 +1769,8 @@ export class EnemySim {
 
   private hurt(m: Mob, a: AttackDef, fx: number, fy: number, fz: number): void {
     if (!this.alive) return;
-    const amount = enemyDamage(a, m.def, m.level, m.copts);
+    // a strike shown coming costs more when it lands (tells.ts missCost): the price of a missed dodge
+    const amount = Math.round(enemyDamage(a, m.def, m.level, m.copts) * missCost(a, m.boss ? 'boss' : m.elite ? 'legend' : 'common'));
     this.from.x = fx; this.from.y = fy; this.from.z = fz;
     let dx = this.px - fx, dz = this.pz - fz;
     const l = hypot(dx, dz);

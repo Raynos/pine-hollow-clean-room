@@ -45,7 +45,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   sw_stag: {
     id: 'sw_stag', name: 'Hollowed Stag', rareName: 'Lantern-Antler Stag', archetype: 'stag', behavior: 'charger',
-    zone: 'stillwater', levels: [3, 3], hp: 205, speed: 2.4, runSpeed: 9.5, aggro: 20, leash: 50,
+    zone: 'stillwater', levels: [3, 3], hp: 170, speed: 2.4, runSpeed: 9.5, aggro: 20, leash: 50,
     radius: 0.6, height: 1.9, weakPoint: { name: 'antler crown', mult: 2, height: 1.8, radius: 0.25 },
     attacks: [
       atk('antlers', 'melee', 13, [0, 2.6], 0.5, 0.25, 0.8, 1.6, { sfx: 'enemy_alert' }),
@@ -227,7 +227,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   hu_deepauto: {
     id: 'hu_deepauto', name: 'Deepworks Automaton', rareName: 'Engine-Bound Warden', archetype: 'automaton', behavior: 'gunner',
-    zone: 'hush', levels: [13, 14], hp: 605, speed: 1.9, runSpeed: 3.8, aggro: 32, leash: 50,
+    zone: 'hush', levels: [13, 14], hp: 520, speed: 1.9, runSpeed: 3.8, aggro: 32, leash: 50,
     radius: 0.7, height: 2.4, weakPoint: { name: 'glowing core', mult: 2.5, height: 1.5, radius: 0.24 },
     attacks: [
       atk('rivets', 'burst', 8, [5, 38], 0.8, 0.6, 0.7, 3, { telegraph: 'line', count: 4, spread: 4, projectileSpeed: 65, sfx: 'construct_charge' }),
@@ -240,7 +240,7 @@ export const ENEMIES: Record<string, EnemyDef> = {
   },
   hu_treant: {
     id: 'hu_treant', name: 'Greywood Treant', rareName: 'Ironheart Treant', archetype: 'treant', behavior: 'brute',
-    zone: 'hush', levels: [13, 15], hp: 1300, speed: 1.6, runSpeed: 3.2, aggro: 22, leash: 40,
+    zone: 'hush', levels: [13, 15], hp: 700, speed: 1.6, runSpeed: 3.2, aggro: 22, leash: 40,
     radius: 1.2, height: 5, weakPoint: { name: 'amber heartknot', mult: 2.2, height: 3, radius: 0.4 },
     attacks: [
       atk('sweep', 'melee', 28, [0, 4.5], 0.8, 0.3, 1.0, 2.2, { sfx: 'treant_groan' }),

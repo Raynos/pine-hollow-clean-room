@@ -116,7 +116,8 @@ export async function measure(row, { seed = 7, secs = DUEL_S, opts = {} } = {}) 
   const maxHp = C.playerMaxHp(row.player);
   // the dearest single blow among its attacks, as a share of the hunter's health (a missed dodge)
   let worst = 0;
-  for (const at of def.attacks) worst = Math.max(worst, C.enemyDamage(at, def, row.level, opts));
+  const T = await load('/src/game/ai/tells.ts');
+  for (const at of def.attacks) worst = Math.max(worst, C.enemyDamage(at, def, row.level, opts) * (T.missCost ? T.missCost(at, 'common') : 1));
   return { ...row, hp, body, weak, most, mostW, ttk, kills, started, struck, intr, perHit: landed ? lost / landed / maxHp : 0, worst: worst / maxHp };
 }
 

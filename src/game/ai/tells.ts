@@ -30,6 +30,14 @@ export const TELLS = {
   flank: 55,
   /** seconds a gunner or caster spends moving to a new spot after each shot */
   relocate: 1.3,
+  /**
+   * Lane R4-B ("fewer shots, sharper threat"): what a missed dodge costs. A strike the hunter is shown
+   * coming (a big attack, or a lunge's line) hits this many times harder than its data says, by tier;
+   * the quick bites and the shots are left as they were. Foes die in fewer shots (src/game/data/
+   * enemies.ts), and the fight stays honest through these, not through health: a common creature's
+   * charge or slam takes about a fifth of the hunter's health, not a tenth.
+   */
+  missCost: { common: 1.6, legend: 1.3, boss: 1.25 } as Record<'common' | 'legend' | 'boss', number>,
 };
 
 export type Tier = 'common' | 'legend' | 'boss';
@@ -42,6 +50,11 @@ export function isBig(a: AttackDef, tier: Tier): boolean {
     case 'melee': return tier !== 'common' && a.range[1] >= TELLS.coneReach;
     default: return false;
   }
+}
+
+/** How many times harder than its data a strike lands when it was shown coming (TELLS.missCost); 1 for the rest. */
+export function missCost(a: AttackDef, tier: Tier): number {
+  return isBig(a, tier) || a.kind === 'lunge' ? TELLS.missCost[tier] : 1;
 }
 
 /** The wind-up a big attack always uses (null: not big, keep the data's own). */
