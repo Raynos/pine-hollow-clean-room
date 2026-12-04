@@ -14,6 +14,8 @@ const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => (c === '&' ? '&am
 const fmt = (n: number): string => Math.round(n).toLocaleString('en-US');
 const coin = (n: number): string => `<span class="pp-coin">${GLYPH.coin}${fmt(n)}</span>`;
 const rc = (r: Rarity): string => `r-${r}`;
+/** a heading or line across both columns of the vendor grid */
+const WIDE = ' style="grid-column:1/-1"';
 const RARITY_NAME: Record<Rarity, string> = { common: 'Common', fine: 'Fine', rare: 'Rare', epic: 'Epic', legendary: 'Legendary' };
 const PAGE: ItemDef = { id: 'page', name: 'Recipe page', kind: 'key', rarity: 'fine', icon: 'page', value: 0 } as unknown as ItemDef;
 
@@ -30,25 +32,25 @@ function makesDef(r: RecipeDef): ItemDef | undefined { return 'item' in r.makes 
 /** The bench: recipes made here, the weapon upgrades, the load in the gun. */
 export function craftHtml(g: Game, bench: BenchId): string {
   const h = g.hobby, p = g.player, b = BENCHES[bench];
-  let rows = `<p class="pp-intro">${esc(b.blurb)}</p>`;
+  let rows = `<p class="pp-intro"${WIDE}>${esc(b.blurb)}</p>`;
   if (h.load) rows += `<div class="pp-vrow r-fine"><div class="pp-ic r-fine">${itemIcon(ITEMS.m_raw_amber)}</div><div class="tx"><b class="r-fine">In the gun: ${esc(LOADS[h.load.id].name)}</b><small>${h.load.left} shots left · ${Math.round((LOADS[h.load.id].mult - 1) * 100)}% harder</small></div></div>`;
-  rows += `<h4 class="pp-h">Recipes</h4>`;
+  rows += `<h4 class="pp-h"${WIDE}>Recipes</h4>`;
   for (const r of RECIPES) {
     if (!r.benches.includes(bench)) continue;
     const known = h.knows(r.id), why = h.whyNot(r, bench, p), d = makesDef(r), rar = d?.rarity ?? 'common';
     const sub = known ? needsLine(r.needs, r.coins, g) + ('load' in r.makes ? ` · ${esc(LOADS[r.makes.load].desc)}` : '') : esc(r.learn ?? 'Not yet learned');
-    const btn = !known ? `<span class="pp-tag">${GLYPH.lock}</span>` : `<button type="button" class="pp-btn sm gold" data-act="craft" data-arg="${r.id}"${why ? ' disabled' : ''}>Make</button>`;
+    const btn = !known ? `<span class="pp-tag">Locked</span>` : `<button type="button" class="pp-btn sm gold" data-act="craft" data-arg="${r.id}"${why ? ' disabled' : ''}>Make</button>`;
     rows += `<div class="pp-vrow ${rc(rar)}${known ? '' : ' dim'}" data-row="${r.id}"><div class="pp-ic ${rc(rar)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(rar)}">${esc(known ? makesName(r) : r.name)}</b><small>${sub}</small></div>${btn}</div>`;
   }
-  rows += `<h4 class="pp-h">Weapon work</h4>`;
+  rows += `<h4 class="pp-h"${WIDE}>Weapon work</h4>`;
   let any = false;
   for (const w of WEAPON_ORDER as WeaponId[]) {
     if (!p.owned.has(w)) continue;
     any = true;
     const t = h.tier(w), u = UPGRADES[t], why = h.whyNotUpgrade(w, bench, p), d = ITEMS['w_' + w];
     const now = t ? `${UPGRADES[t - 1].name} · +${Math.round((upgradeMult(t) - 1) * 100)}% damage` : 'As bought';
-    const sub = u ? `${now} → <b>${esc(u.name)}</b>: ${needsLine(u.needs, u.coins, g)}${why && !why.startsWith('Needs') ? ` · ${esc(why)}` : ''}` : `${now} · fully worked`;
-    const btn = u ? `<button type="button" class="pp-btn sm gold" data-act="upgrade" data-arg="${w}"${why ? ' disabled' : ''}>Work</button>` : `<span class="pp-tag">${GLYPH.check}</span>`;
+    const sub = u ? `${now} → <em>${esc(u.name)}</em>: ${needsLine(u.needs, u.coins, g)}${why && !why.startsWith('Needs') ? ` · ${esc(why)}` : ''}` : `${now} · fully worked`;
+    const btn = u ? `<button type="button" class="pp-btn sm gold" data-act="upgrade" data-arg="${w}"${why ? ' disabled' : ''}>Work</button>` : `<span class="pp-tag">Done</span>`;
     rows += `<div class="pp-vrow ${rc(d?.rarity ?? 'common')}" data-row="${w}"><div class="pp-ic ${rc(d?.rarity ?? 'common')}">${itemIcon(d)}</div><div class="tx"><b>${esc(WEAPONS[w].name)}</b><small>${sub}</small></div>${btn}</div>`;
   }
   if (!any) rows += `<div class="pp-hint pad">No weapons to work on.</div>`;

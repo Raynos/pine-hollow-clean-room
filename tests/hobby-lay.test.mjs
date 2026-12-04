@@ -57,7 +57,7 @@ test('the forest: nodes and caches off the roads, out of the water, clear of tru
     assert.ok(pathDistance(c.x, c.z) > 3, `${c.id} off the road`);
     assert.ok(free(c.x, c.z, { pad: 1 }), c.id + ' not in a building');
   }
-  for (const s of [...out.nodes, ...out.caches]) for (const c of CAMPS) {
+  for (const s of [...out.nodes, ...out.caches, ...out.puzzle.pieces, out.puzzle.chest]) for (const c of CAMPS) {
     const p = locPos(c.loc); if (!p || Math.abs(p.y - s.y) > 10) continue;
     assert.ok(Math.hypot(p.x - s.x, p.z - s.z) > c.radius, `${s.id} in camp ${c.loc}`);
   }

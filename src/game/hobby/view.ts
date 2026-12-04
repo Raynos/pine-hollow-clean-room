@@ -25,6 +25,9 @@ import type { Gift } from './hobby';
 import { HOBBY_MARKS } from '../../ui/hobbymarks';
 
 const SHOW = 60;
+/** "the Smuggler's Crate" reads wrong: a name with an owner takes no article. */
+const the = (name: string): string => (/'s /.test(name) ? name : 'the ' + name);
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const REALMS: Realm[] = ['forest', 'mines', 'canopy', 'heartwood'];
 
 export interface HobbyDeps {
@@ -178,7 +181,7 @@ export class HobbyView {
       if (!here) continue;
       if (s.kind === 'cache' && d < CACHE_SENSE && !h.caches.has(s.id) && !this.sensed.has(s.id)) {
         this.sensed.add(s.id); this.marks();
-        this.d.bus.emit('toast', { text: h.heard.has(s.id) ? `The ${s.cache!.def.name} should be close: it is marked on your map.` : 'Something is hidden near here: marked on your map.', kind: 'info' });
+        this.d.bus.emit('toast', { text: h.heard.has(s.id) ? `${cap(the(s.cache!.def.name))} should be close: it is marked on your map.` : 'Something is hidden near here: marked on your map.', kind: 'info' });
       }
       if (d > s.reach || Math.abs(dy) > 2.2 || !this.usable(s)) continue;
       if (d < this.dist) { this.dist = d; this.near = s; }
@@ -204,7 +207,7 @@ export class HobbyView {
     switch (s.kind) {
       case 'node': return NODE_KINDS[s.node!.kind].verb;
       case 'bench': return BENCHES[s.bench!].verb;
-      case 'cache': return `Open the ${s.cache!.def.name}`;
+      case 'cache': return `Open ${the(s.cache!.def.name)}`;
       case 'note': return `Read ${s.puzzle!.def.note.title.replace(/^A /, 'the ')}`;
       case 'chest': return 'Open the chest';
       case 'piece': { const p = s.puzzle!.def, st = h.puzzle(p.id); return p.kind === 'turn' ? `Turn ${p.pieces[s.piece!].replace(/^The /, 'the ')} (it faces ${p.faces?.[st.s[s.piece!]]})` : `${p.prop === 'lantern' ? 'Light' : 'Open'} the ${p.pieces[s.piece!].toLowerCase()}`; }
@@ -219,7 +222,7 @@ export class HobbyView {
     switch (s.kind) {
       case 'node': this.harvesting = { spot: s, t: 0, x: this.feetX, z: this.feetZ }; this.prompt = `Gathering ${NODE_KINDS[s.node!.kind].name}…`; sfx('rope_creak', 0.4); return true;
       case 'bench': this.d.bench(s.bench!); return true;
-      case 'cache': { const got = h.openCache(s.cache!.def, p); this.tell(`You open the ${s.cache!.def.name}.`, got); sfx('chest_open'); this.marks(); return true; }
+      case 'cache': { const got = h.openCache(s.cache!.def, p); this.tell(`You open ${the(s.cache!.def.name)}.`, got); sfx('chest_open'); this.marks(); return true; }
       case 'note': { h.readNote(s.puzzle!.def.id); this.d.say(s.puzzle!.def.note.lines); return true; }
       case 'chest': { const got = h.openPuzzle(s.puzzle!.def.id, p); this.tell(`The ${s.puzzle!.def.name} give up their store.`, got); sfx('chest_open'); this.marks(); return true; }
       case 'piece': {
