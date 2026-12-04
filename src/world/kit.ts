@@ -48,7 +48,7 @@ function shakes(): THREE.MeshStandardMaterial {
   });
 }
 
-export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel';
+export type MatId = 'logs' | 'bark' | 'planks' | 'old' | 'dark' | 'stone' | 'blocks' | 'floor' | 'roof' | 'rust' | 'plate' | 'bronze' | 'pale' | 'mosswood' | 'canvas' | 'hide' | 'rope' | 'window' | 'glow' | 'ember' | 'coals' | 'molten' | 'moon' | 'black' | 'rock' | 'char' | 'silver' | 'silk' | 'moonpool' | 'glass' | 'steel' | 'sign';
 interface MatSpec { make: () => THREE.Material; uv: number; tag: string; shadow?: boolean }
 const basic = (color: number, rough = 1, metal = 0, key = ''): THREE.Material => patchMaterial(new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal }), { canopy: true, key: 'kit' + key + color });
 const emissive = (r: number, g: number, b: number): THREE.Material => new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b), fog: true });
@@ -104,6 +104,40 @@ function moonWater(): THREE.Material {
       float fr = pow( 1.0 - clamp( V.y, 0.0, 1.0 ), 3.0 );
       vec3 deep = vec3( 0.006, 0.05, 0.075 ), lit = vec3( 0.07, 0.5, 0.6 );
       outgoingLight = outgoingLight * 0.3 + deep + lit * ( 0.04 + 0.1 * swell + 0.7 * net ) * ( 1.0 - 0.5 * fr ) + vec3( 0.5, 0.66, 0.78 ) * fr * 0.16; }` });
+}
+/** Painted signboards. Every board's words are a row of one sheet, drawn as the boards are built (in a browser;
+ *  headless, for the tests, the boards are plain wood). */
+const SIGN_ROWS = 10, SIGN_W = 512, SIGN_H = 1024;
+const SIGNS: { rows: string[]; canvas: HTMLCanvasElement | null; tex: THREE.CanvasTexture | null } = { rows: [], canvas: null, tex: null };
+function signRow(text: string): number {
+  let row = SIGNS.rows.indexOf(text);
+  if (row >= 0) return row;
+  if (SIGNS.rows.length >= SIGN_ROWS) return 0;
+  row = SIGNS.rows.push(text) - 1;
+  // (the tests build the world with a stand-in document that has no canvas to draw on)
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return row;
+  let g: CanvasRenderingContext2D | null = null;
+  try { const c = (SIGNS.canvas ??= (() => { const e = document.createElement('canvas'); e.width = SIGN_W; e.height = SIGN_H; return e; })()); g = c.getContext('2d'); } catch { g = null; }
+  if (!g) { SIGNS.canvas = null; return row; }
+  const h = SIGN_H / SIGN_ROWS, y0 = row * h;
+  // a weathered board: grain along it, darker at the ends, then the name in dark paint with a worn edge
+  g.fillStyle = '#cfb48a'; g.fillRect(0, y0, SIGN_W, h);
+  let sd = 17 + row * 31; const rr = (): number => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  for (let i = 0; i < 70; i++) { const yy = y0 + rr() * h, a = 0.05 + rr() * 0.13; g.strokeStyle = rr() > 0.5 ? `rgba(60,40,22,${a})` : `rgba(210,180,140,${a * 0.7})`; g.lineWidth = 0.6 + rr() * 1.6; g.beginPath(); g.moveTo(0, yy); g.bezierCurveTo(SIGN_W * 0.3, yy + (rr() - 0.5) * 6, SIGN_W * 0.7, yy + (rr() - 0.5) * 6, SIGN_W, yy + (rr() - 0.5) * 4); g.stroke(); }
+  const ends = g.createLinearGradient(0, 0, SIGN_W, 0); ends.addColorStop(0, 'rgba(40,26,14,0.45)'); ends.addColorStop(0.12, 'rgba(40,26,14,0)'); ends.addColorStop(0.88, 'rgba(40,26,14,0)'); ends.addColorStop(1, 'rgba(40,26,14,0.45)');
+  g.fillStyle = ends; g.fillRect(0, y0, SIGN_W, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  let px = 50; g.font = `700 ${px}px Georgia, 'Times New Roman', serif`;
+  const label = text.toUpperCase(); while (g.measureText(label).width > SIGN_W * 0.8 && px > 22) { px -= 2; g.font = `700 ${px}px Georgia, 'Times New Roman', serif`; }
+  g.fillStyle = 'rgba(225,200,160,0.35)'; g.fillText(label, SIGN_W / 2 + 1.5, y0 + h / 2 + 3.5);
+  g.fillStyle = '#1c1108'; g.fillText(label, SIGN_W / 2, y0 + h / 2 + 2);
+  if (SIGNS.tex) SIGNS.tex.needsUpdate = true;
+  return row;
+}
+function signMaterial(): THREE.Material {
+  if (typeof document === 'undefined' || !SIGNS.canvas) return basic(0x8a6a48, 0.85, 0, 'sg');
+  const t = (SIGNS.tex = new THREE.CanvasTexture(SIGNS.canvas)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+  return patchMaterial(new THREE.MeshStandardMaterial({ map: t, color: 0xd8d0c4, roughness: 0.85, metalness: 0 }), { canopy: true, key: 'kitsign' });
 }
 /** Molten metal: a bright melt drifting under a broken, darker crust (in world space, so runs join). */
 function molten(): THREE.Material {
@@ -163,6 +197,7 @@ const SPECS: Record<MatId, MatSpec> = {
   black: { make: () => basic(0x050505, 1, 0, 'bk'), uv: 1, tag: 'wood', shadow: false },
   // worked steel that takes the daylight (the photo plate is near black without a sky to mirror)
   steel: { make: () => basic(0xa3a9ae, 0.38, 0.3, 'st'), uv: 1, tag: 'metal' },
+  sign: { make: signMaterial, uv: 1, tag: 'wood' },
   window: { make: () => emissive(3.4, 1.9, 0.7), uv: 1, tag: 'wood', shadow: false },
   glow: { make: () => emissive(2.3, 0.9, 0.2), uv: 1, tag: 'wood', shadow: false },
   ember: { make: () => emissive(6.0, 1.6, 0.3), uv: 1, tag: 'stone', shadow: false },
@@ -441,6 +476,23 @@ export class Kit {
     }
     for (let i = 0; i <= NZ; i += 2) for (const sx of [-1, 1]) { const [hx, hy] = prof(sx, i / NZ), q0 = P(hx + sx * 0.03, hy - 0.1, -d / 2 + d * i / NZ), q1 = P(hx + sx * 0.1, hy + 0.12, -d / 2 + d * i / NZ); this.log('old', q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], 0.02, { seg: 5 }); }
     const local = new THREE.Matrix4().compose(_p.set(x, y + h * 0.4, z), _q.setFromAxisAngle(_up, yaw), _s.set(1, 1, 1)); this.boxes.push({ m: new THREE.Matrix4().multiplyMatrices(this.base, local), hx: w * 0.36, hy: h * 0.4, hz: d / 2, tag: 'leaf' });
+    return this;
+  }
+  /** A signboard pointing along `yaw` from a post at (x, z), its middle at height y: a plank cut to a point,
+   *  the name painted on both faces. */
+  signArm(x: number, y: number, z: number, yaw: number, text: string, len = 1.05, h = 0.21): this {
+    const row = signRow(text), a = this.a('sign'), dx = Math.sin(yaw), dz = Math.cos(yaw), nx = Math.cos(yaw), nz = -Math.sin(yaw), T = 0.022, L0 = -0.12, L1 = len;
+    const outline: [number, number][] = [[L0, -h / 2], [L1 - 0.13, -h / 2], [L1, 0], [L1 - 0.13, h / 2], [L0, h / 2]];
+    for (const side of [1, -1]) {
+      const b = a.pos.length / 3;
+      for (const [l, v] of outline) {
+        const w = this.world(x + dx * l + nx * T * side, y + v, z + dz * l + nz * T * side), wn = this.world(x + nx * side, y, z + nz * side).sub(this.world(x, y, z));
+        const t = (l - L0) / (L1 - L0); a.pos.push(w.x, w.y, w.z); a.nor.push(wn.x, wn.y, wn.z); a.uv.push(side > 0 ? 1 - t : t, 1 - (row + 0.5 - v / h * 0.92) / SIGN_ROWS);
+      }
+      if (side > 0) a.idx.push(b, b + 2, b + 1, b, b + 3, b + 2, b, b + 4, b + 3); else a.idx.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 3, b + 4);
+    }
+    // the plank's edges, in plain old wood
+    for (let i = 0; i < outline.length; i++) { const [l0, v0] = outline[i], [l1, v1] = outline[(i + 1) % outline.length]; this.quad('old', [[x + dx * l0 + nx * T, y + v0, z + dz * l0 + nz * T], [x + dx * l0 - nx * T, y + v0, z + dz * l0 - nz * T], [x + dx * l1 - nx * T, y + v1, z + dz * l1 - nz * T], [x + dx * l1 + nx * T, y + v1, z + dz * l1 + nz * T]], true); }
     return this;
   }
   /** A circular saw blade standing in the plane across local x, centred at (x, y, z): raked teeth round the rim. */

@@ -58,10 +58,12 @@ export function lampPost(k: Kit, x: number, y: number, z: number, yaw = 0, h = 2
   k.log('black', x + s * 0.5, y + h - 0.05, z + c * 0.5, x + s * 0.5, y + h - 0.3, z + c * 0.5, 0.012, { seg: 4 });
   k.lantern(x + s * 0.5, y + h - 0.42, z + c * 0.5);
 }
-export function signpost(k: Kit, x: number, y: number, z: number, arms: number[]): void {
+/** A fingerpost: each arm is [the way it points (in the kit's frame), the name painted on it]. */
+export function signpost(k: Kit, x: number, y: number, z: number, arms: [number, string][]): void {
   y = onGround(k, x, y, z, 0.2);
-  k.log('old', x, y - 0.2, z, x, y + 2.4, z, 0.07, { seg: 6, solid: true });
-  arms.forEach((a, i) => { const hh = y + 2.15 - i * 0.3; k.box('planks', x + Math.sin(a) * 0.45, hh, z + Math.cos(a) * 0.45, 0.04, 0.2, 0.95, { yaw: a, solid: false }); });
+  k.log('old', x, y - 0.3, z, x, y + 2.5, z, 0.085, { seg: 8, r2: 0.07, solid: true });
+  k.log('old', x, y + 2.5, z, x, y + 2.62, z, 0.07, { seg: 8, r2: 0.02 });   // a weathered point on the post
+  arms.forEach(([a, name], i) => k.signArm(x, y + 2.2 - i * 0.27, z, a, name));
 }
 /** Open canoe: lofted hull from quads. Local origin at the keel centre. */
 export function canoe(k: Kit, x: number, y: number, z: number, yaw: number, len = 4.6): void {
@@ -107,7 +109,7 @@ function lodge(physics: Physics, lamps: Lamps): THREE.Group {
   crate(k, 12.6, 0, -8.6, 0.8, 0.3); crate(k, 13.5, 0, -8.9, 0.6, 1.1); barrel(k, 7.4, 0, -9.2); barrel(k, 8.2, 0, -9.5, 0.9);
   // paddock rails behind
   k.fence('old', [[-9, 0, -9], [-13, 0, -6], [-14, 0, 0], [-13, 0, 7], [-9.5, 0, 10.5]], 1.05);
-  signpost(k, 18.5, 0, 9, [0.4, 2.2, -1.6]);
+  signpost(k, 18.5, 0, 9, [[-0.2, 'Stillwater Dock'], [2.2, 'South Track'], [-1.32, 'Barrow Sawmill'], [3.67, 'The Heartpine']]);   // (bearings worked from the map, less the lodge's turn)
   k.anchor('npc:warden', 3.5, 2.1, fy).anchor('npc:huntmaster', 9.8, 5.2).anchor('board:hunt', 9.3, 7.2).anchor('npc:quartermaster', 10.9, -5.6);
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'lodge');
@@ -201,7 +203,7 @@ export function bridge(physics: Physics, lamps: Lamps, ax: number, az: number, b
 function startCamp(physics: Physics, lamps: Lamps): THREE.Group {
   // where the ranger walks in: a wayside shrine-post, a cold fire, a lantern to pull the eye up the track
   const k = new Kit(2, groundHeight(2, 226), 226, 0);
-  signpost(k, 3.4, groundHeight(5.4, 220) - k.y, -6, [0, 1.7]);
+  signpost(k, 3.4, groundHeight(5.4, 220) - k.y, -6, [[3.05, 'Hollow Lodge'], [1.7, "Tanner's Camp"]]);   // up the track, and east
   lampPost(k, -2.6, groundHeight(-0.6, 212) - k.y, -14, 1.57);
   lampPost(k, 3.9, groundHeight(5.9, 196) - k.y, -30, -1.57);
   lamps.add(k.lamps, k.fires, k.smokes);
