@@ -45,7 +45,8 @@
   };
   const log = [], start = clock.now();
   const positions=[];
-  const phases = new Set(), adds = new Set(), attacks = new Set();
+  const phases = new Set(), adds = new Set(), attacks = new Set(), joined = new Set(), aliveAt = [];
+  let peakAlive = 0;
   p.bus.on('enemyAttack',e=>{if(e.def===def.base)attacks.add(e.attack);});
   let reloads = 0, loading = false;
   let shots = 0, hits = 0, deaths = 0, dodges = 0, first = null, done = false;
@@ -67,8 +68,9 @@
   function finish(won) {
     const seconds = elapsed() - (first ?? 0);
     log.push([won ? 'DONE' : 'STUCK', def.id, weapon, 'L' + P.level, seconds.toFixed(1) + 's',
-      deaths + ' deaths', hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads'].join(' '));
-    window.__trialMetrics={phases:[...phases],adds:adds.size,attacks:[...attacks],positions};
+      deaths + ' deaths', hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads',
+      'adds ' + joined.size + ' total, ' + peakAlive + ' peak', 'alive/5s ' + aliveAt.join(',')].join(' '));
+    window.__trialMetrics={phases:[...phases],adds:adds.size,joined:joined.size,peakAlive,aliveAt,attacks:[...attacks],positions};
     if (won) log.push('THE_END');
     done = true; bot.stop();
   }
@@ -90,6 +92,16 @@
     if (!e) return;
     phases.add(e.phase);
     for (const a of p.sim.enemies) if (a !== e && a.camp===e.camp) adds.add(a.id);
+    // adds alive: every other roused creature in the fight (its summons and any camp that joins),
+    // within the arena plus its leash margin; sampled every 5 s for the report (lane R4-B)
+    let alive = 0;
+    for (const a of p.sim.enemies) {
+      if (a === e || a.state === 'dying' || a.state === 'dead' || !a.aggro) continue;
+      if (Math.hypot(a.pos.x - home.x, a.pos.z - home.z) > def.arenaRadius + 10 || Math.abs(a.pos.y - home.y) > 30) continue;
+      alive++; joined.add(a.id);
+    }
+    peakAlive = Math.max(peakAlive, alive);
+    if (Math.floor(t / 5) >= aliveAt.length) aliveAt.push(alive);
     if (first === null) first = t;
     if (P.hp < P.maxHp * 0.45) p.hud.useTonic();
     const aim = window.__fromSave ? p.sim.weakPoint(e,{x:0,y:0,z:0}) : {x:e.pos.x,y:e.pos.y + e.def.height * 0.55 * e.scale / (e.def.scale ?? 1),z:e.pos.z};
