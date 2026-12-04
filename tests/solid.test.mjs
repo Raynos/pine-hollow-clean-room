@@ -78,3 +78,24 @@ test('a ride sets the hunter down on dry floor: on the floor at its end, else it
   // ends high over nothing (a zipline's last post): its destination
   assert.deepEqual(stepOff(pr, 30, 9, 0, { x: 40, y: 0, z: 0 }), { x: 40, y: 0, z: 0 });
 });
+
+test('the hunter and the Engine can pass the floor roots on the vault apron',async()=>{
+ const {ph}=await realmWorld('mines'), {Y_ARENA:y}=await load('/src/world/mineplan.ts');
+ const roots=[];
+ ph.world.forEachCollider(c=>{
+   const p=c.translation();
+   if(ph.tagOf(c.handle)==='wood'&&p.y>y+.5&&p.y<y+4.6&&Math.abs(p.x)<5.6&&p.z< -8&&p.z> -18.5)roots.push(c.handle);
+ });
+ const ids=new Set(roots);
+ for(const [who,r,h] of [['hunter',.35,1.8],['Engine',3,6]]){
+   let n=0,rootHits=0;
+   for(let side=0;side<4;side++)for(let i=0;i<32;i++){
+     const t=(i+.5)/32,u=(t-.5)*12;
+     const offset=r+.65;
+     const [x,z,dx,dz]=[[u,-8.25+offset,1,0],[5.5+offset,-13+u,0,1],[-u,-17.75-offset,-1,0],[-5.5-offset,-13-u,0,-1]][side];
+     const hit=ph.capsuleCast(x,y+h/2+.41,z,Math.max(0,h/2-r),r,dx,0,dz,.42);
+     n++;if(hit && ids.has(hit.collider))rootHits++;
+   }
+   assert.equal(rootHits,0,who+' contacts a root beside the vault');assert.equal(n,128);
+ }
+});

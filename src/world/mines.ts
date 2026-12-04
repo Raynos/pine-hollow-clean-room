@@ -1300,7 +1300,9 @@ function taproot(k: Kit, Y: number, VZ: number): void {
     for (let j = 1; j <= 4; j++) {
       const f = j / 4, off = j < 4 ? (Q() - 0.5) * 0.9 : 0, out = j < 4 ? Q() * 0.18 : 0;
       const nx = ex + (gx - ex) * f + tx * off + ux * out, nz = ez + (gz - ez) * f + tz * off + uz * out, ny = Y + 7.9 - 7.4 * f, nr = g * (1.1 - 0.2 * f + (j === 4 ? 0.25 : 0));
-      k.log('root', wx, wy, wz, nx, ny, nz, wr, { r2: nr, seg: 8, solid: j > 2 });
+      // The stone vault already supplies this wall. Extra root cylinders
+      // project into the Engine's walkable apron beside the vault.
+      k.log('root', wx, wy, wz, nx, ny, nz, wr, { r2: nr, seg: 8 });
       if (j === 2) { sx = nx; sy = ny; sz = nz; }
       wx = nx; wy = ny; wz = nz; wr = nr;
     }
