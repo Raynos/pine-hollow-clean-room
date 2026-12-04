@@ -172,6 +172,20 @@
 .pp-bonus li::before { content: ""; position: absolute; left: 2px; top: 8px; width: 5px; height: 5px; transform: rotate(45deg); background: currentColor; opacity: 0.8; }
 .pp-bonus li.mute { color: var(--mute); }
 .pp-bonus.sum { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--phair); background: var(--pcard); }
+/* item compare (src/ui/compare.ts): now → with this, better in green, worse in red */
+.pp-cmp { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--phair); background: var(--pcard); }
+.pp-cmp small { display: block; margin-bottom: 4px; color: var(--mute); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; }
+.pp-cmp dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 14px; margin: 0; font-size: 12.5px; }
+.pp-cmp dt { color: var(--mute); } .pp-cmp dd { margin: 0; font-variant-numeric: tabular-nums; }
+.pp-cmp dd i { font-style: normal; color: var(--mute); margin: 0 6px; }
+.pp-cmp b { font-weight: 600; } .pp-cmp b.up { color: var(--good); } .pp-cmp b.dn { color: var(--hp2); } .pp-cmp b.eq { color: var(--ptext); }
+.pp-vrow { cursor: pointer; } .pp-vrow.open { border-bottom-color: transparent; }
+.pp-vlist .pp-cmp { margin: 0 4px 8px 60px; }
+/* two columns: the compare takes a whole line under its row's pair (dense flow fills the cell beside the row) */
+.ph-panel[data-l="desktop"] .pp-vlist .pp-cmp, .ph-panel[data-l="landscape"] .pp-vlist .pp-cmp { grid-column: 1 / -1; margin: 0 0 8px; }
+.ph-panel[data-l="desktop"] .pp-vlist .pp-cmp dl { grid-template-columns: repeat(5, auto 1fr); }
+.ph-panel[data-l="landscape"] .pp-vlist .pp-cmp dl { grid-template-columns: repeat(3, auto 1fr); }
+.pp-cmp dd { white-space: nowrap; }
 .pp-meta { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 11.5px; color: var(--mute); }
 .pp-cbtns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; }
 .pp-cbtns > small { grid-column: 1 / -1; font-size: 9.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--gold-dim); }
@@ -356,7 +370,7 @@
 .pp-tag.warn { color: #ff9a7a; border-color: rgba(255, 154, 122, 0.4); }
 .pp-vfoot { flex: none; display: flex; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 10.5px; letter-spacing: 0.06em; color: var(--mute); }
 .pp-vfoot b { color: var(--ptext); }
-.ph-panel[data-l="desktop"] .pp-vlist, .ph-panel[data-l="landscape"] .pp-vlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-content: start; }
+.ph-panel[data-l="desktop"] .pp-vlist, .ph-panel[data-l="landscape"] .pp-vlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-content: start; grid-auto-flow: row dense; }
 .pp-vlist > .pp-empty { grid-column: 1 / -1; }
 .ph-panel[data-l="desktop"] .pp-vrow .tx b, .ph-panel[data-l="desktop"] .pp-qrow b { font-size: 16.5px; }
 .ph-panel[data-l="desktop"] .pp-vrow .tx small, .ph-panel[data-l="desktop"] .pp-qrow small { font-size: 12.5px; }

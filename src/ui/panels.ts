@@ -18,6 +18,7 @@ import { GLYPH, itemIcon } from './itemicons';
 import { forestSheet, SHEET_HALF, drawDiamond, drawFog, drawLinkIcon, drawPlayer, drawRoute, drawSheet, INK } from './mapview';
 import { LAYERS, LINKS, NAV, layerMetres as layerMetresOf, layerVersion, layerXY, realmOf, registerMapLayer, seenAt, type MapBounds } from './atlas';
 import { cluster, placeLabels, type Box, type Mark } from './mapmarks';
+import { compareItem } from './compare';
 
 export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt';
 type Layout = 'portrait' | 'landscape' | 'desktop';
@@ -84,6 +85,11 @@ const BONUS_TEXT: [keyof Bonuses, (v: number) => string][] = [
 const bonusLines = (b: Partial<Bonuses> | undefined): string[] => (b ? BONUS_TEXT.filter(([k]) => (b[k] ?? 0) > 0).map(([k, f]) => f(b[k]!)) : []);
 const enemyName = (id: string): string => ELITES[id]?.name ?? BOSSES[id]?.name ?? ENEMIES[id]?.name ?? id;
 const rc = (r: Rarity): string => `r-${r}`;
+/** An item set against what the hunter has on (src/ui/compare.ts): '' when there is nothing to set it against. */
+const cmpHtml = (d: ItemDef, p: Game['player']): string => {
+  const c = compareItem(d, p); if (!c || !c.rows.length) return '';
+  return `<div class="pp-cmp"><small>${esc(d.name)} against ${esc(c.against)}</small><dl>${c.rows.map((r) => `<dt>${r.label}</dt><dd>${r.now}<i>→</i><b class="${r.up === null ? 'eq' : r.up ? 'up' : 'dn'}">${r.then}${r.up === null ? '' : r.up ? ' ▲' : ' ▼'}</b></dd>`).join('')}</dl></div>`;
+};
 const sfx = (id: SfxId): void => { try { audio.play(id); } catch { /* audio not unlocked yet */ } };
 
 // ================================================================================================
@@ -103,7 +109,7 @@ export class Panels {
   private bagView: 'items' | 'loadout' = 'items'; private selItem = -1; private selItemId = '';
   private selWeapon: WeaponId | null = null; private assigning = false; private pickCharm = -1;
   private selQuest: string | null = null; private selSet: string | null = null; private qDetail = false; private abandonArm = '';
-  private vendorNpc = ''; private vendTab: 'buy' | 'sell' = 'buy'; private sellArm = ''; private flash = '';
+  private vendorNpc = ''; private vendTab: 'buy' | 'sell' = 'buy'; private sellArm = ''; private flash = ''; private vendSel = '';
   private confirmNew = false; private note = '';
 
   constructor(d: PanelDeps) {
@@ -125,6 +131,12 @@ export class Panels {
     });
     // keep pointer events from reaching the game canvas listeners on window
     el.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // with a mouse, pointing at a shop row opens its compare (a tap does the same on touch)
+    this.sec.vendor.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse' || this.vendTab !== 'buy') return;
+      const id = (e.target as HTMLElement).closest<HTMLElement>('.pp-vrow')?.dataset.row;
+      if (id && id !== this.vendSel) { this.vendSel = id; this.render(); }
+    });
     this.sec.gear.addEventListener('pointerdown', (e) => this.slideStart(e));
     addEventListener('keydown', (e) => { if (e.code === 'Escape' && this._open) { e.preventDefault(); this.close(); } });
     addEventListener('resize', () => { if (this._open) { this.el.dataset.l = this.d.layout(); this.map.resize(); } });
@@ -254,7 +266,7 @@ export class Panels {
       acts = `<div class="pp-acts"><button type="button" class="pp-btn gold" data-act="use">Drink</button></div>`;
     }
     return `<div class="pp-it"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div><h3 class="${rc(d.rarity)}">${esc(d.name)}</h3><small>${RARITY_NAME[d.rarity]} ${KIND_NAME[d.kind].toLowerCase()}${s.count > 1 ? ` · ${s.count} carried` : ''}</small></div></div>`
-      + `<p class="pp-desc">${esc(d.desc)}</p>${extra}`
+      + `<p class="pp-desc">${esc(d.desc)}</p>${extra}${cmpHtml(d, p)}`
       + `<div class="pp-meta">${sell > 0 ? `<span>Sells for ${coin(sell)}</span>` : `<span class="mute">Cannot be sold</span>`}${d.kind === 'material' ? '<span class="mute">Trade goods</span>' : ''}</div>`
       + acts + (this.note ? `<div class="pp-msg">${esc(this.note)}</div>` : '');
   }
@@ -472,7 +484,9 @@ export class Panels {
         const price = p.buyPrice(id); const owned = d.kind === 'weapon' && !!d.weapon && p.owned.has(d.weapon);
         const poor = p.coins < price; const full = !owned && p.room(id) < 1;
         const btn = owned ? `<span class="pp-tag">Owned</span>` : full ? `<span class="pp-tag warn">Bags full</span>` : `<button type="button" class="pp-btn sm gold" data-act="buy" data-arg="${id}"${poor ? ' disabled' : ''}>Buy</button>`;
-        rows += `<div class="pp-vrow ${rc(d.rarity)}${owned ? ' dim' : ''}" data-row="${id}"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${this.vendLine(d)}</small></div><div class="pr${poor && !owned ? ' poor' : ''}">${coin(price)}</div>${btn}</div>`;
+        // tap a row (or point at it with a mouse) to set it against what she has on
+        const cmp = this.vendSel === id && !owned ? cmpHtml(d, p) : '';
+        rows += `<div class="pp-vrow ${rc(d.rarity)}${owned ? ' dim' : ''}${cmp ? ' open' : ''}" data-row="${id}" data-act="vsel" data-arg="${id}"><div class="pp-ic ${rc(d.rarity)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(d.rarity)}">${esc(d.name)}</b><small>${this.vendLine(d)}</small></div><div class="pr${poor && !owned ? ' poor' : ''}">${coin(price)}</div>${btn}</div>${cmp}`;
       }
     } else {
       const seen = new Map<string, number>(); for (const s of p.inventory) seen.set(s.item, (seen.get(s.item) ?? 0) + s.count);
@@ -598,6 +612,7 @@ export class Panels {
         break;
       }
       case 'sellall': { let n = 0; while (p.sell(arg)) n++; ok = n > 0; if (ok) { sfx('coin'); g.touch(); } break; }
+      case 'vsel': this.vendSel = this.vendSel === arg ? '' : arg; break;
       case 'accept': ok = g.quests.start(arg); if (ok) { sfx('quest_accept'); g.touch(); } break;
       default: return;
     }
