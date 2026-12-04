@@ -18,7 +18,7 @@ export class Terrain {
 
   constructor() {
     const hf = heightfield();
-    const need = texPair('ground_needles'), moss = texPair('ground_moss'), trail = texPair('ground_trail'), rock = texPair('rock_mossy');
+    const need = texPair('ground_needles'), moss = texPair('ground_moss'), trail = texPair('ground_dirt'), rock = texPair('rock_mossy');
     const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
     this.material = patchMaterial(mat, {
       canopy: true, key: 'terrain',
@@ -54,7 +54,7 @@ export class Terrain {
           float fine = phNoise( wp.xz * 1.9 );
           vec4 aN = texture2D( tNeedA, uv * 1.7 ); vec4 nN = texture2D( tNeedN, uv * 1.7 );   // litter is small: a leaf is a thumb long, not a hand
           vec4 aM = texture2D( tMossA, uv * 0.83 + 0.37 ); vec4 nM = texture2D( tMossN, uv * 0.83 + 0.37 );
-          vec4 aT = texture2D( tTrailA, uv * 0.9 ); vec4 nT = texture2D( tTrailN, uv * 0.9 );
+          vec4 aT = texture2D( tTrailA, uv * 1.5 ); vec4 nT = texture2D( tTrailN, uv * 1.5 );
           // height-ish blend: bright litter pokes through moss
           float hN = dot( aN.rgb, vec3( 0.33 ) ), hM = dot( aM.rgb, vec3( 0.33 ) );
           // moss in cushions everywhere the ground is left alone, deepest in the damp shade the map marks
@@ -65,10 +65,10 @@ export class Terrain {
           vec4 nra = mix( nN, nM, wM );
           // a trodden track: damp earth, darker and smoother down its middle, stones standing pale in it
           float rut = smoothstep( 0.5, 0.95, vSplat.g ) * ( 0.55 + 0.45 * phNoise( wp.xz * 0.7 + 3.0 ) );
-          float stone = smoothstep( 0.42, 0.6, dot( aT.rgb, vec3( 0.33 ) ) );
-          // (wet and grey-brown: at its old warm tint the track was dry red gravel under a damp forest)
-          vec3 trl = mix( vec3( dot( aT.rgb, vec3( 0.333 ) ) ), aT.rgb, 0.5 );
-          alb = mix( alb, trl * mix( vec3( 0.68, 0.63, 0.58 ) * ( 1.0 - 0.36 * rut ), vec3( 0.86, 0.87, 0.88 ), stone ), wT );
+          float stone = smoothstep( 0.2, 0.3, dot( aT.rgb, vec3( 0.33 ) ) );
+          // Packed earth, brown and damp, small stones trodden into it. (It has been dry red gravel, then wet
+          // grey gravel a hand across, which drew near black: every target picture shows a warm earth road.)
+          alb = mix( alb, aT.rgb * mix( vec3( 1.5, 1.32, 1.12 ) * ( 1.0 - 0.3 * rut ), vec3( 1.5, 1.46, 1.4 ), stone ), wT );
           nra = mix( nra, nT, wT );
           // standing water in the deepest ruts: dark, flat and bright where it catches the sky
           float pud = wT * smoothstep( 0.7, 0.95, vSplat.g ) * smoothstep( 0.6, 0.7, phNoise( wp.xz * 0.42 + 21.0 ) * 0.7 + phNoise( wp.xz * 1.3 + 4.0 ) * 0.3 ) * ( 1.0 - stone );
