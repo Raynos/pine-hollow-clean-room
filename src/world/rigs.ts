@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { envMap, patchMaterial, texPair } from '../core/gfx';
 import type { Archetype } from '../game/types';
 import { BEAR, BOAR, STAG, WOLF, buildBeast } from './beasts';
+import { buildCrawler } from './crawlers';
 
 export type RGB = [number, number, number];
 export interface Ring { p: THREE.Vector3; r: number; b0: number; b1: number; w1: number; sx: number; sy: number; c?: RGB; g?: number }
@@ -474,47 +475,6 @@ export function buildBiped(s: BipedSpec, base: RGB, skin: Skin): RigInst {
 }
 
 // ---------------------------------------------------------------------------------------------
-export function buildCrawler(base: RGB, skin: Skin, size = 1): RigInst {
-  const R = new RigBuilder(); R.color = base; const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5];
-  const h = 0.36 * size;
-  R.bone('root', null, 0, h, 0); R.bone('abd', 'root', 0, h + 0.05 * size, -0.3 * size); R.bone('head', 'root', 0, h, 0.32 * size);
-  R.blob('root', V(0, h, -0.22 * size), V(0, h, 0.34 * size), [[0, 0.12 * size], [0.4, 0.2 * size], [0.8, 0.17 * size], [1, 0.07 * size]], { sy: 0.7, seg: 9 });
-  R.blob('abd', V(0, h + 0.04 * size, -0.2 * size), V(0, h + 0.1 * size, -0.82 * size), [[0, 0.1 * size], [0.35, 0.27 * size], [0.75, 0.24 * size], [1, 0.05 * size]], { sy: 0.8, seg: 9, g: 0.08 });
-  R.blob('head', V(0, h, 0.28 * size), V(0, h - 0.03 * size, 0.56 * size), [[0, 0.11 * size], [0.6, 0.1 * size], [1, 0.04 * size]], { sy: 0.7, seg: 7, c: dark });
-  for (const sx of [-1, 1]) {
-    for (let e = 0; e < 2; e++) R.blob('head', V(sx * (0.045 + e * 0.035) * size, h + 0.05 * size, (0.46 - e * 0.06) * size), V(sx * (0.05 + e * 0.04) * size, h + 0.06 * size, (0.5 - e * 0.06) * size), [[0, 0.02 * size], [1, 0.012 * size]], { g: 1, seg: 5, c: [0.1, 0.05, 0.02] });
-    R.blob('head', V(sx * 0.05 * size, h - 0.05 * size, 0.5 * size), V(sx * 0.02 * size, h - 0.14 * size, 0.64 * size), [[0, 0.025 * size], [1, 0.004]], { seg: 4, c: [0.8, 0.75, 0.6] });
-    for (let i = 0; i < 3; i++) {
-      const n = (sx < 0 ? 'l' : 'r') + i; const z = (0.22 - i * 0.2) * size; const fz = (0.5 - i * 0.48) * size;
-      R.bone(n + 'a', 'root', sx * 0.14 * size, h + 0.02, z); R.bone(n + 'b', n + 'a', sx * 0.48 * size, h + 0.34 * size, (z + fz) * 0.5);
-      R.limb([n + 'a', n + 'b'], V(sx * 0.82 * size, 0, fz), [0.045 * size, 0.035 * size, 0.012 * size], { seg: 5, c: dark });
-    }
-  }
-  const { mat, u } = skinMaterial(skin); const mesh = R.build(mat); const B = R.by;
-  return {
-    mesh, u, height: 0.7 * size, radius: 0.6 * size, head: B.head, kind: 'crawler',
-    pose(p) {
-      const g = p.gait * 1.6, amp = Math.min(1, p.pace * 2 + (p.pace > 0.02 ? 0.3 : 0));
-      const k = p.dur > 0 ? clamp01(p.t / p.dur) : 0;
-      let pitch = 0, y = 0, z = 0;
-      if (p.state === 'windup') { pitch = -0.35 * ease(k); y = -0.06 * size; z = -0.1 * ease(k); }
-      if (p.state === 'attack') { z = 0.35 * S(Math.min(1, k * 2) * Math.PI); pitch = 0.2; }
-      if (p.state === 'stagger') { pitch = -0.5 * S(k * Math.PI); }
-      const d = ease(p.dying * 1.6);
-      B.root.position.set(0, h + y + S(g * 2) * 0.012 * amp - d * h * 0.6, z);
-      B.root.rotation.set(pitch, 0, d * 2.6);
-      B.abd.rotation.set(S(p.time * 2.3) * 0.06 + (p.state === 'windup' ? 0.5 * k : 0), S(g) * 0.1 * amp, 0);
-      B.head.rotation.x = p.state === 'attack' ? -0.3 : S(p.time * 3) * 0.04;
-      for (const [side, sx] of [['l', -1], ['r', 1]] as [string, number][]) for (let i = 0; i < 3; i++) {
-        const ph = g + ((i + (sx < 0 ? 0 : 1)) % 2) * Math.PI; const sw = S(ph), lift = Math.max(0, C(ph));
-        const a = B[side + i + 'a'], b = B[side + i + 'b'];
-        a.rotation.set(0, sw * 0.4 * amp * sx, -sx * (lift * 0.35 * amp) + sx * d * 0.9);
-        b.rotation.z = sx * (lift * 0.3 * amp - d * 1.4);
-      }
-    },
-  };
-}
-
 export function buildFlyer(base: RGB, skin: Skin, owl: boolean): RigInst {
   const R = new RigBuilder(); R.color = base; const dark: RGB = [base[0] * 0.5, base[1] * 0.5, base[2] * 0.5];
   const k = owl ? 1.5 : 0.6, span = owl ? 1.5 : 0.75;
@@ -586,7 +546,7 @@ function buildRig0(a: Archetype, tint: number, boss: boolean): RigInst {
     case 'engine': return buildBiped(BIPEDS.engine, hex(tint, 1.6), 'bronze');
     case 'sentinel': return buildBiped(BIPEDS.sentinel, c, 'pale');
     case 'treant': return buildBiped(BIPEDS.treant, c, 'bark');
-    case 'crawler': return buildCrawler(c, 'bark', boss ? 2.4 : 1);
+    case 'crawler': return buildCrawler(c, boss ? 2.4 : 1);
     case 'bat': return buildFlyer(f, 'fur', false);
     case 'owl': return buildFlyer(f, 'fur', true);
     case 'wisp': return buildWisp(c);
