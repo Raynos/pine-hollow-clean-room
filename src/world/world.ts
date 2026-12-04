@@ -51,19 +51,21 @@ export class World {
   async build(): Promise<void> {
     // load timings per stage (ms), read from the console as __load
     const L = ((globalThis as unknown as { __load?: Record<string, number> }).__load ??= {}); let t0 = performance.now();
-    const lap = (n: string): void => { const t = performance.now(); L[n] = Math.round(t - t0); t0 = t; };
-    await this.scatter.build(this.gfx.quality.phone); lap('scatter');
+    // each stage also tells the loading screen it is done, and gives the page one frame to draw that
+    const said = (globalThis as unknown as { __stage?: (n: string) => void }).__stage;
+    const lap = (n: string): Promise<void> => { const t = performance.now(); L[n] = Math.round(t - t0); if (!said) { t0 = t; return Promise.resolve(); } said(n); return new Promise((r) => { let done = false; const go = (): void => { if (!done) { done = true; t0 = performance.now(); r(); } }; requestAnimationFrame(go); setTimeout(go, 60); }); };
+    await this.scatter.build(this.gfx.quality.phone); await lap('scatter');
     this.physics.label = 'site';
-    { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites); } lap('sites');
+    { const sites = [buildSites(this.physics, this.lamps), buildSites2(this.physics, this.lamps, this.spinners), buildSites3(this.physics, this.lamps, this.heart.rootSamples)]; for (const g of sites) { g.updateMatrixWorld(true); bakeLampLight(g, this.lamps.lamps); } this.gfx.scene.add(...sites); } await lap('sites');
     this.physics.label = 'heartwood';
-    this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); lap('heartwood');
+    this.gfx.scene.add(await buildHeartwood(this.physics, this.lamps)); await lap('heartwood');
     this.physics.label = 'mines';
-    this.gfx.scene.add(await buildMines(this.physics, this.lamps)); lap('mines');
+    this.gfx.scene.add(await buildMines(this.physics, this.lamps)); await lap('mines');
     this.physics.label = 'canopy';
-    this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); lap('canopy');
-    await Promise.all(pending); lap('textures');
-    this.forest.finish(this.gfx.renderer); lap('forest');
-    this.colliders(); lap('colliders');
+    this.gfx.scene.add(buildCanopy(this.physics, this.lamps)); await lap('canopy');
+    await Promise.all(pending); await lap('textures');
+    this.forest.finish(this.gfx.renderer); await lap('forest');
+    this.colliders(); await lap('colliders');
   }
 
   private colliders(): void {

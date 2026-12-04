@@ -369,10 +369,11 @@ async function boot(): Promise<void> {
     for (const z of zoo) { z.pose.time += dt; z.pose.gait += dt * (z.pose.pace > 0.5 ? 11 : 5) * (z.pose.pace > 0 ? 1 : 0); z.pose.t = (z.pose.t + dt * 0.6) % 1; z.rig.pose(z.pose); }
     if (!hz) avatar.setHidden(rig.fp > 0.55 || rig.heroAlpha < 0.5);
     if (attract) {
-      // title shot: a slow drift over the Stillwater toward the lodge lights
-      attractT = attractAt !== null ? Number(attractAt) : attractT + dt; const az = -2.3 + Math.sin(attractT * 0.05) * 0.1, dist = 14.5 - Math.sin(attractT * 0.07) * 1.2; const tx = -72, tz = 150;
-      const cx = tx + Math.sin(az) * dist, cz = tz + Math.cos(az) * dist, cy = Math.max(groundHeight(cx, cz), waterLevel(cx, cz)) + 2.1 + Math.sin(attractT * 0.1) * 0.2;
-      free = [cx, cy, cz, Math.atan2(cx - tx, cz - tz), Math.atan2(groundHeight(tx, tz) + 0.9 - cy, dist)];
+      // title shot: from low over the Stillwater, Hollow Lodge on its bluff with the morning sun behind it; a slow drift in.
+      // public/ui/title-*.webp are this camera at attractT 0 (docs/LOOK.md says how they are shot): move one, reshoot the other
+      attractT = attractAt !== null ? Number(attractAt) : attractT + dt; const az = -0.78 + Math.sin(attractT * 0.05) * 0.035, dist = 62 - Math.sin(attractT * 0.045) * 3; const tx = -48, tz = 122;
+      const cx = tx + Math.sin(az) * dist, cz = tz + Math.cos(az) * dist, cy = Math.max(groundHeight(cx, cz), waterLevel(cx, cz)) + 3 + Math.sin(attractT * 0.08) * 0.15;
+      free = [cx, cy, cz, Math.atan2(cx - tx, cz - tz), Math.atan2(groundHeight(tx, tz) + 14 - cy, dist)];
     }
     if (free) {
       const c = gfx.camera;
