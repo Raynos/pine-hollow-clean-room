@@ -55,7 +55,7 @@ export function charMaterial(o: { double?: boolean; canopy?: boolean; fx?: CharF
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: o.double ? THREE.DoubleSide : THREE.FrontSide, envMap: envMap(), envMapIntensity: 0.35 });
   const fx = o.fx;
   patchMaterial(mat, {
-    key: 'char8' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
+    key: 'char9' + (o.double ? 'd' : '') + (fx ? 'fx' : ''), canopy: o.canopy ?? true, uniforms: { ...charLight, ...(u as unknown as Record<string, THREE.IUniform>), ...(fx as unknown as Record<string, THREE.IUniform> ?? {}) },
     vertexPars: 'attribute vec3 aRest; attribute float aMat; attribute vec4 aMsk; varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;',
     vertexMain: /* glsl */ `vRest = aRest; vMat = aMat; vMsk = aMsk; vDbg = vec3( 0.0 );
 #ifdef USE_SKINNING
@@ -158,7 +158,7 @@ varying vec3 vRest; varying float vMat; varying vec4 vMsk; varying vec3 vDbg;\n$
       } else if ( cm < 5.5 ) {
         float st = phN( vec3( rp.x * 420.0, rp.y * 46.0, rp.z * 420.0 ) ), lock = phN( vec3( rp.x * 95.0, rp.y * 9.0, rp.z * 95.0 ) );
         // a thin edge (the fringe, where a beard begins on the cheek) is strands with skin between them, not a cut line
-        if ( vMsk.z > 0.01 && st * 0.7 + phN( rp * 1500.0 ) * 0.3 < vMsk.z ) discard;
+        if ( vMsk.z > 0.01 && phN( vec3( rp.x * 900.0, rp.y * 11.0, rp.z * 900.0 ) ) * 0.82 + phN( rp * 1500.0 ) * 0.18 < vMsk.z ) discard;   // (long thin strands: at the shading noise's own scale the edge tore in blocks)
         diffuseColor.rgb *= ( 0.55 + 0.9 * st ) * ( 0.66 + 0.68 * lock ); chH = ( st - 0.5 ) * 0.0008 + ( lock - 0.5 ) * 0.002; roughnessFactor = 0.5; chHair = st;
       } else {
         float gr = phN( vec3( rp.x * 40.0, rp.y * 40.0, rp.z * 40.0 ) + phN( rp * 9.0 ) * 3.0 );

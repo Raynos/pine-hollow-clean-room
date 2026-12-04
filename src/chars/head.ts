@@ -99,7 +99,7 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
     for (let j = 0; j <= NT; j++) {
       const u = j / NT, y = 0.1 - (0.1 - e) * u ** 1.4;
       const vol = (1 - (0.45 + (style === 'shag' ? 0 : 0.47 * fr)) * sm(0.6, 1, u)) * (1 + 0.14 * n1(a, u));
-      rows[j].push(B.v(pt(a, y, T * vol, Math.max(y, hang)), w1(head), { c: mul(o.hair, 0.84 + 0.2 * (0.5 + 0.5 * n1(a * 1.7, u + 2)) + 0.1 * u), m: MAT.hair, ao: 1 - 0.3 * sm(0.6, 1, u), fx: j === NT ? 0.5 : 0 }));
+      rows[j].push(B.v(pt(a, y, T * vol, Math.max(y, hang)), w1(head), { c: mul(o.hair, 0.84 + 0.2 * (0.5 + 0.5 * n1(a * 1.7, u + 2)) + 0.1 * u), m: MAT.hair, ao: 1 - 0.3 * sm(0.6, 1, u), fx: j === NT ? 0.74 : j === NT - 1 ? 0.3 : 0 }));
     }
     { const lip = style === 'shag' ? 1 : 1 - fr; rows[NT + 1].push(B.v(pt(a, e + 0.005, 0.0008, e + 0.005), w1(head), { c: mul(o.hair, 0.9 - 0.4 * lip), m: MAT.hair, ao: 0.95 - 0.5 * lip, fx: 0.8 })); }
   }
