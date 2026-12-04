@@ -1507,6 +1507,8 @@ function rootwayAndNest(k: Kit, G: Glow, W: Webs): void {
   const top = groundHeight(MAW.x, MAW.z) - 2.6;
   G.disc(MAW.x, top - 0.3, MAW.z, 3.2, new THREE.Color(2.6, 2.9, 3.2));
   k.lamp(MAW.x, Y_NEST + 10, MAW.z, 0xbfd8ff, 22, 26, 0);
+  // the nest's own light: the egg sacks' pale glow, gathered into one wide key (it was black six paces from a lamp)
+  k.lamp(-40, Y_NEST + 9, -167, 0xc4dc9c, 130, 60, 0.04, true);
   const lx = -46.6, lz = -177.9;
   for (const e of [-0.32, 0.32]) k.log('dark', lx + e, top, lz, lx + e, Y_NEST, lz, 0.03, { seg: 3 });
   for (let y = Y_NEST + 0.35; y < top; y += 0.42) k.box('planks', lx, y, lz, 0.72, 0.05, 0.09, { solid: false });
@@ -1573,6 +1575,8 @@ function roostAndTarn(k: Kit, G: Glow): void {
   }
   k.box('bronze', tx, T + 0.02, tz, 4, 0.04, 0.3, { solid: false }); k.box('bronze', tx, T + 0.02, tz, 0.3, 0.04, 4, { solid: false });
   for (const a of [(-3 * Math.PI) / 4, -Math.PI / 4]) for (const r of [11, 19]) for (const e of [-1, 1]) { const x = tx + Math.cos(a) * r + Math.cos(a + Math.PI / 2) * e * 1.9, z = tz + Math.sin(a) * r + Math.sin(a + Math.PI / 2) * e * 1.9; if (r === 11 && e < 0) postLamp(k, x, T, z, a + Math.PI, 2.6, { i: 14, d: 18 }); else { k.box('blocks', x, T + 0.5, z, 0.5, 1.0, 0.5); } }
+  // the tarn's own light: the glow of its fungus and water, one wide cold key over the island
+  k.lamp(tx, T + 10, tz, 0x58c4e0, 240, 75, 0.03, true);
   const shore = new THREE.Color(0.35, 1.1, 1.5);
   for (let i = 0; i < 40; i++) { const a = R() * 6.283, r = 20 + R() * 9, x = tx + Math.cos(a) * r, z = tz + Math.sin(a) * r * 0.95; const y = floorAt(x, T + 1, z); if (routeDist(x, y, z) < 2.4 || y < T - 1 || y > T + 4) continue; G.shroom(new THREE.Vector3(x, y, z), 0.2 + R() * 0.5, 0.15 + R() * 0.3, shore, R); }
   for (let i = 0; i < 12; i++) { const a = R() * 6.283; const p = hitSurface(tx + Math.cos(a) * 16, T + 4 + R() * 8, tz + Math.sin(a) * 16, new THREE.Vector3(Math.cos(a), 0.2, Math.sin(a)), 30); if (p) G.cluster(p, airNormal(p.x, p.y, p.z), 3, 0.8 + R() * 0.8, shore, new THREE.Color(0.6, 0.9, 1.6), R); }
