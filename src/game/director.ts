@@ -227,7 +227,7 @@ export class Director {
       // a boss fight is its own checkpoint: fall to one and you get up at the edge of its arena, not back at the last hub
       b.on('bossStart', (e) => { const a = BOSSES[e.boss]?.arena; if (a && worldLoc(a)) g.setSafe(a); }),
       // walking onto a settlement's safe ground checks the hunter in there (Continue comes back to it; the save is written)
-      b.on('safeGround', (e) => { if (e.inside && !g.player.dead && g.player.safeLoc !== e.loc) g.setSafe(e.loc); }),
+      b.on('safeGround', (e) => { if (!g.quiet && e.inside && !g.player.dead && g.player.safeLoc !== e.loc) g.setSafe(e.loc); }),
     );
   }
 

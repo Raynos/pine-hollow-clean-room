@@ -131,6 +131,10 @@ test('Continue stands the hunter on safe ground they saved on, else at their las
   assert.ok(Number.isFinite(r.yaw));
 
   // walking onto a settlement's safe ground checks the hunter in
+  game.quiet = true;
+  bus.emit('safeGround', { loc: 'camp1', inside: true });
+  assert.equal(game.player.safeLoc, 'lodge', 'the title cannot change a loaded checkpoint');
+  game.quiet = false;
   bus.emit('safeGround', { loc: 'camp1', inside: true });
   assert.equal(game.player.safeLoc, 'camp1');
   const camp = m.loc('camp1').pos;
