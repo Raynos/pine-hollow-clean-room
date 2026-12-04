@@ -67,5 +67,30 @@ svg.push('</svg>');
 await sharp({ create: { width: N, height: N + HDR, channels: 3, background: '#151515' } })
   .composite([{ input: img, raw: { width: N, height: N, channels: 3 }, top: HDR, left: 0 }, { input: Buffer.from(svg.join('\n')), top: 0, left: 0 }])
   .png({ compressionLevel: 9 }).toFile(outBase + '.png');
+// the other realms (lane N): their routes top-down, coloured by height, with the snags on them
+for (const [realm, sum] of Object.entries(rep.realms ?? {})) {
+  const routes = rep.routes.filter((r) => r.kind === realm && r.pts), ev = rep.events.filter((e) => e.rk === realm);
+  if (!routes.length) continue;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const r of routes) for (const [x, z] of r.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  const pad = 8, span = Math.max(x1 - x0, z1 - z0) + pad * 2, K = 1000 / span, M = (v, o) => ((v - o + pad) * K).toFixed(1);
+  const Wd = Math.ceil((x1 - x0 + pad * 2) * K), Ht = Math.ceil((z1 - z0 + pad * 2) * K), TOP = 76;
+  const sv = [`<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${Ht + TOP}"><g transform="translate(0,${TOP})">`];
+  const all = rep.routes.filter((r) => r.kind === realm);
+  for (const r of routes) sv.push(`<polyline points="${r.pts.map(([x, z]) => M(x, x0) + ',' + M(z, z0)).join(' ')}" fill="none" stroke="#d8c8a0" stroke-opacity="0.75" stroke-width="2.2"/>`);
+  for (const k of order) for (const e of ev) if (e.kind === k) sv.push(`<circle cx="${M(e.x, x0)}" cy="${M(e.z, z0)}" r="${RAD[k]}" fill="${COL[k]}" stroke="#000"/>`);
+  for (const e of ev) if (e.kind === 'off') sv.push(`<circle cx="${M(e.x, x0)}" cy="${M(e.z, z0)}" r="7" fill="#ff00aa" stroke="#000"/>`);
+  const arr = (rep.arrivals ?? []).filter((a) => a.realm === realm);
+  for (const a of arr) sv.push(`<rect x="${(+M(a.at[0], x0) - 5).toFixed(1)}" y="${(+M(a.at[2], z0) - 5).toFixed(1)}" width="10" height="10" fill="${a.ok ? '#3ddc84' : '#ff2a2a'}" stroke="#000"/>`);
+  sv.push('</g>');
+  const kinds = Object.entries(sum.kinds).map(([k, n]) => k + ' ' + n).join(', ') || 'none';
+  const lg = [`${outBase.split('/').pop()} ${realm}: ${all.length} runs, ${sum.metres} m walked, ${sum.events} events (${kinds})`,
+    `arrivals here (squares): ${arr.filter((a) => a.ok).length} of ${arr.length} stand on ground facing open way (green ok, red not)`,
+    'dots: slow orange, stuck red, slide purple, pop cyan, fall blue, off route (fell under it) pink'];
+  lg.forEach((t, i) => sv.push(`<text x="8" y="${20 + i * 20}" font-family="Helvetica, Arial" font-size="14" fill="#fff">${t.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</text>`));
+  sv.push('</svg>');
+  await sharp({ create: { width: Wd, height: Ht + TOP, channels: 3, background: '#1b1d22' } }).composite([{ input: Buffer.from(sv.join('\n')), top: 0, left: 0 }]).png().toFile(`${outBase}-${realm}.png`);
+  console.log(lg[0]); console.log(lg[1]);
+}
 await unload();
 console.log(legend.join('\n'));

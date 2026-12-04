@@ -12,6 +12,8 @@ import type { Pose as RigPose, RigInst } from '../../world/rigs';
 import { MOUNTS } from '../data/mounts';
 import { groundNormal } from '../../world/layout';
 import type { Hunter, HunterSim } from './hunters';
+import { NEED, STEP, type WalkGrid } from './walkgrid';
+import type { Person } from './town';
 
 /** Bodies nearer the camera than this get the full person; farther, the phone level. */
 export const NEAR_LOD = 25;
@@ -45,6 +47,9 @@ interface Body {
   carry: string;
   /** metres from the camera, this frame */
   cam: number;
+  /** lane N: the walk grid's path to the hunter's point (snapped to where a body fits), its next
+   *  point, and the point it was planned for */
+  path: [number, number][] | null; pi: number; px: number; pz: number;
 }
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -57,8 +62,21 @@ export class Crowd {
   readonly plates = new Map<string, THREE.Vector3>();
   private readonly strides = MOUNTS[0].strides; private readonly hs = MOUNTS[0].speeds;
 
+  /** lane N: the walk grid (bodies on foot walk its paths, with no physics casts), and the other
+   *  people to keep clear of (the townsfolk) */
+  nav: WalkGrid | null = null;
+  others: () => readonly Person[] = () => [];
+  /** steps taken on the grid and by the old sweeps (for logs) */
+  readonly steps = { grid: 0, sweep: 0 };
+
   constructor(private readonly sim: HunterSim, private readonly world: CrowdWorld, private readonly ground: GroundProbe, private readonly phone: boolean) {
     this.group.name = 'life:hunters';
+  }
+
+  /** Where a body may be put down near (x, z): the nearest spot it fits, when the grid knows. */
+  private fit(x: number, z: number): [number, number] {
+    const n = this.nav?.known(x, z) ? this.nav.nearest(x, z, NEED, 4) : null;
+    return n ?? [x, z];
   }
 
   body(id: string): Body | undefined { return this.bodies.get(id); }
@@ -88,6 +106,7 @@ export class Crowd {
       h, near: null, far: null, cur: null, horse: null, seat: null, spine: null,
       horsePose: { gait: 0, pace: 0, state: 'idle', t: 0, dur: 1, atk: '', time: 0, hit: 0, phase: 0, aggro: false, dying: 0 },
       pos: new THREE.Vector3(h.x, 0, h.z), yaw: h.yaw, speed: 0, stride: 0, hx: h.x, hz: h.z, hyaw: h.yaw, mountT: 0, seated: false, seatPos: new THREE.Vector3(), aim: null, face: null, shown: false, carry: '', cam: 0,
+      path: null, pi: 0, px: NaN, pz: NaN,
     };
     b.pos.y = this.ground(h.x, h.z, 60);
     this.bodies.set(h.def.id, b);
@@ -110,8 +129,9 @@ export class Crowd {
   private appear(b: Body): void {
     // a body takes up where its hunter's point is: it was out of the player's sight until now
     // the terrain first (a hint far below finds no deck), then any deck or step just above it
-    const g = this.ground(b.h.x, b.h.z, -1e4);
-    b.pos.set(b.h.x, this.ground(b.h.x, b.h.z, g + 1.2), b.h.z); b.yaw = b.h.yaw; b.speed = 0;
+    const [ax, az] = this.fit(b.h.x, b.h.z);
+    const g = this.ground(ax, az, -1e4);
+    b.pos.set(ax, this.ground(ax, az, g + 1.2), az); b.yaw = b.h.yaw; b.speed = 0; b.path = null;
     // a rider off their horse left it standing a little to one side
     const off = b.h.leg.mounted ? 0 : 2.6;
     b.hx = b.h.x + Math.cos(b.h.yaw) * off; b.hz = b.h.z - Math.sin(b.h.yaw) * off; b.hyaw = b.h.yaw; b.mountT = b.h.leg.mounted ? 1 : 0; b.seated = b.h.leg.mounted && b.h.leg.kind === 'walk';
@@ -131,8 +151,15 @@ export class Crowd {
     let dx = h.x - p.x, dz = h.z - p.z;
     const dist = Math.hypot(dx, dz);
     // far behind its point and out of the player's sight: catch up unseen
-    if (dist > 10 && !this.world.los(cam.x, cam.y, cam.z, p.x, p.y + 1.4, p.z)) { p.set(h.x, this.ground(h.x, h.z, this.ground(h.x, h.z, -1e4) + 1.2), h.z); b.speed = 0; return; }
+    if (dist > 10 && !this.world.los(cam.x, cam.y, cam.z, p.x, p.y + 1.4, p.z)) { const [ax, az] = this.fit(h.x, h.z); p.set(ax, this.ground(ax, az, this.ground(ax, az, -1e4) + 1.2), az); b.speed = 0; b.path = null; return; }
     if (h.leg.kind === 'down') { b.speed = 0; return; }
+    // on foot where the walk grid is baked: its paths, no physics casts (lane N)
+    const nav = this.nav;
+    if (nav && !(h.leg.mounted && h.leg.kind === 'walk')) {
+      nav.want(p.x, p.z, 8); nav.want(h.x, h.z, 4);
+      if (nav.known(p.x, p.z) && nav.known(h.x, h.z)) { this.walkGrid(b, dt, feet, nav); return; }
+    }
+    this.steps.sweep++;
     const pace = h.speed > 0.05 ? h.speed * 1.12 + 0.25 : 1.7;
     let vx = 0, vz = 0;
     if (dist > 0.12) { const s = Math.min(pace, dist * 3); vx = (dx / dist) * s; vz = (dz / dist) * s; }
@@ -162,6 +189,55 @@ export class Crowd {
     p.set(nx, ny, nz);
     dx = mx; dz = mz;
     if (b.speed > 0.25) b.yaw = Math.atan2(dx, dz);
+  }
+
+  /** Follow the hunter's point by the walk grid: a path round what stands there, kept clear of the
+   *  player, the other bodies and the townsfolk; a body stood in its way waits or goes round. */
+  private walkGrid(b: Body, dt: number, feet: THREE.Vector3, nav: WalkGrid): void {
+    const h = b.h, p = b.pos;
+    this.steps.grid++;
+    // the goal: the hunter's point, or the nearest spot a body fits; a new path once it moves on
+    if (!b.path || Math.hypot(h.x - b.px, h.z - b.pz) > 1.2) {
+      b.px = h.x; b.pz = h.z; b.pi = 0;
+      const g = nav.nearest(h.x, h.z, NEED, 4);
+      b.path = g ? nav.path(p.x, p.z, g[0], g[1], NEED, 2) : null;
+    }
+    let vx = 0, vz = 0;
+    const pace = h.speed > 0.05 ? h.speed * 1.12 + 0.25 : 1.7;
+    if (b.path) {
+      const P = b.path;
+      while (b.pi < P.length - 1 && Math.hypot(P[b.pi][0] - p.x, P[b.pi][1] - p.z) < 0.15) b.pi++;
+      const dx = P[b.pi][0] - p.x, dz = P[b.pi][1] - p.z, d = Math.hypot(dx, dz);
+      // the last leg slows into the point; the legs before it go at the pace
+      if (d > 0.08) { const s = b.pi < P.length - 1 ? pace : Math.min(pace, d * 3); vx = (dx / d) * s; vz = (dz / d) * s; }
+    }
+    // keep clear of the player, the other bodies and the townsfolk
+    const px = p.x - feet.x, pz = p.z - feet.z, pd = Math.hypot(px, pz);
+    if (pd < KEEP_PLAYER + 0.6 && pd > 1e-3 && Math.abs(p.y - feet.y) < 2) { const k = (KEEP_PLAYER + 0.6 - pd) * 4; vx += (px / pd) * k; vz += (pz / pd) * k; }
+    for (const o of this.bodies.values()) {
+      if (o === b || !o.shown) continue;
+      const ox = p.x - o.pos.x, oz = p.z - o.pos.z, od = Math.hypot(ox, oz);
+      if (od < KEEP_EACH + 0.4 && od > 1e-3) { const k = (KEEP_EACH + 0.4 - od) * 3; vx += (ox / od) * k; vz += (oz / od) * k; }
+    }
+    for (const o of this.others()) {
+      const ox = p.x - o.x, oz = p.z - o.z, od = Math.hypot(ox, oz), keep = R + o.r + 0.5;
+      if (od < keep && od > 1e-3) { const k = (keep - od) * 4; vx += (ox / od) * k; vz += (oz / od) * k; }
+    }
+    const v = Math.hypot(vx, vz);
+    if (v < 0.05) { b.speed = 0; return; }
+    const step = Math.min(v * dt, 1.2), ux = vx / v, uz = vz / v, here = nav.clearance(p.x, p.z);
+    // only onto ground a body fits (or, squeezed, onto roomier ground), with no ledge between
+    const ok = (x: number, z: number): boolean => { const c = nav.clearance(x, z); return (c >= 0.31 || c > here + 0.01) && Math.abs(nav.height(x, z) - nav.height(p.x, p.z)) <= STEP; };
+    let mx = 0, mz = 0, got = false;
+    for (const turn of [0, 0.6, -0.6, 1.2, -1.2]) {
+      const c = Math.cos(turn), s = Math.sin(turn), tx = ux * c - uz * s, tz = ux * s + uz * c;
+      if (ok(p.x + tx * step, p.z + tz * step)) { mx = tx; mz = tz; got = true; break; }
+    }
+    if (!got) { b.speed = 0; b.path = null; return; }
+    const nx = p.x + mx * step, nz = p.z + mz * step;
+    p.set(nx, nav.floorAt(nx, nz), nz);
+    b.speed = step / dt; b.stride += step * 1.7;
+    if (b.speed > 0.25) b.yaw = Math.atan2(mx, mz);
   }
 
   private draw(b: Body, dt: number, feet: THREE.Vector3, _cam: THREE.Vector3, nearLod: boolean): void {

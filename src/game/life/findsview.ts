@@ -1,7 +1,8 @@
 // The finds on the walk in the world (lane F step 7): plain stand-in shapes for each kind, for the
 // lead to dress (every group is named 'life:find:<kind>' and carries userData { find, kind, seed }),
 // the "Open the cache" prompt, what a cache pays, and a line when the walker comes on a sight or a
-// hidden path. Opened caches are kept in game.collected as 'find:...' (saved with the game).
+// hidden path. Opened caches are kept in game.finds, and the sights and paths come upon in game.sights
+// (saved with the game; lane N: they were among the collectibles, and the sights were not kept).
 import * as THREE from 'three';
 import type { Game } from '../game';
 import type { EventBus } from '../events';
@@ -76,17 +77,21 @@ export class FindsView {
     obj.position.set(x, this.ground(x, z), z); obj.rotation.y = f.yaw; obj.visible = false;
   }
 
-  /** Show opened caches open (after a load). */
+  /** Show opened caches open, and the sights and paths already come upon as seen (after a load). */
   open(): void {
-    for (const p of this.list) for (const o of [p.obj, p.end]) if (o && o.userData.kind === 'cache') this.lid(o, this.game.collected.has(o.userData.find as string));
+    for (const p of this.list) {
+      for (const o of [p.obj, p.end]) if (o && o.userData.kind === 'cache') this.lid(o, this.game.finds.has(o.userData.find as string));
+      p.seen = p.f.kind !== 'cache' && this.game.sights.has(p.f.id);
+      if (p.stones) p.stones.visible = p.seen;
+    }
   }
   private lid(o: THREE.Group, opened: boolean): void { const l = o.getObjectByName('lid'); if (l) { l.rotation.x = opened ? -1.2 : 0; l.position.set(0, opened ? 0.62 : 0.5, opened ? -0.22 : 0); } }
 
   get prompt(): string | null { return this.near ? (this.near.trail ? 'Open the hidden cache' : 'Open the cache') : null; }
 
   use(): boolean {
-    const n = this.near; if (!n || this.game.collected.has(n.id)) return false;
-    this.game.collected.add(n.id); this.game.touch();
+    const n = this.near; if (!n || this.game.finds.has(n.id)) return false;
+    this.game.finds.add(n.id); this.game.touch();
     const pay = n.trail ? TRAIL_PAY : CACHE_PAY, f = this.list.find((p) => p.f.id === n.id || p.f.id + ':end' === n.id)!.f;
     const r = (k: number): number => ((f.seed * (k + 7) * 2654435761) >>> 0) / 4294967296;
     const pos = { x: n.x, y: this.ground(n.x, n.z) + 0.5, z: n.z };
@@ -110,7 +115,7 @@ export class FindsView {
       if (d > SEE_R + 30) continue;
       if (f.kind === 'cache') this.reach(f.id, f.x, f.z, d, p.obj, false);
       else if (!p.seen && d < (f.kind === 'path' ? TRAIL_SEE : SEE_R)) {
-        p.seen = true;
+        p.seen = true; this.game.sights.add(f.id); this.game.touch();
         if (f.kind === 'path') { if (p.stones) p.stones.visible = true; audio.play('discover', { volume: 0.5 }); this.bus.emit('toast', { text: 'A hidden path leads off into the trees from this cairn.', kind: 'area' }); }
         else { const t = SIGHT_TEXT[f.kind as SightKind]; this.bus.emit('toast', { text: t[f.seed % t.length], kind: 'info' }); this.game.player.addXp(8, 'a find'); }
       }
@@ -118,6 +123,6 @@ export class FindsView {
   }
 
   private reach(id: string, x: number, z: number, d: number, obj: THREE.Group, trail: boolean): void {
-    if (d < OPEN_R && d < this.nearD && !this.game.collected.has(id)) { this.nearD = d; this.near = { id, x, z, obj, trail }; }
+    if (d < OPEN_R && d < this.nearD && !this.game.finds.has(id)) { this.nearD = d; this.near = { id, x, z, obj, trail }; }
   }
 }

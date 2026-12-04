@@ -35,6 +35,9 @@ export class Game {
   readonly happenings: Happenings;
   readonly mounts = new Set<string>();
   readonly collected = new Set<string>();
+  /** the caches on the walk opened, and the sights and hidden paths come upon (src/game/life/findsview.ts) */
+  readonly finds = new Set<string>();
+  readonly sights = new Set<string>();
   /** elite/boss id -> epoch ms when it is back */
   readonly defeated = new Map<string, number>();
   playTime = 0;
@@ -94,6 +97,7 @@ export class Game {
     this.quests.reset();
     this.happenings.reset();
     this.collected.clear();
+    this.finds.clear(); this.sights.clear();
     this.defeated.clear();
     this.playTime = 0;
     this.player.unlockWeapon(STARTER_WEAPON);
@@ -162,7 +166,7 @@ export class Game {
     return {
       v: 1, savedAt: now, playTime: Math.round(this.playTime),
       player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
-      mounts: [...this.mounts], collected: [...this.collected], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
+      mounts: [...this.mounts], collected: [...this.collected], finds: [...this.finds], sights: [...this.sights], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
     };
   }
@@ -175,6 +179,8 @@ export class Game {
     this.happenings.fromJSON(d.happenings);
     this.collected.clear();
     for (const c of d.collected) this.collected.add(c);
+    this.finds.clear(); for (const c of d.finds ?? []) this.finds.add(c);
+    this.sights.clear(); for (const c of d.sights ?? []) this.sights.add(c);
     this.defeated.clear();
     for (const [k, t] of Object.entries(d.defeated)) this.defeated.set(k, t);
     if (d.safeLoc) this.player.safeLoc = d.safeLoc;

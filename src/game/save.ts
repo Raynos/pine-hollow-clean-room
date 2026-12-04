@@ -18,6 +18,10 @@ export interface SaveData {
   /** Happenings.toJSON() (cooldowns) */
   happenings: unknown;
   collected: string[];
+  /** the caches on the walk opened (src/game/life/findsview.ts); older saves kept them in collected as 'find:...' */
+  finds?: string[];
+  /** the sights and hidden paths on the walk come upon (their xp is paid once) */
+  sights?: string[];
   mounts?: string[];
   /** elite/boss id -> epoch ms when it is back */
   defeated: Record<string, number>;
@@ -40,7 +44,10 @@ const finite = (v: unknown, d: number): number => (typeof v === 'number' && Numb
 /** Turn untrusted parsed JSON into SaveData, or null if it is not a v1 save at all. */
 export function parseSave(raw: unknown): SaveData | null {
   if (!isObj(raw) || raw.v !== SAVE_VERSION) return null;
-  const collected = Array.isArray(raw.collected) ? raw.collected.filter((x): x is string => typeof x === 'string') : [];
+  const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  // an older save kept the opened caches among the collectibles, as 'find:...': they move to finds
+  const all = strs(raw.collected), collected = all.filter((x) => !x.startsWith('find:'));
+  const finds = [...new Set([...strs(raw.finds), ...all.filter((x) => x.startsWith('find:'))])];
   const defeated: Record<string, number> = {};
   if (isObj(raw.defeated)) for (const [k, v] of Object.entries(raw.defeated)) if (typeof v === 'number' && Number.isFinite(v)) defeated[k] = v;
   const settings: Settings = {};
@@ -54,7 +61,7 @@ export function parseSave(raw: unknown): SaveData | null {
     savedAt: finite(raw.savedAt, 0),
     playTime: Math.max(0, finite(raw.playTime, 0)),
     player: raw.player, quests: raw.quests, happenings: raw.happenings,
-    collected, defeated,
+    collected, finds, sights: strs(raw.sights), defeated,
     mounts: Array.isArray(raw.mounts) ? raw.mounts.filter((x): x is string => typeof x === 'string') : [],
     safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
     settings,

@@ -1,0 +1,1623 @@
+{
+ "opts": {
+  "minutes": 5,
+  "dt": 0.03333333333333333,
+  "near": 60,
+  "gather": 4,
+  "at": "lodge"
+ },
+ "when": "2026-12-04T03:04:46.626Z",
+ "gameSeconds": 300,
+ "frames": 9000,
+ "badFrames": 153,
+ "counts": {
+  "wall": 130,
+  "person": 24
+ },
+ "watched": {
+  "folk": 5,
+  "hunters": 4
+ },
+ "nav": {},
+ "rounds": [
+  {
+   "id": "warden",
+   "posts": [
+    [
+     -57.47,
+     120.05
+    ],
+    [
+     -50.12,
+     118.03
+    ]
+   ]
+  },
+  {
+   "id": "huntmaster",
+   "posts": [
+    [
+     -55.98,
+     126.91
+    ],
+    [
+     -49.52,
+     124.69
+    ],
+    [
+     -51.72,
+     128.22
+    ]
+   ]
+  },
+  {
+   "id": "quartermaster",
+   "posts": [
+    [
+     -46.84,
+     121.06
+    ],
+    [
+     -42.45,
+     120.39
+    ],
+    [
+     -51.82,
+     120.76
+    ]
+   ]
+  },
+  {
+   "id": "miller",
+   "posts": [
+    [
+     133.28,
+     32.06
+    ],
+    [
+     132.08,
+     37.17
+    ],
+    [
+     127.4,
+     33.64
+    ]
+   ]
+  },
+  {
+   "id": "sawyer",
+   "posts": [
+    [
+     -173.42,
+     43.22
+    ],
+    [
+     -170.07,
+     38.2
+    ],
+    [
+     -175.44,
+     31.83
+    ]
+   ]
+  }
+ ],
+ "events": [
+  {
+   "t": 0.03,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.07,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.1,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.13,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.17,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.2,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.23,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.27,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.3,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.33,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.37,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.4,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.43,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.47,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.5,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.53,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.57,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.6,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.63,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.67,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.7,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.73,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.77,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.8,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.83,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.87,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.9,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.93,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 0.97,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.03,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.07,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.1,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.13,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.17,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.2,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.23,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.27,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.3,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.33,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.37,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.4,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.43,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.47,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.5,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.53,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.57,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.6,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.63,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.67,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.7,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.73,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.77,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.8,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.83,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.87,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.9,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.93,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 1.97,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.03,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.07,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.1,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "hunt",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.13,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.17,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.2,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.23,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.27,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.3,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.33,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.37,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.18,
+   "y": 9.84,
+   "z": 120.54,
+   "pose": "stand",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.4,
+   "kind": "wall",
+   "who": "hunter:oskar",
+   "x": -47.14,
+   "y": 9.83,
+   "z": 120.62,
+   "pose": "ride",
+   "what": "lodge:box"
+  },
+  {
+   "t": 2.4,
+   "kind": "person",
+   "who": "folk:quartermaster|hunter:oskar",
+   "x": -46.84,
+   "y": 9.77,
+   "z": 121.06,
+   "d": 0.53
+  },
+  {
+   "t": 15.43,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.12,
+   "y": 9.93,
+   "z": 125.93,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.47,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.08,
+   "y": 9.93,
+   "z": 125.91,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.5,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.04,
+   "y": 9.94,
+   "z": 125.9,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.53,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.01,
+   "y": 9.94,
+   "z": 125.89,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.57,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.97,
+   "y": 9.94,
+   "z": 125.88,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.6,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.94,
+   "y": 9.94,
+   "z": 125.86,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.63,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.9,
+   "y": 9.95,
+   "z": 125.85,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 15.67,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.86,
+   "y": 9.95,
+   "z": 125.84,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.41,
+   "y": 9.97,
+   "z": 125.34,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17.03,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.38,
+   "y": 9.97,
+   "z": 125.33,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17.07,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.34,
+   "y": 9.97,
+   "z": 125.32,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17.1,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.3,
+   "y": 9.96,
+   "z": 125.31,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17.13,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.27,
+   "y": 9.96,
+   "z": 125.29,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17.17,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.23,
+   "y": 9.96,
+   "z": 125.28,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 17.2,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.19,
+   "y": 9.96,
+   "z": 125.27,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.77,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.12,
+   "y": 9.93,
+   "z": 125.97,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.8,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.08,
+   "y": 9.93,
+   "z": 125.96,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.83,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.05,
+   "y": 9.94,
+   "z": 125.94,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.87,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.01,
+   "y": 9.94,
+   "z": 125.93,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.9,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.97,
+   "y": 9.94,
+   "z": 125.92,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.93,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.94,
+   "y": 9.94,
+   "z": 125.9,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 100.97,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.9,
+   "y": 9.95,
+   "z": 125.89,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 101,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.87,
+   "y": 9.95,
+   "z": 125.88,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.37,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.38,
+   "y": 9.97,
+   "z": 125.35,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.4,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.35,
+   "y": 9.97,
+   "z": 125.34,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.43,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.31,
+   "y": 9.97,
+   "z": 125.33,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.47,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.28,
+   "y": 9.96,
+   "z": 125.32,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.5,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.24,
+   "y": 9.96,
+   "z": 125.3,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.53,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.2,
+   "y": 9.96,
+   "z": 125.29,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 102.57,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.17,
+   "y": 9.96,
+   "z": 125.28,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.11,
+   "y": 9.93,
+   "z": 126.07,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153.03,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.07,
+   "y": 9.93,
+   "z": 126.05,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153.07,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.04,
+   "y": 9.94,
+   "z": 126.04,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153.1,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53,
+   "y": 9.94,
+   "z": 126.03,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153.13,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.97,
+   "y": 9.94,
+   "z": 126.01,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153.17,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.93,
+   "y": 9.94,
+   "z": 126,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 153.2,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.9,
+   "y": 9.95,
+   "z": 125.99,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.63,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.36,
+   "y": 9.97,
+   "z": 125.4,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.67,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.32,
+   "y": 9.97,
+   "z": 125.38,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.7,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.28,
+   "y": 9.97,
+   "z": 125.37,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.73,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.25,
+   "y": 9.97,
+   "z": 125.36,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.77,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.21,
+   "y": 9.97,
+   "z": 125.34,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.8,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.18,
+   "y": 9.96,
+   "z": 125.33,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 154.83,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.14,
+   "y": 9.96,
+   "z": 125.31,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 216.63,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.57
+  },
+  {
+   "t": 216.67,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.52
+  },
+  {
+   "t": 216.7,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.47
+  },
+  {
+   "t": 216.73,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.42
+  },
+  {
+   "t": 216.77,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.37
+  },
+  {
+   "t": 216.8,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.33
+  },
+  {
+   "t": 216.83,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.3
+  },
+  {
+   "t": 216.87,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.26
+  },
+  {
+   "t": 216.9,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.21
+  },
+  {
+   "t": 216.93,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.16
+  },
+  {
+   "t": 216.97,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.11
+  },
+  {
+   "t": 217,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.08
+  },
+  {
+   "t": 217.03,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.08
+  },
+  {
+   "t": 217.07,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.1
+  },
+  {
+   "t": 217.1,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.13
+  },
+  {
+   "t": 217.13,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.18
+  },
+  {
+   "t": 217.17,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.23
+  },
+  {
+   "t": 217.2,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.29
+  },
+  {
+   "t": 217.23,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.35
+  },
+  {
+   "t": 217.27,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.4
+  },
+  {
+   "t": 217.3,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.45
+  },
+  {
+   "t": 217.33,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.5
+  },
+  {
+   "t": 217.37,
+   "kind": "person",
+   "who": "folk:huntmaster|hunter:tamsin",
+   "x": -55.44,
+   "y": 9.71,
+   "z": 126.96,
+   "d": 0.54
+  },
+  {
+   "t": 222.23,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.11,
+   "y": 9.93,
+   "z": 126.07,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 222.27,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.07,
+   "y": 9.93,
+   "z": 126.05,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 222.3,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53.04,
+   "y": 9.94,
+   "z": 126.04,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 222.33,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -53,
+   "y": 9.94,
+   "z": 126.03,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 222.37,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.97,
+   "y": 9.94,
+   "z": 126.01,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 222.4,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.93,
+   "y": 9.94,
+   "z": 126,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 222.43,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -52.89,
+   "y": 9.95,
+   "z": 125.99,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.53,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.35,
+   "y": 9.97,
+   "z": 125.4,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.57,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.32,
+   "y": 9.97,
+   "z": 125.38,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.6,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.28,
+   "y": 9.97,
+   "z": 125.37,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.63,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.25,
+   "y": 9.97,
+   "z": 125.36,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.67,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.21,
+   "y": 9.97,
+   "z": 125.34,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.7,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.18,
+   "y": 9.96,
+   "z": 125.33,
+   "pose": "walk",
+   "what": "lodge:post"
+  },
+  {
+   "t": 260.73,
+   "kind": "wall",
+   "who": "folk:huntmaster",
+   "x": -51.14,
+   "y": 9.96,
+   "z": 125.31,
+   "pose": "walk",
+   "what": "lodge:post"
+  }
+ ]
+}

@@ -1,11 +1,16 @@
 // Townsfolk on their rounds (lane F step 6): the lodge's, the mill's and the sawmill's people stand at
 // a post, walk to the next, and do a task there a while. They look at the player who comes close,
 // flinch and take cover from a fight nearby, and say a word to each other. A quest giver the player
-// has business with goes back to their post and stays there, and their marker follows them.
+// has business with keeps short rounds near home while the player is about, and is home, waiting,
+// when the player walks up (or tracks their marker); their marker follows them.
+// Lane N: with a walk grid (./walkgrid.ts) they walk paths round posts, crates, fences, stalls and
+// rails instead of straight lines, take cover behind something, and keep out of each other and the
+// player: one blocked waits, then steps aside; one stood into steps back.
 // Rules only: positions, a facing and a pose. Pure (no three.js); src/game/life/life.ts moves the
 // NPCs' world positions with it and the lead moves the bodies to the new person builder.
 import { groundHeight, riverDistance, waterLevel } from '../../world/layout';
 import { keepOut } from '../../world/plan';
+import type { WalkGrid } from './walkgrid';
 
 /** May a townsperson stand here: not in or against a building or its door, not in water. Roads and
  *  the settlement's own clearing are fine (src/world/placement.ts `free` keeps scatter off both). */
@@ -18,6 +23,9 @@ export type TownPose = 'stand' | 'walk' | 'work' | 'look' | 'flinch' | 'cover' |
 export interface Post { x: number; z: number; task: string; dur: [number, number] }
 export interface TownDef { id: string; home: { x: number; z: number }; posts: Post[] }
 
+/** What the townsfolk walk on: the walk grid, or anything that answers the same questions. */
+export type TownNav = Pick<WalkGrid, 'path' | 'nearest' | 'fits' | 'cover' | 'line' | 'known'>;
+
 export interface TownState {
   id: string; x: number; z: number; yaw: number; speed: number; pose: TownPose;
   /** the task at the current post (for the lead's animation) */
@@ -28,7 +36,16 @@ export interface TownState {
   with: string;
   post: number; t: number; target: number;
   coverX: number; coverZ: number; calm: number; talkCd: number;
+  /** the path being walked (lane N), its next point, and where it goes */
+  path: [number, number][] | null; pi: number; gx: number; gz: number;
+  /** seconds held up by someone in the way; a step aside being taken */
+  wait: number; aside: [number, number] | null;
+  /** at the path's end for the goal (gx, gz) */
+  done: boolean;
 }
+
+/** Someone else a townsperson keeps out of: the player, a hunter's body. */
+export interface Person { x: number; z: number; r: number }
 
 export interface TownCtx {
   player: { x: number; z: number };
@@ -36,6 +53,10 @@ export interface TownCtx {
   threats: readonly { x: number; z: number }[];
   /** NPC ids the player has business with (a quest to give or to hand in, a shop) */
   business: ReadonlySet<string>;
+  /** the NPC whose marker the player tracks, if any */
+  tracked?: string;
+  /** other people to keep out of (the player first) */
+  people?: readonly Person[];
 }
 
 /** Per townsperson: the tasks at their posts (the first post is their home, where they meet the player). */
@@ -54,36 +75,59 @@ export const CHATTER = [
 ];
 
 export const WALK = 1.15;
+/** A townsperson's body radius, for keeping out of others. */
+export const BODY_R = 0.3;
 const LOOK_R = 6, THREAT_R = 24, TALK_R = 4.5, BUSINESS_R = 30;
+/** A giver with business is home when the player is this near home (or tracks them)... */
+export const HOME_R = 10;
+/** ...and otherwise keeps to posts this near home while the player is about. */
+export const SHORT_R = 8;
+/** Seconds held up before stepping aside. */
+const WAIT = 1.0;
 
-/** Rounds for a townsperson: home, then up to two more posts 4 to 12 m away on open ground with a
- *  clear straight walk from home. `clear`: the game's own check of the walk (props, fences);
- *  `avoid`: other people's homes and posts, kept 2.5 m away. */
-export function roundsFor(id: string, home: { x: number; z: number }, seed = 1, clear?: (x: number, z: number) => boolean, avoid: readonly { x: number; z: number }[] = []): TownDef {
+/** Rounds for a townsperson: home, then up to two more posts 4 to 12 m away (the first within
+ *  SHORT_R) on open ground. `clear`: the game's own check that a post is in sight of home;
+ *  `avoid`: other people's homes and posts, kept 2.5 m away. With a walk grid (`nav`), home is
+ *  snapped to where a person fits and each post must be a short walk by a path; without one, by a
+ *  clear straight line. */
+export function roundsFor(id: string, home: { x: number; z: number }, seed = 1, clear?: (x: number, z: number) => boolean, avoid: readonly { x: number; z: number }[] = [], nav?: TownNav): TownDef {
   const tasks = TASKS[id] ?? ['stand about', 'look about', 'stretch'];
-  const posts: Post[] = [{ x: home.x, z: home.z, task: tasks[0], dur: [14, 26] }];
+  const h = nav?.nearest(home.x, home.z, undefined, 1.5) ?? [home.x, home.z];
+  const hx = h[0], hz = h[1];
+  const posts: Post[] = [{ x: hx, z: hz, task: tasks[0], dur: [14, 26] }];
   let s = (seed * 9301 + id.length * 49297 + id.charCodeAt(0) * 233) % 233280;
   const rnd = (): number => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
-  for (let tries = 0; tries < 60 && posts.length < Math.min(3, tasks.length); tries++) {
-    const a = rnd() * Math.PI * 2, r = 4 + rnd() * 8, x = home.x + Math.sin(a) * r, z = home.z + Math.cos(a) * r;
+  for (let tries = 0; tries < 80 && posts.length < Math.min(3, tasks.length); tries++) {
+    const a = rnd() * Math.PI * 2, r = 4 + rnd() * (posts.length === 1 ? SHORT_R - 4 : 8), x = hx + Math.sin(a) * r, z = hz + Math.cos(a) * r;
     if (!standable(x, z, 0.8)) continue;
     if (posts.some((p) => Math.hypot(p.x - x, p.z - z) < 3) || avoid.some((p) => Math.hypot(p.x - x, p.z - z) < 2.5)) continue;
-    // the walk from home: clear from 1.5 m out (home may stand on a porch or by a wall)
-    let ok = true;
-    for (let d = 1.5; d < r; d += 1) { const px = home.x + Math.sin(a) * d, pz = home.z + Math.cos(a) * d; if (!standable(px, pz, 0.3)) { ok = false; break; } }
-    if (!ok || (clear && !clear(x, z))) continue;
+    if (nav) {
+      if (!nav.fits(x, z, 0.5)) continue;
+      const p = nav.path(hx, hz, x, z, undefined, 0.3);
+      if (!p || pathLen(p) > r * 1.6 + 2) continue;
+    } else {
+      // the walk from home: clear from 1.5 m out (home may stand on a porch or by a wall)
+      let ok = true;
+      for (let d = 1.5; d < r; d += 1) { const px = hx + Math.sin(a) * d, pz = hz + Math.cos(a) * d; if (!standable(px, pz, 0.3)) { ok = false; break; } }
+      if (!ok) continue;
+    }
+    if (clear && !clear(x, z)) continue;
     posts.push({ x, z, task: tasks[posts.length], dur: [8, 18] });
   }
-  return { id, home, posts };
+  return { id, home: { x: hx, z: hz }, posts };
 }
+
+export const pathLen = (p: readonly [number, number][]): number => { let l = 0; for (let i = 1; i < p.length; i++) l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return l; };
 
 export class Town {
   readonly folk: TownState[];
   private s: number;
+  /** times someone stepped aside (for logs and tests) */
+  asides = 0;
 
-  constructor(readonly defs: TownDef[], seed = 1) {
+  constructor(readonly defs: TownDef[], seed = 1, readonly nav: TownNav | null = null) {
     this.s = seed * 7919 + 13;
-    this.folk = defs.map((d, i) => ({ id: d.id, x: d.home.x, z: d.home.z, yaw: 0, speed: 0, pose: 'stand' as TownPose, task: d.posts[0].task, say: '', sayT: 0, with: '', post: 0, t: 4 + i * 3, target: 0, coverX: 0, coverZ: 0, calm: 99, talkCd: 10 + i * 7 }));
+    this.folk = defs.map((d, i) => ({ id: d.id, x: d.posts[0].x, z: d.posts[0].z, yaw: 0, speed: 0, pose: 'stand' as TownPose, task: d.posts[0].task, say: '', sayT: 0, with: '', post: 0, t: 4 + i * 3, target: 0, coverX: 0, coverZ: 0, calm: 99, talkCd: 10 + i * 7, path: null, pi: 0, gx: NaN, gz: NaN, wait: 0, aside: null, done: false }));
   }
 
   private rnd(): number { this.s = (this.s * 16807) % 2147483647; return this.s / 2147483647; }
@@ -93,39 +137,52 @@ export class Town {
   tick(dt: number, ctx: TownCtx): void {
     for (let i = 0; i < this.folk.length; i++) this.one(this.folk[i], this.defs[i], dt, ctx);
     this.talk(dt);
+    for (const f of this.folk) if (f.speed === 0) this.room(f, dt, ctx);
   }
 
   private one(f: TownState, d: TownDef, dt: number, ctx: TownCtx): void {
     if (f.sayT > 0 && (f.sayT -= dt) <= 0) f.say = '';
     f.talkCd -= dt;
+    const home = d.posts[0];
     // a fight near: flinch, then take cover away from it
     let tx = 0, tz = 0, near = Infinity;
     for (const t of ctx.threats) { const dd = Math.hypot(t.x - f.x, t.z - f.z); if (dd < near) { near = dd; tx = t.x; tz = t.z; } }
     if (near < THREAT_R) {
       if (f.calm > 3) {   // the moment it starts: a flinch, and pick the cover spot
         f.pose = 'flinch'; f.t = 0.6; f.with = '';
-        const ax = f.x - tx, az = f.z - tz, l = Math.hypot(ax, az) || 1;
-        let cx = f.x + (ax / l) * 5, cz = f.z + (az / l) * 5;
-        if (!standable(cx, cz, 0.5)) { cx = d.home.x; cz = d.home.z; }   // nowhere open that way: home, by the wall
-        f.coverX = cx; f.coverZ = cz;
+        // behind something, by a way there (the walk grid); else five metres away from it if open
+        const c = this.nav?.cover(f.x, f.z, tx, tz) ?? null;
+        if (c) { f.coverX = c[0]; f.coverZ = c[1]; }
+        else {
+          const ax = f.x - tx, az = f.z - tz, l = Math.hypot(ax, az) || 1;
+          let cx = f.x + (ax / l) * 5, cz = f.z + (az / l) * 5;
+          const ok = this.nav ? this.nav.known(cx, cz) && this.nav.fits(cx, cz) && !!this.nav.path(f.x, f.z, cx, cz) : standable(cx, cz, 0.5);
+          if (!ok) { cx = home.x; cz = home.z; }   // nowhere open that way: home, by the wall
+          f.coverX = cx; f.coverZ = cz;
+        }
       }
       f.calm = 0;
       if (f.pose === 'flinch' && (f.t -= dt) > 0) { f.speed = 0; f.yaw = Math.atan2(tx - f.x, tz - f.z); return; }
-      const arrived = this.walkTo(f, f.coverX, f.coverZ, dt, WALK * 2.2);
+      const arrived = this.walkTo(f, f.coverX, f.coverZ, dt, WALK * 2.2, ctx);
       f.pose = arrived ? 'cover' : 'walk';
       if (arrived) f.yaw = Math.atan2(tx - f.x, tz - f.z);
       return;
     }
     if (f.calm < 4) { f.calm += dt; if (f.pose === 'cover') { f.speed = 0; return; } } else f.calm += dt;   // a while in cover after
-    // business with the player: back to the home post, and stay
     const pd = Math.hypot(ctx.player.x - f.x, ctx.player.z - f.z);
-    if (ctx.business.has(f.id) && Math.hypot(ctx.player.x - d.home.x, ctx.player.z - d.home.z) < BUSINESS_R) {
-      f.with = ''; f.target = 0; f.task = d.posts[0].task;
-      if (!this.walkTo(f, d.home.x, d.home.z, dt, WALK * 1.3)) { f.pose = 'walk'; return; }
-      f.post = 0; f.t = Math.max(f.t, 6);
-      f.pose = pd < LOOK_R ? 'look' : 'stand';
-      if (pd < LOOK_R) f.yaw = Math.atan2(ctx.player.x - f.x, ctx.player.z - f.z);
-      return;
+    // business with the player: home when the player is near home or tracks them; else short rounds
+    let short = false;
+    if (ctx.business.has(f.id)) {
+      const ph = Math.hypot(ctx.player.x - home.x, ctx.player.z - home.z);
+      if (ph < HOME_R || ctx.tracked === f.id) {
+        f.with = ''; f.target = 0; f.task = home.task;
+        if (!this.walkTo(f, home.x, home.z, dt, WALK * 1.3, ctx)) { f.pose = 'walk'; return; }
+        f.post = 0; f.t = Math.max(f.t, 6);
+        f.pose = pd < LOOK_R ? 'look' : 'stand';
+        if (pd < LOOK_R) f.yaw = Math.atan2(ctx.player.x - f.x, ctx.player.z - f.z);
+        return;
+      }
+      short = ph < BUSINESS_R;
     }
     if (f.pose === 'talk' && f.sayT > 0) { f.speed = 0; return; }
     // someone walking up to them: they stop and look, wherever they are
@@ -133,14 +190,24 @@ export class Town {
     // on the way to the next post
     if (f.target !== f.post) {
       const p = d.posts[f.target];
-      if (!this.walkTo(f, p.x, p.z, dt, WALK)) { f.pose = 'walk'; return; }
+      if (!this.walkTo(f, p.x, p.z, dt, WALK, ctx)) { f.pose = 'walk'; return; }
       f.post = f.target; f.task = p.task; f.t = p.dur[0] + this.rnd() * (p.dur[1] - p.dur[0]);
     }
     // at a post: work at the task; look at a player who comes close
     f.speed = 0;
     if (pd < LOOK_R) { f.pose = 'look'; f.yaw = Math.atan2(ctx.player.x - f.x, ctx.player.z - f.z); f.t += dt * 0.5; }
     else f.pose = f.post === 0 ? 'stand' : 'work';
-    if ((f.t -= dt) <= 0 && d.posts.length > 1) f.target = (f.post + 1) % d.posts.length;
+    if ((f.t -= dt) <= 0 && d.posts.length > 1) f.target = this.next(d, f.post, short);
+  }
+
+  /** The next post: round them all, or (short rounds) only home and those within SHORT_R of it. */
+  private next(d: TownDef, at: number, short: boolean): number {
+    const n = d.posts.length, h = d.posts[0];
+    for (let k = 1; k <= n; k++) {
+      const i = (at + k) % n, p = d.posts[i];
+      if (!short || i === 0 || Math.hypot(p.x - h.x, p.z - h.z) <= SHORT_R + 1e-6) return i;
+    }
+    return 0;
   }
 
   /** Two townsfolk standing near each other say a word. */
@@ -163,12 +230,72 @@ export class Town {
     }
   }
 
-  /** Step toward a point; true once there. */
-  private walkTo(f: TownState, x: number, z: number, dt: number, speed: number): boolean {
-    const dx = x - f.x, dz = z - f.z, l = Math.hypot(dx, dz);
-    if (l < 0.15) { f.speed = 0; return true; }
-    const s = Math.min(l, speed * dt);
-    f.x += (dx / l) * s; f.z += (dz / l) * s; f.speed = s / dt; f.yaw = Math.atan2(dx, dz);
+  /** The people f keeps out of: the other townsfolk and ctx.people. Calls back with each. */
+  private each(f: TownState, ctx: TownCtx, cb: (x: number, z: number, r: number) => boolean | void): boolean {
+    for (const o of this.folk) if (o !== f && cb(o.x, o.z, BODY_R)) return true;
+    if (ctx.people) for (const o of ctx.people) if (cb(o.x, o.z, o.r)) return true;
     return false;
+  }
+
+  /** Someone stood into a townsperson who is not walking: they step back, onto ground that fits. */
+  private room(f: TownState, dt: number, ctx: TownCtx): void {
+    let px = 0, pz = 0;
+    this.each(f, ctx, (x, z, r) => {
+      const dx = f.x - x, dz = f.z - z, d = Math.hypot(dx, dz), want = BODY_R + r + 0.08;
+      if (d >= want) return;
+      const l = d > 1e-3 ? d : 1, ux = d > 1e-3 ? dx / l : 1, uz = d > 1e-3 ? dz / l : 0;
+      px += ux * (want - d); pz += uz * (want - d);
+    });
+    const l = Math.hypot(px, pz); if (l < 1e-4) return;
+    const s = Math.min(l, 1.2 * dt), nx = f.x + (px / l) * s, nz = f.z + (pz / l) * s;
+    if (this.nav && this.nav.known(nx, nz) && !this.nav.fits(nx, nz, 0.31)) return;
+    f.x = nx; f.z = nz; f.path = null; f.done = false;
+  }
+
+  /** Step toward a point by a path round what stands in the way; true once there. */
+  private walkTo(f: TownState, x: number, z: number, dt: number, speed: number, ctx?: TownCtx): boolean {
+    const nav = this.nav;
+    if (f.gx !== x || f.gz !== z) { f.gx = x; f.gz = z; f.done = false; f.path = null; f.aside = null; }
+    if (f.done || Math.hypot(x - f.x, z - f.z) < 0.15) { f.speed = 0; f.path = null; f.wait = 0; f.aside = null; f.done = true; return true; }
+    if (nav && !f.path && !f.aside) { f.pi = 0; f.path = nav.path(f.x, f.z, x, z); }
+    // the point to head for: a step aside, the path's next point, or straight at the goal
+    let wx = x, wz = z;
+    if (f.aside) { wx = f.aside[0]; wz = f.aside[1]; }
+    else if (f.path) {
+      while (f.pi < f.path.length - 1 && Math.hypot(f.path[f.pi][0] - f.x, f.path[f.pi][1] - f.z) < 0.12) f.pi++;
+      wx = f.path[f.pi][0]; wz = f.path[f.pi][1];
+    }
+    const dx = wx - f.x, dz = wz - f.z, l = Math.hypot(dx, dz);
+    if (l < 0.12) {
+      if (f.aside) { f.aside = null; f.path = null; f.speed = 0; return false; }
+      if (!f.path || f.pi >= f.path.length - 1) { f.speed = 0; f.path = null; f.done = true; return true; }
+    }
+    const s = Math.min(l, speed * dt), ux = dx / (l || 1), uz = dz / (l || 1), nx = f.x + ux * s, nz = f.z + uz * s;
+    // someone in the way: wait a moment, then step aside (to the right of the way, else the left)
+    if (ctx && this.blocked(f, nx, nz, ctx)) {
+      f.speed = 0; f.yaw = Math.atan2(dx, dz);
+      if ((f.wait += dt) > WAIT) { f.wait = 0; this.stepAside(f, ux, uz, ctx); }
+      return false;
+    }
+    f.wait = Math.max(0, f.wait - dt);
+    f.x = nx; f.z = nz; f.speed = s / dt; f.yaw = Math.atan2(dx, dz);
+    return false;
+  }
+
+  /** Would f at (nx, nz) be inside someone, and nearer them than now? */
+  private blocked(f: TownState, nx: number, nz: number, ctx: TownCtx): boolean {
+    return this.each(f, ctx, (x, z, r) => {
+      const want = BODY_R + r + 0.1, d1 = Math.hypot(nx - x, nz - z);
+      return d1 < want && d1 < Math.hypot(f.x - x, f.z - z);
+    });
+  }
+
+  private stepAside(f: TownState, ux: number, uz: number, ctx: TownCtx): void {
+    for (const side of [1, -1]) for (const k of [0.9, 1.4]) {
+      const ax = f.x + (uz * side) * k + ux * 0.3, az = f.z + (-ux * side) * k + uz * 0.3;
+      if (this.nav ? !(this.nav.fits(ax, az) && this.nav.line(f.x, f.z, ax, az, 0.31)) : !standable(ax, az, 0.3)) continue;
+      if (this.each(f, ctx, (x, z, r) => Math.hypot(ax - x, az - z) < BODY_R + r + 0.15)) continue;
+      f.aside = [ax, az]; this.asides++; return;
+    }
   }
 }

@@ -4,6 +4,9 @@ import { Physics } from './core/physics';
 import { Input } from './core/input';
 import { World } from './world/world';
 import { groundHeight, groundNormal, waterLevel } from './world/layout';
+import { stepOff } from './game/landing'; // lane N hook
+import { CrownField } from './world/crowns'; // lane N hook
+import { trees } from './world/layout'; // lane N hook
 import { loc } from './world/locs';
 import { PlayerController } from './game/controller';
 import { CameraRig } from './game/rig';
@@ -77,6 +80,7 @@ async function boot(): Promise<void> {
   const player = new PlayerController(physics, waterLevel);
   player.surfaceTagHook = (t) => footSurfaceOf(world.surfaceOf(t)); // footsteps by what is underfoot
   const rig = new CameraRig(gfx.camera, physics);
+  rig.crowns = new CrownField(trees()); // lane N hook: the lens keeps out of the boughs
   const q = new URLSearchParams(location.search);
   // the avatar's feet read the floor under them: the terrain with its slope, or whatever deck or step the physics finds
   const avatar = new Avatar({ phone: gfx.quality.phone || q.get('lod') === 'phone', ground: (x, z, yHint, n) => {
@@ -140,8 +144,8 @@ async function boot(): Promise<void> {
   director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); { const lk = director.respawnLook; if (director.respawnLoc) { rig.yaw = Math.atan2(-(lk.x - p.x), -(lk.z - p.z)); rig.pitch = 0; } } rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
   director.onRideEnd = (id, p0) => {
     // step off onto solid ground: the car itself is not a floor
-    let p = p0; const fy = world.floorY(p.x, p.y + 0.6, p.z); if (fy === null || p.y - fy > 1.2) p = director.rideDest(id) ?? p0;
-    player.teleport(p.x, p.y + 0.1, p.z); rig.snap(player.body.position); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
+    // lane N hook: on the floor there, not up to a metre over it, and on dry ground, never in the river
+    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); player.teleport(p.x, p.y + 0.05, p.z); rig.snap(player.body.position); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
   // the far side of every threshold, and the rides and maps of the other realms
   const INSIDE: Record<string, [string, string]> = {
