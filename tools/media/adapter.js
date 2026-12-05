@@ -54,6 +54,17 @@ window.MEDIA_ADAPTER = {
 
   init: { touch: true, virtualNow: true },
 
+  // staging frames pumped back to back (the kit README, "Faster takes"):
+  // checked 2026-12-05 on 33 stills from every section, three views, against
+  // two plain runs and the library; staging 6.4 s to 2.9 s a take. Three shots
+  // set fastPump: false (a shot's own `fastPump` in shots.js), each framed
+  // differently from the library under it: features/a-happening (the quest
+  // banner up in place of the horn card), combat/lever-rifle (the stag's bar
+  // up) and combat/deepwing-bats (the bats move it run to run either way).
+  // All three also vary between plain runs (the bar, the card, the bats), so
+  // their staging wants a look of its own.
+  fastPump: true,
+
   inject: [],
 
   // ====================================================== page side (verbs)

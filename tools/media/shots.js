@@ -604,7 +604,7 @@ MEDIA_SHOTS.push(
  * holstered, the game camera holds behind (o.turn, o.pitch, o.dist)
  */
 const CB = (name, title, spot, o0, c) => ({
-  id: 'combat/' + name, title, keep: true, weather: o0.weather,
+  id: 'combat/' + name, title, keep: true, weather: o0.weather, fastPump: o0.fastPump,
   async setup(M, A) {
     const o = M.lens(o0);
     A.god(true);
@@ -649,7 +649,7 @@ MEDIA_SHOTS.push(
     ["The Ashwood Hunting Bow drawn in first person, the arrow at the cheek, a Hollowed Wolf loping in on the crosshair and a second behind it.", "Elk Meadow (-48, 33), at level 2. Staged: the wolves spawned and set on the hunter.", "Silent, drawn and loosed, harder the longer the draw (WEAPONS.bow in src/game/data/weapons.ts)."]),
   CB('marshals-six', "The Marshal's Six against a boar", SPOT.field, { level: 3, w: 'revolver', foes: [['sw_boar', 10, -5]], shots: 2, at: 0.6 },
     ["The Marshal's Six revolver fired at a Bristle Boar charging across the meadow: the hit numbers over the boar, its charge line on the grass, the cylinder down to four.", "Elk Meadow (-48, 33), at level 3. Staged.", "The sidearm: six quick shots, a slow reload (WEAPONS.revolver)."]),
-  CB('lever-rifle', "Holt's Lever Rifle against a stag", SPOT.field, { level: 4, w: 'lever', foes: [['sw_stag', 13, -6, { aggro: false }]], shots: 0, aim: true, at: 0.85 },
+  CB('lever-rifle', "Holt's Lever Rifle against a stag", SPOT.field, { level: 4, w: 'lever', foes: [['sw_stag', 13, -6, { aggro: false }]], shots: 0, aim: true, at: 0.85, fastPump: false },
     ["Holt's Lever Rifle raised on a Hollowed Stag across the meadow by the hunters' camp. Weak: the rifle's body covers the stag; only its name plate shows above the sights.", "Elk Meadow (-48, 33), at level 4. Staged.", "Every creature has a weak point for extra damage; the stag's is its antler crown (weakPoint in src/game/data/enemies.ts)."]),
   CB('service-pistol', 'The Barrow Service Pistol against hounds', SPOT.poachers, { level: 5, w: 'pistol', foes: [['ar_hound', 11, -1.5], ['ar_hound', 13, 2]], shots: 2, gap: 0.15, wait: 0.05 },
     ["The Barrow Service Pistol fired twice at two Ashcloak Hounds running in through the poachers' camp: 74 and 37 over them.", "Ashcloak Camp (-112, -62), at level 5. Staged.", "Quick, light and accurate; hounds hunt in a pack (WEAPONS.pistol; behavior pack in src/game/data/enemies.ts)."]),
@@ -666,7 +666,7 @@ MEDIA_SHOTS.push(
     ["An Ashridge Bear coming down the path at the foot of the crag, the revolver up.", "Foot of the Crag (-104, -98), at level 5. Staged.", "The bear is the brute: slow, a lot of health, a heavy swipe (ar_bear, behavior brute)."]),
   CB('poachers-firing', 'Ashcloak poachers shooting back', SPOT.poachers, { level: 5, foes: [['ar_gunner', 14, -3], ['ar_skirm', 10, 3]], dist: 1.3, wait: 1.6 },
     ["An Ashcloak Trapper closing on the hunter by the camp fence, an Ashcloak Poacher holding back behind him, third person.", "Ashcloak Camp (-112, -62), at level 5. Staged.", "People fight differently from beasts: gunners hold range, trappers close in (behavior gunner and skirmisher)."]),
-  CB('deepwing-bats', 'Deepwing bats', SPOT.station, { realm: 'mines', w: 'ar15', foes: [['bk_bat', 8, -1], ['bk_bat', 9, 1.5]], shots: 0, at: 0.5, wait: 0.5 },
+  CB('deepwing-bats', 'Deepwing bats', SPOT.station, { realm: 'mines', w: 'ar15', foes: [['bk_bat', 8, -1], ['bk_bat', 9, 1.5]], shots: 0, at: 0.5, wait: 0.5, fastPump: false },
     ["Two Deepwing Bats swooping down the platform at Cobbleworth Station, the carbine up.", "Cobbleworth Station, Brakkenhold, at level 8. Staged.", "Divers drop in from above and pull away (bk_bat, behavior diver)."]),
   CB('bastion', 'A Bastion Automaton', SPOT.foundry, { realm: 'mines', w: 'pistol', foes: [['bk_turret', 10, 0]], shots: 0, at: 0.6, wait: 0.9 },
     ["A Bastion Automaton, the hold's fixed gun, in the Foundry by the valve wheel, its shots glowing on the way in; on desktop its firing lane lit on the floor.", "The Foundry, Brakkenhold, at level 8. Staged.", "A turret that never moves: break its line of sight (bk_turret, behavior turret)."]),
@@ -708,7 +708,7 @@ MEDIA_SHOTS.push(
 
 /** a feature still; fn stages it after the spot (o: weather, keep, natural, god, and any stage option; p, l and d keys hold per-view overrides) */
 const FT = (name, title, spot, o0, fn, c) => ({
-  id: 'features/' + name, title, keep: o0.keep, weather: o0.weather, natural: o0.natural, shake: o0.shake,
+  id: 'features/' + name, title, keep: o0.keep, weather: o0.weather, natural: o0.natural, shake: o0.shake, fastPump: o0.fastPump,
   async setup(M, A) { const o = M.lens(o0); if (o.god !== false) A.god(true); await stage(M, A, spot, o); if (fn) await fn(M, A); },
   ...cap(c),
 });
@@ -774,7 +774,7 @@ MEDIA_SHOTS.push(
     if (it) await beside(M, A, it.id, { dx: 1.8, dz: 1.2, turn: 0.4 });
   }, ["On Dawnward Bridge, the Songleaf of Crossing and the prompt \"Pick up Songleaf of Crossing\".", "Dawnward Bridge, Silverbough; eight songleaves in the city.", "The elves' songs, one leaf at a time (COLLECTIBLES, set songleaves)."]),
   // ---------------------------------------------------------------- happenings, swimming, levels, death
-  FT('a-happening', 'A happening: the howl at the dock', { at: [-58, 126], look: [-65, 142] }, { natural: true, keep: true }, async (M, A) => {
+  FT('a-happening', 'A happening: the howl at the dock', { at: [-58, 126], look: [-65, 142] }, { natural: true, keep: true, fastPump: false }, async (M, A) => {
     A.hideClutter();
     const hp = A.g.game.happenings; hp.reset(); // the story stage has the first howl heralded or running, and one runs at a time
     A._hap = hp.begin(1); // hp_dock_howl, second in HAPPENINGS (src/game/data/quests.ts) after the scripted first howl
