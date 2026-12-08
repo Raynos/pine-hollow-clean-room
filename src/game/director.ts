@@ -846,11 +846,17 @@ export class Director {
    * at (or the boss arena that is their checkpoint), on open ground facing down its road; else, when
    * they never checked in anywhere, the new-game spawn. A new object.
    */
-  resumePoint(saved: { x: number; y: number; z: number; yaw: number } | null): { x: number; y: number; z: number; yaw: number; from: 'saved' | 'safe' | 'start' } {
+  resumePoint(saved: { x: number; y: number; z: number; yaw: number } | null,
+    open?: (x: number, y: number, z: number) => { x: number; y: number; z: number } | null): { x: number; y: number; z: number; yaw: number; from: 'saved' | 'safe' | 'start' } {
     if (!this.warm) this.warmUp();
     if (saved && this.sim.safeAt(saved.x, saved.y + 0.5, saved.z)) {
       const y = this.world.floorY(saved.x, saved.y + 1.5, saved.z);
-      if (y !== null && Math.abs(y - saved.y) < 1.5 && this.world.waterY(saved.x, saved.z) < y + 0.3) return { x: saved.x, y, z: saved.z, yaw: saved.yaw, from: 'saved' };
+      if (y !== null && Math.abs(y - saved.y) < 1.5 && this.world.waterY(saved.x, saved.z) < y + 0.3) {
+        // docs/SAVES.md: only open ground (the body clear of anything solid, a floor under the feet):
+        // the nearest open ground there (src/game/unstuck.ts nearestOpen), still on the settlement's safe ground
+        const o = open ? open(saved.x, y, saved.z) : { x: saved.x, y, z: saved.z };
+        if (o && this.sim.safeAt(o.x, o.y + 0.5, o.z)) return { x: o.x, y: o.y, z: o.z, yaw: saved.yaw, from: 'saved' };
+      }
     }
     const id = this.game.player.safeLoc, l = id && id !== 'start' ? this.locOf(id) : undefined;
     if (l) {
@@ -950,6 +956,9 @@ export class Director {
       const s = this.rideList[i];
       if (s.def.from !== l.id || !s.path) continue;
       const P = s.path.pts;
+      // only where there is room to stand (docs/SAVES.md: the zipline off the Cinder Lookout starts
+      // at its rail, inside the rail's box; the arena's own floor is found below)
+      if (this.world.clear && !this.world.clear(P[0], P[1], P[2], 0.3, 0.5, 1.8)) continue;
       o.x = P[0]; o.y = P[1]; o.z = P[2];
       return o;
     }
@@ -960,10 +969,12 @@ export class Director {
       if (B.arena !== l.id) continue;
       const R = Math.max(4, B.arenaRadius - 5), f = this.fellAt;
       const a0 = Math.atan2(f.x - b.x, f.z - b.z);
-      for (let k = 0; k < 8; k++) {
-        const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.785, x = b.x + Math.sin(a) * R, z = b.z + Math.cos(a) * R;
+      // the rim, else nearer in (a small top: the Cinder Lookout's is about 10 m across, inside its
+      // rail), on floor at the arena's level with room to stand (docs/SAVES.md)
+      for (const r of [R, R * 0.6, 3, 1.8]) for (let k = 0; k < 8; k++) {
+        const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.785, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r;
         const y = this.world.floorY(x, b.y + 1.5, z);
-        if (y !== null && Math.abs(y - b.y) < 2.5) { o.x = x; o.y = y; o.z = z; return o; }
+        if (y !== null && Math.abs(y - b.y) < 2.5 && (!this.world.clear || this.world.clear(x, y, z, 0.3, 0.5, 1.8))) { o.x = x; o.y = y; o.z = z; return o; }
       }
       return o;
     }

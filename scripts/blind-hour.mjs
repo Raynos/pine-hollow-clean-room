@@ -13,7 +13,7 @@ try{
   if(resume){
     const save=readFileSync(resume,'utf8');
     await b.call('Page.addScriptToEvaluateOnNewDocument',{source:
-      "if(location.protocol==='http:')localStorage.setItem('ph.save.v1',"+JSON.stringify(save)+")"});
+      "if(location.protocol==='http:')localStorage.setItem('ph.save.v2',"+JSON.stringify(save)+")"});
   }
   await b.call('Page.navigate',{url:'http://localhost:'+port+(resume?'/?go':'/')});
   if(!resume){

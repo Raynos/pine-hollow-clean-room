@@ -18,7 +18,7 @@ async function enter(){
 }
 try{
   await b.call('Page.enable');
-  const init=await b.call('Page.addScriptToEvaluateOnNewDocument',{source:"if(location.protocol==='http:')localStorage.setItem('ph.save.v1',"+JSON.stringify(JSON.stringify(slot))+")"});
+  const init=await b.call('Page.addScriptToEvaluateOnNewDocument',{source:"if(location.protocol==='http:')localStorage.setItem('ph.save.v2',"+JSON.stringify(JSON.stringify(slot))+")"});
   await enter();
   await b.call('Page.removeScriptToEvaluateOnNewDocument',{identifier:init.identifier});
   for(const id of subset.length?subset:['bs_king','bs_ashmantle','bs_tarnmother','bs_stormcrest']){
@@ -33,7 +33,7 @@ try{
       await b.wait("!!document.querySelector('.ph-end.on')",180000);
       await b.evaluate("document.querySelector('.ph-end button').click()");
       await b.wait("!document.querySelector('.ph-end')");
-      const state=await b.evaluate("JSON.parse(localStorage.getItem('ph.save.v1'))");
+      const state=await b.evaluate("JSON.parse(localStorage.getItem('ph.save.v2'))");
       results.push({ending:state.beaten,reward:state.player.inv.find(([id])=>id==='ch_heart_ring')?.[1],coins:state.player.coins});keep();
       writeFileSync(out+'.ending-save.json',JSON.stringify(state));
       await enter();

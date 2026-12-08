@@ -40,7 +40,7 @@ function pose(d: Hinge): void {
 export function addHinge(physics: Physics, id: string, pivot: THREE.Object3D, hx: number, y: number, hz: number, yaw: number, w: number, h: number, t: number, label: string): Hinge {
   const was = physics.label; physics.label = label;
   const handle = physics.addBox(hx, y + h / 2, hz, w / 2, h / 2, t / 2, undefined, 'wood', Layer.World);
-  physics.label = was;
+  physics.label = was; physics.moving.add(handle);
   const d: Hinge = { id, hx, hz, yaw, w, t, y, h, a: 0, target: 0, idle: 0, pivot, handle, plug: -1, physics };
   pose(d); HINGES.push(d);
   return d;

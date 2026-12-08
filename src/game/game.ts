@@ -8,7 +8,7 @@ import { PlayerState } from './player';
 import { QuestLog, type LocLookup } from './quests';
 import { Happenings, type HappeningHost } from './happenings';
 import { MOUNTS } from './data/mounts';
-import { Save, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
+import { Save, SAVE_VERSION, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
 import { Hobby } from './hobby/hobby';
 import type { CacheDef } from './hobby/data';
 import { Home } from './home/home';
@@ -145,6 +145,15 @@ export class Game {
   where: (() => SavedPlace | null) | null = null;
   /** The place from the loaded save (then the last one written): Continue stands the hunter there when it is safe ground (Director.resumePoint). */
   resumeAt: SavedPlace | null = null;
+  /**
+   * The solid world as the save sees it (set by main.ts once the world is built; null in headless
+   * sims): `open` says a spot is open ground, `stamp` gives the stamp of the world round it
+   * (src/game/unstuck.ts). With it, a save only ever writes open ground, stamped, and a load drops
+   * a saved place (the hunter's, the mount's) whose world has changed.
+   */
+  grounds: { open(x: number, y: number, z: number): boolean; stamp(x: number, y: number, z: number): string } | null = null;
+  /** What the last load did with the saved place: kept, dropped because the world round it changed, or there was none. */
+  placeFrom: 'kept' | 'world' | 'none' = 'none';
   /** Write on page hide even if nothing was marked: the hunter is in play and has a place to keep. */
   wantsSave(): boolean { return this.persist && !this.quiet && (!!this.where?.() || !!this.liveJourney); }
 
@@ -204,20 +213,32 @@ export class Game {
     for (const [k, t] of this.defeated) if (t > now) defeated[k] = t;
     return {
       journey: this.liveJourney?.() ?? this.journey, beaten: [...this.beaten],
-      v: 1, savedAt: now, playTime: Math.round(this.playTime),
+      v: SAVE_VERSION, savedAt: now, playTime: Math.round(this.playTime),
       player: this.player.toJSON(), quests: this.quests.toJSON(), happenings: this.happenings.toJSON(),
       mounts: [...this.mounts], collected: [...this.collected], finds: [...this.finds], sights: [...this.sights], defeated, safeLoc: this.player.safeLoc, settings: { ...this.settings },
       charts: this.charts ? (this.chartData = this.charts.save()) : this.chartData,
-      at: this.player.dead ? null : this.resumeAt,
+      ...this.placeToWrite(),
       hobby: this.hobby.toJSON(),
       home: this.home.toJSON(),
     };
   }
 
+  /** The place to write: open ground only, with the stamp of the world round it (null: Continue goes to the last settlement). */
+  private placeToWrite(): { at: SavedPlace | null; world: string | null } {
+    const at = this.player.dead ? null : this.resumeAt, g = this.grounds;
+    if (!at || !g) return { at, world: null };
+    if (!g.open(at.x, at.y, at.z)) return { at: null, world: null };
+    return { at, world: g.stamp(at.x, at.y, at.z) };
+  }
+
   restore(d: SaveData): void {
     this.mounts.clear();
     for (const def of MOUNTS) if (d.mounts?.includes(def.id)) this.mounts.add(def.id);
-    this.journey = d.journey;
+    this.journey = d.journey ? { ...d.journey } : undefined;
+    // a saved place is trusted only in the world it was saved in (and only on open ground): the
+    // progress loads either way, the place does not (Continue stands the hunter at the last settlement)
+    const g = this.grounds, m = this.journey?.mount;
+    if (g && m && (m.world !== g.stamp(m.x, m.y, m.z) || !g.open(m.x, m.y, m.z))) delete this.journey!.mount;
     this.beaten.clear();
     for (const id of d.beaten ?? Object.keys(d.defeated)) this.beaten.add(id);
     this.player.fromJSON(d.player);
@@ -236,5 +257,7 @@ export class Game {
     this.settings = { ...d.settings };
     this.chartData = { ...(d.charts ?? {}) }; this.charts?.load(this.chartData);
     this.resumeAt = d.at ?? null;
+    this.placeFrom = this.resumeAt ? 'kept' : 'none';
+    if (this.resumeAt && g && d.world !== g.stamp(this.resumeAt.x, this.resumeAt.y, this.resumeAt.z)) { this.resumeAt = null; this.placeFrom = 'world'; }
   }
 }

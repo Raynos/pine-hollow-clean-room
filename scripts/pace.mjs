@@ -14,7 +14,7 @@ try {
   if (previous) {
     const saved = readFileSync(resume+'.save.json','utf8');
     await b.call('Page.addScriptToEvaluateOnNewDocument',{source:
-      "if(location.protocol==='http:')localStorage.setItem('ph.save.v1',"+JSON.stringify(saved)+")"});
+      "if(location.protocol==='http:')localStorage.setItem('ph.save.v2',"+JSON.stringify(saved)+")"});
   }
   await b.call('Page.navigate',{url:'http://localhost:'+port+(previous?'/?go':'/?new')});
   await b.wait('!!window.__ph');

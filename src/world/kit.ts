@@ -695,6 +695,7 @@ export class Kit {
       // leaves slits at the jambs and can be stepped over by a query that samples in strides)
       { const was = physics.label; physics.label = name + ':plug';
         hg.plug = physics.addBox(d.cx, d.y + d.h / 2, d.cz, d.w / 2 + 0.05, d.h / 2, d.wall / 2, { x: 0, y: Math.sin(d.yaw / 2), z: 0, w: Math.cos(d.yaw / 2) }, 'wood', Layer.World);
+        physics.moving.add(hg.plug);
         physics.label = was; }
       if (d.ward) {
         const was = physics.label; physics.label = name + ':ward';

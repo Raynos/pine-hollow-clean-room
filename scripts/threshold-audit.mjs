@@ -13,7 +13,7 @@ try {
   await b.call('Page.enable');
   await b.call('Page.addScriptToEvaluateOnNewDocument',{source:audit});
   await b.call('Page.addScriptToEvaluateOnNewDocument',{source:
-    `if(location.protocol==='http:')localStorage.setItem('ph.save.v1',${JSON.stringify(JSON.stringify(slot))})`});
+    `if(location.protocol==='http:')localStorage.setItem('ph.save.v2',${JSON.stringify(JSON.stringify(slot))})`});
   await b.call('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
   await b.call('Page.navigate',{url:'http://localhost:'+port+'/'});
   await b.wait("!!document.querySelector('#title.ready [data-go=continue].show')");

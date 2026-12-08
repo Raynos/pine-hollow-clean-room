@@ -5,8 +5,9 @@
 import { load } from './load.mjs';
 
 let cached = null;
-export async function forestWorld() {
-  if (cached) return cached;
+/** The forest floor's world, built once per test file (`fresh`: a new one, not cached: two builds compare). */
+export async function forestWorld(fresh = false) {
+  if (cached && !fresh) return cached;
   // the builders make materials with textures: give three.js a document that loads nothing
   const el = () => ({ addEventListener() {}, removeEventListener() {}, style: {}, setAttribute() {}, getContext: () => null });
   globalThis.document ??= { createElementNS: el, createElement: el };
@@ -35,7 +36,8 @@ export async function forestWorld() {
     }
     ph.label = '';
     const { ANCHORS } = await load('/src/world/kit.ts');
-    cached = { ph, anchors: ANCHORS, layout: L };
-    return cached;
+    const built = { ph, anchors: ANCHORS, layout: L };
+    if (!fresh) cached = built;
+    return built;
   } finally { console.warn = log; }
 }

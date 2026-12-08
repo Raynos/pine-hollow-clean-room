@@ -11,9 +11,9 @@ try{
   await b.evaluate('__ph.panels.close()');await click('new');await b.wait('!document.querySelector("#title")');
   await b.call('Page.reload');await b.wait('!!document.querySelector("#title.ready")');
   assert.deepEqual(await choices(),['continue','new','settings']);
-  const before=await b.evaluate("localStorage.getItem('ph.save.v1')");
+  const before=await b.evaluate("localStorage.getItem('ph.save.v2')");
   await click('new');assert.deepEqual(await choices(),['cancel','overwrite']);
-  await click('cancel');assert.equal(await b.evaluate("localStorage.getItem('ph.save.v1')"),before);
+  await click('cancel');assert.equal(await b.evaluate("localStorage.getItem('ph.save.v2')"),before);
   await click('continue');await b.wait('!document.querySelector("#title")');
   console.log('Fresh title, Settings and return, saved choices, cancel preserves slot, Continue passed.');
 }finally{b.close();}

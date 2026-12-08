@@ -23,13 +23,13 @@ for(const tier of mode==='windows' || mode==='new'?['desktop']:['desktop','phone
         (!safe[realm] || f.slot.player.safeLoc===safe[realm]))?.slot;
       if(realm!=='new'&&!slot)throw Error('Missing '+realm+' save');
       const source=`if (location.protocol==='http:') {
-        const slot=${JSON.stringify(slot)}; if(slot)localStorage.setItem('ph.save.v1',JSON.stringify(slot));
-        else localStorage.removeItem('ph.save.v1');
+        const slot=${JSON.stringify(slot)}; if(slot)localStorage.setItem('ph.save.v2',JSON.stringify(slot));
+        else localStorage.removeItem('ph.save.v2');
         // An unloading tab can flush the previous journey after the fixture is
         // installed. Pin this navigation's slot until the title takes input.
         const nativeGet=Storage.prototype.getItem, fixture=slot ? JSON.stringify(slot) : null;
         Storage.prototype.getItem=function(key){
-          if(this===localStorage && key==='ph.save.v1')return fixture;
+          if(this===localStorage && key==='ph.save.v2')return fixture;
           return nativeGet.call(this,key);
         };
         const observer=new MutationObserver(()=>{

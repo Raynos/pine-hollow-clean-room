@@ -125,6 +125,9 @@ export class Physics {
   /** Colliders a character cannot stand on however gently they slope (the roofs: src/world/kit.ts):
    *  she slides down them and off the eave instead (lane W: the review stood her on the lodge roof). */
   readonly noStand = new Set<number>();
+  /** World colliders moved or toggled by hand after they are built (a hinged door's leaf and its
+   *  plug): not part of the fixed world, so the world stamp leaves them out (src/game/unstuck.ts). */
+  readonly moving = new Set<number>();
   /** Y-axis cylinder centred at (cx, cy, cz). */
   addCylinder(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
     tag?: unknown, layer: Layer = Layer.World, fades = true): number {
@@ -183,6 +186,7 @@ export class Physics {
     this.tags.delete(handle);
     this.labels.delete(handle);
     this.noStand.delete(handle);
+    this.moving.delete(handle);
     if (this.fadeRadii.delete(handle)) {
       const i = this.uprights.findIndex(post => post.handle === handle);
       if (i >= 0) this.uprights.splice(i,1);
@@ -329,6 +333,24 @@ export class Physics {
     this.overlapCb = cb;
     try {
       w.broadPhase.intersectionsWithShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, this.ball,
+        this.overlapVisit, undefined, queryGroups(mask));
+    } finally {
+      this.overlapCb = prev;
+    }
+  }
+
+  private readonly box = new RAPIER.Cuboid(0.5, 0.5, 0.5);
+  /** Calls `cb(tag, handle)` for every collider in `mask` overlapping the axis-aligned box. */
+  overlapBox(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, mask: number,
+    cb: (tag: unknown, handle: number) => void): void {
+    this.refresh(mask);
+    const w = this.world;
+    const p = this.v0; p.x = cx; p.y = cy; p.z = cz;
+    this.box.halfExtents.x = hx; this.box.halfExtents.y = hy; this.box.halfExtents.z = hz;
+    const prev = this.overlapCb;
+    this.overlapCb = cb;
+    try {
+      w.broadPhase.intersectionsWithShape(w.narrowPhase, w.bodies, w.colliders, p, IDENTITY, this.box,
         this.overlapVisit, undefined, queryGroups(mask));
     } finally {
       this.overlapCb = prev;

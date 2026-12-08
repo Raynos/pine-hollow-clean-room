@@ -78,7 +78,7 @@
       tag=q.tracked+':'+q.stepIndex(q.tracked);
       if(!window.__side && !(tag in saves)){
         p.game.saveNow();
-        saves[tag]={slot:JSON.parse(localStorage.getItem('ph.save.v1')),realm:p.director.area.realm,
+        saves[tag]={slot:JSON.parse(localStorage.getItem('ph.save.v2')),realm:p.director.area.realm,
           ammo:{...p.arsenal.ammo},weapon:p.arsenal.current,mount:p.mount.state};
       }
     };

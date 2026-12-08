@@ -72,6 +72,7 @@ import { mineRoutes } from './world/mines';
 import { canopyRoutes } from './world/canopy';
 import { heartRoutes } from './world/heartwood';
 import { ThinFade } from './game/occluders';
+import { Unstuck, isOpen, nearestOpen, stampAt, type Freed, type Ground } from './game/unstuck';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -132,6 +133,11 @@ async function boot(): Promise<void> {
   arsenal.drawnMuzzle = (o) => avatar.muzzle(o);   // over the shoulder the tracer leaves the hunter's drawn gun
   arsenal.waterY = (x, z) => world.waterY(x, z);   // a shot into a river or a pond strikes its surface (fx.impact 'water')
   game.charts = { save: fogSave, load: fogLoad };   // the maps' fog of discovery rides in the save
+  // docs/SAVES.md: the save writes only open ground, stamped with the world round it; a load trusts a
+  // saved place (the hunter's, the mount's) only while that world is unchanged (src/game/unstuck.ts)
+  const ground: Ground = { physics, height: groundHeight, water: (x, y, z) => (y > -15 ? waterLevel(x, z) : -Infinity) };   // the river has no water in the mines
+  game.grounds = { open: (x, y, z) => isOpen(ground, x, y, z), stamp: (x, y, z) => stampAt(ground, x, y, z) };
+  const unstuck = new Unstuck(ground);
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
   if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
   if (q.has('all')) for (const w of WEAPON_ORDER) game.player.unlockWeapon(w);
@@ -196,8 +202,21 @@ async function boot(): Promise<void> {
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean; warming?: boolean } | null = null;
   const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
   // Continue: back on the safe ground the hunter saved on, or at the settlement they last checked in at (Director.resumePoint), never the new-game spawn; debug URLs keep their own spawn
-  game.where = () => attract || game.player.dead || director.ride || going ? null : { x: player.body.position.x, y: player.body.position.y, z: player.body.position.z, yaw: rig.yaw };
-  if ([...q.keys()].every((k) => k === 'go' || k === 'ui' || k === 'tier' || k === 'continue')) { const r = director.resumePoint(game.resumeAt); player.teleport(r.x, r.y + 0.1, r.z); at[0] = r.x; at[1] = r.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE); }
+  // the place written is open ground only: where the hunter stands when it is, else the last safe spot (src/game/unstuck.ts)
+  game.where = () => {
+    if (attract || game.player.dead || director.ride || going) return null;
+    const p = player.body.position;
+    if (isOpen(ground, p.x, p.y, p.z)) return { x: p.x, y: p.y, z: p.z, yaw: rig.yaw };
+    const l = unstuck.lastSafe; return l ? { x: l.x, y: l.y, z: l.z, yaw: rig.yaw } : null;
+  };
+  if ([...q.keys()].every((k) => k === 'go' || k === 'ui' || k === 'tier' || k === 'continue')) {
+    const r = director.resumePoint(game.resumeAt, (x, y, z) => nearestOpen(ground, x, y, z));
+    // the settlement's spot too is stood on open ground (a remaster can set a table on it)
+    const o = isOpen(ground, r.x, r.y + 0.02, r.z) ? null : nearestOpen(ground, r.x, r.y, r.z);
+    if (o) { r.x = o.x; r.y = o.y; r.z = o.z; }
+    player.teleport(r.x, r.y + 0.1, r.z); at[0] = r.x; at[1] = r.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE);
+    unstuck.reset(r);
+  }
   const resumeTravel = () => {
     const saved = game.journey;
     if (saved?.ride && director.resumeRide(saved.ride.id, saved.ride.seconds)) {
@@ -215,7 +234,7 @@ async function boot(): Promise<void> {
       ride: r ? { id: r.id, seconds: r.t } : undefined,
       mount: !game.player.dead && mount.state !== 'stabled' && game.mounts.has(mount.def.id)
         ? { id: mount.def.id, aboard: mount.aboard, x: mount.position.x,
-          y: mount.position.y, z: mount.position.z, yaw: mount.yaw } : undefined };
+          y: mount.position.y, z: mount.position.z, yaw: mount.yaw, world: stampAt(ground, mount.position.x, mount.position.y, mount.position.z) } : undefined };
   };
   if (attract) game.quiet = true;
   const env = new RealmEnv(gfx);
@@ -332,10 +351,31 @@ async function boot(): Promise<void> {
   let markT = 0, placeKey = '';
   const panels = new Panels({
     root: document.getElementById('ui')!, input, game, layout: () => hud.layout, playerPos: () => player.body.position, playerYaw: () => rig.yaw,
-    markers: () => hud.markers, equip: (w) => arsenal.equip(w),
+    markers: () => hud.markers, equip: (w) => arsenal.equip(w), unstuck: () => unstuckNow(),
     onClose: () => { if(attract && titleEl){titleEl.style.display='';document.getElementById('ui')!.style.display='none';} },
     questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
   });
+  // the hunter freed: onto open ground nearby, else back at the last settlement (the quest's respawn)
+  const freeHunter = (fr: Freed, say?: string): string => {
+    let to = fr.to, yaw = rig.yaw, where = '';
+    if (!to) { const r = director.resumePoint(null); const o = isOpen(ground, r.x, r.y + 0.02, r.z) ? null : nearestOpen(ground, r.x, r.y, r.z); to = o ?? r; yaw = r.yaw; where = placeName(game.player.safeLoc as never) || 'the last safe place'; }
+    player.teleport(to.x, to.y + 0.05, to.z); rig.yaw = yaw; rig.snap(player.body.position);
+    unstuck.reset(to);
+    const text = say ?? (where ? `You were stuck: back at ${where}` : 'You were stuck: moved to open ground');
+    if (!say) bus.emit('toast', { text, kind: 'info' });
+    (globalThis as unknown as { __unstuck?: Freed[] }).__unstuck?.push(fr);
+    return text;
+  };
+  // Settings > Unstuck: open ground nearby; pressed again within 8 s (or nothing near), the last settlement
+  let unstuckAt = -Infinity;
+  const unstuckNow = (): string | null => {
+    if (attract || ending) return null;
+    if (game.player.dead || director.ride || going) return 'Not now';
+    if (mount.aboard) return 'Get down from your mount first';
+    const again = performance.now() - unstuckAt < 8000; unstuckAt = performance.now();
+    const p = player.body.position, to = again ? null : unstuck.escape(p, 1.5);
+    return freeHunter({ why: 'buried', to }, to ? 'Moved to open ground nearby' : `Back at ${placeName(game.player.safeLoc as never) || 'the last safe place'}`);
+  };
   // lane R4-B: a fair first minute: nothing attacks a new hunter before the warden's talk is over and a gun is in hand, nor anyone in a talk (ai/calm.ts)
   { const q1 = MAIN_QUEST_ORDER[0], wi = QUESTS[q1].steps.findIndex((s) => s.objectives.some((o) => o.kind === 'talk')); let opened = false;
     sim.calm = () => { const st = game.quests.status(q1), r = calmRule({ firstQuest: st === 'active', wardenDone: st === 'done' || game.quests.stepIndex(q1) > wi, armed: !!arsenal.current, talking: hud.talking || !!panels.open, opened }); opened = r.opened; return r.calm; }; }
@@ -523,6 +563,11 @@ async function boot(): Promise<void> {
     hud.mounted = mount.aboard;
     if (!hold) physics.step(dt);
     const feet = player.body.position, v = player.velocity;
+    // the unstuck watcher: buried, wedged, in a crease, out of the zone, falling with no floor, held under, NaN (src/game/unstuck.ts)
+    if (!hold && !player.frozen && !mount.aboard && player.climbing < 0) {
+      const fr = unstuck.update(dt, { x: feet.x, y: feet.y, z: feet.z, vx: v.x, vy: v.y, vz: v.z, grounded: player.grounded, sliding: player.body.sliding, swimming: player.swimming, pushing: Math.hypot(intent.x, intent.y) > 0.3 });
+      if (fr) freeHunter(fr);
+    }
     HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
     // lane W: no mount indoors. Set down inside astride (a teleport, a load), she is on foot there and the
     // animal waits outside the door (src/game/mount.ts waitOutside)

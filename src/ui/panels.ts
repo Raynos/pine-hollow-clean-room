@@ -36,6 +36,8 @@ export interface PanelDeps {
   questMarker: () => Vec3 | null;
   equip: (w: WeaponId | null) => void;
   onClose?: () => void;
+  /** Settings > Journey > Unstuck: move the hunter to open ground nearby (pressed again soon: back to the last settlement). Says what it did, or null when it is not for now (the title). */
+  unstuck?: () => string | null;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -440,7 +442,8 @@ export class Panels {
       + `<div class="pp-card"><h4 class="pp-h">Journey</h4><dl class="pp-kv"><dt>Level</dt><dd>${g.player.level}</dd><dt>Time in the forest</dt><dd>${play >= 60 ? `${Math.floor(play / 60)} h ${play % 60} min` : `${play} min`}</dd><dt>Quests completed</dt><dd>${this.completedCount()}</dd></dl>`
       + (this.confirmNew
         ? `<div class="pp-confirm"><p>Begin again from the South Track? Your ranger, bags and journal will be <b>erased</b>. This cannot be undone.</p><div class="pp-acts"><button type="button" class="pp-btn" data-act="cancelnew">Keep playing</button><button type="button" class="pp-btn warn" data-act="confirmnew">Erase and begin</button></div></div>`
-        : `<div class="pp-acts"><button type="button" class="pp-btn" data-act="newgame">New game</button></div>`)
+        : `<div class="pp-acts">${this.d.unstuck ? `<button type="button" class="pp-btn" data-act="unstuck">Unstuck</button>` : ''}<button type="button" class="pp-btn" data-act="newgame">New game</button></div>`
+          + (this.d.unstuck ? `<p class="pp-hint">Caught in a rock, a wall or a crack? Unstuck moves you to open ground nearby; press it again to go back to the last settlement.</p>` : ''))
       + `</div></div>`;
   }
 
@@ -611,6 +614,7 @@ export class Panels {
       case 'minirot': g.setSetting('minimapRotate', arg === 'turn'); break;
       case 'aimhelp': g.setSetting('aimHelp', arg === 'on'); break;
       case 'fightview': g.setSetting('fightView', arg === 'tp' ? 'tp' : 'fp'); break;
+      case 'unstuck': { const said = this.d.unstuck?.(); if (said === null || said === undefined) break; this.close(); this.d.game.bus.emit('toast', { text: said, kind: 'info' }); return; }
       case 'newgame': this.confirmNew = true; break;
       case 'cancelnew': this.confirmNew = false; break;
       case 'confirmnew': g.newGame(); location.reload(); return;

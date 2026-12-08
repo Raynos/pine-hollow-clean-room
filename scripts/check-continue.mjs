@@ -15,7 +15,7 @@ const cases=handins?MAIN_QUEST_ORDER.map(q=>q+':-1'):
   file?MAIN_QUEST_ORDER.flatMap(q=>QUESTS[q].steps.map((_,i)=>q+':'+i)):
   ['fight','cart_glimmer','whisper_lift','canoe_run','zip_crag','mounted','summoned','dead','talk','panel','legacy'];
 const b=await browserSession(port,handins?'continue-handins':file?'continue-slots':'continue-states');
-const read=()=>JSON.parse(localStorage.getItem('ph.save.v1'));
+const read=()=>JSON.parse(localStorage.getItem('ph.save.v2'));
 const readSlot='('+read.toString()+')()';
 try {
   await b.call('Page.enable');
@@ -45,7 +45,7 @@ try {
         // This is the exact slot written at the live quest-step event.
         // No intervening save can normalize the data before Continue sees it.
         g.restore(f.slot);
-        localStorage.setItem('ph.save.v1',JSON.stringify(f.slot));
+        localStorage.setItem('ph.save.v2',JSON.stringify(f.slot));
       } else {
         const q=g.quests;
         for(const id of [...MAIN_QUEST_ORDER.slice(0,8),'sq_canoe','sq_zipline']){
@@ -83,7 +83,7 @@ try {
       if(name==='legacy'){
         for(const k of ['journey','beaten','mounts','at','settings','charts','finds','sights'])delete s[k];
         delete s.player.ammo;
-        localStorage.setItem('ph.save.v1',JSON.stringify(s));
+        localStorage.setItem('ph.save.v2',JSON.stringify(s));
       }
       // Preserve this explicit save while the fixture is being unloaded.
       const {Save}=await import('/src/game/save.ts'); Save.detach();

@@ -91,7 +91,7 @@
           'M opens the map. Places fill in as you find them.',
         ];
         try {
-          const save=JSON.parse(localStorage.getItem('ph.save.v1')||'null');
+          const save=JSON.parse(localStorage.getItem('ph.save.v2')||'null');
           const done=save?.quests?.done||{};
           if(done.mq9_king) TIPS.splice(0,TIPS.length,'The forest legends still roam. Look for marks on the hunting board.','Old roads still hold field notes and hidden trails.');
           else if(done.mq6_forge || save?.player?.level>=10) TIPS.splice(0,TIPS.length,'The Whisper Lift carries hunters into Silverbough.','Switch map layers to follow a trail above or below you.');

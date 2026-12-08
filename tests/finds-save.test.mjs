@@ -9,12 +9,12 @@ after(unload);
 
 test('an old save: its find: entries move out of the collectibles into the finds', async () => {
   const { parseSave } = await load('/src/game/save.ts');
-  const d = parseSave({ v: 1, collected: ['lore_1', 'find:old_road:4', 'lore_2', 'find:old_road:4:end'], defeated: {}, settings: {} });
+  const d = parseSave({ v: 2, collected: ['lore_1', 'find:old_road:4', 'lore_2', 'find:old_road:4:end'], defeated: {}, settings: {} });
   assert.deepEqual(d.collected, ['lore_1', 'lore_2']);
   assert.deepEqual(d.finds, ['find:old_road:4', 'find:old_road:4:end']);
   assert.deepEqual(d.sights, []);
   // a new save keeps them apart, and junk is dropped
-  const e = parseSave({ v: 1, collected: ['lore_1'], finds: ['find:a:1', 7], sights: ['find:a:2', null], defeated: {}, settings: {} });
+  const e = parseSave({ v: 2, collected: ['lore_1'], finds: ['find:a:1', 7], sights: ['find:a:2', null], defeated: {}, settings: {} });
   assert.deepEqual(e.finds, ['find:a:1']);
   assert.deepEqual(e.sights, ['find:a:2']);
 });

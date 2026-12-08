@@ -58,7 +58,7 @@ async function main() {
         const saved=JSON.parse(readFileSync(process.env.PH_SLOT,'utf8'))[process.env.PH_STEP]?.slot;
         if(!saved)throw Error('Missing checkpoint '+process.env.PH_STEP);
         await b.call('Page.addScriptToEvaluateOnNewDocument',{source:
-          "localStorage.setItem('ph.save.v1',"+JSON.stringify(JSON.stringify(saved))+")"});
+          "localStorage.setItem('ph.save.v2',"+JSON.stringify(JSON.stringify(saved))+")"});
         entry='go';
       }
       await b.call('Page.navigate',{url:'http://localhost:'+port+'/?'+entry+'&ui=desktop'+(def?'&lvl='+def.level+'&skip='+[...prior].join(','):'')});

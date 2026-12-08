@@ -1,7 +1,19 @@
-// Versioned localStorage save. Survives corrupt JSON, missing fields and storage that throws
-// (private mode, quota, sandboxed iframes): in those cases the game simply runs unsaved.
-export const SAVE_KEY = 'ph.save.v1';
-export const SAVE_VERSION = 1;
+// Versioned localStorage save (docs/SAVES.md). Survives storage that throws (private mode, quota,
+// sandboxed iframes): the game simply runs unsaved. A save that is not this version (or not JSON)
+// is dropped, its key removed: never half-loaded.
+//
+// v2 (ph.save.v2): the hunter's place is written with the stamp of the world round it
+// (src/game/unstuck.ts); a place whose world has changed since is not trusted on load.
+// Change the save's schema: bump SAVE_VERSION and migrate or drop. Change the world: nothing to
+// bump, the stamp changes by itself.
+export const SAVE_KEY = 'ph.save.v2';
+export const SAVE_VERSION = 2;
+/**
+ * Keys the builds before v2 wrote with progress or places in them, removed on every read or write of
+ * the slot so no old place is ever trusted (ph.save.v1 held raw positions, with no world stamp, and
+ * the fog of the maps). The preferences stay: ph.hints, ph.hold, ph.input, ph.audio.
+ */
+export const LEGACY_KEYS: readonly string[] = ['ph.save.v1'];
 /** Autosave writes at most this often (ms). */
 export const SAVE_INTERVAL = 5000;
 
@@ -31,8 +43,10 @@ export interface SaveData {
   settings: Settings;
   /** per-layer map data kept by the UI (the fog of discovery, src/ui/atlas.ts); opaque strings */
   charts?: Record<string, string>;
-  /** where the hunter stood (feet) and faced when this was written; Continue uses it on safe ground */
+  /** where the hunter stood (feet) and faced when this was written, always open ground; Continue uses it on safe ground */
   at?: SavedPlace | null;
+  /** the stamp of the world round `at` when it was written (src/game/unstuck.ts stampAt); `at` is trusted only while it matches */
+  world?: string | null;
   /** lane V: gathering, recipes, loads, upgrades, caches, puzzles, buy-back (Hobby.toJSON; validated by Hobby.fromJSON) */
   hobby?: unknown;
   /** lane Y: the lodge as a home: stash, Rested, trophies, the daily board, deeds, tallies (Home.toJSON; validated by Home.fromJSON) */
@@ -42,7 +56,8 @@ export interface SaveData {
 export interface Journey {
   weapon: string | null;
   ride?: { id: string; seconds: number };
-  mount?: SavedPlace & { id: string; aboard: boolean };
+  /** where the mount waits, with the stamp of the world round it (dropped when that changed) */
+  mount?: SavedPlace & { id: string; aboard: boolean; world?: string };
 }
 
 /** A spot in the world and the way the camera faced (CameraRig yaw). */
@@ -66,7 +81,7 @@ function storage(): Storage | null {
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const finite = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 
-/** Turn untrusted parsed JSON into SaveData, or null if it is not a v1 save at all. */
+/** Turn untrusted parsed JSON into SaveData, or null if it is not a save of this version at all. */
 export function parseSave(raw: unknown): SaveData | null {
   if (!isObj(raw) || raw.v !== SAVE_VERSION) return null;
   const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
@@ -91,7 +106,7 @@ export function parseSave(raw: unknown): SaveData | null {
     safeLoc: typeof raw.safeLoc === 'string' ? raw.safeLoc : '',
     settings,
     charts: isObj(raw.charts) ? Object.fromEntries(Object.entries(raw.charts).filter((e): e is [string, string] => typeof e[1] === 'string')) : {},
-    at: parsePlace(raw.at), beaten: strs(raw.beaten ?? Object.keys(defeated)),
+    at: parsePlace(raw.at), world: typeof raw.world === 'string' ? raw.world : null, beaten: strs(raw.beaten ?? Object.keys(defeated)),
     journey: parseJourney(raw.journey),
     hobby: raw.hobby,
     home: raw.home,
@@ -105,7 +120,7 @@ function parseJourney(value: unknown): Journey | undefined {
   if (isObj(r) && typeof r.id === 'string' && typeof r.seconds === 'number'
     && Number.isFinite(r.seconds) && r.seconds >= 0) out.ride = { id: r.id, seconds: r.seconds };
   if (spot && isObj(m) && typeof m.id === 'string')
-    out.mount = { ...spot, id: m.id, aboard: m.aboard === true };
+    out.mount = { ...spot, id: m.id, aboard: m.aboard === true, ...(typeof m.world === 'string' ? { world: m.world } : {}) };
   return out;
 }
 
@@ -116,7 +131,14 @@ export class SaveManager {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private listening = false;
 
-  constructor(readonly key = SAVE_KEY) {}
+  constructor(readonly key = SAVE_KEY, readonly legacy: readonly string[] = LEGACY_KEYS) {}
+
+  /** The slot, with the old builds' keys removed first (every read and write: a missing key costs nothing). */
+  private store(): Storage | null {
+    const s = storage();
+    if (s) for (const k of this.legacy) { try { s.removeItem(k); } catch { /* storage unavailable */ } }
+    return s;
+  }
 
   /** Bind the state owner and hook page-lifecycle flushes (once). */
   attach(src: Savable): void {
@@ -146,7 +168,7 @@ export class SaveManager {
   /** Write now. Returns false when there is nothing bound or storage refused. */
   save(): boolean {
     this.cancel();
-    const s = storage();
+    const s = this.store();
     if (!this.src || !s) return false;
     try {
       const data = this.src.snapshot();
@@ -161,16 +183,17 @@ export class SaveManager {
     }
   }
 
-  /** Read the save without applying it. */
+  /** Read the save without applying it. A save that is not JSON or not this version is dropped (its key removed). */
   peek(): SaveData | null {
-    const s = storage();
+    const s = this.store();
     if (!s) return null;
-    try {
-      const txt = s.getItem(this.key);
-      return txt ? parseSave(JSON.parse(txt)) : null;
-    } catch {
-      return null;
-    }
+    let txt: string | null;
+    try { txt = s.getItem(this.key); } catch { return null; }
+    if (!txt) return null;
+    let d: SaveData | null = null;
+    try { d = parseSave(JSON.parse(txt)); } catch { d = null; }
+    if (!d) { try { s.removeItem(this.key); } catch { /* storage unavailable */ } }
+    return d;
   }
 
   exists(): boolean { return this.peek() !== null; }
@@ -192,7 +215,7 @@ export class SaveManager {
   reset(): void {
     this.cancel();
     this.dirty = false;
-    try { storage()?.removeItem(this.key); } catch { /* storage unavailable: nothing to delete */ }
+    try { this.store()?.removeItem(this.key); } catch { /* storage unavailable: nothing to delete */ }
   }
 
   private cancel(): void {

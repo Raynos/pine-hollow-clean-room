@@ -35,10 +35,10 @@ async function fresh(m, place = { x: -60, y: 1, z: 130, yaw: 0.5 }) {
 
 test('a saved place survives the round trip, and junk is dropped', async () => {
   const { parseSave } = await mods();
-  assert.deepEqual(parseSave({ v: 1, at: { x: 1, y: 2, z: 3, yaw: 0.5 } }).at, { x: 1, y: 2, z: 3, yaw: 0.5 });
-  assert.equal(parseSave({ v: 1, at: { x: 1, y: 'a', z: 3, yaw: 0 } }).at, null);
-  assert.equal(parseSave({ v: 1, at: { x: 1, y: 2, z: NaN, yaw: 0 } }).at, null);
-  assert.equal(parseSave({ v: 1 }).at, null, 'an old save has no place');
+  assert.deepEqual(parseSave({ v: 2, at: { x: 1, y: 2, z: 3, yaw: 0.5 } }).at, { x: 1, y: 2, z: 3, yaw: 0.5 });
+  assert.equal(parseSave({ v: 2, at: { x: 1, y: 'a', z: 3, yaw: 0 } }).at, null);
+  assert.equal(parseSave({ v: 2, at: { x: 1, y: 2, z: NaN, yaw: 0 } }).at, null);
+  assert.equal(parseSave({ v: 2 }).at, null, 'a save with no place has none');
 });
 
 test('xp gained seconds before the page goes is kept, with the place and the quest step', async () => {
@@ -156,7 +156,7 @@ test('the live journey and kill history survive cooldown expiry and older saves'
   assert.equal(game.player.magazine('rifle'), 2);
   assert.ok(game.beaten.has('bs_chief'));
   assert.equal(game.isDefeated('bs_chief'), false);
-  const legacy = m.parseSave({ v: 1, defeated: { el_whitemuzzle: 1000 }, player: { hp: 0 } });
+  const legacy = m.parseSave({ v: 2, defeated: { el_whitemuzzle: 1000 }, player: { hp: 0 } });
   game.restore(legacy);
   assert.ok(game.player.dead);
   game.respawn();
