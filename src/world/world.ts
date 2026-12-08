@@ -6,20 +6,19 @@ import { pending } from '../core/gfx';
 import { Layer, type Physics } from '../core/physics';
 import { Terrain } from './terrain';
 import { Forest } from './forest';
-import { giantShell } from './treegen';
 import { Sky } from './sky';
 import { Scatter } from './scatter';
 import { CanopyOcclusion } from './canopyocclusion';
 import { cullOff, installCulling } from './lod';   // lane P
 import { batchStatic } from './batch';   // lane T
-import { Heartpine, trunkShell } from './heartpine';
+import { Heartpine } from './heartpine';
 import { buildHeartwood, placeHeartLocs, prepareHeart } from './heartwood';
 import { Atmos } from './atmos';
-import { Species, groundNormal, waterLevel } from './layout';
+import { waterLevel } from './layout';
 import { loc, locPos } from './locs';
 import type { Realm, Vec3 } from '../game/types';
 import { Lamps } from './lamps';
-import { solidHulls, taperedCapsule } from './solids';
+import { placeSurfaceSolids } from './solidworld';
 import { buildSites } from './sites';
 import { Water } from './water';
 import { buildSites2, type Spinner } from './sites2';
@@ -150,44 +149,9 @@ export class World {
     }else await finish();
   }
 
+  /** The surface's solids (src/world/solidworld.ts: the tests build the same). */
   private colliders(): void {
-    const ph = this.physics;
-    const t = Terrain.collider();
-    ph.label = 'terrain';
-    ph.ground = { handle: ph.addTrimesh(t.vertices, t.indices, 'ground'), height: Terrain.heightAt, normal: groundNormal };
-    for (const tr of this.forest.all) {
-      if (tr.r < 0.1) continue;
-      ph.label = tr.sp === Species.Giant ? 'giant' : 'tree';
-      if (tr.sp === Species.Giant) {
-        // the core, and round it the flare as drawn (the same seeds forest.ts builds the three giant models from)
-        ph.addCylinder(tr.x, tr.y + tr.s * 0.5, tr.z, tr.s * 0.5, tr.r * 0.92, 'wood');
-        const sh = giantShell([11, 23, 37][tr.variant % 3]), v = sh.vertices, rs = tr.r / 4.6, sc = tr.s / 165, c = Math.cos(tr.rot), sn = Math.sin(tr.rot);
-        for (let i = 0; i < v.length; i += 3) { const x = v[i] * rs, z = v[i + 2] * rs; v[i] = tr.x + x * c + z * sn; v[i + 1] = tr.y + v[i + 1] * sc; v[i + 2] = tr.z - x * sn + z * c; }
-        ph.addTrimesh(v, sh.indices, 'wood');
-        continue;
-      }
-      const hh = tr.s * 0.42;
-      ph.addCylinder(tr.x, tr.y + hh, tr.z, hh, Math.max(0.14, tr.r * 0.85), 'wood');
-    }
-    // Rocks, stumps and logs collide as what is drawn: convex hulls of the mesh at its instance
-    // matrix (a log in pieces along its length, so the hull hugs it). Anything that stands lower than
-    // knee height is walked over with no collider at all.
-    for (const s of this.scatter.solids) {
-      ph.label = s.kind;
-      for (const pts of solidHulls(s)) ph.addHull(pts, s.kind === 'rock' ? 'stone' : 'wood', Layer.World);
-    }
-    // Heartpine: a hollow trimesh of the bark (the Heartwood is inside), plus the great roots.
-    ph.label = 'heartpine';
-    { const s = trunkShell(); ph.addTrimesh(s.vertices, s.indices, 'wood'); }
-    ph.label = 'heartroot';
-    // each span of a root is the tapered capsule its tube is drawn as (the hull of its two end
-    // spheres), so its back is one smooth surface to walk along or over, with no dips between balls
-    const rs = this.heart.rootSamples;
-    for (let i = 0; i + 7 < rs.length; i += 4) {
-      if (((i / 4) % 10) === 9) continue;
-      ph.addHull(taperedCapsule(rs[i], rs[i + 1], rs[i + 2], rs[i + 3], rs[i + 4], rs[i + 5], rs[i + 6], rs[i + 7]), 'wood', Layer.World);
-    }
-    ph.label = '';
+    placeSurfaceSolids(this.physics, { trees: this.forest.all, scatter: this.scatter.solids, heartRoots: this.heart.rootSamples });
   }
 
   update(cam: THREE.Camera, dt: number): void {

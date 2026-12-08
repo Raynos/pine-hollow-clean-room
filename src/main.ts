@@ -72,7 +72,7 @@ import { mineRoutes } from './world/mines';
 import { canopyRoutes } from './world/canopy';
 import { heartRoutes } from './world/heartwood';
 import { ThinFade } from './game/occluders';
-import { Unstuck, isOpen, nearestOpen, stampAt, type Freed, type Ground } from './game/unstuck';
+import { Unstuck, isOpen, nearestOpen, stampAt, type Freed, type Ground, type Spot } from './game/unstuck';
 
 async function boot(): Promise<void> {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -136,8 +136,16 @@ async function boot(): Promise<void> {
   // docs/SAVES.md: the save writes only open ground, stamped with the world round it; a load trusts a
   // saved place (the hunter's, the mount's) only while that world is unchanged (src/game/unstuck.ts)
   const ground: Ground = { physics, height: groundHeight, water: (x, y, z) => (y > -15 ? waterLevel(x, z) : -Infinity) };   // the river has no water in the mines
-  game.grounds = { open: (x, y, z) => isOpen(ground, x, y, z), stamp: (x, y, z) => stampAt(ground, x, y, z) };
+  game.grounds = { open: (x, y, z) => isOpen(ground, x, y, z), stamp: (x, y, z) => stampAt(ground, x, y, z), ready: (x, y, z) => world.readyAt(realmAt(x, y + 1, z), y) };
   const unstuck = new Unstuck(ground);
+  // docs/SAVES.md: every teleport goes through open ground (a respawn, a ride's end, a door, Continue, a
+  // dismount, a rescue): put in a solid, the hunter stands on the nearest open ground they can reach
+  const placeHunter = (x: number, y: number, z: number, lift = 0.05): Spot => {
+    const s = unstuck.settle({ x, y, z }) ?? { x, y, z };
+    player.teleport(s.x, s.y + lift, s.z);
+    unstuck.reset(s);
+    return s;
+  };
   // a fresh profile on the title writes nothing until the player begins (so it offers New Journey only)
   if (q.has('new') || !game.continueGame()) { game.quiet = attract; game.newGame(!attract); }
   if (q.has('all')) for (const w of WEAPON_ORDER) game.player.unlockWeapon(w);
@@ -179,12 +187,12 @@ async function boot(): Promise<void> {
   let hurtFx = 0;
   const director = new Director({ game, sim, world });
   director.onPlayerHit = (dealt) => { if (dealt > 0) { hurtFx = Math.min(1, hurtFx + 0.35 + dealt / game.player.maxHp * 2); rig.shake(0.35 + dealt / game.player.maxHp * 1.5); audio.play('hurt', { volume: 0.8 }); } };
-  director.onRespawn = (p) => { player.teleport(p.x, p.y + 0.2, p.z); { const lk = director.respawnLook; if (director.respawnLoc) { rig.yaw = Math.atan2(-(lk.x - p.x), -(lk.z - p.z)); rig.pitch = 0; } } rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
+  director.onRespawn = (p) => { placeHunter(p.x, p.y, p.z, 0.2); { const lk = director.respawnLook; if (director.respawnLoc) { rig.yaw = Math.atan2(-(lk.x - p.x), -(lk.z - p.z)); rig.pitch = 0; } } rig.snap(player.body.position); gfx.fx.saturation = 1; audio.play('respawn'); };
   director.onRideEnd = (id, p0) => {
     // step off onto solid ground: the car itself is not a floor
     // lane N hook: on the floor there, not up to a metre over it, and on dry ground, never in the river
     // lane U: no cut of the camera here: it eases from the ride's end to where she steps off (rig.ts lag)
-    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); player.teleport(p.x, p.y + 0.05, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
+    const p = stepOff(world, p0.x, p0.y, p0.z, director.rideDest(id)); placeHunter(p.x, p.y, p.z); audio.stopLoop('ride'); audio.play(id.startsWith('cart') ? 'cart_brake' : id.includes('lift') ? 'lift_stop' : 'land_soft'); };
   for (const id in ANCHORS) { const a = ANCHORS[id]; director.place(id, a.x, a.ground ? groundHeight(a.x, a.z) : a.y, a.z); }
   // the far side of every threshold, and the rides and maps of the other realms
   const INSIDE: Record<string, [string, string]> = {
@@ -206,33 +214,38 @@ async function boot(): Promise<void> {
   game.where = () => {
     if (attract || game.player.dead || director.ride || going) return null;
     const p = player.body.position;
-    if (isOpen(ground, p.x, p.y, p.z)) return { x: p.x, y: p.y, z: p.z, yaw: rig.yaw };
+    // (never a spot the hunter is going nowhere on: a trap no test sees is open ground to every test)
+    if (!unstuck.suspect && isOpen(ground, p.x, p.y, p.z)) return { x: p.x, y: p.y, z: p.z, yaw: rig.yaw };
     const l = unstuck.lastSafe; return l ? { x: l.x, y: l.y, z: l.z, yaw: rig.yaw } : null;
   };
   if ([...q.keys()].every((k) => k === 'go' || k === 'ui' || k === 'tier' || k === 'continue')) {
     const r = director.resumePoint(game.resumeAt, (x, y, z) => nearestOpen(ground, x, y, z));
     // the settlement's spot too is stood on open ground (a remaster can set a table on it)
-    const o = isOpen(ground, r.x, r.y + 0.02, r.z) ? null : nearestOpen(ground, r.x, r.y, r.z);
-    if (o) { r.x = o.x; r.y = o.y; r.z = o.z; }
-    player.teleport(r.x, r.y + 0.1, r.z); at[0] = r.x; at[1] = r.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE);
-    unstuck.reset(r);
+    const o = placeHunter(r.x, r.y, r.z, 0.1); at[0] = o.x; at[1] = o.z; rig.yaw = at[2] = r.yaw; rig.pitch = 0; rig.snap(player.body.position); sim.grace(RESPAWN_GRACE);
   }
+  // a saved mount in a realm not built yet (the horse on the surface, on a deep Continue) waits for it:
+  // judged then (its world unchanged, open ground) and set down, and kept in every save till then
+  let mountLater: NonNullable<typeof game.journey>['mount'] | null = null;
+  const resumeMount = (m: NonNullable<typeof game.journey>['mount'] & object) => {
+    if (!game.grounds?.ready?.(m.x, m.y, m.z)) { mountLater = m; return; }
+    mountLater = null;
+    if (!game.mountPlaceOk(m)) return;
+    stable.resume(m);
+    mount = stable.current;
+  };
   const resumeTravel = () => {
     const saved = game.journey;
     if (saved?.ride && director.resumeRide(saved.ride.id, saved.ride.seconds)) {
       const p = director.ride!.pos;
       player.teleport(p.x,p.y,p.z);
-    } else if (saved?.mount) {
-      stable.resume(saved.mount);
-      mount = stable.current;
-    }
+    } else if (saved?.mount) resumeMount(saved.mount);
   };
   if (!attract) resumeTravel();
   game.liveJourney = () => {
     const r = director.ride;
     return { weapon: arsenal.current,
       ride: r ? { id: r.id, seconds: r.t } : undefined,
-      mount: !game.player.dead && mount.state !== 'stabled' && game.mounts.has(mount.def.id)
+      mount: mountLater ? { ...mountLater } : !game.player.dead && mount.state !== 'stabled' && game.mounts.has(mount.def.id)
         ? { id: mount.def.id, aboard: mount.aboard, x: mount.position.x,
           y: mount.position.y, z: mount.position.z, yaw: mount.yaw, world: stampAt(ground, mount.position.x, mount.position.y, mount.position.z) } : undefined };
   };
@@ -256,6 +269,7 @@ async function boot(): Promise<void> {
   const actors = new Actors(director, fx, physics, realm => world.ready(realm));
   world.lamps.add(actors.glows());
   world.onRealmReady = (realm,group) => {
+    if (mountLater && realmAt(mountLater.x, mountLater.y + 1, mountLater.z) === realm) resumeMount(mountLater);
     if (realm === 'mines' || realm === 'heartwood') {
       const interior = group.getObjectByName('heartwood:inner') ?? group;
       env.only[realm] = [interior]; interior.visible = env.id === realm;
@@ -359,8 +373,7 @@ async function boot(): Promise<void> {
   const freeHunter = (fr: Freed, say?: string): string => {
     let to = fr.to, yaw = rig.yaw, where = '';
     if (!to) { const r = director.resumePoint(null); const o = isOpen(ground, r.x, r.y + 0.02, r.z) ? null : nearestOpen(ground, r.x, r.y, r.z); to = o ?? r; yaw = r.yaw; where = placeName(game.player.safeLoc as never) || 'the last safe place'; }
-    player.teleport(to.x, to.y + 0.05, to.z); rig.yaw = yaw; rig.snap(player.body.position);
-    unstuck.reset(to);
+    placeHunter(to.x, to.y, to.z); rig.yaw = yaw; rig.snap(player.body.position);
     const text = say ?? (where ? `You were stuck: back at ${where}` : 'You were stuck: moved to open ground');
     if (!say) bus.emit('toast', { text, kind: 'info' });
     (globalThis as unknown as { __unstuck?: Freed[] }).__unstuck?.push(fr);
@@ -371,7 +384,8 @@ async function boot(): Promise<void> {
   const unstuckNow = (): string | null => {
     if (attract || ending) return null;
     if (game.player.dead || director.ride || going) return 'Not now';
-    if (mount.aboard) return 'Get down from your mount first';
+    // astride (or getting on or off): off the animal at once, which waits there, and the hunter onto open ground
+    if (mount.aboard) mount.dropRider();
     const again = performance.now() - unstuckAt < 8000; unstuckAt = performance.now();
     const p = player.body.position, to = again ? null : unstuck.escape(p, 1.5);
     return freeHunter({ why: 'buried', to }, to ? 'Moved to open ground nearby' : `Back at ${placeName(game.player.safeLoc as never) || 'the last safe place'}`);
@@ -520,12 +534,14 @@ async function boot(): Promise<void> {
   await prepareEntry(player.body.position);
   (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, home, firstHop, atlas: { NAV, fog, buildLinks } };
   let firstDraw = true;
+  let wasAboard = mount.aboard;
   let last = performance.now();
   const frame = (now: number) => {
     const pos = player.body.position, realm = realmAt(pos.x,pos.y+1,pos.z);
     if (!world.readyAt(realm,pos.y)) {
       // A door has already painted black. Stop physics until its floor exists.
       void world.ensureAt(realm,pos.y).then(async () => {
+        placeHunter(pos.x, pos.y, pos.z, 0);
         await prepareEntry(pos); last = performance.now(); requestAnimationFrame(frame);
       }).catch(showError);
       return;
@@ -564,10 +580,16 @@ async function boot(): Promise<void> {
     if (!hold) physics.step(dt);
     const feet = player.body.position, v = player.velocity;
     // the unstuck watcher: buried, wedged, in a crease, out of the zone, falling with no floor, held under, NaN (src/game/unstuck.ts)
+    // and the no-progress watch, fed the stick in world space (unstuck-shared.ts)
     if (!hold && !player.frozen && !mount.aboard && player.climbing < 0) {
-      const fr = unstuck.update(dt, { x: feet.x, y: feet.y, z: feet.z, vx: v.x, vy: v.y, vz: v.z, grounded: player.grounded, sliding: player.body.sliding, swimming: player.swimming, pushing: Math.hypot(intent.x, intent.y) > 0.3 });
+      const ys = Math.sin(intent.yaw), yc = Math.cos(intent.yaw);
+      const fr = unstuck.update(dt, { x: feet.x, y: feet.y, z: feet.z, vx: v.x, vy: v.y, vz: v.z, grounded: player.grounded, sliding: player.body.sliding, swimming: player.swimming, pushing: Math.hypot(intent.x, intent.y) > 0.3,
+        pushX: intent.x * yc - intent.y * ys, pushZ: -intent.x * ys - intent.y * yc, jump: intent.jump });
       if (fr) freeHunter(fr);
-    }
+    } else unstuck.pause(feet);
+    // off the animal (a dismount, a throw): onto open ground
+    if (wasAboard && !mount.aboard && !hold && !player.frozen) placeHunter(feet.x, feet.y, feet.z, 0);
+    wasAboard = mount.aboard;
     HERE.room = roomAt(feet.x, feet.y + 1, feet.z);
     // lane W: no mount indoors. Set down inside astride (a teleport, a load), she is on foot there and the
     // animal waits outside the door (src/game/mount.ts waitOutside)
@@ -667,7 +689,7 @@ async function boot(): Promise<void> {
     gfx.fx.damage = Math.min(1, hurtFx + Math.max(0, low - 0.65) * 1.2 * (0.7 + 0.3 * Math.sin(now / 160)));
     if (going) {
       going.t += sdt; gfx.fx.fade = Math.min(1, going.t / 0.4);
-      if (!going.done && going.t >= 0.45) { going.done = true; const crossing = going, d = going.to; player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position);
+      if (!going.done && going.t >= 0.45) { going.done = true; const crossing = going, d = going.to; if (world.readyAt(realmAt(d.x,d.y+1,d.z),d.y)) placeHunter(d.x, d.y, d.z, 0.15); else player.teleport(d.x, d.y + 0.15, d.z); rig.yaw = d.yaw; rig.pitch = 0; rig.snap(player.body.position);
         if (world.readyAt(realmAt(d.x,d.y+1,d.z),d.y) && realmAt(d.x,d.y+1,d.z) !== director.area.realm) {
           crossing.warming = true;
           void prepareEntry(player.body.position).finally(() => { crossing.warming = false; });

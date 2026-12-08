@@ -70,12 +70,11 @@ test('the stamp is the world\'s: the same build gives the same stamp, the hunter
   const before = spots.map((s) => m.U.stampAt(g, s.x, s.y, s.z));
   assert.deepEqual(spots.map((s) => m.U.stampAt(g, s.x, s.y, s.z)), before, 'deterministic');
   assert.ok(before.every((s) => /^[0-9a-f]{16}$/.test(s)));
-  // a second build of the forest floor, from scratch, stamps the same
-  const { forestWorld } = await import('./forestworld.mjs');
-  const again = (await forestWorld(true)).ph, L = m.layout;
+  // a second build of the whole world, from scratch, stamps the same
+  const again = (await gameWorld(true)).ph, L = m.layout;
   const g2 = { physics: again, height: L.groundHeight, water: g.water };
+  assert.deepEqual(spots.map((s) => m.U.stampAt(g2, s.x, s.y, s.z)), before, 'the same build, built again');
   const s0 = spots[0];
-  assert.equal(m.U.stampAt(g2, s0.x, s0.y, s0.z), before[0], 'the same build, built again');
   // the hunter's own capsule (Layer.Player, no body) and a beast's (Layer.Enemy), moved about
   const hunter = new m.PlayerController(ph, L.waterLevel);
   hunter.teleport(s0.x, s0.y, s0.z);
@@ -134,9 +133,10 @@ test('a pre-fix save (ph.save.v1, raw place, no stamp) is dropped and its key re
   g.dispose();
 });
 
-test('a save with a bad schema version, or not JSON, is dropped and its key removed', async () => {
+test('a save of an older schema version, or not JSON, is dropped and its key removed', async () => {
   const m = await mods();
-  for (const bad of [JSON.stringify({ v: 99, player: {} }), JSON.stringify({ player: {} }), '{"v":2,', 'null', '[2]']) {
+  // (an older version; a newer one is left alone: tests/unstuck.test.mjs)
+  for (const bad of [JSON.stringify({ v: 1, player: {} }), JSON.stringify({ player: {} }), '{"v":2,', 'null', '[2]']) {
     store.set(m.S.SAVE_KEY, bad);
     assert.equal(m.S.Save.peek(), null, bad);
     assert.equal(store.has(m.S.SAVE_KEY), false, `removed: ${bad}`);
@@ -306,18 +306,36 @@ test('unstuck: wedged (pushing, not moving, no footing) and a crease (no footing
   assert.equal(got, null);
 });
 
+/** Walk the watcher across open ground from `s` along +x for `secs` (0.5 m/s): the spots stood on and walked off become the last safe spot. */
+function walk(m, w, s, secs) {
+  for (let t = 0; t < secs; t += 1 / 60) {
+    const x = s.x + t * 0.5, f = m.U.floorAt(m.ground, x, s.y + 3, s.z, 0, 8);
+    const fr = w.update(1 / 60, still({ x, y: f.y, z: s.z }, { vx: 0.5, pushing: true, pushX: 1, pushZ: 0 }));
+    if (fr) return fr;
+  }
+  return null;
+}
+
 test('unstuck: out of the zone, fallen through the world, NaN -> the last safe spot or the respawn', async () => {
   const m = await mods(), s = openAt(m, ...LODGE_YARD), w = new m.U.Unstuck(m.ground);
+  w.reset(s);
   assert.equal(hold(w, still(s), 0.5), null);
-  assert.deepEqual(w.lastSafe, { x: s.x, y: s.y, z: s.z }, 'the last safe spot is open ground stood on');
+  assert.equal(w.lastSafe, null, 'stood on, not walked off: not yet the last safe spot');
+  assert.equal(walk(m, w, s, 1.6), null);
+  assert.ok(w.lastSafe && Math.hypot(w.lastSafe.x - s.x, w.lastSafe.z - s.z) < 0.8, 'open ground stood on and walked off');
+  const was = { ...w.lastSafe };
   let f = w.update(1 / 60, still({ x: 300, y: 5, z: s.z }));
-  assert.equal(f?.why, 'out'); assert.deepEqual(f.to, w.lastSafe);
+  assert.equal(f?.why, 'out'); assert.deepEqual(f.to, was);
+  // (a rescue is a teleport: it clears the last safe spot, which the next walk makes again)
+  assert.equal(w.lastSafe, null);
+  walk(m, w, s, 1.6); const was2 = { ...w.lastSafe };
   f = w.update(1 / 60, still({ ...s, y: -300 }, { grounded: false, vy: -40 }));
-  assert.equal(f?.why, 'fell'); assert.deepEqual(f.to, { x: s.x, y: s.y, z: s.z });
+  assert.equal(f?.why, 'fell'); assert.deepEqual(f.to, was2);
   // falling with no floor anywhere below (under the terrain, outside the mines)
+  walk(m, w, s, 1.6); const was3 = { ...w.lastSafe };
   f = null;
   for (let i = 0, y = -120; i < 120 && !f; i++, y -= 20 / 60) f = w.update(1 / 60, still({ x: -200, y, z: 200 }, { grounded: false, vy: -20 }));
-  assert.equal(f?.why, 'fell'); assert.deepEqual(f.to, { x: s.x, y: s.y, z: s.z });
+  assert.equal(f?.why, 'fell'); assert.deepEqual(f.to, was3);
   f = w.update(1 / 60, still({ ...s, x: NaN }));
   assert.equal(f?.why, 'nan'); assert.equal(f.to, null, 'NaN: the respawn');
   f = w.update(1 / 60, still(s, { vy: Infinity }));
@@ -343,8 +361,9 @@ test('unstuck: held under water -> out onto dry open ground', async () => {
 
 test('unstuck: the last safe spot is only ever open ground', async () => {
   const m = await mods(), s = openAt(m, ...LODGE_YARD), w = new m.U.Unstuck(m.ground);
-  hold(w, still(s), 0.5);
-  const safe = w.lastSafe;
+  walk(m, w, { ...s, x: s.x - 2 }, 2.4);
+  const safe = { ...w.lastSafe };
+  assert.ok(w.lastSafe);
   hold(w, still({ ...s, x: s.x + 1 }, { sliding: true }), 0.5);
   hold(w, still({ ...s, x: s.x + 2 }, { swimming: true, grounded: false }), 0.5);
   hold(w, still({ ...s, x: s.x + 3, y: s.y + 0.6 }, { grounded: false }), 0.5);

@@ -57,6 +57,16 @@ export function trunkShell(): { vertices: Float32Array; indices: Uint32Array } {
   return { vertices: v, indices: Uint32Array.from(idx) };
 }
 
+/** (x, y, z) is inside the bark as trunkShell() builds it (world space): in the Heartwood's hollows or
+ *  in the wood round them (heartwood.ts heartRock tells which). Above the cup rim it is open sky. */
+export function insideBark(x: number, y: number, z: number): boolean {
+  const gy = groundHeight(MANA.x, MANA.z), h = y - gy;
+  if (h < -12 || h > HEART.rimY) return false;
+  const [ax, az] = HEART.axis(h), dx = x - MANA.x - ax, dz = z - MANA.z - az, r = Math.hypot(dx, dz);
+  if (r > HEART.outer(h) * 1.6) return false;
+  return r < HEART.outer(h) * 0.985 * HEART.shape(Math.atan2(-dz, dx), h);
+}
+
 /** Is a crown-local point inside the crown cup's wood or the open arena above it (no foliage there)? */
 function inCup(x: number, y: number, z: number): boolean {
   if (y < HEART.cupY0 - 6) return false;

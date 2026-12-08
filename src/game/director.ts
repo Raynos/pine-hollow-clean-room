@@ -918,7 +918,8 @@ export class Director {
         const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.39, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
         if (!w.ground!(x, cy + 2.5, z, 7, 0.35, gh) || !gh.walkable || gh.ny < 0.8 || Math.abs(gh.y - cy) > 3) continue;
         if (w.waterY(x, z) > gh.y + 0.3) continue;
-        if (w.clear && !w.clear(x, gh.y, z, 0.45, 0.25, 1.9)) continue;
+        // (room for the body as it is set down: main.ts lifts a respawn 0.2 m, docs/SAVES.md)
+        if (w.clear && !w.clear(x, gh.y, z, 0.45, 0.25, 2.2)) continue;
         // in the open: the way down the road (or to the hub) is not walled off
         const tx = road ? road[0] : cx, tz = road ? road[1] : cz, l = Math.hypot(tx - x, tz - z) || 1, s = Math.min(6, l);
         if (!w.los(x, gh.y + 1.5, z, x + ((tx - x) / l) * s, gh.y + 1.5, z + ((tz - z) / l) * s)) continue;
@@ -958,7 +959,7 @@ export class Director {
       const P = s.path.pts;
       // only where there is room to stand (docs/SAVES.md: the zipline off the Cinder Lookout starts
       // at its rail, inside the rail's box; the arena's own floor is found below)
-      if (this.world.clear && !this.world.clear(P[0], P[1], P[2], 0.3, 0.5, 1.8)) continue;
+      if (this.world.clear && !this.world.clear(P[0], P[1], P[2], 0.3, 0.5, 2.1)) continue;
       o.x = P[0]; o.y = P[1]; o.z = P[2];
       return o;
     }
@@ -974,7 +975,7 @@ export class Director {
       for (const r of [R, R * 0.6, 3, 1.8]) for (let k = 0; k < 8; k++) {
         const a = a0 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.785, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r;
         const y = this.world.floorY(x, b.y + 1.5, z);
-        if (y !== null && Math.abs(y - b.y) < 2.5 && (!this.world.clear || this.world.clear(x, y, z, 0.3, 0.5, 1.8))) { o.x = x; o.y = y; o.z = z; return o; }
+        if (y !== null && Math.abs(y - b.y) < 2.5 && (!this.world.clear || this.world.clear(x, y, z, 0.3, 0.5, 2.1))) { o.x = x; o.y = y; o.z = z; return o; }
       }
       return o;
     }

@@ -1,6 +1,7 @@
 // Versioned localStorage save (docs/SAVES.md). Survives storage that throws (private mode, quota,
-// sandboxed iframes): the game simply runs unsaved. A save that is not this version (or not JSON)
-// is dropped, its key removed: never half-loaded.
+// sandboxed iframes): the game simply runs unsaved. A save of an older version (or not JSON) is
+// dropped, its key removed: never half-loaded. A newer build's save is left alone: not loaded, not
+// removed, never written over (several builds share one origin).
 //
 // v2 (ph.save.v2): the hunter's place is written with the stamp of the world round it
 // (src/game/unstuck.ts); a place whose world has changed since is not trusted on load.
@@ -80,6 +81,11 @@ function storage(): Storage | null {
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const finite = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+
+/** Parsed JSON that a newer build wrote (its version is higher than this build's). */
+export function isNewer(raw: unknown): boolean {
+  return isObj(raw) && typeof raw.v === 'number' && raw.v > SAVE_VERSION;
+}
 
 /** Turn untrusted parsed JSON into SaveData, or null if it is not a save of this version at all. */
 export function parseSave(raw: unknown): SaveData | null {
@@ -165,11 +171,12 @@ export class SaveManager {
   /** Write now if anything changed since the last write. */
   flush(): void { if (this.dirty) this.save(); }
 
-  /** Write now. Returns false when there is nothing bound or storage refused. */
+  /** Write now. Returns false when there is nothing bound or storage refused, or the slot holds a newer build's save (never written over). */
   save(): boolean {
     this.cancel();
     const s = this.store();
     if (!this.src || !s) return false;
+    if (this.newer(s)) return false;
     try {
       const data = this.src.snapshot();
       data.savedAt = Date.now();
@@ -183,17 +190,27 @@ export class SaveManager {
     }
   }
 
-  /** Read the save without applying it. A save that is not JSON or not this version is dropped (its key removed). */
+  /**
+   * Read the save without applying it. A save that is not JSON or an older version is dropped (its key
+   * removed). A newer build's save (several builds share one origin: an older one cached there) is left
+   * alone: not read, not removed (docs/SAVES.md).
+   */
   peek(): SaveData | null {
     const s = this.store();
     if (!s) return null;
     let txt: string | null;
     try { txt = s.getItem(this.key); } catch { return null; }
     if (!txt) return null;
-    let d: SaveData | null = null;
-    try { d = parseSave(JSON.parse(txt)); } catch { d = null; }
+    let raw: unknown = null, d: SaveData | null = null;
+    try { raw = JSON.parse(txt); d = parseSave(raw); } catch { d = null; }
+    if (isNewer(raw)) return null;
     if (!d) { try { s.removeItem(this.key); } catch { /* storage unavailable */ } }
     return d;
+  }
+
+  /** The slot holds a save a newer build wrote (a higher version): this build leaves it alone. */
+  private newer(s: Storage): boolean {
+    try { const txt = s.getItem(this.key); return !!txt && isNewer(JSON.parse(txt)); } catch { return false; }
   }
 
   exists(): boolean { return this.peek() !== null; }
@@ -211,11 +228,11 @@ export class SaveManager {
     }
   }
 
-  /** Delete the save. */
+  /** Delete the save (never a newer build's: that one is left alone). */
   reset(): void {
     this.cancel();
     this.dirty = false;
-    try { this.store()?.removeItem(this.key); } catch { /* storage unavailable: nothing to delete */ }
+    try { const s = this.store(); if (s && !this.newer(s)) s.removeItem(this.key); } catch { /* storage unavailable: nothing to delete */ }
   }
 
   private cancel(): void {

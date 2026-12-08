@@ -151,7 +151,14 @@ export class Game {
    * (src/game/unstuck.ts). With it, a save only ever writes open ground, stamped, and a load drops
    * a saved place (the hunter's, the mount's) whose world has changed.
    */
-  grounds: { open(x: number, y: number, z: number): boolean; stamp(x: number, y: number, z: number): string } | null = null;
+  grounds: { open(x: number, y: number, z: number): boolean; stamp(x: number, y: number, z: number): string;
+    /** the realm at (x, y, z) is built (a deep Continue builds the surface later): a place there can be judged */
+    ready?(x: number, y: number, z: number): boolean } | null = null;
+  /** The saved mount's place is kept: unchanged world round it, open ground (judged once its realm is built). */
+  mountPlaceOk(m: SavedPlace & { world?: string }): boolean {
+    const g = this.grounds;
+    return !g || (m.world === g.stamp(m.x, m.y, m.z) && g.open(m.x, m.y, m.z));
+  }
   /** What the last load did with the saved place: kept, dropped because the world round it changed, or there was none. */
   placeFrom: 'kept' | 'world' | 'none' = 'none';
   /** Write on page hide even if nothing was marked: the hunter is in play and has a place to keep. */
@@ -237,8 +244,9 @@ export class Game {
     this.journey = d.journey ? { ...d.journey } : undefined;
     // a saved place is trusted only in the world it was saved in (and only on open ground): the
     // progress loads either way, the place does not (Continue stands the hunter at the last settlement)
+    // (a mount in a realm not built yet, the surface on a deep Continue, is judged when it is: main.ts)
     const g = this.grounds, m = this.journey?.mount;
-    if (g && m && (m.world !== g.stamp(m.x, m.y, m.z) || !g.open(m.x, m.y, m.z))) delete this.journey!.mount;
+    if (g && m && (!g.ready || g.ready(m.x, m.y, m.z)) && !this.mountPlaceOk(m)) delete this.journey!.mount;
     this.beaten.clear();
     for (const id of d.beaten ?? Object.keys(d.defeated)) this.beaten.add(id);
     this.player.fromJSON(d.player);

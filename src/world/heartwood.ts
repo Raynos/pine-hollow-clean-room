@@ -651,10 +651,21 @@ const yieldMain = (): Promise<void> => new Promise((r) => { const ch = new Messa
 
 type HeartPart = 'all' | 'crown' | 'inner';
 
+/** The Heartwood's field (d < 0 air, the hollows; d > 0 the wood round them), built once. */
+let FIELD: SdfField | null = null;
+const heartField = (): SdfField => FIELD ??= buildScene(P()).build();
+/**
+ * A body with its feet at (x, y, z) would be in the wood, not in a hollow (its middle, 1 m up, in
+ * rock). Asked only inside the Heartpine's bark (heartpine.ts insideBark): the bark is a hollow shell
+ * Rapier sees the skin of, and the land and roots inside it read as open ground (the review's Unstuck
+ * landed 52 of 189 presses there).
+ */
+export function heartRock(x: number, y: number, z: number): boolean { return heartField().eval(x, y + 1, z) >= 0; }
+
 export function prepareHeart(part: HeartPart, onProgress?: (f: number) => void) {
   const p = P();
   const scene = buildScene(p);
-  const field = scene.build();
+  const field = FIELD = scene.build();
   const keep=(bottom:number,top:number)=>part==='all'||(part==='crown'?top>p.Fa-1:bottom<=p.Fa-1);
   const meshInput=meshSignature(field,0.5);
   const chunks=packedCave(part==='crown'?'heartCrown':'heartwood',meshInput).then(pack=>pack ? pack.filter(c=>keep(c.origin[1],c.origin[1]+12.5)) :

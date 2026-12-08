@@ -17,6 +17,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { footingY } from '../game/footing';
+import { insideMesh, lineClear, overlapsInto, type P3 } from '../game/unstuck-shared';
 
 /** Collision membership bits (16 available). `Ward`: the doorways of a safe settlement's buildings,
  *  solid to enemies only (the enemy floor query must include it; the hunter, the camera, bullets and
@@ -128,6 +129,12 @@ export class Physics {
   /** World colliders moved or toggled by hand after they are built (a hinged door's leaf and its
    *  plug): not part of the fixed world, so the world stamp leaves them out (src/game/unstuck.ts). */
   readonly moving = new Set<number>();
+  /** Trimeshes whose inside is solid (a giant's root flare, an open tube with the land inside it): a
+   *  point in one is inside a solid, though Rapier's overlap tests see only the skin (insideSolid). */
+  readonly volumes = new Set<number>();
+  /** Shells with their own inside test (the Heartpine's bark: inside it is wood but for the
+   *  Heartwood's hollows), for insideSolid. */
+  readonly shells: { handle: number; inside(x: number, y: number, z: number): boolean }[] = [];
   /** Y-axis cylinder centred at (cx, cy, cz). */
   addCylinder(cx: number, cy: number, cz: number, halfHeight: number, radius: number,
     tag?: unknown, layer: Layer = Layer.World, fades = true): number {
@@ -187,6 +194,8 @@ export class Physics {
     this.labels.delete(handle);
     this.noStand.delete(handle);
     this.moving.delete(handle);
+    this.volumes.delete(handle);
+    { const i = this.shells.findIndex((sh) => sh.handle === handle); if (i >= 0) this.shells.splice(i, 1); }
     if (this.fadeRadii.delete(handle)) {
       const i = this.uprights.findIndex(post => post.handle === handle);
       if (i >= 0) this.uprights.splice(i,1);
@@ -337,6 +346,30 @@ export class Physics {
     } finally {
       this.overlapCb = prev;
     }
+  }
+
+  /**
+   * The solid (x, y, z) is inside though no overlap test sees it, or null: a shell's own test (the
+   * Heartpine's bark), else a volume trimesh by ray-crossing parity (unstuck-shared.ts insideMesh).
+   * Only meshes marked as volumes count: the land, the caves and the decks are sheets, not solids.
+   */
+  insideSolid(x: number, y: number, z: number): number | null {
+    for (const sh of this.shells) if (sh.inside(x, y, z)) return sh.handle;
+    if (!this.volumes.size) return null;
+    this.refresh(Layer.World);
+    return insideMesh(RAPIER, this.world, x, y, z, queryGroups(Layer.World), (c) => this.volumes.has(c.handle))?.handle ?? null;
+  }
+
+  /** Add to `out` the handle of every collider in `mask` a ball at (x, y, z) overlaps. */
+  overlapsInto(x: number, y: number, z: number, r: number, mask: number, out: Set<number>): Set<number> {
+    this.refresh(mask);
+    return overlapsInto(RAPIER, this.world, x, y, z, r, queryGroups(mask), out);
+  }
+
+  /** Nothing in `mask` on the straight line from a to b but the colliders in `skip`. */
+  lineClear(a: P3, b: P3, mask: number, skip: ReadonlySet<number>): boolean {
+    this.refresh(mask);
+    return lineClear(RAPIER, this.world, a, b, queryGroups(mask), skip);
   }
 
   private readonly box = new RAPIER.Cuboid(0.5, 0.5, 0.5);

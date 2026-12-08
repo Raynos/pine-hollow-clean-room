@@ -376,6 +376,17 @@ export class Mount {
     return false;
   }
 
+  /**
+   * Unstuck astride (docs/SAVES.md): the rider is off at once, wherever the animal stands, and it waits
+   * there (whistled for, it comes); the caller sets her down on open ground. No refusal: a rider held in
+   * a trap must never be told to find clear ground first.
+   */
+  dropRider() {
+    if (!this.aboard) return;
+    this.stable();
+    this.state = transition(this.state, 'arrive');
+  }
+
   park() {
     const wasOut = this.state !== 'stabled';
     this.stable();

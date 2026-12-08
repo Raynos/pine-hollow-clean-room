@@ -1,33 +1,73 @@
-// The whole zone's collision world in one Physics, built in node (docs/SAVES.md): the forest floor
-// (tests/forestworld.mjs: terrain, trunks, settlements), the canopy, the mines and the Heartwood,
-// as src/world/world.ts builds them into one world in the game, with the queries the Director and
-// the enemy sim ask of it (the same rules as World.floorY / los / ground / clear). Not here, as in
-// forestworld.mjs: the scattered rocks, stumps and logs (model files the browser loads).
+// The whole zone's collision world in one Physics, built in node in the game's own order
+// (src/world/world.ts World.build, docs/SAVES.md): the scattered rocks, stumps and logs from the
+// shipped model files, the settlements, the Heartwood, the mines, the canopy, then the surface's
+// solids through src/world/solidworld.ts placeSurfaceSolids, the very function World.colliders
+// calls: the land, every trunk with the giants' root flares, the scatter and the Heartpine's bark
+// and roots. With it, the queries the Director and the enemy sim ask of the world (the same rules
+// as World.floorY / los / ground / clear).
+import { readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import { load } from './load.mjs';
-import { forestWorld } from './forestworld.mjs';
 import { stubDom } from '../scripts/canvas-stub.mjs';
 
+const ROOT = new URL('..', import.meta.url).pathname;
+
+/** fetch() and <img> for three.js's GLTFLoader in node: the model files come from public/, textures fail (none are needed). */
+function modelFiles() {
+  globalThis.ProgressEvent ??= class { constructor(t, o = {}) { this.type = t; Object.assign(this, o); } };
+  globalThis.Request = class { constructor(url, init = {}) { this.url = String(url); this.headers = init.headers ?? new Headers(); this.signal = init.signal; this.credentials = init.credentials; } };
+  globalThis.fetch = async (req) => {
+    const url = typeof req === 'string' ? req : req.url;
+    const p = join(ROOT, 'public', url.replace(/^\.?\//, ''));
+    if (!existsSync(p)) return new Response(null, { status: 404 });
+    return new Response(readFileSync(p), { status: 200 });
+  };
+  const img = () => { const ls = {}; return { style: {}, setAttribute() {}, removeEventListener() {}, addEventListener(t, f) { (ls[t] ??= []).push(f); }, set src(_v) { setTimeout(() => (ls.error ?? []).forEach((f) => f({})), 0); } }; };
+  const ns = globalThis.document.createElementNS, el = globalThis.document.createElement;
+  globalThis.document.createElementNS = (n, t) => (t === 'img' ? img() : ns(n, t));
+  globalThis.document.createElement = (t) => (t === 'img' ? img() : el(t));
+  globalThis.URL.createObjectURL ??= () => 'blob:x';
+}
+
 let cached = null;
-export async function gameWorld() {
-  if (cached) return cached;
+/** The world, built once per test file (`fresh`: a new one, not cached: two builds compare). */
+export async function gameWorld(fresh = false) {
+  if (cached && !fresh) return cached;
   stubDom();
-  const log = console.warn, info = console.info; console.warn = () => {}; console.info = () => {};
+  const log = console.warn, info = console.info, clog = console.log, err = console.error;
+  console.warn = () => {}; console.info = () => {}; console.log = () => {}; console.error = () => {};
   try {
-    const { ph, layout: L } = await forestWorld(true);
+    modelFiles();
     const THREE = await import('three');
-    const { Layer } = await load('/src/core/physics.ts');
+    const { Physics, Layer } = await load('/src/core/physics.ts');
+    const ph = await Physics.create();
+    const L = await load('/src/world/layout.ts');
     const { Lamps } = await load('/src/world/lamps.ts');
     const { DECKS } = await load('/src/world/kit.ts');
     const { locPos } = await load('/src/world/locs.ts');
-    const lamps = new Lamps(3);
-    ph.label = 'canopy'; (await load('/src/world/canopy.ts')).buildCanopy(ph, lamps);
-    ph.label = 'mines'; await (await load('/src/world/mines.ts')).buildMines(ph, lamps);
+    const { Heartpine } = await load('/src/world/heartpine.ts');
+    const { Scatter } = await load('/src/world/scatter.ts');
+    const { placeHeartLocs } = await load('/src/world/heartwood.ts');
+    const { placeMineLocs } = await load('/src/world/mineplan.ts');
+    const { placeSurfaceSolids } = await load('/src/world/solidworld.ts');
+    const lamps = new Lamps(3), heart = new Heartpine(), scatter = new Scatter();
+    // World.build, stage by stage
+    await scatter.build(false);
+    ph.label = 'site';
+    (await load('/src/world/sites.ts')).buildSites(ph, lamps);
+    (await load('/src/world/sites2.ts')).buildSites2(ph, lamps, []);
+    (await load('/src/world/sites3.ts')).buildSites3(ph, lamps, heart.rootSamples);
+    placeHeartLocs(); placeMineLocs();
     ph.label = 'heartwood'; await (await load('/src/world/heartwood.ts')).buildHeartwood(ph, lamps);
+    ph.label = 'mines'; await (await load('/src/world/mines.ts')).buildMines(ph, lamps);
+    ph.label = 'canopy'; (await load('/src/world/canopy.ts')).buildCanopy(ph, lamps);
+    placeSurfaceSolids(ph, { trees: L.trees(), scatter: scatter.solids, heartRoots: heart.rootSamples });
     ph.label = '';
     const o = new THREE.Vector3(), d = new THREE.Vector3(), DOWN = new THREE.Vector3(0, -1, 0);
     const walk = new Map();
     const walkable = (h, tag) => { let w = walk.get(h); if (w === undefined) { w = tag === 'ground' || DECKS.has(h) || ph.isMesh(h); walk.set(h, w); } return w; };
     const world = {
+      physics: ph,
       floorY(x, yHint, z) { const hit = ph.raycast(o.set(x, yHint + 1.5, z), DOWN, 7, Layer.World | Layer.Ward); return hit ? hit.point.y : null; },
       los(ax, ay, az, bx, by, bz) { d.set(bx - ax, by - ay, bz - az); const len = d.length(); if (len < 0.01) return true; d.multiplyScalar(1 / len); return !ph.raycast(o.set(ax, ay, az), d, len, Layer.World); },
       waterY: (x, z) => L.waterLevel(x, z),
@@ -55,7 +95,8 @@ export async function gameWorld() {
     };
     /** the ground as the save and the unstuck watcher read it (src/main.ts) */
     const ground = { physics: ph, height: L.groundHeight, water: (x, y, z) => (y > -15 ? L.waterLevel(x, z) : -Infinity) };
-    cached = { ph, world, ground, layout: L };
-    return cached;
-  } finally { console.warn = log; console.info = info; }
+    const built = { ph, world, ground, layout: L, scatter, heart };
+    if (!fresh) cached = built;
+    return built;
+  } finally { console.warn = log; console.info = info; console.log = clog; console.error = err; }
 }
