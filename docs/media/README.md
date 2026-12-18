@@ -44,7 +44,7 @@ caption says so and starts "Weak:".
 | [combat/](combat/README.md)     | Weapons, creatures, legends, bosses   |
 | [features/](features/README.md) | One showcase per system               |
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
-| [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
+| [trailer/](trailer/README.md)   | Three trailers; the polished 30 s cut |
 
 | Section   | Files                                        | Size     |
 |-----------|----------------------------------------------|----------|
@@ -54,8 +54,8 @@ caption says so and starts "Weak:".
 | combat/   | 28 stills, 84 takes                          | 9.6 MB   |
 | features/ | 21 stills, 63 takes                          | 5.8 MB   |
 | clips/    | 17 videos with posters, silent               | 19.6 MB  |
-| trailer/  | 4 trailers with sound, 4 posters             | 39.9 MB  |
-| Total     | 139 stills (417 takes), 17 clips, 4 trailers | 102.5 MB |
+| trailer/  | 5 trailers with sound, 5 posters             | 83.2 MB  |
+| Total     | 139 stills (417 takes), 17 clips, 5 trailers | 145.8 MB |
 
 Every still is shot three times, once per layout with that layout's
 own HUD: portrait, landscape and desktop (golden frames keep the HUD
@@ -162,6 +162,14 @@ a pool of three browsers.
 - **Trailers** are recorded the same way at 1920x1080 and 1080x1920
   with the HUD off, cut to a 120 bpm grid, and scored offline from the
   game's own audio code (`tools/media/trailer/audio.ts`).
+- **The polished 30 s trailer** (`trailer/pine-hollow-trailer-30s.mp4`,
+  2026-12-18, from commit `635f9f8`) is landscape only, crf 16 capped
+  at 11 Mbps so foliage and water stay clean, with a sound-design layer
+  (`tools/media/trailer/design-30.json`, laid by `polish.mjs`). At about
+  43 MB it is over the 15 MB trailer cap, so `tools/media/floors.json`
+  gives it its own (`trailers.maxMBFor`, 45 MB), and `check.mjs` reads
+  that per-file cap before the general one. Its storyboard and bar are
+  `trailer/TRAILER-30.md`.
 - Every shot starts from a fresh save with the phone quality tier, a
   seeded RNG and natural spawns off. Most stage the scene directly:
   the story is stepped to the right quest, the hunter is teleported,
