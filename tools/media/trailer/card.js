@@ -22,6 +22,9 @@
         await T.boot({ card: true });
         if (A.trailer.hud) A.trailer.hud(false);
         await A.trailer.cardScene(M, A);
+        // a card may bring its own title markup (W.html, a promise of HTML) and style (W.css);
+        // W.flash false drops the white flash, which reads as a flat white frame in a cut
+        const titleHtml = W.html ? await W.html() : `<div class="tc-title">${esc(W.title)}</div>`;
         const css = document.createElement('style');
         css.textContent = '.tcard{position:fixed;inset:0;z-index:99999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;font-family:system-ui,sans-serif;color:#fff;text-align:center}'
           + ' .tcard .tc-title{font-size:clamp(44px,11vw,120px);font-weight:900;letter-spacing:.04em;text-shadow:0 4px 18px #000a;animation:tc-in .5s cubic-bezier(.2,1.4,.4,1) both}'
@@ -30,10 +33,10 @@
           + ' .tcard .tc-flash{position:absolute;inset:0;background:#fff;animation:tc-flash .5s ease-out both}'
           + ' @keyframes tc-flash{0%{opacity:1}100%{opacity:0}}'
           + ' @keyframes tc-in{0%{transform:scale(1.35);opacity:0}35%{opacity:1}100%{transform:scale(1);opacity:1}}'
-          + ' @keyframes tc-fade{0%{opacity:0}100%{opacity:.95}}';
+          + ' @keyframes tc-fade{0%{opacity:0}100%{opacity:.95}}' + (W.css || '');
         document.head.appendChild(css);
         const root = document.createElement('div'); root.className = 'tcard';
-        root.innerHTML = `<div class="tc-title">${esc(W.title)}</div><div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div><div class="tc-flash"></div>`;
+        root.innerHTML = `${titleHtml}<div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div>${W.flash === false ? '' : '<div class="tc-flash"></div>'}`;
         document.body.appendChild(root);
         await M.secs(0.5);
         H.freeze();

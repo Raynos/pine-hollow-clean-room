@@ -101,6 +101,8 @@ window.MEDIA_ADAPTER = {
     this._rigFov = null;
     this._face = null;
     this._track = null;
+    this._clean = false;
+    this._rigCam = null;
     // weather: the game asks q.has('rain') twice a frame, first for the shower it wants, then
     // whether to drop the dawn mist (src/main.ts). Answer per the weather this item wants.
     if (!URLSearchParams.prototype.__mediaHas) {
@@ -151,6 +153,51 @@ window.MEDIA_ADAPTER = {
       const up = g.actors.update.bind(g.actors);
       g.actors.__mediaUpdate = up;
       g.actors.update = (dt, camPos, feet) => { A.applyLens(); return up(dt, camPos, feet); };
+    }
+    // A.clean(true), for the trailer: the attack tells the game draws on the ground (circles and lines in
+    // src/world/creatures.ts, cones in src/game/tellfx.ts) stay hidden; the attacks themselves still run
+    const cr = g.creatures;
+    if (cr && !cr.__mediaUpdate) {
+      cr.__mediaUpdate = cr.update.bind(cr);
+      cr.update = (...a) => { const r = cr.__mediaUpdate(...a); if (A._clean && cr.tele) for (const m of cr.tele) m.visible = false; return r; };
+    }
+    // a fixed lens moves the game's camera off the hunter's shoulder, and the shot's crosshair ray starts
+    // at the camera (rayStart in src/game/ballistics.ts): while a lens is held, the arsenal aims from
+    // where the game's own rig put the camera this frame, so the shots fly where the hunter aims
+    const ars = g.arsenal;
+    if (!ars.__mediaUpdate) {
+      ars.__mediaUpdate = ars.update.bind(ars);
+      ars.update = (...a) => {
+        const c = g.gfx.camera.position, rc = A._rigCam;
+        if (!A._lens || !rc) return ars.__mediaUpdate(...a);
+        const x = c.x, y = c.y, z = c.z;
+        c.set(rc[0], rc[1], rc[2]);
+        try { return ars.__mediaUpdate(...a); } finally { c.set(x, y, z); }
+      };
+    }
+    // the avatar hides when the game's own camera comes close to her (rig.heroAlpha) or goes first
+    // person; under a held lens that camera is not the one drawing, so she stays drawn unless the shot
+    // is in first person (A._fpOk)
+    const av = g.avatar;
+    if (av && !av.__mediaHide) {
+      av.__mediaHide = av.setHidden.bind(av);
+      av.setHidden = (h) => av.__mediaHide(A._lens && !(A._fpOk && g.rig.fp > 0.55) ? false : h);
+    }
+    // posts and trunks between the game's camera and the hunter fade (src/game/occluders.ts ThinFade);
+    // under a held lens nothing is cut, so no trunk in the frame turns to a ghost
+    // a clean frame takes no blow: the hurt tint and its colour split stay off the picture
+    const fx = g.gfx.fx;
+    if (fx && !fx.__mediaClean) {
+      fx.__mediaClean = true;
+      for (const k of ['damage', 'chroma']) {
+        let v = fx[k];
+        Object.defineProperty(fx, k, { get: () => (A._clean ? 0 : v), set: (x) => { v = x; }, configurable: true });
+      }
+    }
+    const tf = g.thinFade;
+    if (tf && !tf.__mediaUpdate) {
+      tf.__mediaUpdate = tf.update.bind(tf);
+      tf.update = (cam, feet, mounted, see, talk) => tf.__mediaUpdate(cam, feet, mounted, A._lens ? 0 : see, talk);
     }
     g.panels.close();
     this.hideClutter();
@@ -207,6 +254,7 @@ window.MEDIA_ADAPTER = {
       return;
     }
     const f = window.__media.frame, cam = g.gfx.camera;
+    this._rigCam = [cam.position.x, cam.position.y, cam.position.z];
     const pos = typeof h.pos === 'function' ? h.pos(f) : h.pos;
     const at = typeof h.at === 'function' ? h.at(f) : h.at;
     cam.position.set(pos[0], pos[1], pos[2]);
@@ -232,6 +280,18 @@ window.MEDIA_ADAPTER = {
   track(e, at = 0.6) { this._track = e; this._trackAt = at; },
 
   god(on = true) { this._god = on; },
+
+  /**
+   * the trailer's clean world: no attack tells on the ground (creatures.ts circles and lines, and the
+   * cones of src/game/tellfx.ts, found by their uArc uniform). Foe bars, names and damage numbers are
+   * DOM (src/ui/hud.ts), never in a recorded frame.
+   */
+  clean(on = true) {
+    this._clean = on;
+    this.g.gfx.scene.traverse((o) => { const u = o.material && o.material.uniforms; if (u && u.uArc) o.material.visible = !on; });
+  },
+  /** the fight seen over the shoulder (Settings, Fight view): the hunter's own body holds and fires the weapon */
+  tp(on = true) { this.g.game.settings.fightView = on ? 'tp' : 'fp'; },
 
   /** ground height at (x, z) on the forest floor */
   ground(x, z) { return this.g.groundHeight(x, z); },
@@ -416,15 +476,28 @@ window.MEDIA_ADAPTER = {
       A._lens = null;
       if (window.__ph) A.stick(null);
     },
-    card: { title: 'PINE HOLLOW', sub: 'Forest, crown and deep', end: 'A boreal forest with a city in its crowns' },
+    // the title screen's own lockup (index.html #title): gold small caps, the serif name, the gold rule
+    // with its diamond, the italic line; no white flash (it reads as a flat white frame in a cut)
+    card: {
+      title: 'PINE HOLLOW', sub: 'A boreal forest with a city in its crowns', end: 'A forest of three realms', flash: false,
+      html: async () => '<div class="tc-small">A forest of three realms</div><div class="tc-title">Pine Hollow</div><div class="tc-rule"></div>',
+      css: " .tcard{gap:0;background:radial-gradient(64% 50% at 50% 50%,rgba(5,8,6,.7),rgba(5,8,6,.25) 70%,rgba(5,8,6,0) 100%)}"
+        + " .tcard .tc-small{font:600 clamp(12px,1.25vw,24px)/1 -apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.5em;text-indent:.5em;text-transform:uppercase;color:#e6c374;text-shadow:0 1px 10px #000d;animation:tc-fade .8s .1s both}"
+        + " .tcard .tc-title{margin:2.2vh 0 2vh;font:500 clamp(48px,8.4vw,164px)/1 'Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;letter-spacing:.1em;text-indent:.1em;color:#f6ecd2;text-shadow:0 2px 30px #000c,0 0 60px rgba(255,200,120,.2);animation:tc-in .7s cubic-bezier(.2,1.2,.4,1) both}"
+        + " .tcard .tc-rule{width:min(44vw,840px);height:2px;background:linear-gradient(90deg,transparent,#d9b462,transparent);position:relative;animation:tc-fade .8s .3s both}"
+        + " .tcard .tc-rule::after{content:'';position:absolute;left:50%;top:-5px;width:11px;height:11px;background:#d9b462;transform:translateX(-50%) rotate(45deg)}"
+        + " .tcard .tc-sub{margin-top:2.6vh;font:italic 500 clamp(18px,2vw,38px)/1.3 'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;letter-spacing:.04em;text-transform:none;color:#f1e8d2;text-shadow:0 1px 3px #000,0 2px 16px #000c;animation:tc-fade .8s .45s both}"
+        + " .tcard .tc-end{display:none}",
+    },
     async cardScene(M, A) {
       A.weather('clear');
       A.clear();
-      const p = A.at('dock');
-      A.place(p.x, p.z + 6, 0);
+      // Silverbough over the plaza, its ring deck and rope bridges: the city in the crowns the line names
+      const p = A.at('plaza');
+      A.place(p.x, p.z + 4, 0, p.y);
       const t0 = window.__media.frame;
-      // the title screen's own drift over the Stillwater toward the lodge lights (src/main.ts, attract)
-      M.cam({ pos: (f) => { const t = (f - t0) / 60, az = -2.3 + t * 0.02, d = 15 - t * 0.15; const cx = -72 + Math.sin(az) * d, cz = 150 + Math.cos(az) * d; return [cx, Math.max(A.ground(cx, cz), 0) + 2.4, cz]; }, at: [-72, A.ground(-72, 150) + 1.2, 150], fov: 55 });
+      const a = [p.x - 58, p.y + 20, p.z + 36], b = [p.x - 50, p.y + 17, p.z + 30];
+      M.cam({ pos: (f) => { const k = Math.min(1, (f - t0) / 360); return a.map((v, i) => v + (b[i] - v) * k); }, at: [p.x + 7, p.y + 8, p.z + 11], fov: 52 });
       await M.secs(0.5);
     },
   },

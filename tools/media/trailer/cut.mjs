@@ -5,10 +5,12 @@
 //
 // <frames dir> holds <shot>-l / <shot>-p (trailer/shoot.mjs), card-l / card-p
 // (shoot.mjs card) and trailer-<edit>.wav (render.mjs; without it the cut is
-// silent). Writes <name>-<edit>s.mp4 (landscape 1920x1080) and
-// <name>-<edit>s-portrait.mp4 (1080x1920): H.264 High, yuv420p, 30 fps,
+// silent). Writes <file>.mp4 (the edit's `file`, default <name>-<edit>s) (landscape 1920x1080) and
+// <file>-portrait.mp4 (1080x1920): H.264 High, yuv420p, 30 fps,
 // AAC 160k at -16 LUFS, faststart, capped near 3.5 Mbps to stay under about
-// 15 MB for 30 s. Then a poster JPEG per file (<file>-poster.jpg, at the
+// 15 MB for 30 s; an edit may set its own `crf`, `maxrate` and `bufsize`
+// (the trailer-30 cut is capped at 11 Mbps), and `grid: true` snaps every cut
+// to the frame nearest its beat. Then a poster JPEG per file (<file>-poster.jpg, at the
 // edit's `poster` beat, default the middle of the card) and a contact sheet
 // (a frame every half second) in <frames dir>/_edit, outside the repo.
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
@@ -42,9 +44,13 @@ for (const eid of EDITS) {
   if (!e) throw new Error('no edit ' + eid + ' in cuts.json');
   for (const asp of ASPECTS) {
     const seq = [], log = [];
-    let cardAt = -1;
+    const want = Math.round(e.beats * PER_BEAT);
+    let cardAt = -1, at = 0;
     for (const s of e.shots) {
-      const n = Math.round(s.beats * PER_BEAT);
+      // `grid: true`: frames from the beat grid, not per shot, so every cut lands on the frame nearest
+      // its beat with no drift (per shot, 2-beat shots of 34.6 frames round to 35 and slip by the card)
+      const n = e.grid ? Math.round((at + s.beats) * PER_BEAT) - Math.round(at * PER_BEAT) : Math.round(s.beats * PER_BEAT);
+      at += s.beats;
       let fr, name;
       if (s.card) {
         // the card is PNG screenshots; the concat demuxer takes one image format, so it joins as JPEG
@@ -60,17 +66,16 @@ for (const eid of EDITS) {
       log.push(`${(seq.length / FPS).toFixed(1).padStart(5)}s ${name} (${n} frames)`);
       seq.push(...fr);
     }
-    const want = Math.round(e.beats * PER_BEAT);
     if (seq.length !== want) throw new Error(`${eid} ${asp}: ${seq.length} frames, want ${want}`);
     const lst = join(work, `${eid}-${asp}.txt`);
     writeFileSync(lst, seq.map((p) => `file '${p}'\nduration ${(1 / FPS).toFixed(6)}\n`).join('') + `file '${seq[seq.length - 1]}'\n`);
     const size = asp === 'l' ? '1920:1080' : '1080:1920';
-    const base = `${cuts.name || 'trailer'}-${eid}s` + (asp === 'l' ? '' : '-portrait');
+    const base = (e.file || `${cuts.name || 'trailer'}-${eid}s`) + (asp === 'l' ? '' : '-portrait');
     const out = join(OUT, base + '.mp4'), wav = join(FR, `trailer-${eid}.wav`), dur = seq.length / FPS;
     const sound = existsSync(wav);
     const cmd = ['-f', 'concat', '-safe', '0', '-i', lst, ...(sound ? ['-i', wav] : []),
       '-vf', `scale=${size}:flags=lanczos:in_range=pc:out_range=tv,fps=${FPS},format=yuv420p`, '-color_range', 'tv', '-t', dur.toFixed(3),
-      '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-crf', '20', '-maxrate', '3.5M', '-bufsize', '7M',
+      '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-crf', String(e.crf ?? 20), '-maxrate', e.maxrate ?? '3.5M', '-bufsize', e.bufsize ?? '7M',
       '-g', String(FPS), '-r', String(FPS), '-movflags', '+faststart'];
     // the game mixes for a phone speaker under play; a trailer stands alone, so it is brought to -16 LUFS
     if (sound) cmd.push('-c:a', 'aac', '-b:a', '160k', '-ar', '48000', '-af', `loudnorm=I=-16:TP=-1.5:LRA=11,afade=t=out:st=${(dur - 0.25).toFixed(3)}:d=0.25`);
