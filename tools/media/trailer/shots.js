@@ -190,12 +190,49 @@
     };
     M.cam({ pos: () => { tick(); return pos; }, at: () => { tick(); return at; }, fov: o.fov ?? 50 });
   };
+  /**
+   * the two-shot: hunter and foe e both whole. The lens stands off the hunter (az from her heading, + right;
+   * d metres; h up), aims between the two and opens just wide enough to hold them both with `pad` degrees round them.
+   */
+  const duo = (M, A, o) => {
+    const P = A.g.player.body.position, f0 = H.frame, secs = o.secs ?? 3.4, e = o.e, F = { x: e.pos.x, y: e.pos.y, z: e.pos.z };
+    const [fx, fz] = fwd(o.yaw), [rx, rz] = rgt(o.yaw), hero = [P.x, P.y, P.z], fh = o.foeH ?? (e.h || 2);
+    let last = -1, pos = null, at = null, fov = 55;
+    const tick = () => {
+      if (H.frame === last) return; last = H.frame;
+      const k = glide(k01(f0, secs)), az = val(o.az, k), d = val(o.d, k), h = val(o.h, k), s = o.soft ?? 0.06;
+      F.x += (e.pos.x - F.x) * s; F.y += (e.pos.y - F.y) * s; F.z += (e.pos.z - F.z) * s;
+      pos = [hero[0] + (fx * Math.cos(az) + rx * Math.sin(az)) * d, hero[1] + h, hero[2] + (fz * Math.cos(az) + rz * Math.sin(az)) * d];
+      if (o.floor) pos[1] = Math.max(pos[1], A.ground(pos[0], pos[2]) + o.floor);
+      const A1 = (x, z) => Math.atan2(x - pos[0], z - pos[2]), El = (x, y, z) => Math.atan2(y - pos[1], Math.hypot(x - pos[0], z - pos[2]));
+      const a = A1(hero[0], hero[2]); let b = A1(F.x, F.z) - a; b = Math.atan2(Math.sin(b), Math.cos(b));
+      const wide = Math.atan2((o.foeR ?? e.r ?? 1), Math.hypot(F.x - pos[0], F.z - pos[2]));
+      const sg = Math.sign(b) || 1, lo = -sg * 0.10, hi = b + sg * wide, mid = a + (lo + hi) / 2, half = Math.abs(hi - lo) / 2 + (o.pad ?? 3) * Math.PI / 180;
+      const els = [El(hero[0], hero[1] - 0.1, hero[2]), El(hero[0], hero[1] + 1.9, hero[2]), El(F.x, F.y, F.z), El(F.x, F.y + fh, F.z)];
+      const lo2 = Math.min(...els), hi2 = Math.max(...els), el = (lo2 + hi2) / 2 + (o.tilt ?? 0), vh = (hi2 - lo2) / 2 + (o.padV ?? 2) * Math.PI / 180;
+      const want = 2 * Math.max(Math.atan(Math.tan(Math.min(half, 1.2)) * 9 / 16), vh) * 180 / Math.PI;
+      fov = Math.min(o.maxFov ?? 72, Math.max(o.minFov ?? 30, want));
+      at = [pos[0] + Math.sin(mid) * Math.cos(el) * 10, pos[1] + Math.sin(el) * 10, pos[2] + Math.cos(mid) * Math.cos(el) * 10];
+    };
+    tick();
+    M.cam({ pos: () => { tick(); return pos; }, at: () => { tick(); return at; }, fov: () => { tick(); return fov; } });
+  };
   /** hold the hunter's facing (at rest the avatar keeps it; aiming, she faces the rig's yaw) */
   const face = (A, yaw) => { A._face = yaw; A.g.rig.yaw = yaw; };
   /** run (or ride) along heading yaw: the stick forward and the rig's yaw held on the heading */
   const run = (A, yaw, s = {}) => { const rig = A.g.rig; rig.yaw = yaw; every(() => { rig.yaw = yaw; }); A.stick({ my: 1, ...s }); };
   /** staged foes last the shot: hit and fighting back, never dead before the cut */
-  const tough = (es, k = 6) => { for (const e of es) if (e) { e.maxHp *= k; e.hp = e.maxHp; } return es; };
+  // (health held over 80% rather than multiplied: a hit's flinch is its share of the foe's own health, so a
+  // foe with its health multiplied barely rocks; held, every hit rocks it and no phase change cuts in)
+  const tough = (es) => { for (const e of es) if (e) every(() => { if (e.hp < e.maxHp * 0.8) e.hp = e.maxHp * 0.8; }); return es; };
+  /** a media key or rim light (removed when the next shot starts): dark places light their subjects */
+  const LAMPS = [];
+  const lamp = (A, pos, color = 0xffe2b8, intensity = 40, dist = 18) => {
+    const L = new A.g.THREE.PointLight(color, intensity, dist, 1.4);
+    L.position.set(pos[0], pos[1], pos[2]); A.g.gfx.scene.add(L); LAMPS.push(L); return L;
+  };
+  /** a lamp that rides with fn() (an offset from a moving subject) */
+  const lampOn = (A, fn, color, intensity, dist) => { const L = lamp(A, fn(), color, intensity, dist); every(() => { const p = fn(); L.position.set(p[0], p[1], p[2]); }); return L; };
   /** foes [kind, ahead, right, opts] round the hunter's heading yaw, turned toward her */
   const foesAt = (A, yaw, list) => {
     const f = A.g.player.body.position, [fx, fz] = fwd(yaw), [rx, rz] = rgt(yaw);
@@ -229,8 +266,8 @@
     await M.secs(o.settle ?? 0.6);
     // she holds her ground: a blow's knockback would carry her out of the frame the lens was set for
     const B = A.g.player.body.position, spot = [B.x, B.y, B.z];
-    every(() => { if (Math.hypot(B.x - spot[0], B.z - spot[2]) > 0.05) A.g.player.teleport(spot[0], spot[1], spot[2]); });
-    const es = tough(foesAt(A, yaw, list), o.tough ?? 6);
+    every(() => { if (Math.hypot(B.x - spot[0], B.z - spot[2]) > 0.5) A.g.player.teleport(spot[0], B.y, spot[2]); });
+    const es = tough(foesAt(A, yaw, list));
     if (es[0]) A.track(es[0], o.at ?? 0.6);
     return { yaw, es };
   };
@@ -241,8 +278,28 @@
     const wrap = (o, k, tag) => { if (!o || o['__t30' + k]) return; const f = o[k].bind(o); o['__t30' + k] = f; o[k] = (...a) => { const r = T.rec; if (r) LOG.push(tag + '@' + Math.round((H.frame - r.f0) / r.every)); return f(...a); }; };
     wrap(g.arsenal, 'fire', 'fire'); wrap(g.sim, 'damage', 'hit'); wrap(g.sim, 'hurt', 'hurt');
   };
+  /** every shot that lands shows: sparks and a flash on the body's near side, and the game's own stagger
+   *  (a legend or boss otherwise staggers only on health lost quickly); rapid fire only sparks */
+  let REACT = null;
+  const reacts = (g) => {
+    if (g.sim.__t30react) return;
+    g.sim.__t30react = g.sim.damage;
+    // the Thunderbore's blast grows to a flat disc 5 m wide, which hides the foe it rocks: kept to the size of a blow
+    const glow = g.fx.glow.bind(g.fx); g.fx.glow = (q, a, b, ...more) => glow(q, a, REACT ? Math.min(b, 1.6) : b, ...more);
+    // the muzzle light stands an arm ahead of her: seen from the side it burns the ferns white, so it is dimmed
+    const light = g.fx.light.bind(g.fx); g.fx.light = (q, col, i, dur = 0.07, dist = 16) => light(q, col, REACT && dur <= 0.07 ? Math.min(i, 9) : i, dur, dist);
+    g.sim.damage = (e, amount, info) => {
+      if (!REACT || !T.rec || !e || !e.pos) { g.sim.__t30react(e, amount, info); return; }
+      const V = g.THREE.Vector3, h = e.h || e.def.height, r = e.r || 0.6, d = info.dir, l = Math.hypot(d.x, d.z) || 1;
+      const p = new V(e.pos.x - d.x / l * r * (REACT.r ?? 0.9), e.pos.y + h * (REACT.at ?? 0.5), e.pos.z - d.z / l * r * (REACT.r ?? 0.9)), dir = new V(d.x / l, 0, d.z / l), k = REACT.k ?? 1;
+      g.sim.__t30react(e, amount, { ...info, point: p });   // the game's own burst on the body too, not on its wide hit cylinder
+      g.fx.hit(p, dir, true, REACT.tint || [1, 0.62, 0.2]);
+      if (k > 1) { g.fx.hit(p, dir, true, REACT.tint || [1, 0.62, 0.2]); g.fx.burst(p, 26, 5 * k, 0.55, 0.09, REACT.glow || [3.2, 1.7, 0.5], 1.5, 6); g.fx.glow(p, 0.5 * k, 0.1, 0.22, REACT.glow || [2.6, 1.4, 0.5]); g.fx.light(p, REACT.lamp || 0xffb060, REACT.light ?? 30, 0.16, 12); }
+      if (REACT.stagger && e.state !== 'dying') { e.staggerDir.x = d.x / l; e.staggerDir.z = d.z / l; e.flinch = 1; g.sim.enterStagger(e, REACT.stagger, 0.1, 1.6); }
+    };
+  };
   const S = (o) => ({ ...o,
-    async setup(M, A, T2, c) { logged(A.g); LOG.length = 0; A.clean(true); A.tp(true); await o.setup(M, A, T2, c); A.hideClutter(); },
+    async setup(M, A, T2, c) { logged(A.g); reacts(A.g); REACT = o.react || null; LOG.length = 0; for (const L of LAMPS.splice(0)) L.removeFromParent(); A.clean(true); A.tp(true); await o.setup(M, A, T2, c); A.hideClutter(); },
     async after(M, A, T2, c) { if (o.after) await o.after(M, A, T2, c); if (LOG.length) T.note('BEATS ' + o.name + ' ' + [...new Set(LOG)].join(' ')); } });
 
   T.shots.push(
@@ -254,11 +311,10 @@
       await M.secs(0.2);
     } }),
     S({ name: 't30-silverbough', dur: 3.5, async setup(M, A) {
-      // Silverbough from the forest floor: the lens rises up the giant's trunk to the ring deck and the city in its crown
+      // Silverbough in the sun: the lens climbs past the ring deck's edge to its tents, stair and rope bridges
       A.progress('mq8_seed', 12); A.clear();
       const p = A.at('plaza'); A.place(p.x, p.z + 4, 0, p.y);
-      const g = A.ground(p.x - 22, p.z + 26);
-      move(M, [p.x - 22, g + 3, p.z + 26], [p.x - 19, g + 14, p.z + 22], [p.x, g + 30, p.z], [p.x, p.y - 4, p.z], 4, 58);
+      move(M, [p.x + 40, p.y - 6, p.z - 34], [p.x + 30, p.y + 8, p.z - 24], [p.x, p.y + 3, p.z], [p.x, p.y + 3, p.z], 4, 56);
       await M.secs(0.4);
     } }),
     S({ name: 't30-market', dur: 3.5, async setup(M, A) {
@@ -269,7 +325,7 @@
     } }),
     S({ name: 't30-heartchamber', dur: 3.5, async setup(M, A) {
       A.progress('mq9_king', 14); A.clear();
-      const p = A.at('heartchamber'); A.place(p.x - 5, p.z + 5, 0, p.y);
+      const p = A.at('heartchamber'); A.place(p.x + 8, p.z + 15, 0, p.y);
       move(M, lp(A, 'heartchamber', 5, 6, 12), lp(A, 'heartchamber', -2, 3.5, 8), lp(A, 'heartchamber', 0, 1.5, 0), lp(A, 'heartchamber', 0, 1.2, 0), 4, 55);
       await M.secs(0.4);
     } }),
@@ -290,31 +346,25 @@
       heroCam(M, A, { yaw, of: () => m.position, follow: true, ofYaw: () => m.yaw, az: [0.9, 1.05], d: [6, 5.2], h: 1.5, ahead: 1.6, lookUp: 1.6, secs: 3.4, fov: 52, k: 0.35, floor: 0.8 });
       await M.secs(0.2);
     } }),
-    S({ name: 't30-wolves', dur: 3, async setup(M, A, T2, c) {
+    S({ name: 't30-wolves', react: { k: 1.3, r: 0.2, light: 5 }, dur: 3, async setup(M, A, T2, c) {
       A.progress('mq3_barrow', 6);
       const f = await fight(M, A, -48, 33, -75, 50, 'lever', [['sw_wolf', 5, -1.2], ['sw_wolf', 6, 1.4], ['sw_wolf', 7.5, 0]]);
       c.f = f;
+      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 2 + fx * 1.2, B.y + 2.6, B.z + rz * 2 + fz * 1.2], 0xffe6c0, 12, 6);
       heroCam(M, A, { yaw: f.yaw, az: [1.0, 0.9], d: [5.2, 4.6], h: 1.1, ahead: 2.0, lookUp: 0.9, secs: 3.4, fov: 55, floor: 0.6 });
       A.stick({ aim: true }); await M.secs(0.1);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [15, 45, 75]); } }),
-    S({ name: 't30-lift', dur: 3, async setup(M, A) {
-      A.progress('mq8_seed', 12); A.clear(); A.place(66.5, -48, 0);
-      A.ride('whisper_lift', 0.45); const D = A.g.director;
-      await M.secs(0.3);
-      // she turns to the lens (riding, she faces the rig's yaw): toward the camera's side of the cage
-      const y0 = D.ride.yaw; every(() => face(A, y0 - 0.68));
-      heroCam(M, A, { yaw: y0, of: () => D.ride.pos, follow: true, az: [0.55, 0.8], d: 4.6, h: [-0.9, 0.7], lookUp: 1.2, secs: 3.4, fov: 52, k: 0.5 });
-      await M.secs(0.2);
-    } }),
     S({ name: 't30-zipline', dur: 3, async setup(M, A) {
+      // down the zip line: the lens rides ahead of her and a little below, her face to it, both hands on the bar
       A.progress('mq8_seed', 12); A.clear();
       const l = A.at('lookout_top'); A.place(l.x, l.z, 0, l.y);
       A.ride('zip_crag', 0.4); const D = A.g.director;
       await M.secs(0.3);
-      heroCam(M, A, { yaw: D.ride.yaw, of: () => D.ride.pos, follow: true, ofYaw: () => D.ride.yaw, az: [1.0, 0.8], d: 7, h: -0.8, lookUp: -0.6, ahead: 1.5, secs: 3.4, fov: 55, k: 0.6 });
+      heroCam(M, A, { yaw: D.ride.yaw, of: () => D.ride.pos, follow: true, az: [0.6, 0.85], d: [4.6, 4], h: [0.2, 0.7], lookUp: 1.35, ahead: 0.3, secs: 3.4, fov: 52, k: 1 });
       await M.secs(0.2);
     } }),
-    S({ name: 't30-canoe', dur: 3, async setup(M, A) {
+    S({ name: 't30-canoe', weather: 'rain', dur: 3, async setup(M, A) {
       A.progress('mq3_barrow', 4); A.clear(); A.place(127, 8, 0);
       A.ride('canoe_run', 0.35); const D = A.g.director;
       await M.secs(0.3);
@@ -329,14 +379,17 @@
       heroCam(M, A, { yaw: D.ride.yaw, of: () => D.ride.pos, follow: true, ofYaw: () => D.ride.yaw, az: [0.45, 0.35], d: 5, h: 1.2, lookUp: 0.8, secs: 3.4, fov: 60, k: 0.5 });
       await M.secs(0.2);
     } }),
-    S({ name: 't30-crawlers', dur: 3, async setup(M, A, T2, c) {
+    S({ name: 't30-crawlers', react: { k: 1.2, r: 0.4, light: 8 }, dur: 3, async setup(M, A, T2, c) {
+      // a low push-in at her front quarter, the carbine on Glimmerdeep's crawlers among the crystals
       A.progress('mq6_forge', 8);
       const p = A.at('glimmer');
-      const f = await fight(M, A, p.x - 6, p.z - 4, p.x + 4, p.z + 2, 'ar15', [['bk_crawler', 4, -1.8], ['bk_crawler', 5, -0.2], ['bk_crawler', 6, -2.6], ['bk_crawler', 6.5, -0.8]], { y: p.y, at: 0.4 });
+      const f = await fight(M, A, p.x - 6, p.z - 4, p.x + 4, p.z + 2, 'ar15', [['bk_crawler', 4.6, -1.1], ['bk_crawler', 5.8, -3], ['bk_crawler', 7, -4.2], ['bk_crawler', 7.8, -2.4]], { y: p.y, at: 0.3 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [0.85, 0.75], d: 5.8, h: 1.3, ahead: 2, side: -0.8, lookUp: 0.8, secs: 3.4, fov: 55 });
+      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 2 + fx * 1.4, B.y + 2.1, B.z + rz * 2 + fz * 1.4], 0xffe0b4, 16, 7);
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.05, 0.8], d: [5.2, 4], h: [0.7, 0.6], foeR: 2, soft: 0.04, maxFov: 74 });
       await M.secs(0.1);
-    }, async action(M, A, T2, c) { for (let i = 0; i < 4; i++) { const e = alive(c.f.es); if (e) A.track(e, 0.4); A.stick({ fire: true, aim: true }); await M.secs(0.55); A.stick({ aim: true }); await M.secs(0.15); } } }),
+    }, async action(M, A, T2, c) { for (let i = 0; i < 4; i++) { const e = alive(c.f.es); if (e) A.track(e, 0.3); A.stick({ fire: true, aim: true }); await M.secs(0.55); A.stick({ aim: true }); await M.secs(0.15); } } }),
     S({ name: 't30-elk', dur: 3, async setup(M, A) {
       A.progress('mq8_seed', 12); A.clear();
       const p = A.at('bridge_e'); const yaw = yawTo(p.x + 8, p.z, p.x - 10, p.z);
@@ -347,51 +400,73 @@
       heroCam(M, A, { yaw, of: () => m.position, follow: true, ofYaw: () => m.yaw, az: [0.6, 0.8], d: 7, h: 1.3, ahead: 1, lookUp: 1.6, secs: 3.4, fov: 52, k: 0.35 });
       await M.secs(0.2);
     } }),
-    S({ name: 't30-unit7', dur: 3, async setup(M, A, T2, c) {
+    S({ name: 't30-unit7', react: { stagger: 0.7, k: 1.6, r: 0.5 }, dur: 3, async setup(M, A, T2, c) {
+      // an orbit from her side round to her front quarter, the Thunderbore rocking Unit Seven
       A.progress('mq6_forge', 9);
       const p = A.at('foundry');
-      const f = await fight(M, A, p.x, p.z + 6, p.x, p.z - 6, 'thunderbore', [['el_unit_seven', 6, 0]], { y: p.y, at: 0.5 });
+      const f = await fight(M, A, p.x, p.z + 6, p.x, p.z - 6, 'thunderbore', [['el_unit_seven', 5, 0]], { y: p.y, at: 0.5 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [1.35, 1.25], d: [5.8, 5.2], h: 1.0, ahead: 2.6, lookUp: 1.8, secs: 3.4, fov: 62 });
+      const B = A.g.player.body.position, e = f.es[0];
+      lampOn(A, () => [B.x + 2.2, B.y + 2.4, B.z - 1.6], 0xffc890, 30, 9);
+      lampOn(A, () => [e.pos.x + 1.5, e.pos.y + 3, e.pos.z + 2.5], 0xffb070, 30, 9);
+      duo(M, A, { yaw: f.yaw, e, az: [1.5, 0.95], d: [4.6, 3.9], h: [0.9, 1.1] });
       await M.secs(0.2);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30], 21); } }),
-    S({ name: 't30-greybark', weather: 'mist', dur: 3, async setup(M, A, T2, c) {
+    S({ name: 't30-greybark', react: { stagger: 0.8, k: 1.8, r: 0.65 }, weather: 'mist', dur: 3, async setup(M, A, T2, c) {
+      // low, at her front quarter: the revolver staggers the treant, whole in the frame over her
       A.progress('mq9_king', 14);
-      const f = await fight(M, A, -3.1, -231, -3, -215, 'revolver', [['el_greybark', 6.5, 0]], { at: 0.6 });
+      const f = await fight(M, A, -3.1, -231, -3, -215, 'revolver', [['el_greybark', 7, -1.5]], { at: 0.5 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [1.35, 1.25], d: [6, 5.4], h: 1.0, ahead: 3.2, lookUp: 2.8, secs: 3.4, fov: 62, floor: 0.6 });
+      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 2.4 + fx * 1.6, B.y + 2, B.z + rz * 2.4 + fz * 1.6], 0xffd9a8, 18, 7);
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.25, 1.05], d: [4.8, 4.2], h: 0.5, floor: 0.35, maxFov: 78, foeR: 3 });
       await M.secs(0.2);
-    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [15, 30, 45, 60, 75]); } }),
-    S({ name: 't30-tarnmother', dur: 3, async setup(M, A, T2, c) {
-      A.progress('mq9_king', 15); A.finish('mq9_king');
+    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [15, 45, 75]); } }),
+    S({ name: 't30-tarnmother', react: { stagger: 1.1, k: 1.8, at: 0.42, r: 0.3 }, dur: 3, async setup(M, A, T2, c) {
+      // a push-in on the crossbow against the Tarnmother, a warm key on the hunter and a cold rim on the spider
+      A.progress('mq9_king', 14);
       const p = A.at('undertarn');
-      const f = await fight(M, A, p.x - 4, p.z + 3, p.x + 4, p.z - 3, 'crossbow', [['bs_tarnmother', 6, 0]], { y: p.y, at: 0.4, tough: 3 });
+      const f = await fight(M, A, p.x - 6, p.z - 4, p.x + 1, p.z - 8, 'crossbow', [['bs_tarnmother', 5.8, 1.1]], { y: p.y, at: 0.5 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [1.35, 1.25], d: [5.6, 5.1], h: 1.1, ahead: 2.6, lookUp: 1.3, secs: 3.4, fov: 60 });
+      const B = A.g.player.body.position, e = f.es[0], [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 2.5 + fx * 1.5, B.y + 2.2, B.z + rz * 2.5 + fz * 1.5], 0xffd6a0, 28, 9);
+      lampOn(A, () => [e.pos.x + fx * 2.5 - rx * 2.5, e.pos.y + 4, e.pos.z + fz * 2.5 - rz * 2.5], 0x7fd0ff, 140, 14);
+      lampOn(A, () => [e.pos.x + rx * 3.5 - fx * 1.5, e.pos.y + 3, e.pos.z + rz * 3.5 - fz * 1.5], 0xe6f0ff, 130, 12);
+      duo(M, A, { yaw: f.yaw, e, az: [1.5, 1.2], d: [5.4, 4.0], h: [1.2, 0.8], foeR: 2.6 });
       await M.secs(0.6);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30]); } }),
-    S({ name: 't30-king', dur: 3, async setup(M, A, T2, c) {
+    S({ name: 't30-king', react: { stagger: 0.5, k: 2.6, r: 1.05, at: 0.52 }, dur: 3, async setup(M, A, T2, c) {
+      // a crane down over the crown to her shoulder height, the Hollow King coming on at her
       A.progress('mq9_king', 14);
       const p = A.at('crown');
-      const f = await fight(M, A, p.x + 2, p.z + 10, p.x, p.z, 'starstring', [['bs_king', 6, 0, { y: p.y }]], { y: p.y, at: 0.45, tough: 3 });
+      const f = await fight(M, A, p.x + 2, p.z + 10, p.x, p.z, 'starstring', [['bs_king', 9, 0, { y: p.y }]], { y: p.y, at: 0.45 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [1.3, 1.2], d: [5.6, 5.2], h: 1.0, ahead: 2.4, lookUp: 3, secs: 3.4, fov: 66 });
-      await M.secs(0.6);
+      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 2 + fx * 1.6, B.y + 2.2, B.z + rz * 2 + fz * 1.6], 0xfff0d8, 22, 7);
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [0.8, 1.2], d: [6.6, 4.8], h: [2.6, 1.2], foeR: 2.4, foeH: 8.6, maxFov: 80, padV: 4 });
+      await M.secs(0.3);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30, 60], 21); } }),
-    S({ name: 't30-hero', dur: 3, async setup(M, A, T2, c) {
-      // the heroic shot: the long lens from past the Hollow King's flank, the hunter facing it, loosing the Starstring at it
+    S({ name: 't30-hero', react: { stagger: 0.8, k: 2.6, r: 1.05, at: 0.52 }, dur: 3, async setup(M, A, T2, c) {
+      // the heroic shot: low, orbiting in to her front quarter as she draws and looses the Starstring at the
+      // Hollow King, both whole in the frame, a key light on her face
       A.progress('mq9_king', 14);
       const p = A.at('crown');
-      const f = await fight(M, A, p.x + 2, p.z + 10, p.x, p.z, 'starstring', [['bs_king', 6, 0, { y: p.y }]], { y: p.y, at: 0.45, tough: 3 });
+      const f = await fight(M, A, p.x - 6, p.z - 2, p.x + 6, p.z - 2, 'starstring', [['bs_king', 9, -1.5, { y: p.y }]], { y: p.y, at: 0.45 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [0.34, 0.36], d: [10.5, 9.8], h: 2.6, ahead: 0.6, lookUp: 1.6, secs: 3.4, fov: 32 });
-      await M.secs(0.6);
+      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 1.8 + fx * 1.8, B.y + 2.0, B.z + rz * 1.8 + fz * 1.8], 0xfff0d8, 16, 6);
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.55, 1.0], d: [4.2, 3.2], h: [0.5, 0.7], foeR: 2.2, foeH: 8.9, maxFov: 80 });
+      await M.secs(0.3);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30, 60], 21); } }),
-    S({ name: 't30-ashmantle', dur: 3, async setup(M, A, T2, c) {
-      A.progress('mq9_king', 15); A.finish('mq9_king');
-      const f = await fight(M, A, 106, -190, 106, -202, 'thunderbore', [['bs_ashmantle', 6, 0]], { at: 0.5, tough: 3 });
+    S({ name: 't30-ashmantle', react: { stagger: 0.8, k: 1.8 }, dur: 3, async setup(M, A, T2, c) {
+      // an orbit from her side to her front quarter, the Thunderbore on Ashmantle among the Listening Stones
+      A.progress('mq9_king', 14);
+      const f = await fight(M, A, 108.5, -190.5, 108.5, -202, 'thunderbore', [['bs_ashmantle', 6.5, 0]], { at: 0.5 });
       c.f = f;
-      heroCam(M, A, { yaw: f.yaw, az: [1.35, 1.25], d: [5.8, 5.2], h: 1.0, ahead: 3, lookUp: 1.6, secs: 3.4, fov: 62, floor: 0.6 });
+      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      lampOn(A, () => [B.x + rx * 2.4 + fx * 1.6, B.y + 2, B.z + rz * 2.4 + fz * 1.6], 0xffd9a8, 22, 8);
+      lampOn(A, () => [f.es[0].pos.x + rx * 3, f.es[0].pos.y + 3, f.es[0].pos.z + rz * 3], 0xffd9a8, 22, 9);
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.55, 1.1], d: [4.8, 4.2], h: [1.3, 0.9], floor: 0.8, foeR: 2.4 });
       await M.secs(0.6);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30], 21); } }),
   );

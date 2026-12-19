@@ -152,7 +152,7 @@ window.MEDIA_ADAPTER = {
     if (!g.actors.__mediaUpdate) {
       const up = g.actors.update.bind(g.actors);
       g.actors.__mediaUpdate = up;
-      g.actors.update = (dt, camPos, feet) => { A.applyLens(); return up(dt, camPos, feet); };
+      g.actors.update = (dt, camPos, feet) => { A.applyLens(); const r = up(dt, camPos, feet); A.hangOn(); return r; };
     }
     // A.clean(true), for the trailer: the attack tells the game draws on the ground (circles and lines in
     // src/world/creatures.ts, cones in src/game/tellfx.ts) stay hidden; the attacks themselves still run
@@ -179,6 +179,15 @@ window.MEDIA_ADAPTER = {
     // person; under a held lens that camera is not the one drawing, so she stays drawn unless the shot
     // is in first person (A._fpOk)
     const av = g.avatar;
+    if (av && !av.__mediaUpdate) {
+      // on the zip line the trolley is drawn after her and tips with the line's pitch, so her hands close on
+      // air beside the bar: once both are placed (actors.update below), she is slid until her wrists meet it
+      av.__mediaUpdate = av.update.bind(av);
+      av.update = (...a) => {
+        if (av.group.position.lengthSq()) { av.group.position.set(0, 0, 0); av.group.updateMatrixWorld(true); }
+        return av.__mediaUpdate(...a);
+      };
+    }
     if (av && !av.__mediaHide) {
       av.__mediaHide = av.setHidden.bind(av);
       av.setHidden = (h) => av.__mediaHide(A._lens && !(A._fpOk && g.rig.fp > 0.55) ? false : h);
@@ -244,6 +253,19 @@ window.MEDIA_ADAPTER = {
     if (av && av.anim) av.anim.yaw = this._face + Math.PI;
   },
 
+  /** on the zip line, her hands on the trolley's bar (its middle is 2.05 m up the trolley, src/world/actors.ts) */
+  hangOn() {
+    const g = this.g, r = this._lens && g.director.ride;
+    if (!r || r.kind !== 'zip') return;
+    const t = g.actors.rides.find((o) => o.it.ref === r.id), b = g.avatar.person.bone;
+    if (!t) return;
+    t.obj.updateMatrixWorld(true);
+    const V = g.THREE.Vector3, bar = t.obj.localToWorld(new V(0, 2.05, 0));
+    const mid = new V().setFromMatrixPosition(b.handL.matrixWorld).add(new V().setFromMatrixPosition(b.handR.matrixWorld)).multiplyScalar(0.5);
+    g.avatar.group.position.copy(bar.sub(mid)); g.avatar.group.position.y -= 0.065;
+    g.avatar.group.updateMatrixWorld(true);
+  },
+
   applyLens() {
     const g = this.g;
     const h = this._lens;
@@ -259,7 +281,7 @@ window.MEDIA_ADAPTER = {
     const at = typeof h.at === 'function' ? h.at(f) : h.at;
     cam.position.set(pos[0], pos[1], pos[2]);
     cam.lookAt(at[0], at[1], at[2]);
-    const fov = h.fov ?? (this._view === 'p' ? 72 : 55);
+    const fov = (typeof h.fov === 'function' ? h.fov(f) : h.fov) ?? (this._view === 'p' ? 72 : 55);
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
   },
 
@@ -269,7 +291,11 @@ window.MEDIA_ADAPTER = {
     this._wxCall = 0;
     this.holdFace();
     if (!this._shake) { g.rig.trauma = 0; g.rig.kickP = 0; g.rig.kickY = 0; g.rig.kickVP = 0; g.rig.kickVY = 0; }
-    if (this._god) { const P = g.game.player; if (P.hp < P.maxHp * 0.5) P.hp = P.maxHp * 0.85; }
+    if (this._god) {
+      const P = g.game.player; if (P.hp < P.maxHp * 0.5) P.hp = P.maxHp * 0.85;
+      // a boss's one blow kills outright from 85%, and a dead hunter is frozen in the air pose: a clean shot takes none
+      if (this._clean) P.invuln = 1;
+    }
     const t = this._track;
     if (t) {
       if (t.state === 'dying' || t.hp <= 0) this._track = null;

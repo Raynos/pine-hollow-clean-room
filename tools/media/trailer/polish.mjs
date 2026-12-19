@@ -19,9 +19,9 @@
 //   }
 // The score never stops for the design: the layer sits under it. The
 // master glues both with a compressor and a limiter, then sets loudness to
-// --lufs (default -14, the web's norm) at -1.5 dBTP (the AAC encode overshoots
-// loudnorm's target by about 0.4 dB: -1 measured -0.6; a cut full of sharp hits
-// overshot -1.5 to -0.6, so a last limiter holds sample peaks at -2.5 dBFS), with a 0.25 s tail fade.
+// --lufs (default -14, the web's norm) at -2 dBTP (the AAC encode overshoots
+// loudnorm's target by up to 0.6 dB, and a cut full of sharp hits overshot
+// further, so a last limiter holds sample peaks at -2.5 dBFS), with a 0.25 s tail fade.
 // Writes <out> (AAC 256k, 48 kHz, +faststart); the design layer's WAV goes to
 // the OS temp folder, never beside <out>.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -84,7 +84,7 @@ if (src.length) {
 // --- the master ------------------------------------------------------------
 const duck = (d.duck || []).map(([a, b, db]) => `volume=enable='between(t,${a},${b})':volume=${db}dB`).join(',');
 const score = `[0:a]aresample=48000,aformat=channel_layouts=stereo${duck ? ',' + duck : ''},apad=whole_dur=${LEN},atrim=end=${LEN}[sc]`;
-const master = `[sc][1:a]amix=inputs=2:normalize=0:duration=first,acompressor=threshold=0.125:ratio=3:attack=8:release=160:makeup=1.4,alimiter=limit=0.8:level=false,loudnorm=I=${LUFS}:TP=-1.5:LRA=9,aresample=48000,alimiter=limit=0.75:attack=1:release=60:level=false,afade=t=out:st=${(LEN - 0.25).toFixed(3)}:d=0.25[a]`;
+const master = `[sc][1:a]amix=inputs=2:normalize=0:duration=first,acompressor=threshold=0.125:ratio=3:attack=8:release=160:makeup=1.4,alimiter=limit=0.8:level=false,loudnorm=I=${LUFS}:TP=-2:LRA=9,aresample=48000,alimiter=limit=0.75:attack=1:release=60:level=false,afade=t=out:st=${(LEN - 0.25).toFixed(3)}:d=0.25[a]`;
 const audio = join(SCRATCH, 'audio.m4a');
 ff(['-i', SCORE, '-i', design, '-filter_complex', `${score};${master}`, '-map', '[a]', '-t', String(LEN), '-c:a', 'aac', '-b:a', '256k', audio]);
 ff(['-i', VIDEO, '-i', audio, '-map', '0:v', '-map', '1:a', '-c', 'copy', '-movflags', '+faststart', '-t', String(LEN), OUT]);
