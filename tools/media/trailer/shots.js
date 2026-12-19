@@ -331,38 +331,32 @@
   };
   /** a foe's poses blended into each other over about four frames (its rig jumps from a wind-up to a stagger in one),
    *  and its root's tilt kept to `root` of itself, so a heavy body rocks on its feet and is not tipped up like a prop */
-  const supple = (A, e, root = 1, k = 0.22) => {
+  const supple = (A, e, root = 1, k = 0.22, from = -1e9) => {
     const cr = A.g.creatures, up = cr.update.bind(cr), had = new Map();
     cr.update = (dt, ...a) => {
       up(dt, ...a); const v = cr.views.get(e.id), sk = v && v.rig.mesh.skeleton; if (!sk) return;
+      const kk = !T.rec || (H.frame - T.rec.f0) / T.rec.every < from ? 1 : k;
       for (const b of sk.bones) {
         if (root < 1 && !(b.parent && b.parent.isBone)) { b.rotation.x *= root; b.rotation.z *= root; }
         const w = had.get(b); if (!w) { had.set(b, [b.quaternion.clone(), b.position.clone()]); continue; }
-        w[0].slerp(b.quaternion, k); w[1].lerp(b.position, k); b.quaternion.copy(w[0]); b.position.copy(w[1]);
+        w[0].slerp(b.quaternion, kk); w[1].lerp(b.position, kk); b.quaternion.copy(w[0]); b.position.copy(w[1]);
       }
       v.rig.mesh.updateMatrixWorld(true);
     };
   };
-  /** a small foe's death as a fall: knocked back along the line and over on its side in a third of a second (the
+  /** a small foe's death as a fall: knocked back along the line and over on its side in a quarter of a second (the
    *  game's own sinks slowly where it stands, and reads as a miss in a short shot) */
   const topple = (A, e, yaw, side = 1) => {
     const cr = A.g.creatures, up = cr.update.bind(cr), [fx, fz] = fwd(yaw); let t = 0;
     cr.update = (dt, ...a) => {
       up(dt, ...a); const v = cr.views.get(e.id); if (!v || e.state !== 'dying') return;
-      t += dt; const x = Math.min(1, t / 0.34), q = x * x * (3 - 2 * x), m = v.rig.mesh;
+      t += dt; const x = Math.min(1, t / 0.28), q = x * (2 - x), m = v.rig.mesh;
       m.rotation.z = side * 1.45 * q; m.position.x += fx * 0.7 * q; m.position.z += fz * 0.7 * q; m.position.y += 0.2 * q + 0.35 * Math.sin(Math.PI * x);
     };
   };
   /** her aim held on one line: a fixed heading, level with the foe at `at` of its height (a tracked foe that
    *  steps aside swings her whole body round after it) */
   const aimLine = (A, yaw, e, at) => every(() => { const B = A.g.player.body.position, d = Math.max(2.5, Math.hypot(e.pos.x - B.x, e.pos.z - B.z)), [fx, fz] = fwd(yaw); A._track = null; A.aimAt(B.x + fx * d, e.pos.y + (e.h || e.def.height) * at, B.z + fz * d); });
-  /** foe e kept `lat` metres right of the line and no nearer than `min` ahead: what the rifle points at is what is hit */
-  const pin = (A, yaw, e, lat, min) => every(() => {
-    if (e.hp <= 0) return;
-    const B = A.g.player.body.position, [fx, fz] = fwd(yaw), [rx, rz] = rgt(yaw), dx = e.pos.x - B.x, dz = e.pos.z - B.z;
-    const a = Math.max(min, dx * fx + dz * fz), r0 = dx * rx + dz * rz, r = r0 + (lat - r0) * 0.15;
-    e.pos.x = B.x + fx * a + rx * r; e.pos.z = B.z + fz * a + rz * r;
-  });
   /** a shot felt through her whole upper body: the rifle climbs and settles (`k` radians), then the lever is worked */
   const recoil = (A, at, k = 0.16) => {
     const up = A.hangOn.bind(A);
@@ -373,6 +367,32 @@
       if (!q && !w) return;
       const b = A.g.avatar.person.bone; b.chest.rotation.x -= k * q; b.foreR.rotation.x -= 0.3 * w; b.foreR.rotation.z += 0.12 * w; b.hips.position.z -= 0.03 * q;
       A.g.avatar.group.updateMatrixWorld(true);
+    };
+  };
+  /** the cloak's cloth takes one whole step every frame. Its solver keeps its own 60 Hz clock, and where rounding left a
+   *  frame without a step the cloth stayed behind while she moved on: at zip-line speed, a slab hanging off her back */
+  const steadyCape = (A) => {
+    const c = A.g.avatar.cloak, up = c.update.bind(c);
+    c.update = (dt, ...a) => { c.acc = 0; up(1 / 60 + 1e-6, ...a); };
+  };
+  /** foe e runs down the line at her on cue: path(n) is how far ahead it is at recorded frame n, and its legs go at
+   *  the speed that gives. From frame `hit` it flinches for four frames; the last `leap` = [from, to] are a spring, jaws open, `high` metres up */
+  const comesOn = (A, yaw, e, path, hit, leap, high) => {
+    const cr = A.g.creatures, up = cr.update.bind(cr), [fx, fz] = fwd(yaw), B = A.g.player.body.position;
+    const now = () => (T.rec ? (H.frame - T.rec.f0) / T.rec.every : 0);
+    const put = () => { const a = path(now()); e.pos.x = B.x + fx * a; e.pos.z = B.z + fz * a; };
+    every(() => { e.yaw = yaw; });
+    every(() => { if (e.hp > 0) put(); });
+    cr.update = (dt, ...a) => {
+      e.yaw = yaw;
+      const n = now(), live = e.hp > 0, was = [e.state, e.stateTime, e.stateDur, e.attack], k = (n - leap[0]) / (leap[1] - leap[0]);
+      if (live) {
+        put(); e.moveSpeed = Math.abs(path(n) - path(n + 1)) * 30;
+        if (n >= leap[0]) { e.state = 'attack'; e.attack = e.def.attacks[0]; e.stateDur = 0.6; e.stateTime = Math.max(0, k) * 0.3; } else if (n >= hit && n < hit + 4) { e.state = 'stagger'; e.stateDur = 0.14; e.stateTime = (n - hit) / 30; } else { e.state = 'chase'; e.attack = undefined; }
+      }
+      up(dt, ...a);
+      if (live) [e.state, e.stateTime, e.stateDur, e.attack] = was;
+      const v = cr.views.get(e.id); if (v && k > 0 && k < 1) v.rig.mesh.position.y += Math.sin(Math.PI * k) * high;
     };
   };
   const noStuck = (A) => { for (const s of A.g.arsenal.shots) if (s.stuck > 0) { if (s.mesh) { A.g.gfx.scene.remove(s.mesh); s.mesh = null; } s.stuck = 0; } };
@@ -430,14 +450,16 @@
     } }),
     S({ name: 't30-wolves', react: { k: 1.3, r: 0.2, light: 5 }, dur: 3, async setup(M, A, T2, c) {
       A.progress('mq3_barrow', 6);
-      const f = await fight(M, A, -48, 33, -75, 50, 'lever', [['sw_wolf', 4.6, 0], ['sw_wolf', 7, 2.2], ['sw_wolf', 9, -1.5]]);
+      const f = await fight(M, A, -47.07, 32.41, -75, 50, 'lever', [['sw_wolf', 6, 0]]);
       c.f = f;
       const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw), w = f.es[0];
-      // the first shot rocks the leader on her line, the second drops it; she holds that line through the recoil
-      aimLine(A, f.yaw, w, 0.55); pin(A, f.yaw, w, 0, 3); pin(A, f.yaw, f.es[1], 2, 5); pin(A, f.yaw, f.es[2], -1.8, 6.5); recoil(A, [15, 45], 0.13); topple(A, w, f.yaw);
-      every(() => { if (T.rec && (H.frame - T.rec.f0) / T.rec.every >= 38 && !w.__falls) { w.__falls = true; w.hp = 1; } });
+      // the first shot checks the wolf's charge; it gathers itself, comes on and springs, and the second drops it in the air
+      aimLine(A, f.yaw, w, 0.55); cue(A, w, []);
+      const path = (n) => (n < 15 ? 5.5 + (15 - n) * 0.2 : n < 19 ? 5.5 - (n - 15) * 0.06 : Math.max(2.1, 5.26 - 0.082 * (n - 19) - 0.0014 * (n - 19) * (n - 19)));
+      recoil(A, [15, 45], 0.13); topple(A, w, f.yaw); comesOn(A, f.yaw, w, path, 15, [38, 52], 0.45); supple(A, w, 1, 0.35);
+      every(() => { if (T.rec && (H.frame - T.rec.f0) / T.rec.every >= 38 && !w.__falls) { w.__falls = true; w.hp = 1; REACT = { ...REACT, at: 1 }; } });   // it is in the air by then: the spark goes up with it
       lampOn(A, () => [B.x + rx * 2 + fx * 1.2, B.y + 2.6, B.z + rz * 2 + fz * 1.2], 0xffe6c0, 12, 6);
-      heroCam(M, A, { yaw: f.yaw, az: [1.0, 0.9], d: [5.2, 4.6], h: 1.1, ahead: 2.3, lookUp: 0.9, secs: 3.4, fov: 55, floor: 0.6 });
+      heroCam(M, A, { yaw: f.yaw, az: [1.0, 0.9], d: [5.2, 4.6], h: 1.1, ahead: [2.75, 2.3], lookUp: 0.9, secs: 3.4, fov: 55, floor: 0.6 });
       A.stick({ aim: true }); await M.secs(0.1);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [15, 45], 0, null); } }),
     S({ name: 't30-zipline', dur: 3, async setup(M, A) {
@@ -446,6 +468,7 @@
       const l = A.at('lookout_top'); A.place(l.x, l.z, 0, l.y);
       A.ride('zip_crag', 0.4); const D = A.g.director;
       await M.secs(0.3);
+      steadyCape(A);
       heroCam(M, A, { yaw: D.ride.yaw, of: () => D.ride.pos, follow: true, az: [0.6, 0.85], d: [4.6, 4], h: [0.2, 0.7], lookUp: 1.35, ahead: 0.3, secs: 3.4, fov: 52, k: 1 });
       await M.secs(0.2);
     } }),
@@ -528,6 +551,7 @@
       lampOn(A, () => [B.x + rx * 2.5 + fx * 1.5, B.y + 2.2, B.z + rz * 2.5 + fz * 1.5], 0xffd6a0, 28, 9);
       lampOn(A, () => [e.pos.x + fx * 2.5 - rx * 2.5, e.pos.y + 4, e.pos.z + fz * 2.5 - rz * 2.5], 0x7fd0ff, 140, 14);
       lampOn(A, () => [e.pos.x + rx * 3.5 - fx * 1.5, e.pos.y + 3, e.pos.z + rz * 3.5 - fz * 1.5], 0xe6f0ff, 130, 12);
+      lampOn(A, () => [B.x + fx * 13 - rx * 7, B.y + 6, B.z + fz * 13 - rz * 7], 0x6fb4e0, 420, 34);   // the hall behind them, else a black half frame
       duo(M, A, { yaw: f.yaw, e, az: [1.8, 1.2], d: [5, 3], h: [1.6, 0.5], soft: 0.25, foeR: 2.8, foeH: 3.2, secs: 2.2, heroLo: 0.3, heroM: 0.2, maxFov: 80 });
       await M.secs(0.4);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30]); } }),
@@ -537,7 +561,7 @@
       const p = A.at('crown');
       const f = await fight(M, A, p.x + 1, p.z + 9, p.x, p.z, 'starstring', [['bs_king', 8, 0, { y: p.y }]], { y: p.y, at: 0.45 });
       const e = f.es[0], K = [e.pos.x, e.pos.y, e.pos.z], f0 = H.frame, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
-      cue(A, e, [[0, 'king_stomp', 1], [37, 'king_antlers', 0.3]]);
+      cue(A, e, [[0, 'king_stomp', 1], [37, 'king_antlers', 0.3]]); supple(A, e, 1, 0.2, 35);
       lampOn(A, () => [K[0] + rx * 4 - fx * 5, K[1] + 3, K[2] + rz * 4 - fz * 5], 0xfff0d8, 60, 16);
       let down = false;   // the ground answers the slam where his hooves land, in the frame (the game's own burst is under the hunter)
       every(() => { if (!down && e.state === 'attack') { down = true; const q = new A.g.THREE.Vector3(e.pos.x - fx * 2.4, e.pos.y + 0.1, e.pos.z - fz * 2.4); for (let i = 0; i < 5; i++) A.g.fx.dust(new A.g.THREE.Vector3(q.x + Math.sin(i * 1.26) * 1.6, q.y, q.z + Math.cos(i * 1.26) * 1.6), 5); A.g.fx.burst(q, 110, 11, 0.8, 0.12, [3, 1.5, 0.4], 4, 9); A.g.fx.light(q, 0xffb060, 110, 0.3, 18); } });
@@ -554,12 +578,12 @@
       c.f = f;
       const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
       cue(A, f.es[0], [[16, 'king_charge', 0.8]]);
-      const f0 = H.frame, line = f.yaw + 0.34;   // the rifle on his near shoulder
-      aimLine(A, line, f.es[0], 0.45); recoil(A, [30, 60], 0.17);
+      const line = f.yaw + 0.34;   // the rifle on his near shoulder
+      aimLine(A, line, f.es[0], 0.45); recoil(A, [60], 0.17);
       lampOn(A, () => [B.x + rx * 1.8 + fx * 1.4, B.y + 2.0, B.z + rz * 1.8 + fz * 1.4], 0xfff0d8, 16, 6);
-      heroCam(M, A, { yaw: line, az: [1.2, 1.08], d: [2.4, 2.4], h: [0.55, 0.6], ahead: [1.0, 1.5], lookUp: [1.7, 1.85], secs: 3, fov: () => 57 + 8 * glide(k01(f0, 3)) });
+      heroCam(M, A, { yaw: line, az: [1.2, 1.08], d: [2.4, 2.4], h: [0.55, 0.6], ahead: [1.45, 1.55], lookUp: [1.75, 1.85], secs: 3, fov: 65 });
       await M.secs(0.3);
-    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30, 60], 0, null); } }),
+    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [60], 0, null); } }),
     S({ name: 't30-ashmantle', react: { stagger: 0.7, k: 1.8, light: 10, blast: 14, r: 0.9, at: 0.42 }, dur: 3, async setup(M, A, T2, c) {
       // at her side, her face to the foe: Ashmantle comes at a run and the Thunderbore stops him
       A.progress('mq9_king', 14);

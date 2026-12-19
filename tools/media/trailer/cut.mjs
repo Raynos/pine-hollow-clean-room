@@ -60,7 +60,8 @@ for (const eid of EDITS) {
         const src = join(FR, 'card-' + asp), dst = join(FR, 'card-' + asp + '-jpg');
         if (!existsSync(dst) || readdirSync(dst).length < readdirSync(src).length) {
           mkdirSync(dst, { recursive: true });
-          ff('-i', join(src, '%05d.png'), '-q:v', '1', '-qmin', '1', '-start_number', '0', join(dst, '%05d.jpg'));
+          // in the shots' own pixel format: where it changes mid-list ffmpeg rebuilds its filters and loses a frame
+          ff('-i', join(src, '%05d.png'), '-pix_fmt', 'yuvj420p', '-q:v', '1', '-qmin', '1', '-start_number', '0', join(dst, '%05d.jpg'));
         }
         fr = framesOf('card-' + asp + '-jpg', 0, n); name = 'card'; cardAt = seq.length + Math.floor(n / 2);
       } else {
@@ -71,15 +72,14 @@ for (const eid of EDITS) {
     }
     if (seq.length !== want) throw new Error(`${eid} ${asp}: ${seq.length} frames, want ${want}`);
     const lst = join(work, `${eid}-${asp}.txt`);
-    // the last frame is listed again: the rounded durations end a hair early, which cost the cut its last frame
-    const end = seq[seq.length - 1];
-    writeFileSync(lst, [...seq, end, end].map((p) => entry(p)).join(''));
+    // the rounded durations drift until one frame is lost, so the filter below stamps each frame by its number
+    writeFileSync(lst, seq.map((p) => entry(p)).join(''));
     const size = asp === 'l' ? '1920:1080' : '1080:1920';
     const base = (e.file || `${cuts.name || 'trailer'}-${eid}s`) + (asp === 'l' ? '' : '-portrait');
     const out = join(OUT, base + '.mp4'), wav = join(FR, `trailer-${eid}.wav`), dur = seq.length / FPS;
     const sound = existsSync(wav);
     const cmd = ['-f', 'concat', '-safe', '0', '-i', lst, ...(sound ? ['-i', wav] : []),
-      '-vf', `scale=${size}:flags=lanczos:in_range=pc:out_range=tv,fps=${FPS},format=yuv420p`, '-color_range', 'tv', '-frames:v', String(seq.length), '-t', dur.toFixed(3),
+      '-vf', `setpts=N/(${FPS}*TB),scale=${size}:flags=lanczos:in_range=pc:out_range=tv,fps=${FPS},format=yuv420p`, '-color_range', 'tv', '-frames:v', String(seq.length), '-t', dur.toFixed(3),
       '-c:v', 'libx264', '-preset', 'slow', '-profile:v', 'high', '-crf', String(e.crf ?? 20), '-maxrate', e.maxrate ?? '3.5M', '-bufsize', e.bufsize ?? '7M',
       '-g', String(FPS), '-r', String(FPS), '-movflags', '+faststart'];
     // the game mixes for a phone speaker under play; a trailer stands alone, so it is brought to -16 LUFS
