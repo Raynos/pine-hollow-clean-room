@@ -65,6 +65,11 @@ the cues. `duo` is the fights' lens: it stands at the hunter's front
 right and sets its own aim and width each frame so she and the foe
 are both whole. `reacts` puts the spark on the foe's body and rocks it
 with the game's own stagger. `cue` starts a foe's own attack on a frame.
+`aimLine` and `pin` hold her rifle on one line and the foe on it,
+`recoil` kicks the rifle up in her hands, `topple` throws a killed wolf
+on its side, and `supple` blends a legend's poses. `holdTrees` keeps
+every tree at one level of detail for the shot, and `calm` takes most of
+the rise and fall out of a mount's gallop. All of it is capture only.
 Between fights the canoe, the lift and the elk give the eye a rest
 from the duels.
 
@@ -85,8 +90,9 @@ Act two, the play (beats 16-40, 8-20 s), music `combat`. Boom on 16.
 
 6. Beat 16, 8.0 s, `t30-horse` (3). The horse at the gallop. Lens
    flanks on her right, ahead; she rides screen right. Hooves, whinny.
-7. Beat 19, 9.5 s, `t30-wolves` (3). The Lever Rifle on wolves; shots
-   on beats 19 and 21. Lens front right. Rifle, growl; design hits.
+7. Beat 19, 9.5 s, `t30-wolves` (3). The Lever Rifle on a wolf: the shot
+   on 19 rocks it, the shot on 21 drops it. Lens front right. Rifle,
+   growl; design hits.
 8. Beat 22, 11.0 s, `t30-zipline` (3). Down the zip line, both hands
    on the bar. Lens leads at her front right. Zip attach, rope creak.
 9. Beat 25, 12.5 s, `t30-crawlers` (3). The carbine on crawlers in
@@ -105,15 +111,16 @@ Act two, the play (beats 16-40, 8-20 s), music `combat`. Boom on 16.
 Act three, the bosses (beats 40-52, 20-26 s), music `boss`. Boom and
 riser on 40.
 
-15. Beat 40, 20.0 s, `t30-ashmantle` (3). Low over her shoulder:
-    Ashmantle charges the lens, the Thunderbore stops him on 41. Roar.
+15. Beat 40, 20.0 s, `t30-ashmantle` (3). From her front right, in the
+    ring of stones: Ashmantle charges her and the Thunderbore stops him
+    on 41. Roar.
 16. Beat 43, 21.5 s, `t30-tarnmother` (3). Push-in as the Tarnmother
     lunges; the bolt on 44 stops her, she rears. Hiss, skitter.
 17. Beat 46, 23.0 s, `t30-king` (3). The Hollow King alone, whole to the
     antlers: a low orbit as he rears and slams on 47. Boom, slam.
-18. Beat 49, 24.5 s, `t30-hero` (3). The heroic shot: from her open side,
-    closing to the waist, the Lever Rifle on 49; the King charges and
-    the shot on 51 stops him.
+18. Beat 49, 24.5 s, `t30-hero` (3). The heroic shot: low at her front
+    right, her head against open sky, the Lever Rifle kicking on 49; the
+    King charges into the frame and the shot on 51 stops him.
 
 Card, beats 52-60, 26-30 s: the title screen's own lockup (gold small
 caps "A forest of three realms", the serif name, the gold rule with
@@ -126,16 +133,17 @@ No supers: the pictures carry it.
 ## The bar (B1-B30)
 
 Review: `review.mjs ... --card 26 --cuts ...` says "machine checks
-pass": 30.00 s, 42.8 MB, 11.1 Mbps, -14.0 LUFS, true peak -2.4 dBTP, no
+pass": 30.00 s, 42.9 MB, 11.2 Mbps, -14.0 LUFS, true peak -2.0 dBTP, no
 flat frames, no freezes, no silences, no repeated frames. Read against
 sheets of the final video: each shot's start, middle and end, and the
-frames round the fights' hits.
+frames round the fights' hits. Every world shot was also scanned frame
+by frame for a model swap: none is left.
 
 | B   | Verdict | Why                                                    |
 |-----|---------|--------------------------------------------------------|
 | B1  | pass    | 1920x1080 30 fps yuv420p High, 30.00 s, faststart      |
-| B2  | pass    | 11.1 Mbps, 42.8 MB (its own 45 MB cap in floors.json)  |
-| B3  | pass    | -14.0 LUFS, -2.4 dBTP, no drop-out                     |
+| B2  | pass    | 11.2 Mbps, 42.9 MB (its own 45 MB cap in floors.json)  |
+| B3  | pass    | -14.0 LUFS, -2.0 dBTP, no drop-out                     |
 | B4  | pass    | opens on the Heartpine in sun shafts, no fade          |
 | B5  | pass    | no flat frame; the cart cut, the card's flash gone     |
 | B6  | pass    | no freeze; shots 1-2 s, the card 4 s                   |
@@ -143,14 +151,14 @@ frames round the fights' hits.
 | B8  | pass    | she rides or stands; no walk to slide                  |
 | B9  | pass    | feet planted, seat kept; hands on the zip line's bar   |
 | B10 | pass    | one subject each: a place, a ride, or her and a foe    |
-| B11 | pass    | each hit sparks on the body and the foe rocks          |
+| B11 | pass    | each hit sparks on the body; foes rock, the wolf falls |
 | B12 | pass    | canvas only, no bars; telegraphs and hurt tint off     |
 | B13 | pass    | no clipping; lenses moved off trunks and walls         |
-| B14 | pass    | no pop-in, seams or holes seen                         |
+| B14 | pass    | trees hold one level of detail; no seams or holes      |
 | B15 | pass    | every frame has a subject                              |
 | B16 | partial | the King has two shots: alone, then charging her       |
 | B17 | pass    | every lens moves: crane, push, flank, lead, orbit      |
-| B18 | pass    | thirds; Ashmantle over her shoulder, the King alone    |
+| B18 | pass    | thirds; her head on open sky at the end; King alone  |
 | B19 | pass    | rides and fights flow left to right                    |
 | B20 | partial | morning sun, mist, amber and crystal light; no night   |
 | B21 | pass    | 5 world shots, riser into 8 s, 9 play, 4 boss shots    |

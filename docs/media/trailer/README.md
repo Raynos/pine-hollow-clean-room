@@ -45,13 +45,13 @@ is `trailer-30` in `tools/media/trailer/cuts.json`.
 | 16 s   | Up the Whisper Lift                                    |
 | 17 s   | The revolver on Greybark in the mist                   |
 | 18.5 s | The elk onto a rope bridge at Silverbough              |
-| 20 s   | Ashmantle charges into the Thunderbore                 |
+| 20 s   | Ashmantle charges her in the ring of stones            |
 | 21.5 s | The Tarnmother lunges into the crossbow                |
 | 23 s   | The Hollow King rears and slams the crown              |
 | 24.5 s | The King charges; the Lever Rifle stops him            |
 | 26 s   | Title card over Silverbough                            |
 
-Shot from commit `dd01ad7` on 2026-12-18. To remake it (serve.mjs
+Shot from commit `fdd6afa` on 2026-12-18. To remake it (serve.mjs
 running on a build of that commit, its `--out` the frames folder):
 
 ```sh
