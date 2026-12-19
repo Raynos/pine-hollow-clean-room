@@ -204,7 +204,7 @@
       F.x += (e.pos.x - F.x) * s; F.y += (e.pos.y - F.y) * s; F.z += (e.pos.z - F.z) * s;
       pos = [hero[0] + (fx * Math.cos(az) + rx * Math.sin(az)) * d, hero[1] + h, hero[2] + (fz * Math.cos(az) + rz * Math.sin(az)) * d];
       if (o.floor) pos[1] = Math.max(pos[1], A.ground(pos[0], pos[2]) + o.floor);
-      const A1 = (x, z) => Math.atan2(x - pos[0], z - pos[2]), El = (x, y, z) => Math.atan2(y - pos[1], Math.hypot(x - pos[0], z - pos[2]));
+      const bearing = (x, z) => Math.atan2(x - pos[0], z - pos[2]), El = (x, y, z) => Math.atan2(y - pos[1], Math.hypot(x - pos[0], z - pos[2]));
       const a = A1(hero[0], hero[2]); let b = A1(F.x, F.z) - a; b = Math.atan2(Math.sin(b), Math.cos(b));
       const wide = Math.atan2((o.foeR ?? e.r ?? 1), Math.hypot(F.x - pos[0], F.z - pos[2]));
       const sg = Math.sign(b) || 1, lo = -sg * 0.10, hi = b + sg * wide, mid = a + (lo + hi) / 2, half = Math.abs(hi - lo) / 2 + (o.pad ?? 3) * Math.PI / 180;

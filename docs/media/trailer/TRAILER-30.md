@@ -154,7 +154,7 @@ frames a shot and the frame of every hit checked.
 | B24 | pass    | no supers                                              |
 | B25 | pass    | the title screen's own lockup over the crown city      |
 | B26 | partial | 17 of 22 (77%): lift, ram, cart, 3 bosses, lodge out   |
-| B27 | partial | 15 places, 2 mounts, zip, canoe, 6 weapons, 7 foes      |
+| B27 | partial | 15 places, 2 mounts, zip, canoe, 6 weapons, 7 foes     |
 | B28 | pass    | act three is three bosses in four shots, loudest       |
 | B29 | pass    | explore, combat, boss, victory; sfx on picture         |
 | B30 | pass    | booms at 0, 8, 20, 23 s, risers, whooshes, hits, sting |
