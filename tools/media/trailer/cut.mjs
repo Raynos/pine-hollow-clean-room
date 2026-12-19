@@ -39,6 +39,9 @@ function framesOf(dir, start, n) {
   return files.slice(start, start + n).map((f) => join(d, f));
 }
 
+// One frame in a concat list. The framerate option matters: without it the demuxer stamps each JPEG at
+// 25 fps, and the 30 fps encode then drops one frame in six and shows its neighbour twice.
+const entry = (p) => `file '${p}'\noption framerate ${FPS}\nduration ${(1 / FPS).toFixed(6)}\n`;
 for (const eid of EDITS) {
   const e = cuts.edits[eid];
   if (!e) throw new Error('no edit ' + eid + ' in cuts.json');
@@ -68,7 +71,7 @@ for (const eid of EDITS) {
     }
     if (seq.length !== want) throw new Error(`${eid} ${asp}: ${seq.length} frames, want ${want}`);
     const lst = join(work, `${eid}-${asp}.txt`);
-    writeFileSync(lst, seq.map((p) => `file '${p}'\nduration ${(1 / FPS).toFixed(6)}\n`).join('') + `file '${seq[seq.length - 1]}'\n`);
+    writeFileSync(lst, seq.map((p) => entry(p)).join('') + `file '${seq[seq.length - 1]}'\n`);
     const size = asp === 'l' ? '1920:1080' : '1080:1920';
     const base = (e.file || `${cuts.name || 'trailer'}-${eid}s`) + (asp === 'l' ? '' : '-portrait');
     const out = join(OUT, base + '.mp4'), wav = join(FR, `trailer-${eid}.wav`), dur = seq.length / FPS;

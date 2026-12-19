@@ -1,9 +1,9 @@
 {
-  "about": "The sound-design layer of the trailer-30 cut, for polish.mjs (seconds on the trailer's clock; a beat of 120 bpm is 0.5 s). A boom on the cover, on the act change into play (beat 16) and into the bosses (beat 40), a riser into each, whooshes on the fast ride cuts, a hit on every shot fired on a beat, the first two acts turned down so the bosses land loudest, and a sting under the card (beat 52).",
-  "booms": [[0, 0.7], [8, 0.9], [20, 1.1], [23, 0.8]],
-  "risers": [[8, 2.3], [20, 1.4], [24.5, 1.2]],
-  "whooshes": [2, 3.5, 8, 9.5, 11, 12.5, 15.5, 18.5],
-  "hits": [[9.5, 0.7], [10.5, 0.7], [12.5, 0.5], [14.5, 0.8], [17, 0.8], [18, 0.7], [20.5, 1], [22, 0.9], [23.5, 1], [24.5, 0.9], [25.5, 1.1]],
+  "about": "The sound-design layer of the trailer-30 cut, for polish.mjs (seconds on the trailer's clock; a beat of 120 bpm is 0.5 s). A boom on the cover, on the act change into play (beat 16) and into the bosses (beat 40), a riser into each, whooshes on the fast ride cuts, a hit on every shot fired on a beat, and a sting under the card (beat 52). `levels` (seconds, dB) is the rise from the quiet opening to the bosses, ridden by levels.mjs after the master.",
+  "booms": [[0, 0.8], [8, 0.9], [20, 1.1], [23.5, 1]],
+  "risers": [[8, 2.3], [20, 1.4], [23.5, 1.0], [25.5, 0.8]],
+  "whooshes": [2, 3.5, 8, 9.5, 11, 12.5, 15, 16, 18.5],
+  "hits": [[9.5, 0.7], [10.5, 0.7], [14, 0.9], [17, 0.8], [18, 0.8], [20.5, 1], [22, 0.9], [23.5, 1.2], [24.5, 0.8], [25.5, 1.2]],
   "sting": 26,
-  "duck": [[0.6, 7.9, -12], [8, 19.9, -5]]
+  "levels": [[0, 0], [0.6, -4.5], [7.7, -4], [8, -1], [19.6, -1.5], [20, 2], [20.6, 0.5], [23.4, 0.5], [23.5, 2.5], [24.2, 0.5], [25.4, 0.5], [25.5, 2.5], [26.2, 0.5], [30, 0]]
 }

@@ -207,8 +207,8 @@
       const bearing = (x, z) => Math.atan2(x - pos[0], z - pos[2]), El = (x, y, z) => Math.atan2(y - pos[1], Math.hypot(x - pos[0], z - pos[2]));
       const a = bearing(hero[0], hero[2]); let b = bearing(F.x, F.z) - a; b = Math.atan2(Math.sin(b), Math.cos(b));
       const wide = Math.atan2((o.foeR ?? e.r ?? 1), Math.hypot(F.x - pos[0], F.z - pos[2]));
-      const sg = Math.sign(b) || 1, lo = -sg * 0.10, hi = b + sg * wide, mid = a + (lo + hi) / 2, half = Math.abs(hi - lo) / 2 + (o.pad ?? 3) * Math.PI / 180;
-      const els = [El(hero[0], hero[1] - 0.1, hero[2]), El(hero[0], hero[1] + 1.9, hero[2]), El(F.x, F.y, F.z), El(F.x, F.y + fh, F.z)];
+      const sg = Math.sign(b) || 1, lo = -sg * (o.heroM ?? 0.10), hi = b + sg * wide, mid = a + (lo + hi) / 2, half = Math.abs(hi - lo) / 2 + (o.pad ?? 3) * Math.PI / 180;
+      const els = [El(hero[0], hero[1] + (o.heroLo ?? -0.1), hero[2]), El(hero[0], hero[1] + 1.9, hero[2]), El(F.x, F.y, F.z), El(F.x, F.y + fh, F.z)];
       const lo2 = Math.min(...els), hi2 = Math.max(...els), el = (lo2 + hi2) / 2 + (o.tilt ?? 0), vh = (hi2 - lo2) / 2 + (o.padV ?? 2) * Math.PI / 180;
       const want = 2 * Math.max(Math.atan(Math.tan(Math.min(half, 1.2)) * 9 / 16), vh) * 180 / Math.PI;
       fov = Math.min(o.maxFov ?? 72, Math.max(o.minFov ?? 30, want));
@@ -233,10 +233,11 @@
   };
   /** a lamp that rides with fn() (an offset from a moving subject) */
   const lampOn = (A, fn, color, intensity, dist) => { const L = lamp(A, fn(), color, intensity, dist); every(() => { const p = fn(); L.position.set(p[0], p[1], p[2]); }); return L; };
-  /** foes [kind, ahead, right, opts] round the hunter's heading yaw, turned toward her */
+  /** foes [kind, ahead, right, opts] round the hunter's heading yaw, turned toward her (a foe faces
+   *  (sin, cos) of its yaw, the hunter the other way about, so her own heading turns it to face her) */
   const foesAt = (A, yaw, list) => {
     const f = A.g.player.body.position, [fx, fz] = fwd(yaw), [rx, rz] = rgt(yaw);
-    return list.map(([k, a, r, op]) => A.spawn(k, f.x + fx * a + rx * r, f.z + fz * a + rz * r, { aggro: true, yaw: yaw + Math.PI, ...(op || {}) }));
+    return list.map(([k, a, r, op]) => A.spawn(k, f.x + fx * a + rx * r, f.z + fz * a + rz * r, { aggro: true, yaw, ...(op || {}) }));
   };
   const alive = (es) => es.find((e) => e && e.hp > 0 && e.state !== 'dying' && e.state !== 'dead');
   /** n shots at the foes, the aim on the next live one: press, hold `hold` s, let go, wait `gap` s */
@@ -256,6 +257,18 @@
       await until(f - pre); A.stick({ aim: true, fire: true });
       if (pre) { await until(f); A.stick({ aim: true }); } else { await M.frames(2); A.stick({ aim: true }); }
     }
+  };
+  /** a foe's own attacks on cue: cue(A, e, [[frame, attack id, wind-up s], ...]), by recorded frame
+   *  (before 0: at once); a boss winds up for 1.4 to 2.2 s in play, longer than a shot, so a cue may shorten it;
+   *  between them it starts none of its own, and it keeps turning to her */
+  const cue = (A, e, list) => {
+    const todo = list.map((x) => [...x]), sim = A.g.sim; let was = '';
+    every(() => {
+      if (e.state !== was) { was = e.state; if (T.rec) LOG.push(was + '@' + Math.round((H.frame - T.rec.f0) / T.rec.every)); }
+      if (e.cd) for (let i = 0; i < e.cd.length; i++) e.cd[i] = 9;
+      const n = T.rec ? (H.frame - T.rec.f0) / T.rec.every : -1;
+      if (todo.length && (n >= todo[0][0] || (n < 0 && todo[0][0] < 0))) { const [, id, wind] = todo.shift(); sim.startAttack(e, e.def.attacks.findIndex((a) => a.id === id)); if (wind) e.stateDur = wind; }
+    });
   };
   /** a fight: the hunter at (x, z[, y]) facing (tx, tz), weapon w drawn over the shoulder, the foes tough */
   const fight = async (M, A, x, z, tx, tz, w, list, o = {}) => {
@@ -295,11 +308,16 @@
       g.sim.__t30react(e, amount, { ...info, point: p });   // the game's own burst on the body too, not on its wide hit cylinder
       g.fx.hit(p, dir, true, REACT.tint || [1, 0.62, 0.2]);
       if (k > 1) { g.fx.hit(p, dir, true, REACT.tint || [1, 0.62, 0.2]); g.fx.burst(p, 26, 5 * k, 0.55, 0.09, REACT.glow || [3.2, 1.7, 0.5], 1.5, 6); g.fx.glow(p, 0.5 * k, 0.1, 0.22, REACT.glow || [2.6, 1.4, 0.5]); g.fx.light(p, REACT.lamp || 0xffb060, REACT.light ?? 30, 0.16, 12); }
-      if (REACT.stagger && e.state !== 'dying') { e.staggerDir.x = d.x / l; e.staggerDir.z = d.z / l; e.flinch = 1; g.sim.enterStagger(e, REACT.stagger, 0.1, 1.6); }
+      if (REACT.stagger && e.state !== 'dying' && (H.frame - T.rec.f0) / T.rec.every >= (REACT.from ?? 0)) { e.staggerDir.x = d.x / l; e.staggerDir.z = d.z / l; e.flinch = 1; g.sim.enterStagger(e, REACT.stagger, 0.1, 1.6); }
     };
   };
+  const noStuck = (A) => { for (const s of A.g.arsenal.shots) if (s.stuck > 0) { if (s.mesh) { A.g.gfx.scene.remove(s.mesh); s.mesh = null; } s.stuck = 0; } };
+  let EXPOSURE = null;
   const S = (o) => ({ ...o,
-    async setup(M, A, T2, c) { logged(A.g); reacts(A.g); REACT = o.react || null; LOG.length = 0; for (const L of LAMPS.splice(0)) L.removeFromParent(); A.clean(true); A.tp(true); await o.setup(M, A, T2, c); A.hideClutter(); },
+    async setup(M, A, T2, c) { logged(A.g); reacts(A.g); 
+      // the realm sets the lens's exposure every frame (src/world/realmenv.ts); a dark hall may ask for more of it
+      if (EXPOSURE === null) { let v = A.g.gfx.exposure; Object.defineProperty(A.g.gfx, 'exposure', { get: () => v * EXPOSURE, set: (x) => { v = x; } }); }
+      EXPOSURE = o.exposure ?? 1; every(() => noStuck(A)); if (o.hideShot) every(() => { for (const q of A.g.arsenal.shots) if (q.alive && q.mesh) q.mesh.visible = false; }); REACT = o.react || null; LOG.length = 0; for (const L of LAMPS.splice(0)) L.removeFromParent(); A.clean(true); A.tp(true); await o.setup(M, A, T2, c); A.hideClutter(); },
     async after(M, A, T2, c) { if (o.after) await o.after(M, A, T2, c); if (LOG.length) T.note('BEATS ' + o.name + ' ' + [...new Set(LOG)].join(' ')); } });
 
   T.shots.push(
@@ -317,7 +335,7 @@
       move(M, [p.x + 40, p.y - 6, p.z - 34], [p.x + 30, p.y + 8, p.z - 24], [p.x, p.y + 3, p.z], [p.x, p.y + 3, p.z], 4, 56);
       await M.secs(0.4);
     } }),
-    S({ name: 't30-market', dur: 3.5, async setup(M, A) {
+    S({ name: 't30-market', exposure: 1.6, dur: 3.5, async setup(M, A) {
       A.progress('mq6_forge', 8); A.clear();
       const p = A.at('market'); A.place(p.x - 6, p.z + 6, 0, p.y);
       move(M, lp(A, 'market', 14, 7, 4), lp(A, 'market', 9, 4.5, 1), lp(A, 'market', -6, 1.5, -2), lp(A, 'market', -8, 1.2, 0), 4, 55);
@@ -362,6 +380,15 @@
       A.ride('zip_crag', 0.4); const D = A.g.director;
       await M.secs(0.3);
       heroCam(M, A, { yaw: D.ride.yaw, of: () => D.ride.pos, follow: true, az: [0.6, 0.85], d: [4.6, 4], h: [0.2, 0.7], lookUp: 1.35, ahead: 0.3, secs: 3.4, fov: 52, k: 1 });
+      await M.secs(0.2);
+    } }),
+    S({ name: 't30-lift', dur: 3, async setup(M, A) {
+      // up the Whisper Lift: the lens sinks past the cage as it climbs the giant's trunk
+      A.progress('mq8_seed', 12); A.clear(); A.place(66.5, -48, 0);
+      A.ride('whisper_lift', 0.45); const D = A.g.director;
+      await M.secs(0.3);
+      const y0 = D.ride.yaw; every(() => face(A, y0 - 1.5));
+      heroCam(M, A, { yaw: y0, of: () => D.ride.pos, follow: true, az: [0.2, 1.1], d: [7.5, 6], h: [4.5, -1.5], lookUp: 1.4, secs: 3.2, fov: 52, k: 0.9 });
       await M.secs(0.2);
     } }),
     S({ name: 't30-canoe', weather: 'rain', dur: 3, async setup(M, A) {
@@ -412,62 +439,69 @@
       duo(M, A, { yaw: f.yaw, e, az: [1.5, 0.95], d: [4.6, 3.9], h: [0.9, 1.1] });
       await M.secs(0.2);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30], 21); } }),
-    S({ name: 't30-greybark', react: { stagger: 0.8, k: 1.8, r: 0.65 }, weather: 'mist', dur: 3, async setup(M, A, T2, c) {
-      // low, at her front quarter: the revolver staggers the treant, whole in the frame over her
+    S({ name: 't30-greybark', react: { stagger: 0.45, k: 1.8, r: 0.45 }, weather: 'mist', dur: 3, async setup(M, A, T2, c) {
+      // low, at her front quarter: the treant looms over her, his swing broken by the second shot
       A.progress('mq9_king', 14);
-      const f = await fight(M, A, -3.1, -231, -3, -215, 'revolver', [['el_greybark', 7, -1.5]], { at: 0.5 });
+      const f = await fight(M, A, -3.1, -231, -3, -215, 'revolver', [['el_greybark', 6, -0.8]], { at: 0.5 });
       c.f = f;
       const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      cue(A, f.es[0], [[27, 'sweep'], [58, 'slam']]);
       lampOn(A, () => [B.x + rx * 2.4 + fx * 1.6, B.y + 2, B.z + rz * 2.4 + fz * 1.6], 0xffd9a8, 18, 7);
-      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.25, 1.05], d: [4.8, 4.2], h: 0.5, floor: 0.35, maxFov: 78, foeR: 3 });
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.25, 1.05], d: [4.8, 4.0], h: 0.5, floor: 0.35, maxFov: 78, foeR: 2.6 });
       await M.secs(0.2);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [15, 45, 75]); } }),
-    S({ name: 't30-tarnmother', react: { stagger: 1.1, k: 1.8, at: 0.42, r: 0.3 }, dur: 3, async setup(M, A, T2, c) {
-      // a push-in on the crossbow against the Tarnmother, a warm key on the hunter and a cold rim on the spider
+    S({ name: 't30-tarnmother', hideShot: true, react: { stagger: 0.5, k: 1.8, at: 0.42, r: 0.3 }, dur: 3, async setup(M, A, T2, c) {
+      // a push-in as the Tarnmother lunges and the crossbow stops her in the leap, a warm key on the hunter, a cold rim on the spider
       A.progress('mq9_king', 14);
       const p = A.at('undertarn');
-      const f = await fight(M, A, p.x - 6, p.z - 4, p.x + 1, p.z - 8, 'crossbow', [['bs_tarnmother', 5.8, 1.1]], { y: p.y, at: 0.5 });
+      const f = await fight(M, A, p.x - 6, p.z - 4, p.x + 1, p.z - 2.5, 'crossbow', [['bs_tarnmother', 9.5, 0.6]], { y: p.y, at: 0.5 });
       c.f = f;
       const B = A.g.player.body.position, e = f.es[0], [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      cue(A, e, [[4, 'lunge', 0.45], [47, 'bite', 0.4]]);
       lampOn(A, () => [B.x + rx * 2.5 + fx * 1.5, B.y + 2.2, B.z + rz * 2.5 + fz * 1.5], 0xffd6a0, 28, 9);
       lampOn(A, () => [e.pos.x + fx * 2.5 - rx * 2.5, e.pos.y + 4, e.pos.z + fz * 2.5 - rz * 2.5], 0x7fd0ff, 140, 14);
       lampOn(A, () => [e.pos.x + rx * 3.5 - fx * 1.5, e.pos.y + 3, e.pos.z + rz * 3.5 - fz * 1.5], 0xe6f0ff, 130, 12);
-      duo(M, A, { yaw: f.yaw, e, az: [1.5, 1.2], d: [5.4, 4.0], h: [1.2, 0.8], foeR: 2.6 });
-      await M.secs(0.6);
+      duo(M, A, { yaw: f.yaw, e, az: [1.8, 1.2], d: [5, 3], h: [1.6, 0.5], soft: 0.25, foeR: 2.8, foeH: 3.2, secs: 2.2, heroLo: 0.3, heroM: 0.2, maxFov: 80 });
+      await M.secs(0.4);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30]); } }),
-    S({ name: 't30-king', react: { stagger: 0.5, k: 2.6, r: 1.05, at: 0.52 }, dur: 3, async setup(M, A, T2, c) {
-      // a crane down over the crown to her shoulder height, the Hollow King coming on at her
+    S({ name: 't30-king', react: { k: 1 }, dur: 3, async setup(M, A, T2, c) {
+      // the Hollow King alone, whole to the tips: a low orbit as he rears and brings the crown down
       A.progress('mq9_king', 14);
       const p = A.at('crown');
-      const f = await fight(M, A, p.x + 2, p.z + 10, p.x, p.z, 'starstring', [['bs_king', 9, 0, { y: p.y }]], { y: p.y, at: 0.45 });
-      c.f = f;
-      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
-      lampOn(A, () => [B.x + rx * 2 + fx * 1.6, B.y + 2.2, B.z + rz * 2 + fz * 1.6], 0xfff0d8, 22, 7);
-      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [0.8, 1.2], d: [6.6, 4.8], h: [2.6, 1.2], foeR: 2.4, foeH: 8.6, maxFov: 80, padV: 4 });
+      const f = await fight(M, A, p.x + 1, p.z + 9, p.x, p.z, 'starstring', [['bs_king', 8, 0, { y: p.y }]], { y: p.y, at: 0.45 });
+      const e = f.es[0], K = [e.pos.x, e.pos.y, e.pos.z], f0 = H.frame, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      cue(A, e, [[0, 'king_stomp', 1], [44, 'king_antlers', 0.35]]);
+      lampOn(A, () => [K[0] + rx * 4 - fx * 5, K[1] + 3, K[2] + rz * 4 - fz * 5], 0xfff0d8, 60, 16);
+      let down = false;   // the ground answers the slam where his hooves land, in the frame (the game's own burst is under the hunter)
+      every(() => { if (!down && e.state === 'attack') { down = true; const q = new A.g.THREE.Vector3(e.pos.x - fx * 2.4, e.pos.y + 0.1, e.pos.z - fz * 2.4); A.g.fx.dust(q, 5); A.g.fx.burst(q, 40, 8, 0.7, 0.1, [3, 1.5, 0.4], 3, 9); A.g.fx.light(q, 0xffb060, 60, 0.2, 14); } });
+      every(() => { K[0] += (e.pos.x - K[0]) * 0.12; K[2] += (e.pos.z - K[2]) * 0.12; });
+      M.cam({ pos: () => { const k = k01(f0, 3.4), a = 1.35 - 1.7 * k, d = 8.8 - 1.0 * k; return [K[0] + (rx * Math.sin(a) - fx * Math.cos(a)) * d, K[1] + 0.5 + 0.9 * k, K[2] + (rz * Math.sin(a) - fz * Math.cos(a)) * d]; }, at: () => [K[0], K[1] + 4.3, K[2]], fov: 66 });
       await M.secs(0.3);
-    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30, 60], 21); } }),
-    S({ name: 't30-hero', react: { stagger: 0.8, k: 2.6, r: 1.05, at: 0.52 }, dur: 3, async setup(M, A, T2, c) {
-      // the heroic shot: low, orbiting in to her front quarter as she draws and looses the Starstring at the
-      // Hollow King, both whole in the frame, a key light on her face
+    } }),
+    S({ name: 't30-hero', react: { stagger: 0.6, from: 50, k: 2.6, r: 1.05, at: 0.52 }, dur: 3, async setup(M, A, T2, c) {
+      // the heroic shot: waist-up from her open side, the lever rifle up, the Hollow King coming at her and
+      // stopped by the last shot; a key light on her face, the lens pushing in
       A.progress('mq9_king', 14);
       const p = A.at('crown');
-      const f = await fight(M, A, p.x - 6, p.z - 2, p.x + 6, p.z - 2, 'starstring', [['bs_king', 9, -1.5, { y: p.y }]], { y: p.y, at: 0.45 });
+      const f = await fight(M, A, p.x - 6, p.z - 2, p.x + 6, p.z - 2, 'lever', [['bs_king', 13.5, -2, { y: p.y }]], { y: p.y, at: 0.45 });
       c.f = f;
       const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
-      lampOn(A, () => [B.x + rx * 1.8 + fx * 1.8, B.y + 2.0, B.z + rz * 1.8 + fz * 1.8], 0xfff0d8, 16, 6);
-      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.55, 1.0], d: [4.2, 3.2], h: [0.5, 0.7], foeR: 2.2, foeH: 8.9, maxFov: 80 });
+      cue(A, f.es[0], [[20, 'king_charge', 0.85]]);
+      lampOn(A, () => [B.x + rx * 1.6 + fx * 1.6, B.y + 2.0, B.z + rz * 1.6 + fz * 1.6], 0xfff0d8, 14, 6);
+      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.6, 1.15], d: [2.9, 1.8], h: [0.9, 1.35], foeR: 2.2, foeH: 8.4, heroLo: 0.85, heroM: 0.17, maxFov: 86, soft: 0.3 });
       await M.secs(0.3);
-    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30, 60], 21); } }),
-    S({ name: 't30-ashmantle', react: { stagger: 0.8, k: 1.8 }, dur: 3, async setup(M, A, T2, c) {
-      // an orbit from her side to her front quarter, the Thunderbore on Ashmantle among the Listening Stones
+    }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30, 60]); } }),
+    S({ name: 't30-ashmantle', react: { stagger: 0.7, k: 1.8 }, dur: 3, async setup(M, A, T2, c) {
+      // low over her shoulder: Ashmantle comes at the lens at a run and the Thunderbore stops him
       A.progress('mq9_king', 14);
-      const f = await fight(M, A, 108.5, -190.5, 108.5, -202, 'thunderbore', [['bs_ashmantle', 6.5, 0]], { at: 0.5 });
+      const f = await fight(M, A, 108.5, -186.5, 108.5, -202, 'thunderbore', [['bs_ashmantle', 16, 0.5]], { at: 0.5 });
       c.f = f;
-      const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
-      lampOn(A, () => [B.x + rx * 2.4 + fx * 1.6, B.y + 2, B.z + rz * 2.4 + fz * 1.6], 0xffd9a8, 22, 8);
-      lampOn(A, () => [f.es[0].pos.x + rx * 3, f.es[0].pos.y + 3, f.es[0].pos.z + rz * 3], 0xffd9a8, 22, 9);
-      duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.55, 1.1], d: [4.8, 4.2], h: [1.3, 0.9], floor: 0.8, foeR: 2.4 });
-      await M.secs(0.6);
+      const B = A.g.player.body.position, e = f.es[0], [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
+      cue(A, e, [[0, 'rush', 0.35], [52, 'swipe', 0.5]]);
+      lampOn(A, () => [B.x - rx * 2 - fx * 0.8, B.y + 2.4, B.z - rz * 2 - fz * 0.8], 0xffd9a8, 26, 6);
+      lampOn(A, () => [e.pos.x + rx * 2 - fx * 4, e.pos.y + 3, e.pos.z + rz * 2 - fz * 4], 0xffd9a8, 40, 12);
+      duo(M, A, { yaw: f.yaw, e, az: [-2.55, -2.05], d: [3, 2.5], h: [1.5, 1.1], floor: 0.8, foeR: 2.2, foeH: 4.4, soft: 0.35, heroLo: 0.7, heroM: 0.16, maxFov: 76 });
+      await M.secs(0.4);
     }, async action(M, A, T2, c) { await cadence(M, A, c.f.es, [30], 21); } }),
   );
   T.t30 = { heroCam, move, face, run, tough, foesAt, fight, volley, every, gp, lp, yawTo };
