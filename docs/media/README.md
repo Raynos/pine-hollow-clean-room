@@ -44,18 +44,18 @@ caption says so and starts "Weak:".
 | [combat/](combat/README.md)     | Weapons, creatures, legends, bosses   |
 | [features/](features/README.md) | One showcase per system               |
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
-| [trailer/](trailer/README.md)   | Three trailers; the polished 30 s cut |
+| [trailer/](trailer/README.md)   | The 30 s trailer, with sound          |
 
 | Section   | Files                                        | Size     |
 |-----------|----------------------------------------------|----------|
-| zone/     | 51 stills, 153 takes                         | 16.6 MB  |
-| golden/   | 17 stills, 51 takes                          | 4.7 MB   |
-| hud/      | 22 stills, 66 takes                          | 6.0 MB   |
-| combat/   | 28 stills, 84 takes                          | 9.6 MB   |
+| zone/     | 51 stills, 153 takes                         | 16.7 MB  |
+| golden/   | 17 stills, 51 takes                          | 4.8 MB   |
+| hud/      | 22 stills, 66 takes                          | 6.1 MB   |
+| combat/   | 28 stills, 84 takes                          | 9.7 MB   |
 | features/ | 21 stills, 63 takes                          | 5.8 MB   |
 | clips/    | 17 videos with posters, silent               | 19.6 MB  |
-| trailer/  | 5 trailers with sound, 5 posters             | 83.2 MB  |
-| Total     | 139 stills (417 takes), 17 clips, 5 trailers | 145.8 MB |
+| trailer/  | 1 trailer: master, web copy, silent loop     | 73.9 MB  |
+| Total     | 139 stills (417 takes), 17 clips, 1 trailer  | 136.6 MB |
 
 Every still is shot three times, once per layout with that layout's
 own HUD: portrait, landscape and desktop (golden frames keep the HUD
@@ -79,13 +79,14 @@ picture:
   sky from the decks) and a quest target (no marker or prompt was on
   screen when staged).
 - clips have no sound: the kit records frames on the fixed clock. The
-  trailers carry the game's own sound, rendered offline.
+  trailer carries the game's own sound, rendered offline.
 - The newer systems are shot once each, not yet in depth: the elk
   and the ram (only the lodge horse is shot), gathering a herb or
   ore node, a hidden cache, a puzzle being solved (the Turning
   Stones show only as a name and a prompt in zone/elk-meadow), the
   journal's Trophies and Deeds pages, the forge and archive benches,
-  and no clip of riding or of the hunters' chat.
+  and no clip of riding or of the hunters' chat. The trailer does
+  show the horse and the elk ridden.
 - features/a-happening shows the happening in the tracker but not
   its banner; the banner is in clips/the-howl-at-the-dock.
 - There is no night, dusk or noon, and no melee: see below.
@@ -121,8 +122,7 @@ changes play was used:
   wrapper on the actor update, before the world draws).
 - Weather: the game asks `?rain` twice a frame (the shower it wants,
   then whether to drop the dawn mist); the adapter answers that check
-  per shot, so clear, dawn mist and rain are all reachable. Trailer
-  shots with rain boot with the game's own `?rain`.
+  per shot, so clear, dawn mist and rain are all reachable.
 - Quality: there is no `?q`. The phone tier comes from
   `(pointer: coarse)`, which the kit reports on every view, and the
   dynamic resolution reads the fixed frame time, so it stays at full
@@ -144,9 +144,10 @@ changes play was used:
 
 ## How it was shot
 
-Everything was shot from the production build of commit `035c546`,
-served locally, on 2026-12-04: stills, clips and trailers alike, with
-a pool of three browsers.
+The stills and clips were shot from the production build of commit
+`035c546`, served locally, on 2026-12-04, with a pool of three
+browsers. The trailer was shot the same way from commit `2e58da7` on
+2026-12-18.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -159,18 +160,10 @@ a pool of three browsers.
   (`tools/media/init.js`), the shooter freezes the game every two
   simulation frames, takes a screenshot and thaws it, and ffmpeg
   assembles the frames at 30 fps (libx264, `+faststart`, no audio).
-- **Trailers** are recorded the same way at 1920x1080 and 1080x1920
-  with the HUD off, cut to a 120 bpm grid, and scored offline from the
-  game's own audio code (`tools/media/trailer/audio.ts`).
-- **The polished 30 s trailer** (`trailer/pine-hollow-trailer-30s.mp4`,
-  2026-12-18, from commit `2e58da7`) is landscape only, crf 16 capped
-  at 11 Mbps so foliage and water stay clean, with a sound-design layer
-  (`tools/media/trailer/design-30.json`, laid by `polish.mjs`, its levels
-  ridden by `levels.mjs`). At about
-  43 MB it is over the 15 MB trailer cap, so `tools/media/floors.json`
-  gives it its own (`trailers.maxMBFor`, 45 MB), and `check.mjs` reads
-  that per-file cap before the general one. Its storyboard and bar are
-  `trailer/TRAILER-30.md`.
+- **The trailer** is recorded the same way at 1920x1080 with the HUD
+  off, cut to a 120 bpm grid, scored offline from the game's own audio
+  code (`tools/media/trailer/audio.ts`), and mastered over a layer of
+  booms, risers and hits (`tools/media/trailer/design-30.json`).
 - Every shot starts from a fresh save with the phone quality tier, a
   seeded RNG and natural spawns off. Most stage the scene directly:
   the story is stepped to the right quest, the hunter is teleported,
@@ -227,5 +220,7 @@ frame, a clipped hunter, debug overlays, or a frame that does not show
 what its caption says.
 
 Sizes: this folder is in git, so keep stills at their view's size
-(JPEG q80), clips under about 3 MB each, trailers under 15 MB, and the
-whole folder under 120 MB.
+(JPEG q80), clips under about 3 MB each, and the sections in the table
+above under 150 MB in all. The trailer runs at about 11 Mbps so foliage
+and water never block. `tools/media/floors.json` (`trailers.files`) caps
+the master at 45 MB, the web copy at 24 MB and the loop at 8 MB.

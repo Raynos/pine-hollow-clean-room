@@ -7,7 +7,7 @@
     "combat": { "kind": "stills", "min": 20, "views": { "p": 20, "l": 20, "d": 20 } },
     "features": { "kind": "stills", "min": 20, "views": { "p": 20, "l": 20, "d": 20 } },
     "clips": { "kind": "clips", "min": 15 },
-    "trailer": { "kind": "trailers", "min": 4 }
+    "trailer": { "kind": "trailers", "min": 3 }
   },
   "stills": {
     "takes": ["p", "l", "d"],
@@ -20,9 +20,13 @@
     "sizes": ["540x1174", "1174x540", "960x600"]
   },
   "trailers": {
-    "codec": "h264", "fps": 30, "audio": true, "maxMB": 15,
-    "maxMBFor": { "pine-hollow-trailer-30s.mp4": 45 }, "tolerance": 0.25,
-    "lengths": [30, 15], "sizes": ["1920x1080", "1080x1920"], "poster": "-poster"
+    "about": "One trailer in three files, every video the trailer folder may hold. The names follow the edit's `file` in trailer/cuts.json; trailer/make.mjs reads the caps. The loop stops where the title card starts, so its secs is the card's start.",
+    "codec": "h264", "profile": "High", "pixFmt": "yuv420p", "fps": 30, "tolerance": 0.25, "poster": "-poster",
+    "files": {
+      "pine-hollow-trailer-30s.mp4": { "size": "1920x1080", "secs": 30, "audio": true, "maxMB": 45, "poster": true },
+      "pine-hollow-trailer-30s-web.mp4": { "size": "1920x1080", "secs": 30, "audio": true, "maxMB": 24 },
+      "pine-hollow-trailer-30s-loop.mp4": { "size": "1280x720", "secs": 26, "audio": false, "maxMB": 8 }
+    }
   },
   "readme": {
     "headings": ["How it was shot", "Re-shooting it", "Hooks added", "What is not here yet", "Below the floor"],

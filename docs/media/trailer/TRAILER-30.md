@@ -1,7 +1,8 @@
 # The polished 30 s trailer
 
 `pine-hollow-trailer-30s.mp4`: 1920x1080, 30 fps, 30.0 s, about 11
-Mbps, mastered to -14 LUFS. Landscape only. The edit is `trailer-30`
+Mbps, mastered to -14 LUFS. Landscape only. What ships beside it, and
+how to remake it, is in [README.md](README.md). The edit is `trailer-30`
 in `tools/media/trailer/cuts.json`; its shots are the `t30-*` shots in
 `tools/media/trailer/shots.js`; its sound-design layer is
 `tools/media/trailer/design-30.json`, laid by `polish.mjs`. The bar it

@@ -27,8 +27,11 @@
 //      resolves to a file;
 //   4. every still is a real JPEG at one of the expected sizes;
 //   5. with ffprobe: every clip is H.264 at 30 fps, at most 10 s, with a
-//      poster; every trailer has an expected length and size, an audio track
-//      and a poster; together they cover every length in every size;
+//      poster. The trailer folder holds exactly the files
+//      floors.trailers.files names, the master, its web copy and its loop,
+//      each H.264 High, yuv420p, 30 fps and +faststart, with its own size,
+//      length, sound and cap, and a poster where the file says so; any other
+//      video or poster there is an old one and fails;
 //   6. foreign names: no file or file name under docs/media or tools/media,
 //      and no commit message touching them, names an outside project or
 //      carries a planning id (one or two capital letters and digits). The
@@ -47,7 +50,7 @@
 //   - `hud/touch-stick`: The stick exists only on touch; desktop has keys.
 //
 // Exit 0 when everything passes; 1 with a list of what is missing or wrong.
-import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync, existsSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, resolve, relative, dirname, extname, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
@@ -106,11 +109,24 @@ function jpegSize(file) {
 const probes = {};
 function probe(file) {
   if (probes[file]) return probes[file];
-  const out = execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,avg_frame_rate,r_frame_rate:format=duration,size', '-of', 'json', file], { encoding: 'utf8' });
+  const out = execFileSync(FFPROBE, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,profile,pix_fmt,width,height,avg_frame_rate,r_frame_rate:format=duration,size', '-of', 'json', file], { encoding: 'utf8' });
   const j = JSON.parse(out);
   const v = j.streams.find((s) => s.codec_type === 'video') || {};
   const fps = (r) => { const [a, b] = String(r || '0/1').split('/').map(Number); return b ? a / b : 0; };
-  return (probes[file] = { codec: v.codec_name, w: v.width, h: v.height, fps: fps(v.r_frame_rate) || fps(v.avg_frame_rate), secs: Number(j.format.duration), bytes: Number(j.format.size), audio: j.streams.some((s) => s.codec_type === 'audio') });
+  return (probes[file] = { codec: v.codec_name, profile: v.profile, pix: v.pix_fmt, w: v.width, h: v.height, fps: fps(v.r_frame_rate) || fps(v.avg_frame_rate), secs: Number(j.format.duration), bytes: Number(j.format.size), audio: j.streams.some((s) => s.codec_type === 'audio') });
+}
+/** an MP4 whose index comes before its pictures (+faststart), so it plays while it loads */
+function fastStart(file) {
+  const fd = openSync(file, 'r'), b = Buffer.alloc(16), end = statSync(file).size;
+  try {
+    for (let at = 0; at + 8 <= end;) {
+      readSync(fd, b, 0, 16, at);
+      const kind = b.toString('latin1', 4, 8), n = b.readUInt32BE(0);
+      if (kind === 'moov' || kind === 'mdat') return kind === 'moov';
+      at += n === 1 ? Number(b.readBigUInt64BE(8)) : n || end;
+    }
+  } finally { closeSync(fd); }
+  return false;
 }
 let probeOk = !NO_PROBE;
 if (probeOk) { try { execFileSync(FFPROBE, ['-version'], { stdio: 'ignore' }); } catch { fail('setup', `ffprobe not found (set FFPROBE, or pass --no-probe to skip video checks)`); probeOk = false; } }
@@ -266,10 +282,11 @@ for (const [sec, spec] of Object.entries(F.sections || {})) {
       if (got < fl) fail('floors', `${sec}/ view ${v} (${S.sizes?.[v]}): ${got} of ${fl} takes`);
     }
   } else if (spec.kind === 'clips') n = files.filter((f) => isVid(f)).length;
-  else if (spec.kind === 'trailers') n = files.filter((f) => isVid(f)).length;
+  else if (spec.kind === 'trailers') n = Object.keys(F.trailers?.files || {}).filter((f) => existsSync(join(dir, f))).length;
   counts[sec] = n;
   const unit = spec.kind === 'stills' ? 'shots' : spec.kind;
-  if (n < floor) fail('floors', `${sec}/: ${n} of ${floor} ${unit}${sec in below ? ' (lowered under "Below the floor")' : ''}`);
+  // (a missing trailer file is named below, by itself)
+  if (n < floor && spec.kind !== 'trailers') fail('floors', `${sec}/: ${n} of ${floor} ${unit}${sec in below ? ' (lowered under "Below the floor")' : ''}`);
 }
 
 // ---------------------------------------------------------------- links
@@ -300,45 +317,53 @@ for (const f of mediaFiles.filter(isImg)) {
   if (stillSizes.size && !stillSizes.has(s.join('x'))) fail('stills', `${rel(f)}: ${s.join('x')} is not an expected size (${[...stillSizes].join(', ')})`);
 }
 
-// ---------------------------------------------------------------- clips and trailers
+// ---------------------------------------------------------------- the trailer's files
+const tsec = Object.keys(F.sections || {}).find((s) => F.sections[s].kind === 'trailers');
+if (tsec) {
+  const posterOf = (f) => f.replace(/\.[^.]+$/, '') + (TR.poster ?? '-poster') + '.jpg';
+  const wanted = TR.files || {}, posters = Object.keys(wanted).filter((n) => wanted[n].poster).map(posterOf);
+  if (!Object.keys(wanted).length) fail('trailers', `${rel(FLOORS)}: trailers.files names no file (the master, its -web copy and its -loop)`);
+  for (const f of mediaFiles.filter(inTrailer)) {
+    const n = relative(trailerDir, f);
+    if (isVid(f) ? !(n in wanted) : isImg(f) && n.includes(TR.poster ?? '-poster') && !posters.includes(n)) fail('trailers', `${rel(f)}: not one of the trailer's files (${rel(FLOORS)}, trailers.files); delete it`);
+  }
+  for (const [n, w] of Object.entries(wanted)) {
+    const f = join(trailerDir, n);
+    if (!existsSync(f)) { if (!(tsec in below)) fail('trailers', `${rel(f)} is missing`); continue; }
+    const mb = statSync(f).size / 1e6;
+    if (w.maxMB && mb > w.maxMB) fail('trailers', `${rel(f)}: ${mb.toFixed(1)} MB, over ${w.maxMB} MB`);
+    if (w.poster) {
+      const p = join(trailerDir, posterOf(n));
+      if (!existsSync(p)) fail('trailers', `${rel(f)}: no poster ${basename(p)}`);
+      else { const s = jpegSize(p); if (s && s.join('x') !== w.size) fail('trailers', `${rel(p)}: ${s.join('x')}, want the trailer's ${w.size}`); }
+    }
+    if (!fastStart(f)) fail('trailers', `${rel(f)}: its index is at the end (encode with -movflags +faststart)`);
+    if (!probeOk) continue;
+    let p;
+    try { p = probe(f); } catch (e) { fail('trailers', `${rel(f)}: ffprobe failed (${String(e.message).split('\n')[0]})`); continue; }
+    for (const [what, got, want] of [['codec', p.codec, TR.codec || 'h264'], ['profile', p.profile, TR.profile || 'High'], ['pixel format', p.pix, TR.pixFmt || 'yuv420p'], ['size', p.w + 'x' + p.h, w.size]]) {
+      if (want && got !== want) fail('trailers', `${rel(f)}: ${what} ${got}, want ${want}`);
+    }
+    if (Math.abs(p.fps - (TR.fps || 30)) > 0.01) fail('trailers', `${rel(f)}: ${p.fps.toFixed(2)} fps, want ${TR.fps || 30}`);
+    if (w.secs && Math.abs(p.secs - w.secs) > (TR.tolerance ?? 0.25)) fail('trailers', `${rel(f)}: ${p.secs.toFixed(2)} s, want ${w.secs} s`);
+    if (w.audio !== undefined && w.audio !== p.audio) fail('trailers', `${rel(f)}: ${p.audio ? 'has an audio track, and should be silent' : 'no audio track'}`);
+  }
+}
+
+// ---------------------------------------------------------------- clips
 const C = F.clips || {};
 if (probeOk) {
-  const covered = new Set();
-  for (const f of mediaFiles.filter(isVid)) {
+  for (const f of mediaFiles.filter((x) => isVid(x) && !inTrailer(x))) {
     let p;
     try { p = probe(f); } catch (e) { fail('video', `${rel(f)}: ffprobe failed (${String(e.message).split('\n')[0]})`); continue; }
     const mb = p.bytes / 1e6;
-    if (inTrailer(f)) {
-      if (p.codec !== (TR.codec || 'h264')) fail('trailers', `${rel(f)}: codec ${p.codec}, want ${TR.codec || 'h264'}`);
-      if (Math.abs(p.fps - (TR.fps || 30)) > 0.01) fail('trailers', `${rel(f)}: ${p.fps.toFixed(2)} fps, want ${TR.fps || 30}`);
-      if ((TR.audio ?? true) && !p.audio) fail('trailers', `${rel(f)}: no audio track`);
-      const len = (TR.lengths || []).find((l) => Math.abs(p.secs - l) <= (TR.tolerance ?? 0.25));
-      if (len === undefined) fail('trailers', `${rel(f)}: ${p.secs.toFixed(2)} s, want one of ${(TR.lengths || []).join(', ')} s`);
-      const size = p.w + 'x' + p.h;
-      if (TR.sizes && !TR.sizes.includes(size)) fail('trailers', `${rel(f)}: ${size}, want one of ${TR.sizes.join(', ')}`);
-      // a polished cut may carry its own cap (maxMBFor, by file name): high bitrate keeps foliage clean
-      const cap = TR.maxMBFor?.[basename(f)] ?? TR.maxMB;
-      if (cap && mb > cap) fail('trailers', `${rel(f)}: ${mb.toFixed(1)} MB, over ${cap} MB`);
-      const poster = f.replace(/\.[^.]+$/, '') + (TR.poster ?? '-poster') + '.jpg';
-      if (!existsSync(poster)) fail('trailers', `${rel(f)}: no poster ${basename(poster)}`);
-      else { const s = jpegSize(poster); if (s && s.join('x') !== size) fail('trailers', `${rel(poster)}: ${s.join('x')}, want the trailer's ${size}`); }
-      if (len !== undefined) covered.add(len + '@' + size);
-    } else {
-      if (p.codec !== (C.codec || 'h264')) fail('clips', `${rel(f)}: codec ${p.codec}, want ${C.codec || 'h264'}`);
-      if (Math.abs(p.fps - (C.fps || 30)) > 0.01) fail('clips', `${rel(f)}: ${p.fps.toFixed(2)} fps, want ${C.fps || 30}`);
-      if (p.secs > (C.maxSecs || 10) + 0.05) fail('clips', `${rel(f)}: ${p.secs.toFixed(2)} s, over ${C.maxSecs || 10} s`);
-      if (C.audio === false && p.audio) fail('clips', `${rel(f)}: has an audio track (clips are silent)`);
-      if (C.sizes && !C.sizes.includes(p.w + 'x' + p.h)) fail('clips', `${rel(f)}: ${p.w}x${p.h}, want one of ${C.sizes.join(', ')}`);
-      if (C.maxMB && mb > C.maxMB) fail('clips', `${rel(f)}: ${mb.toFixed(1)} MB, over ${C.maxMB} MB`);
-      if (!existsSync(f.replace(/\.[^.]+$/, '.jpg'))) fail('clips', `${rel(f)}: no poster ${basename(f).replace(/\.[^.]+$/, '.jpg')}`);
-    }
-  }
-  const tsec = Object.keys(F.sections || {}).find((s) => F.sections[s].kind === 'trailers');
-  if (tsec && existsSync(trailerDir)) {
-    const want = [];
-    for (const l of TR.lengths || []) for (const s of TR.sizes || []) want.push(l + '@' + s);
-    const floor = floorOf(tsec, F.sections[tsec].min ?? want.length);
-    if (covered.size < floor) for (const w of want.filter((x) => !covered.has(x))) { const [l, s] = w.split('@'); fail('trailers', `${tsec}/: no ${l} s trailer at ${s}`); }
+    if (p.codec !== (C.codec || 'h264')) fail('clips', `${rel(f)}: codec ${p.codec}, want ${C.codec || 'h264'}`);
+    if (Math.abs(p.fps - (C.fps || 30)) > 0.01) fail('clips', `${rel(f)}: ${p.fps.toFixed(2)} fps, want ${C.fps || 30}`);
+    if (p.secs > (C.maxSecs || 10) + 0.05) fail('clips', `${rel(f)}: ${p.secs.toFixed(2)} s, over ${C.maxSecs || 10} s`);
+    if (C.audio === false && p.audio) fail('clips', `${rel(f)}: has an audio track (clips are silent)`);
+    if (C.sizes && !C.sizes.includes(p.w + 'x' + p.h)) fail('clips', `${rel(f)}: ${p.w}x${p.h}, want one of ${C.sizes.join(', ')}`);
+    if (C.maxMB && mb > C.maxMB) fail('clips', `${rel(f)}: ${mb.toFixed(1)} MB, over ${C.maxMB} MB`);
+    if (!existsSync(f.replace(/\.[^.]+$/, '.jpg'))) fail('clips', `${rel(f)}: no poster ${basename(f).replace(/\.[^.]+$/, '.jpg')}`);
   }
 }
 
