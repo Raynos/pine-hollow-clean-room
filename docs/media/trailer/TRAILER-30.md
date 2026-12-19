@@ -65,9 +65,11 @@ the cues. `duo` is the fights' lens: it stands at the hunter's front
 right and sets its own aim and width each frame so she and the foe
 are both whole. `reacts` puts the spark on the foe's body and rocks it
 with the game's own stagger. `cue` starts a foe's own attack on a frame.
-`aimLine` and `pin` hold her rifle on one line and the foe on it,
-`recoil` kicks the rifle up in her hands, `topple` throws a killed wolf
-on its side, and `supple` blends a legend's poses. `holdTrees` keeps
+`aimLine` holds her rifle on one line; `comesOn` brings a foe down it,
+its legs at the speed it covers, and ends in a spring. `recoil` kicks
+the rifle up in her hands, `topple` throws a killed wolf on its side,
+`supple` blends a foe's poses, and `steadyCape` steps the cape once a
+frame so it keeps up with her on the zip line. `holdTrees` keeps
 every tree at one level of detail for the shot, and `calm` takes most of
 the rise and fall out of a mount's gallop. All of it is capture only.
 Between fights the canoe, the lift and the elk give the eye a rest
@@ -91,8 +93,8 @@ Act two, the play (beats 16-40, 8-20 s), music `combat`. Boom on 16.
 6. Beat 16, 8.0 s, `t30-horse` (3). The horse at the gallop. Lens
    flanks on her right, ahead; she rides screen right. Hooves, whinny.
 7. Beat 19, 9.5 s, `t30-wolves` (3). The Lever Rifle on a wolf: the shot
-   on 19 rocks it, the shot on 21 drops it. Lens front right. Rifle,
-   growl; design hits.
+   on 19 checks its charge, it comes on and springs, the shot on 21
+   drops it in the air. Lens front right. Rifle, growl; design hits.
 8. Beat 22, 11.0 s, `t30-zipline` (3). Down the zip line, both hands
    on the bar. Lens leads at her front right. Zip attach, rope creak.
 9. Beat 25, 12.5 s, `t30-crawlers` (3). The carbine on crawlers in
@@ -119,8 +121,8 @@ riser on 40.
 17. Beat 46, 23.0 s, `t30-king` (3). The Hollow King alone, whole to the
     antlers: a low orbit as he rears and slams on 47. Boom, slam.
 18. Beat 49, 24.5 s, `t30-hero` (3). The heroic shot: low at her front
-    right, her head against open sky, the Lever Rifle kicking on 49; the
-    King charges into the frame and the shot on 51 stops him.
+    right, her head against open sky, the Lever Rifle held on him; the King
+    charges into the frame and her one shot, on 51, stops him.
 
 Card, beats 52-60, 26-30 s: the title screen's own lockup (gold small
 caps "A forest of three realms", the serif name, the gold rule with
@@ -133,17 +135,18 @@ No supers: the pictures carry it.
 ## The bar (B1-B30)
 
 Review: `review.mjs ... --card 26 --cuts ...` says "machine checks
-pass": 30.00 s, 42.9 MB, 11.2 Mbps, -14.0 LUFS, true peak -2.0 dBTP, no
+pass": 30.00 s, 42.8 MB, 11.1 Mbps, -14.1 LUFS, true peak -2.3 dBTP, no
 flat frames, no freezes, no silences, no repeated frames. Read against
 sheets of the final video: each shot's start, middle and end, and the
 frames round the fights' hits. Every world shot was also scanned frame
-by frame for a model swap: none is left.
+by frame for a model swap: none is left. Every one of the 900 encoded
+frames was compared with its source: each is the right one.
 
 | B   | Verdict | Why                                                    |
 |-----|---------|--------------------------------------------------------|
 | B1  | pass    | 1920x1080 30 fps yuv420p High, 30.00 s, faststart      |
-| B2  | pass    | 11.2 Mbps, 42.9 MB (its own 45 MB cap in floors.json)  |
-| B3  | pass    | -14.0 LUFS, -2.0 dBTP, no drop-out                     |
+| B2  | pass    | 11.1 Mbps, 42.8 MB (its own 45 MB cap in floors.json)  |
+| B3  | pass    | -14.1 LUFS, -2.3 dBTP, no drop-out                     |
 | B4  | pass    | opens on the Heartpine in sun shafts, no fade          |
 | B5  | pass    | no flat frame; the cart cut, the card's flash gone     |
 | B6  | pass    | no freeze; shots 1-2 s, the card 4 s                   |

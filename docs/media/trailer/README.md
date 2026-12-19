@@ -51,7 +51,7 @@ is `trailer-30` in `tools/media/trailer/cuts.json`.
 | 24.5 s | The King charges; the Lever Rifle stops him            |
 | 26 s   | Title card over Silverbough                            |
 
-Shot from commit `fdd6afa` on 2026-12-18. To remake it (serve.mjs
+Shot from commit `2e58da7` on 2026-12-18. To remake it (serve.mjs
 running on a build of that commit, its `--out` the frames folder):
 
 ```sh
