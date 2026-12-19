@@ -60,3 +60,17 @@ cleanly on a tall screen.
 | 23 s   | The Hollow King rears and slams the crown              |
 | 24.5 s | The King charges; the Lever Rifle stops him            |
 | 26 s   | Title card over Silverbough                            |
+
+## Remaking it
+
+One command, with `serve.mjs` running on a build ("Re-shooting it" in
+`../README.md`):
+
+```sh
+node tools/media/shoot.mjs trailer
+```
+
+It records the shots and the card, renders the score, cuts, masters and
+reviews, and replaces the four files here only when the review passes.
+After a change to the edit or the sound alone, `trailer/make.mjs --from
+<frames>` does the same from frames already recorded, in about a minute.

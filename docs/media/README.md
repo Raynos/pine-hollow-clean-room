@@ -194,22 +194,23 @@ node tools/media/shoot.mjs all             # everything
 # 3. captions: edit shots.js / clips.js after looking, then
 node tools/media/readme.mjs
 
-# 4. trailers: record both aspects, the card, the sound, then cut
-node tools/media/trailer/shoot.mjs l all
-node tools/media/trailer/shoot.mjs p all
-node tools/media/trailer/shoot.mjs l --frames "$TMPDIR/media-frames" card
-node tools/media/trailer/shoot.mjs p --frames "$TMPDIR/media-frames" card
-node tools/media/trailer/render.mjs
-node tools/media/trailer/cut.mjs "$TMPDIR/media-frames" docs/media/trailer
+# 4. the trailer, all of it: records its 18 shots and the card, then the
+#    score, the cut, the sound design, the review, the web copy and loop
+AUDIO_PORT=5232 node tools/media/shoot.mjs --url http://127.0.0.1:5211 \
+  --workers 2 trailer
+#    again from the same frames, after a change to the edit or the sound
+node tools/media/trailer/make.mjs --from "$TMPDIR/media-frames"
 
 # 5. check, then clean up
 node tools/media/check.mjs
 kill %1; rm -rf "$TMPDIR/media-build" "$TMPDIR/media-frames"
 ```
 
-`trailer/render.mjs` starts a Vite dev server with its cache under
-`node_modules/`; run it from the scratch copy to keep the repo's own
-`node_modules` untouched.
+The trailer's files change only when its review passes; its strips are
+in `tmp/trailer-make/review`. Add `--out tmp/try` to step 4 to try it
+away from this folder. `render.mjs` starts its own Vite server on
+`AUDIO_PORT` with a cache of its own (`node_modules/.vite-media-audio`);
+delete that folder after.
 
 Shoot at most about 40 takes in one run (about 13 stills in three
 views): past that the browser has stalled on this machine; split a

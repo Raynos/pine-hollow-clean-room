@@ -3,11 +3,12 @@
 //
 // A job is { name, asp }: shot `name` of trailer/shots.js recorded in
 // landscape (`l`, 1920x1080 canvas) or portrait (`p`, 1080x1920), or the
-// title card (`card`). Each gets a fresh page (fresh save, fixed clock). A
+// title card (`card`, or `card-<variant>`, one of the adapter's
+// trailer.cards). Each gets a fresh page (fresh save, fixed clock). A
 // shot's frames go through serve.mjs to <frames>/<name>-<asp> as numbered
 // JPEGs; the card's PNG screenshots are written here, to the same folder,
 // so `frames` must be serve.mjs's --out (frameDir asks the server for it).
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const src = (f) => readFileSync(f, 'utf8');
@@ -41,20 +42,22 @@ export function trailerKit({ kit, root, url, frames, adapter, cardFrames = Numbe
 
   /** record one job; resolves to its log line, throws when it fails */
   async function work(P, { name, asp }) {
-    if (name === 'card') {
-      const out = join(frames, 'card-' + asp);
+    const cv = /^card-?(\w*)$/.exec(name);
+    if (cv) {
+      const out = join(frames, name + '-' + asp);
+      rmSync(out, { recursive: true, force: true });
       mkdirSync(out, { recursive: true });
       await open(P, { card: true, trailer: true }, asp);
       await P.eval(BASE + '\n' + CARD + '\n1');
-      const s = await P.eval('CARD.setup().then(() => CARD.status)', 300000);
-      if (s !== 'ready') throw new Error('card-' + asp + ': ' + s + ' ' + (await P.eval('CARD.error').catch(() => '')));
+      const s = await P.eval(`CARD.setup(${JSON.stringify(cv[1])}).then(() => CARD.status)`, 300000);
+      if (s !== 'ready') throw new Error(name + '-' + asp + ': ' + s + ' ' + (await P.eval('CARD.error').catch(() => '')));
       for (let i = 0; i < cardFrames; i++) {
         await P.eval(`CARD.step(${i})`, 30000);
         // lossless all the same; the fast encoder halves a 1920x1080 frame (95 s to 40 s a card)
         const r = await P.send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false, optimizeForSpeed: true });
         writeFileSync(join(out, String(i).padStart(5, '0') + '.png'), Buffer.from(r.data, 'base64'));
       }
-      return `card-${asp}: ${cardFrames} frames`;
+      return `${name}-${asp}: ${cardFrames} frames`;
     }
     await open(P, { trailer: true, name }, asp);
     await P.eval(BASE + '\n' + SHOTS + `\nTRAILER.start(${JSON.stringify(name)}); 1`);

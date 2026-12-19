@@ -1,7 +1,7 @@
 # Media kit
 
 Tools that shoot a browser game's media library (`docs/media/`):
-captioned stills, frame-stepped clips and trailers. They also check the
+captioned stills, frame-stepped clips and a trailer. They also check the
 library against its floors. The kit is the same for every game; one
 file, `adapter.js`, knows the game.
 
@@ -25,6 +25,7 @@ repeatable and every clip is smooth, however busy the machine is.
    - `floors.template.json` to `floors.json`: the floors and formats.
    - `trailer/shots.template.js` to `trailer/shots.js`.
    - `trailer/cuts.template.json` to `trailer/cuts.json`.
+   - `trailer/design.template.json` to `trailer/design-30.json`.
    - `trailer/audio.template.ts` to `trailer/audio.ts`.
    - `media-readme.template.md` to `docs/media/README.md`.
 3. Build HEAD in a scratch copy, serve it with `serve.mjs`, and shoot
@@ -62,15 +63,77 @@ browser.
 |-----------------------|--------------------------------------------|
 | `capture.js`          | In-page canvas recorder, 30 fps            |
 | `card.js`             | The title card, stepped frame by frame     |
-| `shoot.mjs`           | Records shots and the card, `l`, `p`, `lp` |
+| `shoot.mjs`           | Records single shots by hand, `l` or `p`   |
 | `jobs.mjs`            | Trailer shots as jobs for the pool         |
 | `shots.template.js`   | Trailer shot list format                   |
-| `cuts.template.json`  | The edits: shots, beats, music, cues       |
+| `cuts.template.json`  | The edit: shots, beats, music, cues        |
+| `design.template.json`| The sound design: booms, hits, levels      |
+| `edit.mjs`            | Works out takes, cut times, the card time  |
+| `make.mjs`            | Frames to finished trailer, in one command |
 | `audio.template.ts`   | Offline soundtrack from the game's audio   |
 | `audio.html`          | The page `render.mjs` opens                |
 | `vite.audio.config.ts`| Its own dev server for that page           |
-| `render.mjs`          | Renders each edit's WAV                    |
-| `cut.mjs`             | Cuts the trailers, posters, contact sheets |
+| `render.mjs`          | Renders the edit's WAV                     |
+| `titles.mjs`          | Draws an edit's `titles` lines as PNGs     |
+| `cut.mjs`             | Cuts the picture, poster, contact sheet    |
+| `polish.mjs`          | Sound-design layer and -14 LUFS master     |
+| `levels.mjs`          | Quiet and loud passages, after `polish`    |
+| `review.mjs`          | Machine checks and shot strips             |
+
+An edit in `cuts.json` may carry `titles`: lines laid over the
+footage, `{ at, beats, text, kicker?, place? }` in beats (`place` is
+`middle`, `low` or `high`). `titles.mjs <frames dir>` draws each as a
+transparent PNG in one browser, styled from the room's title screen
+(restyle its CSS to match, as for `card.js`), and `cut.mjs` lays each
+over its own frames with a short fade. `make.mjs` runs it before the
+cut when the edit has titles; a room without them can leave the file
+out.
+
+## The trailer
+
+A room has one trailer: 30 s, landscape, 1080p with sound. It ships as
+four files, named by the edit's `file` in `cuts.json`:
+
+| File                           | What                              |
+|--------------------------------|-----------------------------------|
+| `<name>-trailer-30s.mp4`       | The master, about 11 Mbps         |
+| `<name>-trailer-30s-poster.jpg`| Its poster, the `poster` beat     |
+| `<name>-trailer-30s-web.mp4`   | 1080p with sound, for a website   |
+| `<name>-trailer-30s-loop.mp4`  | 720p, silent, stops at the card   |
+
+One command makes it all, with `serve.mjs` running on a build:
+
+```sh
+AUDIO_PORT=5232 node tools/media/shoot.mjs --url http://127.0.0.1:5211 trailer
+```
+
+It records every shot and card the edit uses, landscape only, into
+`serve.mjs`'s `--out`, then runs `trailer/make.mjs`: score, titles, cut,
+sound design, levels, review, web copy, loop. The files reach
+`docs/media/trailer/` only when the review passes and each is under its
+cap; a red run exits 1 and changes nothing there. `shoot.mjs all` does
+the same after the stills and clips. `--out tmp/try` sends the result to
+`tmp/try/trailer` instead.
+
+- **Change one shot:** `shoot.mjs trailer/<name>` records it and makes
+  nothing; then `trailer/make.mjs --from <frames>` remakes the trailer
+  in about a minute. The card is `trailer/card`, or
+  `trailer/card-<variant>`. `shoot.mjs list` names them all.
+- **Only the small copies:** `trailer/make.mjs --copies <master.mp4>`.
+- **Look before you commit.** The review checks what a machine can: the
+  format, black or frozen frames, shot lengths, loudness. Read its
+  strips, in `tmp/trailer-make/review`, for the rest.
+- **The room's own parts are data.** The edit is `cuts.json`, the sound
+  design is `design-30.json` (its `lufs`, `scoreTrim` and `levels` are
+  read by `make.mjs`), the shots are `shots.js`, the card is in
+  `adapter.js` (`trailer.card` and `trailer.cardScene`, or a variant in
+  `trailer.cards`) and the caps are `floors.json`. A room that draws
+  something more keeps its own `cut.mjs`, `jobs.mjs` or `render.mjs`:
+  `make.mjs` needs only their command lines.
+- **The floors:** `trailers.files` in `floors.json` lists every video
+  the trailer folder may hold, each with its `size`, `secs`, `audio`
+  and `maxMB`. `check.mjs` fails a missing file, one that breaks its
+  line, and any other video or poster left in the folder.
 
 ## Three views
 
@@ -93,8 +156,7 @@ own HUD. `zone/market` is `market-p.jpg`, `market-l.jpg` and
   `M.v` is that view. Fix a bad take with an override, never a pass.
 - **One run shoots it all.** `shoot.mjs --workers N` (default 3) runs
   N browsers, sessions `<MEDIA_SESSION>-1..N`, on one queue of takes;
-  `shoot.mjs all` also records the trailer, renders its sound and cuts
-  it. `--view` still shoots one view of a section
+  `shoot.mjs all` also records and makes the trailer. `--view` still shoots one view of a section
   (`shoot.mjs --view d zone/`). Why 3: many lanes share one Mac, and
   Jake's load rule (2026-12-03) is a small pool, 3 browsers at most.
   On an idle machine the knee was 8: one game's 384 still takes took
@@ -214,7 +276,8 @@ the runner as `M`. The functions:
 - **`openPanel(name)`**, **`closePanels()`**, **`hideClutter()`**: the
   HUD.
 - **`trailer.canvas()`**, **`trailer.hud(on)`**, **`trailer.card`**,
-  **`trailer.cardScene(M, A)`**: the trailer.
+  **`trailer.cardScene(M, A)`**, or **`trailer.cards`** (variants, each
+  `{ html, css, hour, scene }`): the trailer.
 - **`sameStage`**, **`fastPump`** (node side, optional): the faster
   takes, off unless the room turns them on (see "Faster takes").
 - **`reframe(view, M)`** (optional, `sameStage` only): after a staged
@@ -243,7 +306,8 @@ It exits 1 with a list of what is missing or wrong. It checks:
   same reason, and that no old one-view file is left beside its takes;
 - that every image and video link resolves;
 - that stills are real JPEGs at the expected sizes;
-- clip and trailer formats, using ffprobe;
+- clip formats, and the trailer's files against `trailers.files`, using
+  ffprobe;
 - foreign names in files, file names and the media commits.
 
 A floor is lowered only in `docs/media/README.md`, under "Below the
@@ -313,6 +377,12 @@ takes under 10 s.
   from `act()` in frames, or say so in the caption.
 - **A resolution governor** that lowers quality on slow frames will
   read stepped frames as slow. Turn it off from the adapter.
+- **A browser frame-rate cap** (an init script the browser loads ahead
+  of `init.js`, marked `window.__agentFpsCap`) holds back an early
+  frame with `setTimeout`. An adapter that moves `setTimeout` onto the
+  fixed clock must let that one timer through to the wall clock, or
+  the page stops a few frames after the adapter patches it: the timer
+  waits for a frame that waits for it (`adapter.js`, `capTimer`).
 - **A hidden tab gets no animation frames.** `cdp.mjs` brings the page
   to the front and fakes focus; do not minimise the browser. So one
   browser shoots one take at a time, and `--workers` adds browsers,

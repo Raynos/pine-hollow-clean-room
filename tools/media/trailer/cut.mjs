@@ -1,18 +1,20 @@
 #!/usr/bin/env node
-// Cuts the trailers from recorded frames, as tools/media/trailer/cuts.json says.
+// Cuts the trailer from recorded frames, as tools/media/trailer/cuts.json says.
+// trailer/make.mjs runs it, and the steps after it.
 //
-//   node tools/media/trailer/cut.mjs <frames dir> <out dir> [30 15] [--aspect l|p]
+//   node tools/media/trailer/cut.mjs <frames dir> <out dir> [<edit>...] [--aspect l|p]
 //
-// <frames dir> holds <shot>-l / <shot>-p (trailer/shoot.mjs), card-l / card-p
-// (shoot.mjs card) and trailer-<edit>.wav (render.mjs; without it the cut is
-// silent). Writes <file>.mp4 (the edit's `file`, default <name>-<edit>s) (landscape 1920x1080) and
-// <file>-portrait.mp4 (1080x1920): H.264 High, yuv420p, 30 fps,
-// AAC 160k at -16 LUFS, faststart, capped near 3.5 Mbps to stay under about
-// 15 MB for 30 s; an edit may set its own `crf`, `maxrate` and `bufsize`
-// (the trailer-30 cut is capped at 11 Mbps), and `grid: true` snaps every cut
-// to the frame nearest its beat. Then a poster JPEG per file (<file>-poster.jpg, at the
-// edit's `poster` beat, default the middle of the card) and a contact sheet
-// (a frame every half second) in <frames dir>/_edit, outside the repo.
+// <frames dir> holds <shot>-l (trailer/shoot.mjs), card-l (the title card) and
+// trailer-<edit>.wav (render.mjs; without it the cut is silent). Writes
+// <file>.mp4 (1920x1080), <file> being the edit's `file` or <name>-<edit>s:
+// H.264 High, yuv420p, 30 fps, AAC 160k at -16 LUFS, faststart. Then its
+// poster, <file>-poster.jpg (the edit's `poster` beat, default the middle of
+// the card) and a contact sheet (a frame every half second) in
+// <frames dir>/_edit. `--aspect p` cuts the -p takes to <file>-portrait.mp4
+// (1080x1920).
+//
+// An edit may set its own `crf`, `maxrate` and `bufsize` (trailer-30 is capped
+// at 11 Mbps), and `grid: true` puts every cut on the frame nearest its beat.
 import { readFileSync, readdirSync, existsSync, mkdirSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,8 +24,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const FFMPEG = process.env.FFMPEG || 'ffmpeg';
 const argv = process.argv.slice(2);
 const ai = argv.indexOf('--aspect');
-const ASPECTS = ai >= 0 ? [argv.splice(ai, 2)[1]] : ['l', 'p'];
-if (argv.length < 2) { console.error('usage: cut.mjs <frames dir> <out dir> [30 15] [--aspect l|p]'); process.exit(1); }
+const ASPECTS = ai >= 0 ? [argv.splice(ai, 2)[1]] : ['l'];
+if (argv.length < 2) { console.error('usage: cut.mjs <frames dir> <out dir> [<edit>...] [--aspect l|p]'); process.exit(1); }
 const FR = resolve(argv[0]), OUT = resolve(argv[1]);
 const cuts = JSON.parse(readFileSync(join(HERE, 'cuts.json'), 'utf8'));
 const EDITS = argv.slice(2).length ? argv.slice(2) : Object.keys(cuts.edits);

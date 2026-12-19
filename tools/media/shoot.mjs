@@ -7,12 +7,14 @@
 //   node tools/media/shoot.mjs [--url http://127.0.0.1:5211] [--out docs/media] [--q k=v&..]
 //     [--view p,l,d] [--workers N] [--recycle K] [--bench <file.json>]
 //     [--same-stage | --no-same-stage] [--fast-pump | --no-fast-pump]
-//     [--frames <dir>] [--cut <dir>] [--no-audio] <sel>...
+//     [--frames <dir>] <sel>...
 //
 //   <sel>      an id ("zone/market"), a prefix ("zone/", "clips/"), "stills",
-//              "clips", "trailer" (every trailer shot in both aspects, the
-//              cards, the soundtrack, then the cut), "trailer/<name>",
-//              "all" (all of these), or "list" to print the ids and views
+//              "clips", "trailer" (every shot and card the trailer's edit
+//              uses, then trailer/make.mjs: score, cut, sound, review, web
+//              copy and loop, into <out>/trailer), "trailer/<name>" (record
+//              that one shot or card, and make nothing), "all" (stills, clips
+//              and the trailer), or "list" to print the ids and views
 //   --view     shoot only these views of the picked items (e.g. "--view d")
 //   --workers  N browsers at once (default MEDIA_WORKERS, else 3), sharing one
 //              queue of (item, view) jobs and one server: agent-browser
@@ -27,10 +29,8 @@
 //              run (to compare takes with and without, before a room turns
 //              one on; see the kit README, "Faster takes")
 //   --frames   where the trailer's frames land: serve.mjs's --out (default:
-//              asked of the server)
-//   --cut      where trailer/cut.mjs writes the trailers (default <out>/trailer)
-//   --no-audio skip trailer/render.mjs (the cut is silent unless an older
-//              trailer-<edit>.wav is in the frames folder)
+//              asked of the server). They stay there: trailer/make.mjs --from
+//              makes the trailer again from them, with no recording
 //
 // Each take loads the page fresh with ?media plus the adapter's query, on the
 // fixed 60 Hz clock with a seeded RNG and a fresh save (init.js), so a
@@ -65,6 +65,7 @@ import { execFile, spawn } from 'node:child_process';
 import { tmpdir, availableParallelism } from 'node:os';
 import { runPool } from './pool.mjs';
 import { frameDir, trailerKit } from './trailer/jobs.mjs';
+import { loadEdit } from './trailer/edit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '../..');
@@ -79,8 +80,6 @@ const WORKERS = Math.max(1, Number(opt('workers', process.env.MEDIA_WORKERS || 3
 const RECYCLE = Math.max(0, Number(opt('recycle', 40)) | 0);
 const BENCH = opt('bench', '');
 const FRAMES0 = opt('frames', '');
-const CUT = opt('cut', '');
-const AUDIO = !flag('no-audio');
 // the old waits (100 ms load polls, 250 ms status polls), for the bench only
 const POLL = flag('poll');
 // the opt-ins: the adapter's, unless the command line says otherwise
@@ -103,13 +102,20 @@ const viewsOf = (s) => s.views || (s.clip ? ['p'] : TAKES);
 /** a still that names fewer than the three views without saying why */
 const unexplained = (s) => !s.clip && !TAKES.every((v) => viewsOf(s).includes(v)) && !(typeof s.single === 'string' && s.single.trim());
 const TRAILER_NAMES = has('trailer/shots.js') ? [...src('trailer/shots.js').matchAll(/\bname:\s*'([\w-]+)'/g)].map((m) => m[1]) : [];
+/** the trailer's edit (trailer/cuts.json), and what it is made of: landscape takes of its shots and cards */
+const EDIT = TRAILER_NAMES.length && has('trailer/cuts.json') ? loadEdit(join(HERE, 'trailer')) : null;
+const TAKEN = EDIT ? EDIT.takes : [];
 if (args[0] === 'list' || !args.length) {
   for (const s of ALL) console.log(s.id.padEnd(40), viewsOf(s).join(','), s.clip ? s.secs + ' s' : s.single ? 'single: ' + s.single : unexplained(s) ? 'NEEDS single (names fewer views)' : '');
-  for (const n of [...TRAILER_NAMES, 'card']) console.log(('trailer/' + n).padEnd(40), 'l,p');
+  for (const n of new Set([...TAKEN, ...TRAILER_NAMES])) console.log(('trailer/' + n).padEnd(40), 'l', TAKEN.includes(n) ? '' : 'not in the edit');
   process.exit(0);
 }
 const pick = ALL.filter((s) => args.some((a) => a === 'all' || a === s.id || (a === 'stills' && !s.clip) || (a === 'clips' && s.clip) || (a.endsWith('/') && s.id.startsWith(a))));
-const tpick = [...TRAILER_NAMES, 'card'].filter((n) => TRAILER_NAMES.length && args.some((a) => a === 'all' || a === 'trailer' || a === 'trailer/' || a === 'trailer/' + n));
+/** the whole trailer: record every take of the edit, then make it. `--view` without l leaves it out */
+const MAKE = !!EDIT && (!ONLY.length || ONLY.includes('l')) && args.some((a) => a === 'all' || a === 'trailer' || a === 'trailer/');
+const tpick = [...new Set([...TAKEN, ...TRAILER_NAMES])].filter((n) => (MAKE && TAKEN.includes(n)) || args.includes('trailer/' + n));
+const unknown = EDIT ? EDIT.shots.filter((n) => !TRAILER_NAMES.includes(n)) : [];
+if (tpick.length && unknown.length) { console.error(`trailer/cuts.json uses shots that trailer/shots.js does not name (as a plain name: '...'): ${unknown.join(', ')}`); process.exit(1); }
 if (!pick.length && !tpick.length) { console.error('nothing matches', args.join(' ')); process.exit(1); }
 const bad = pick.filter(unexplained);
 if (bad.length) {
@@ -296,7 +302,7 @@ async function take(P, job, v, wk, reframe) {
   return true;
 }
 
-// ---- the jobs: every (item, view), then the trailer's (shot, aspect)
+// ---- the jobs: every (item, view), then the trailer's takes, landscape
 const jobs = [];
 for (const item of pick) {
   const views = viewsOf(item);
@@ -305,24 +311,14 @@ for (const item of pick) {
   if (SAME && !item.clip && !item.loading && !item.restage && vs.length > 1) jobs.push({ item, v: vs[0], vs, views });
   else for (const v of vs) jobs.push({ item, v, views });
 }
-let trailer = null, FRAMES = '', audio = null;
+let trailer = null, FRAMES = '';
+const recorded = new Set();
 if (tpick.length) {
   FRAMES = FRAMES0 ? resolve(FRAMES0) : await frameDir(URL0);
-  trailer = trailerKit({ kit: HERE, root: ROOT, url: URL0, frames: FRAMES, adapter: ADAPTER });
-  // the cards first: 150 screenshots each, the longest jobs of all
-  for (const name of [...tpick].sort((x, y) => (y === 'card') - (x === 'card'))) for (const asp of ['l', 'p']) if (!ONLY.length || ONLY.includes(asp)) jobs.push({ trailer: true, name, asp });
-  if (AUDIO && has('trailer/render.mjs') && has('trailer/audio.ts')) {
-    // the soundtrack renders in its own browser beside the pool; it posts its WAVs to the same server
-    audio = new Promise((ok) => {
-      const c = spawn(process.execPath, [join(HERE, 'trailer/render.mjs')], {
-        cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, MEDIA_URL: URL0, MEDIA_SESSION: SESSION + '-audio' },
-      });
-      c.stdout.on('data', (d) => process.stdout.write(String(d).replace(/^/gm, 'audio: ')));
-      c.stderr.on('data', (d) => process.stderr.write(String(d).replace(/^/gm, 'audio: ')));
-      c.on('close', (code) => { if (code) { console.error('FAILED trailer/render.mjs, exit', code); failed++; } ok(); });
-    });
-  }
+  trailer = trailerKit({ kit: HERE, root: ROOT, url: URL0, frames: FRAMES, adapter: ADAPTER, cardFrames: Number(process.env.CARD_FRAMES) || EDIT?.cardFrames || 150 });
+  // the card first: a screenshot per frame, the longest job of all
+  const isCard = (n) => !!EDIT && EDIT.cards.includes(n);
+  for (const name of [...tpick].sort((x, y) => isCard(y) - isCard(x))) jobs.push({ trailer: true, name, asp: 'l' });
 }
 // with a pool, the long jobs (trailer shots, then clips) go first, so the run never ends waiting on one
 if (WORKERS > 1) jobs.sort((a, b) => (b.trailer ? 2 : b.item.clip ? 1 : 0) - (a.trailer ? 2 : a.item.clip ? 1 : 0));
@@ -334,22 +330,21 @@ failed += await runPool({
     if (!job.trailer) return one(P, job, wk);
     const t0 = Date.now();
     const line = await trailer.work(P, job);
+    recorded.add(job.name);
     bench.push({ id: 'trailer/' + job.name, v: job.asp, w: wk.i, start: secs(t0 - T0), record: secs(Date.now() - t0), total: secs(Date.now() - t0) });
     console.log(line + ` ${((Date.now() - t0) / 1000).toFixed(0)}s` + (WORKERS > 1 ? ` w${wk.i}` : ''));
   },
 });
 const shotWall = Date.now() - T0;
 await Promise.all(encodes);
-if (audio) await audio;
-if (trailer && !failed) {
-  // one cut at the end, from every recorded shot
-  // (the two aspects cut side by side: separate files, separate frame lists)
-  const dir = resolve(CUT || join(OUT, 'trailer'));
-  await Promise.all(['l', 'p'].map((asp) => new Promise((ok) => {
-    const c = spawn(process.execPath, [join(HERE, 'trailer/cut.mjs'), FRAMES, dir, '--aspect', asp], { cwd: ROOT, stdio: 'inherit' });
-    c.on('close', (code) => { if (code) { console.error('FAILED trailer/cut.mjs, exit', code); failed++; } ok(); });
-  })));
-} else if (trailer) console.error('trailer not cut: a job failed (fix it, then run trailer/cut.mjs)');
+const missed = tpick.filter((n) => !recorded.has(n));
+const again = `node tools/media/trailer/make.mjs --from ${FRAMES}`;
+if (MAKE && missed.length) console.error(`trailer not made: ${missed.join(', ')} failed. Shoot ${missed.map((n) => 'trailer/' + n).join(' ')}, then ${again}`);
+else if (MAKE) {
+  // the pool's browsers are closed by now; make.mjs opens one of its own for the score. It leaves the
+  // trailer in <out>/trailer alone unless its review passes
+  try { await new Promise((ok, no) => spawn(process.execPath, [join(HERE, 'trailer/make.mjs'), '--from', FRAMES, '--out', join(OUT, 'trailer')], { cwd: ROOT, stdio: 'inherit' }).on('close', (code) => (code ? no(code) : ok()))); } catch (code) { console.error('FAILED trailer/make.mjs, exit', code); failed++; }
+} else if (tpick.length) console.log(`recorded to ${FRAMES}; to make the trailer: ${again}`);
 const wall = Date.now() - T0;
 if (BENCH) {
   const { table } = await import('./bench.mjs');

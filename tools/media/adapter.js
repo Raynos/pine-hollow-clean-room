@@ -46,7 +46,7 @@ window.MEDIA_ADAPTER = {
 
   /** any query skips the title screen; ?rain is the game's own shower flag (rain from the first frame) */
   query(item, view) {
-    const rain = item && (item.weather === 'rain' || (item.trailer && /rain/.test(item.name || '')));
+    const rain = item && item.weather === 'rain';
     return rain ? 'rain' : '';
   },
 
