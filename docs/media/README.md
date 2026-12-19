@@ -163,7 +163,7 @@ a pool of three browsers.
   with the HUD off, cut to a 120 bpm grid, and scored offline from the
   game's own audio code (`tools/media/trailer/audio.ts`).
 - **The polished 30 s trailer** (`trailer/pine-hollow-trailer-30s.mp4`,
-  2026-12-18, from commit `635f9f8`) is landscape only, crf 16 capped
+  2026-12-18, from commit `6f87299`) is landscape only, crf 16 capped
   at 11 Mbps so foliage and water stay clean, with a sound-design layer
   (`tools/media/trailer/design-30.json`, laid by `polish.mjs`). At about
   43 MB it is over the 15 MB trailer cap, so `tools/media/floors.json`

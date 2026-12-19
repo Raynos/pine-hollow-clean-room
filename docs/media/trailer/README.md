@@ -22,7 +22,7 @@ right quest, foes are spawned, the hunter cannot die, cameras are held.
 ![Poster, polished 30 s](pine-hollow-trailer-30s-poster.jpg)
 
 [pine-hollow-trailer-30s.mp4](pine-hollow-trailer-30s.mp4), landscape
-only, 1920x1080, about 11 Mbps, -14 LUFS. Eighteen shots and the card,
+only, 1920x1080, about 11 Mbps, -14 LUFS. Seventeen shots and the card,
 every cut on a 120 bpm beat and every shot fired on one. The hunter is
 staged third-person on a moving lens at her front right, facing it,
 in every ride and fight. Its storyboard, the list of what it shows and
@@ -32,26 +32,25 @@ is `trailer-30` in `tools/media/trailer/cuts.json`.
 | Time   | Scene                                                  |
 |--------|--------------------------------------------------------|
 | 0 s    | The Heartpine from Elk Meadow, sun through it          |
-| 2 s    | Up Silverbough's trunk to the city in its crown        |
+| 2 s    | Up past Silverbough's ring deck, the city in the crowns |
 | 3.5 s  | Market Hall under the roots                            |
 | 5 s    | The amber Heartchamber                                 |
 | 6.5 s  | Mossfall                                               |
 | 8 s    | The lodge horse at the gallop                          |
 | 9.5 s  | The Lever Rifle on wolves in Elk Meadow                |
-| 11 s   | Up the Whisper Lift                                    |
-| 12 s   | Down the zip line off the lookout                      |
-| 13.5 s | The elk onto a rope bridge at Silverbough              |
-| 15 s   | The Alder Canoe down the river                         |
-| 16 s   | The carbine on crawlers in Glimmerdeep                 |
-| 17.5 s | The Thunderbore on Unit Seven in the foundry           |
-| 18.5 s | The revolver on Greybark in the mist                   |
+| 11 s   | Down the zip line off the lookout                      |
+| 12.5 s | The carbine on crawlers in Glimmerdeep                 |
+| 14 s   | The Thunderbore on Unit Seven in the foundry           |
+| 15.5 s | The Alder Canoe down the river                         |
+| 17 s   | The revolver on Greybark in the mist                   |
+| 18.5 s | The elk onto a rope bridge at Silverbough              |
 | 20 s   | The Thunderbore on Ashmantle at the Listening Stones   |
 | 21.5 s | The crossbow on the Tarnmother in the Undertarn        |
 | 23 s   | The Starstring on the Hollow King on the crown         |
-| 24.5 s | The hunter facing the King, loosing the Starstring     |
+| 24.5 s | Low against the sun, two more arrows into the King     |
 | 26 s   | Title card over Silverbough                            |
 
-Shot from commit `635f9f8` on 2026-12-18. To remake it (serve.mjs
+Shot from commit `6f87299` on 2026-12-18. To remake it (serve.mjs
 running on a build of that commit, its `--out` the frames folder):
 
 ```sh
@@ -63,7 +62,7 @@ node tools/media/trailer/polish.mjs --video <out>/pine-hollow-trailer-30s.mp4 \
   --design tools/media/trailer/design-30.json \
   --out docs/media/trailer/pine-hollow-trailer-30s.mp4
 node tools/media/trailer/review.mjs docs/media/trailer/pine-hollow-trailer-30s.mp4 \
-  --out <review> --card 26
+  --out <review> --card 26 --cuts 2,3.5,5,6.5,8,9.5,11,12.5,14,15.5,17,18.5,20,21.5,23,24.5,26
 ```
 
 The poster is the cut's frame 0 (`<out>/pine-hollow-trailer-30s-poster.jpg`).
