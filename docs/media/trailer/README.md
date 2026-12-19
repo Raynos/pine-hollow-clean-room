@@ -22,7 +22,7 @@ right quest, foes are spawned, the hunter cannot die, cameras are held.
 ![Poster, polished 30 s](pine-hollow-trailer-30s-poster.jpg)
 
 [pine-hollow-trailer-30s.mp4](pine-hollow-trailer-30s.mp4), landscape
-only, 1920x1080, about 11 Mbps, -14 LUFS. Seventeen shots and the card,
+only, 1920x1080, about 11 Mbps, -14 LUFS. Eighteen shots and the card,
 every cut on a 120 bpm beat and every shot fired on one. The hunter is
 staged third-person on a moving lens at her front right, facing it,
 in every ride and fight. Its storyboard, the list of what it shows and
@@ -41,16 +41,17 @@ is `trailer-30` in `tools/media/trailer/cuts.json`.
 | 11 s   | Down the zip line off the lookout                      |
 | 12.5 s | The carbine on crawlers in Glimmerdeep                 |
 | 14 s   | The Thunderbore on Unit Seven in the foundry           |
-| 15.5 s | The Alder Canoe down the river                         |
+| 15 s   | The Alder Canoe down the river                         |
+| 16 s   | Up the Whisper Lift                                    |
 | 17 s   | The revolver on Greybark in the mist                   |
 | 18.5 s | The elk onto a rope bridge at Silverbough              |
-| 20 s   | The Thunderbore on Ashmantle at the Listening Stones   |
-| 21.5 s | The crossbow on the Tarnmother in the Undertarn        |
-| 23 s   | The Starstring on the Hollow King on the crown         |
-| 24.5 s | Low against the sun, two more arrows into the King     |
+| 20 s   | Ashmantle charges into the Thunderbore                 |
+| 21.5 s | The Tarnmother lunges into the crossbow                |
+| 23 s   | The Hollow King rears and slams the crown              |
+| 24.5 s | The King charges; the Lever Rifle stops him            |
 | 26 s   | Title card over Silverbough                            |
 
-Shot from commit `6f87299` on 2026-12-18. To remake it (serve.mjs
+Shot from commit `dd01ad7` on 2026-12-18. To remake it (serve.mjs
 running on a build of that commit, its `--out` the frames folder):
 
 ```sh
@@ -60,9 +61,12 @@ node tools/media/trailer/cut.mjs <frames> <out> trailer-30 --aspect l
 node tools/media/trailer/polish.mjs --video <out>/pine-hollow-trailer-30s.mp4 \
   --score <frames>/trailer-trailer-30.wav \
   --design tools/media/trailer/design-30.json \
+  --out <out>/polished.mp4
+node tools/media/trailer/levels.mjs <out>/polished.mp4 \
+  --design tools/media/trailer/design-30.json \
   --out docs/media/trailer/pine-hollow-trailer-30s.mp4
 node tools/media/trailer/review.mjs docs/media/trailer/pine-hollow-trailer-30s.mp4 \
-  --out <review> --card 26 --cuts 2,3.5,5,6.5,8,9.5,11,12.5,14,15.5,17,18.5,20,21.5,23,24.5,26
+  --out <review> --card 26 --cuts 2,3.5,5,6.5,8,9.5,11,12.5,14,15,16,17,18.5,20,21.5,23,24.5,26
 ```
 
 The poster is the cut's frame 0 (`<out>/pine-hollow-trailer-30s-poster.jpg`).
