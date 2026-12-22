@@ -2432,13 +2432,14 @@ col = mix(col, ink, line * 0.92);
   order, critic, hand-over. At most three hours on one area before a
   critic round; the slice, not the critic, picks the work. Swap-proof
   work starts beside the spikes: §5, §8, §9, §10, code assets.
-- **Staffing** (Jake, 2026-12-03: "all fable in main agent and max 3
-  opus subagents", "graphics work fable only, opus work for engine &
-  backend", one Codex buddy; 2026-12-04: up to two Fable look lanes).
-  The Fable **lead** builds or merges every look change, judging none
+- **Staffing** (Jake, 2026-12-22: "opus 5.6 is the new king and
+  replaces fable 5.2 for graphics everywhere"). **Opus 5.6** does it
+  all, graphics first; start no Fable lane. One lead, at most 3
+  subagents, up to two of them look lanes, and one Codex buddy.
+  The **lead** builds or merges every look change, judging none
   (11.5). A **look lane** owns one thing; its first commit is a note:
-  baseline, design, starting values, traps. **Opus**: engine, backend,
-  tests, perf, review; a form fault with a numeric test may go as
+  baseline, design, starting values, traps. **Other lanes**: engine,
+  backend, tests, perf, review; a form fault with a numeric test may go as
   "geometry only, not the shader" (5.2); perf works under "the picture
   must not change" (1.8d). **Codex**: 11.10. One lane plays the game
   by real input, sending faults with coordinates and a frame.
@@ -2571,7 +2572,7 @@ One Codex session (gpt-6.2-astra) under `hc` with its own brief (Jake:
 "astra has lots of usage left you csn delegage more to him").
 - **Does** targets, gap lists, blind play on both layouts, critic
   rounds (a new process each), perf and engine batches. **Never** the
-  look's hands (Jake: "graphics work fable only") or judging its paint.
+  look's hands (graphics are Opus 5.6's, 11.3) or judging its paint.
 - **Batches**: fresh worktree from main, "never push, never merge", one
   `hc send` per job, a report file; numeric targets ("no frame over 50
   ms", "1.0M triangles and 300 draws"); near rendering, "the picture
