@@ -647,7 +647,17 @@ export function tex(path: string, srgb: boolean, repeat = true): THREE.Texture {
   if (t) return t;
   let done!: () => void;
   pending.push(new Promise<void>((res) => (done = res)));
-  t = loader.load(`./assets/${path}`, () => done(), undefined, () => { console.warn('texture failed', path); done(); });
+  const url = `./assets/${path}`;
+  // Materials already hold this texture. Repair it in place if the connection
+  // changed during the request, and keep the loading plate up until it settles.
+  const texture = loader.load(url, done, undefined, () => {
+    setTimeout(() => loader.load(url, retry => {
+      texture.image = retry.image;
+      texture.needsUpdate = true;
+      done();
+    }, undefined, () => { console.warn('texture failed after retry', path); done(); }), 250);
+  });
+  t = texture;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = maxAniso;
