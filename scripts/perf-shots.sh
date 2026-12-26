@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Repeatable stills of the frame-budget cameras (scripts/perf-cams.sh), for before / after proof of a cut.
 # Each page runs on tools/media/init.js's fixed 60 Hz clock with a seeded Math.random and a fresh save; the
-# camera's setup runs on frame 2 and the frame is frozen at frame 600 (10 s of game time), so two builds
+# camera's setup runs on frame 2 and the frame is frozen by default at frame 600 (10 s of game time), so two builds
 # that draw the same thing give the same picture up to GPU noise. Compare two runs with scripts/perf-diff.mjs.
+# Set PH_STILL_FRAME=96 for the early V3 art checks.
 # Usage: PH_PORT=<port> [PERF_Q=&nocull=..] scripts/perf-shots.sh <out-dir> [-t desktop|phone|"desktop phone"] [camera ...]
 set -uo pipefail
 : "${PH_PORT:?set PH_PORT to the port your own test server printed (start one with: PH_NOHMR=1 npx vite --bypass-lock)}"
@@ -11,6 +12,8 @@ OUT="$1"; shift; TIERS="desktop phone"
 if [ "${1:-}" = "-t" ]; then TIERS="$2"; shift 2; fi
 mkdir -p "$OUT"
 source "$DIR/perf-cams.sh"
+FRAME="${PH_STILL_FRAME:-600}"
+[[ "$FRAME" =~ ^[1-9][0-9]*$ ]] || { echo "PH_STILL_FRAME must be a positive integer" >&2; exit 2; }
 TMP="$(mktemp -d)"; INIT="$TMP/init.js"
 # the media clock, then a hook that reads its orders from the URL hash: { setup, god, freeze }
 node -e '
@@ -36,14 +39,14 @@ for tier in $TIERS; do
   for c in "${CAMS[@]}"; do
     IFS='|' read -r name forest god query setup <<< "$c"
     if [ ${#WANT[@]} -gt 0 ]; then ok=0; for w in "${WANT[@]}"; do [ "$w" = "$name" ] && ok=1; done; [ $ok = 1 ] || continue; fi
-    hash="$(node -e 'console.log(encodeURIComponent(JSON.stringify({ setup: process.argv[1] || undefined, god: process.argv[2] === "1" })))' "$setup" "$god")"
+    hash="$(node -e 'console.log(encodeURIComponent(JSON.stringify({ setup: process.argv[1] || undefined, god: process.argv[2] === "1", freeze: Number(process.argv[3]) })))' "$setup" "$god" "$FRAME")"
     agent-browser open "about:blank" >/dev/null 2>&1
     agent-browser open "http://localhost:${PH_PORT}/?media&${query}$(tier_q "$tier")${PERF_Q:-}#${hash}" >/dev/null || exit 1
     agent-browser wait 6000 >/dev/null
     for i in $(seq 1 60); do
       d="$(agent-browser eval "window.__shotDone || 0" 2>/dev/null)"; [ "${d:-0}" != 0 ] && break; sleep 0.5
     done
-    [ "${d:-0}" = 600 ] || { echo "$name-$tier failed to reach frame 600" >&2; exit 1; }
+    [ "${d:-0}" = "$FRAME" ] || { echo "$name-$tier failed to reach frame $FRAME" >&2; exit 1; }
     agent-browser wait 300 >/dev/null
     agent-browser screenshot "$OUT/$name-$tier.png" >/dev/null && echo "$OUT/$name-$tier.png frame ${d:-?}"
     if [ -n "${PH_PAIR_DIR:-}" ]; then

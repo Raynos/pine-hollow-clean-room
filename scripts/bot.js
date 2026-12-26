@@ -15,6 +15,9 @@
   const W = window.__walk ? { route: null, key: '', i: 0, arrive: 2, metres: 0, tps: 0, stuckT: 0, tries: 0, last: null, mx: 0, mxT: 0 } : null;
   const bot = (window.__bot = { log, god: !!window.__god, slot: window.__slot || 0, walk: W, clock: () => (timer.now() - t0) / 1000, deaths: () => deaths, stop: () => { timer.clear(a); timer.clear(b); timer.clear(c); if (s) timer.clear(s); p.dbg.fire = false; p.dbg.aim = false; p.dbg.sprint = false; p.dbg.my = 0; p.dbg.mx = 0; } });
   p.bus.on('playerDied', () => { deaths++; });
+  p.bus.on('xp', ({amount, source}) => {
+    if (/ prism$| tie$/.test(source)) log.push(source + ' +' + amount + ' XP t' + Math.round(bot.clock()));
+  });
   const feet = () => p.player.body.position;
   const floor = (x, y, z) => p.world.floorY(x, y + 1.5, z) ?? p.world.floorY(x, y + 6, z) ?? y;
   const tp = (x, y, z) => {
@@ -111,13 +114,17 @@
     }
     return true;
   };
+  let deckShot;
   if (W) {
-    const [{ realmMap }, mines, canopy, heart] = await Promise.all([
+    const [{ realmMap, deckVantage }, mines, canopy, heart] = await Promise.all([
       import('/scripts/realmnav.mjs'), import('/src/world/mines.ts'),
       import('/src/world/canopy.ts'), import('/src/world/heartwood.ts'),
     ]);
     const clear = clearWalk;
-    for (const [realm, routes] of [['mines', mines.mineRoutes()], ['canopy', canopy.canopyRoutes()], ['heartwood', heart.heartRoutes()]])
+    const decks = canopy.canopyRoutes();
+    deckShot = (home, f, e) => deckVantage(decks, home, f,
+      {x:e.pos.x,y:e.pos.y+e.def.height*0.55,z:e.pos.z}, p.world);
+    for (const [realm, routes] of [['mines', mines.mineRoutes()], ['canopy', decks], ['heartwood', heart.heartRoutes()]])
       // Doors load interior colliders on demand. Build links against the
       // completed room the first time the walker actually needs its routes.
       realmPaths.set(realm, (f, g) => {
@@ -155,7 +162,7 @@
     const hop = (here !== there || (here !== 'forest' && Math.abs(y - f.y) > 38))
       ? p.firstHop(f, { x, y, z }) : null;
     if (hop) {
-if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - hop.z) < 2) {
+      if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - hop.z) < 2) {
         W.route = null; target = null;
         p.rig.yaw = Math.atan2(f.x - hop.x, f.z - hop.z);
         p.hud.onUse();
@@ -167,10 +174,22 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
     if (W.route && W.key === key) return false;
     const goal = { x, y, z };
     let route;
-    if (here === 'forest' && hop?.id === 'root_outside' && Math.hypot(x-f.x,z-f.z)>10) {
-      // Approach between the spreading roots, along the axis of the door.
-      const angle = Math.atan2(x,z), a = x+15*Math.sin(angle), b = z+15*Math.cos(angle);
-      route = [...plan(f,{x:a,y:p.groundHeight(a,b),z:b}),goal];
+    const door = p.doors.find(d=>d.id==='root_outside');
+    if (here === 'forest' && door && Math.hypot(x - door.x, z - door.z) < 10) {
+      // A returning hunter can be one buttress away and still have no
+      // direct path. Walk out around the root before entering the gap.
+      const axis = r => {
+        const scale = r / Math.hypot(door.x, door.z);
+        const x = door.x * scale, z = door.z * scale;
+        return { x, y: p.groundHeight(x, z), z };
+      };
+      const span = Math.hypot(x - f.x, z - f.z);
+      const lane = axis(48);
+      if (span < 22 && clearWalk(f, goal)) route = [goal];
+      else {
+        const way = span < 30 ? local(f, lane) : null;
+        route = [...(way ?? plan(f, axis(62))), lane, ...(local(lane, goal) ?? []), goal];
+      }
     } else if (here === 'forest') route = plan(f, goal);
     else {
       const near = Math.hypot(x - f.x, z - f.z) < 14 && Math.abs(y - f.y) < 2;
@@ -246,7 +265,28 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
     goNear(overlook.point, 2);
     return true;
   };
-  const fight = (pred, home) => {
+  let stalledShot;
+  // A low target can be hidden by a saw bench even though the line at
+  // head height is open. Try firing from beside the bench after a miss
+  // streak, just as a player can, without changing any enemy or collider.
+  const flank = (f, e) => {
+    const bearing = Math.atan2(f.x - e.pos.x, f.z - e.pos.z);
+    for (const offset of [0.95, -0.95, 1.6, -1.6, 2.3, -2.3, Math.PI]) {
+      const x = e.pos.x + 6 * Math.sin(bearing + offset);
+      const z = e.pos.z + 6 * Math.cos(bearing + offset);
+      const y = p.world.floorY(x, f.y + 1, z);
+      if (y === null || Math.abs(y - f.y) > 1.5 || !p.world.clear(x, y, z, 0.3, 0.2, 1.8)) continue;
+      const to = { x, y, z };
+      if (!p.world.los(x, y + 1.25, z, e.pos.x, e.pos.y + e.def.height * 0.5, e.pos.z)) continue;
+      const path = local(f, to);
+      if (!path) continue;
+      goNear(to, 0.8);
+      W.route = [...path, to];
+      return true;
+    }
+    return false;
+  };
+  const fight = (pred, home, defending = false, aerie = false) => {
     const f = feet();
     if (W && home && realmAt(f.x, f.y+0.5, f.z) !== realmAt(home.x, home.y+0.5, home.z)) {
       target = null; goNear(home, 3); return;
@@ -255,10 +295,11 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
       target = null; goNear(home, 3); return;
     }
     if (W && home && realmAt(home.x,home.y+0.5,home.z)!=='forest' &&
-        f.y < home.y-6) {
+        f.y < home.y-(aerie ? 0.85 : 6)) {
       // A bird above the next deck is not a waypoint. Reach the deck by
       // its stairs before acquiring a target, including after being knocked off.
-      target = null; goNear(home, 3); return;
+      target = null;
+      if (!goNear(home, aerie ? 1.2 : 3)) return;
     }
     if (!hands && home && Math.hypot(home.x - f.x, home.y - f.y, home.z - f.z) > 48) {
       target = null;
@@ -271,11 +312,25 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
     const e = nearest(e => relevant(e) && visible(e)) ?? (hands ? null : nearest(relevant));
     if (!e) { target = null; if (!hands && home && Math.hypot(home.x - feet().x, home.z - feet().z) > 14) goNear(home, 8); return; }
     const d = Math.hypot(e.pos.x - f.x, e.pos.z - f.z);
+    if (defending && W && d < 18 && !hands) {
+      if (stalledShot?.flanking && W.route) return;
+      if (stalledShot?.enemy !== e || stalledShot.hp !== e.hp || stalledShot.flanking)
+        stalledShot = { enemy:e, hp:e.hp, at:bot.clock() };
+      if (bot.clock() - stalledShot.at > 6) {
+        stalledShot.at = bot.clock();
+        if (flank(f,e)) { stalledShot.flanking = true; target = null; return; }
+      }
+    }
     if (!W && home && Math.abs(f.y - home.y) > 7 && Math.hypot(home.x - f.x, home.z - f.z) < 40) { tp(home.x, home.y, home.z); return; }   // strayed onto a ledge or a roof: back to the floor of the fight
-    const sees = p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + (e.def.flies ? 0.5 : 1), e.pos.z);
+    const sees = aerie ? visible(e) : p.world.los(f.x, f.y + 1.5, f.z, e.pos.x, e.pos.y + (e.def.flies ? 0.5 : 1), e.pos.z);
     if (W) {
       // on foot: close in until it is in sight and within 26 m, then stand and shoot
       if (!sees || d > 26) {
+        if (aerie) {
+          target = null;
+          if (!W.route) goNear(deckShot(home, f, e) ?? home, 0.8);
+          return;
+        }
         const end = W.route?.at(-1);
         if (!end || Math.hypot(end.x - e.pos.x, end.y - e.pos.y, end.z - e.pos.z) > 6)
           goNear(e.pos, sees ? 20 : 2.5);
@@ -342,7 +397,9 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
     if (++stuck === 600) log.push('slow ' + key + ' at ' + at()); else if (stuck === (o0 && o0.kind === 'boss' ? 9000 : 3000)) log.push('STUCK ' + key + ' at ' + at());   // 2 min on a step is slow, 10 is stuck
     if (log.at(-1)?.startsWith('STUCK ')) { bot.stop(); return; }
     const oi = step.objectives.findIndex((o, i) => q.objectiveOpen(id, i)); if (oi < 0) return; const o = step.objectives[oi];
-    const home = step.marker ? D.resolve(step.marker) : null;
+    const passage = W && !hands && o.kind === 'kill' && q.station();
+    const marker = passage?.quest === id || (W && step.huntMarkers) ? q.currentMarker(id) : step.marker;
+    const home = marker ? D.resolve(marker) : null;
     if (o.kind !== 'kill' && o.kind !== 'boss' && o.kind !== 'defend' && o.kind !== 'collect') target = null;
     switch (o.kind) {
       case 'talk': { const it = D.interactables.find((i) => i.id === 'npc:' + o.npc); if (it) use(it, 2); break; }
@@ -351,10 +408,33 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
         if (!target && home) goNear(home, 6);
         break;
       }
-      case 'reach': { const l = D.resolve(o.loc); if (l) { if (W) goNear(l, Math.max(1.5, Math.min(5, (o.radius ?? 14) * 0.3))); else tp(l.x + 1.5, l.y, l.z + 1.5); } break; }
+      case 'reach': {
+        const l = W && o.loc==='reed_pack' ? p.hud.d.resolve(o.loc) : D.resolve(o.loc);
+        if (l) {
+          if (W) goNear(l, o.loc==='reed_pack' ? 1.4 : Math.max(1.5, Math.min(5, (o.radius ?? 14) * 0.3)));
+          else tp(l.x + 1.5, l.y, l.z + 1.5);
+        }
+        break;
+      }
       case 'interact': { const it = D.interactables.find((i) => i.ref === o.target && i.active && !i.spent); if (it) use(it, 1.4); break; }
       case 'ride': { const it = D.interactables.find((i) => i.id === 'ride:' + o.ride); if (it) use(it, 2); break; }
       case 'kill': {
+        if (passage?.quest === id && home) {
+          // Follow the changing compass pin. Wait for a clear sight of the
+          // moving world marker and for the prism's visible collar to drop.
+          const mark = p.hud.markers.find(m => m.id.startsWith('field:' + passage.site + ':'));
+          const f = feet(), t = mark?.pos;
+          target = null;
+          if (!t || Math.hypot(f.x-t.x,f.y-t.y,f.z-t.z) > 18 ||
+              !p.world.los(f.x,f.y+1.5,f.z,t.x,t.y,t.z)) {
+            goNear(home,1.4);
+          } else {
+            W.route = null;
+            if (!p.arsenal.current) { const w = P.loadout.filter(Boolean); p.arsenal.equip(w[bot.slot ?? 0] ?? w[0]); }
+            target = { field:mark, pos:t, hp:1 };
+          }
+          break;
+        }
         const ids = Array.isArray(o.enemy) ? o.enemy : [o.enemy];
         // At the dam the local pack is on the bank beyond the creek. Running
         // after an unrelated wolf across the water can lead back and forth
@@ -368,6 +448,29 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
           if (def) ground = D.resolve(def.loc);
         }
         const quarry = e => ids.includes(e.def.id) && (!camp || e.camp === camp);
+        if (W && !hands && step.huntMarkers && home) {
+          // The second pin is 5.6 m uphill on the same bank. Planning to
+          // that height in one go routes via the dock across deep water.
+          // Regain the west shore first, then walk the slope in short steps.
+          const bank = D.resolve(step.marker), f = feet();
+          if (p.player.swimming || f.x > bank.x + 3) {
+            target = null; goNear(bank, 1.5); break;
+          }
+          const span = Math.hypot(home.x-f.x, home.z-f.z);
+          if (span > 5 && f.y < home.y - 2.5 && !nearest(e=>quarry(e) &&
+              Math.hypot(e.pos.x-f.x,e.pos.z-f.z)<26 &&
+              p.world.los(f.x,f.y+1.5,f.z,e.pos.x,e.pos.y+e.def.height*0.55,e.pos.z))) {
+            const x=f.x+(home.x-f.x)*4/span, z=f.z+(home.z-f.z)*4/span;
+            target=null; go(x,p.groundHeight(x,z),z,1); break;
+          }
+        }
+        // A guard visible through a gap can pull the walker back and forth
+        // under the third landing. Finish the actual flight before aiming.
+        if (W && camp==='c_ar_look3' && ground && feet().y<ground.y-1.2) {
+          target=null;
+          goNear({x:ground.x+3.95,y:ground.y,z:ground.z+4.5},0.75);
+          break;
+        }
         if (!W && camp?.startsWith('c_ar_look') && ground && !nearest(quarry)) {
           // Spawns are excluded within 26 m of the hunter. In particular the
           // entire third landing is inside that bubble if we wait on its mark.
@@ -381,8 +484,9 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
           target = null;
           if (scout(ground, key)) break;
         } else { emptySince = null; overlook = null; }
-        fight(quarry, ground);
-        if (!target && W && ground) { if (hands) hands.search(ground, go); else goNear(ground, 6); }
+        const aerie = W && !hands && marker === 'aerie';
+        fight(quarry, ground, false, aerie);
+        if (!target && W && ground && !(aerie && W.route)) { if (hands) hands.search(ground, go); else goNear(ground, 6); }
         break;
       }
       case 'boss': {
@@ -397,7 +501,7 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
         }
         if (home && Math.hypot(home.x - feet().x, home.z - feet().z) > 20) { if (W) goNear(home, 10); else tp(home.x, home.y, home.z); break; } fight((e) => e.boss && e.boss.id === o.boss, home); if (!target) fight(() => true, home); break;
       }
-      default: { const l = o.loc ? D.resolve(o.loc) : home; if (l && Math.hypot(l.x - feet().x, l.z - feet().z) > 40) { if (W) goNear(l, 20); else tp(l.x + 2, l.y, l.z + 2); } else fight((e) => !l || (Math.hypot(e.pos.x - l.x, e.pos.z - l.z) < 48 && Math.abs(e.pos.y - l.y) < 14), l); break; }
+      default: { const l = o.loc ? D.resolve(o.loc) : home; if (l && Math.hypot(l.x - feet().x, l.z - feet().z) > 40) { if (W) goNear(l, 20); else tp(l.x + 2, l.y, l.z + 2); } else fight((e) => !l || (Math.hypot(e.pos.x - l.x, e.pos.z - l.z) < 48 && Math.abs(e.pos.y - l.y) < 14), l, o.kind === 'defend'); break; }
     }
   }, 200);
   // aim: not while walking a route (the stick follows the route then)
@@ -406,10 +510,13 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
     p.dbg.aim = !!e && live(e) && !W?.route;
     if (hands) { hands.aim(p.dbg.aim ? e : null); return; }
     if (!p.dbg.aim) return;
-    const c = p.gfx.camera.position; const dx = e.pos.x - c.x, dy = e.pos.y + (e.def.height || 1.2) * 0.55 * ((e.scale || 1) / (e.def.scale || 1)) - c.y, dz = e.pos.z - c.z;
+    const c = p.gfx.camera.position;
+    const knot = p.sim.knots?.get(e)?.centre;
+    const aim = e.field ? e.pos : knot || {x:e.pos.x,y:e.pos.y+(e.def.height || 1.2)*0.55*((e.scale || 1)/(e.def.scale || 1)),z:e.pos.z};
+    const dx=aim.x-c.x, dy=aim.y-c.y, dz=aim.z-c.z;
     p.rig.yaw = Math.atan2(-dx, -dz); p.rig.pitch = Math.atan2(dy, Math.hypot(dx, dz)) + 0.01;
   }, 30);
-  let on = false, ft = 0; const c = timer.every(() => { if (hands) return; ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route); p.dbg.fire = on; }, 30);
+  let on = false, ft = 0; const c = timer.every(() => { if (hands) return; ft += 30; if (ft < (bot.rate || window.__rate || 420)) return; ft = 0; on = !on && !!target && live(target) && !(W && W.route) && (!target.field || target.field.id.endsWith(':open')); p.dbg.fire = on; }, 30);
   // Steer with the stick. Try a local detour before recording a failed walk.
   let lastF = null;
   const s = W ? timer.every(() => {
@@ -424,7 +531,7 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
     const r = W.route;
     if (!r || P.dead || D.ride || p.hud.talking) {
       p.dbg.my = 0; p.dbg.mx = 0; p.dbg.sprint = false;
-      if (!r && target && live(target) && !P.dead && !D.ride && !p.hud.talking) {
+      if (!r && target && !target.field && live(target) && !P.dead && !D.ride && !p.hud.talking) {
         const dx = f.x - target.pos.x, dz = f.z - target.pos.z;
         const d = Math.hypot(dx, dz);
         if (d > 0.1 && d < 8 && Math.abs(f.y - target.pos.y) < 3) {
@@ -447,6 +554,11 @@ if (p.director.focus?.pos === hop || Math.hypot(f.x - hop.x, f.y - hop.y, f.z - 
       }
     }
     while (W.i < r.length - 1 && Math.hypot(pt.x - f.x, pt.z - f.z) < (pt.deck || pt.detour || pt.path === 'lookout' ? 0.65 : 2.2) && Math.abs(pt.y - f.y) < 2.5) pt = r[++W.i];
+    // Replan on the landing floor if a fall or knockback took the walker
+    // off a high crossing. Two turns of a helix can share the exact same XZ.
+    if (pt.path && Math.abs(pt.y-f.y)>Math.max(6,0.65*Math.hypot(pt.x-f.x,pt.z-f.z)) && !p.player.swimming) {
+      W.route=null; p.dbg.my=p.dbg.mx=0; return;
+    }
     if ((pt.path === 'lookout' || W.arena) && Math.abs(pt.y - f.y) > 3 &&
         Math.hypot(pt.x - f.x, pt.z - f.z) < 2) {
       // Knocked off a landing: rejoin the stairs on the current floor.

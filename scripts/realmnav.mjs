@@ -1,3 +1,30 @@
+// An airborne target has no walkable endpoint. Pick a firing position on
+// the ring that carries the objective, staying on its own storey even when
+// another deck or a winding staircase shares the same XZ.
+export function deckVantage(routes, home, feet, aim, world) {
+  let ring, closest = Infinity;
+  for (const route of routes) {
+    if (!route.id.startsWith('ring_')) continue;
+    for (const [x, y, z] of route.pts) {
+      if (Math.abs(y - home.y) > 0.75) continue;
+      const d = Math.hypot(x - home.x, z - home.z);
+      if (d < closest) { closest = d; ring = route; }
+    }
+  }
+  if (!ring || closest > 10) return null;
+  let best = null, cost = Infinity;
+  for (const [x, y, z] of ring.pts) {
+    const d = Math.hypot(x - feet.x, z - feet.z);
+    if (d < 1.4 || d >= cost || Math.hypot(x - aim.x, z - aim.z) > 25) continue;
+    const floor = world.floorY(x, y + 0.4, z);
+    if (floor == null || Math.abs(floor - y) > 0.5) continue;
+    if (!world.los(x, floor + 1.5, z, aim.x, aim.y, aim.z)) continue;
+    best = { x, y:floor, z };
+    cost = d;
+  }
+  return best;
+}
+
 // Walk the hand-authored tunnel, bridge and stair centre lines. Adjacent routes
 // join only on the same storey with an unobstructed line between them.
 export function realmMap(routes, clear) {
