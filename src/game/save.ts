@@ -52,6 +52,8 @@ export interface SaveData {
   hobby?: unknown;
   /** lane Y: the lodge as a home: stash, Rested, trophies, the daily board, deeds, tallies (Home.toJSON; validated by Home.fromJSON) */
   home?: unknown;
+  /** Optional additive history. Old v2 saves derive careers from their own milestones. */
+  expeditions?: unknown;
 }
 
 export interface Journey {
@@ -116,6 +118,7 @@ export function parseSave(raw: unknown): SaveData | null {
     journey: parseJourney(raw.journey),
     hobby: raw.hobby,
     home: raw.home,
+    expeditions: raw.expeditions,
   };
 }
 

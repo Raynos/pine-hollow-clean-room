@@ -53,6 +53,8 @@ export class Hobby {
   readonly buyback: { item: string; price: number }[] = [];
   /** called whenever something worth saving changes (Game sets it to its touch) */
   onChange: () => void = () => {};
+  labourShare: (bench: BenchId) => number = () => 1;
+  keeper: () => boolean = () => false;
 
   reset(): void {
     this.nodes.clear(); for (const k of Object.keys(this.picked)) delete this.picked[k as NodeKind];
@@ -74,6 +76,10 @@ export class Hobby {
     const out: Gift[] = [{ item: k.item, n }];
     if (k.bonus && roll(node.id + ':b', n0) < k.bonus.chance) out.push({ item: k.bonus.item, n: 1 });
     if (!player.canCarryAll(out)) return [];
+    if ((node.kind === 'resin' || node.kind === 'amber') && this.keeper()) {
+      out[0].n++;
+      if (!player.canCarryAll(out)) out[0].n--;
+    }
     for (const g of out) player.give(g.item, g.n);
     this.nodes.set(node.id, now + k.respawn);
     this.picked[node.kind] = n0 + 1;
@@ -113,19 +119,21 @@ export class Hobby {
   }
 
   tier(w: WeaponId): number { return this.upgrades.get(w) ?? 0; }
+  workPrice(coins: number, bench: BenchId): number { return Math.ceil(coins * this.labourShare(bench)); }
   whyNotUpgrade(w: WeaponId, bench: BenchId, player: PlayerState): string | null {
     if (!player.owned.has(w)) return 'Not owned';
     const u = UPGRADES[this.tier(w)]; if (!u) return 'Fully upgraded';
     if (!u.benches.includes(bench)) return `Made at ${u.benches.map((b) => (b === 'lodge' ? 'the lodge' : b === 'forge' ? 'the forge' : 'the archive')).join(' or ')}`;
     for (const [id, n] of u.needs) if (player.count(id) < n) return `Needs ${n} ${ITEMS[id]?.name ?? id}`;
-    if (u.coins > player.coins) return `Needs ${u.coins} silver`;
+    const cost = this.workPrice(u.coins, bench);
+    if (cost > player.coins) return `Needs ${cost} silver`;
     return null;
   }
   upgrade(w: WeaponId, bench: BenchId, player: PlayerState): boolean {
     if (this.whyNotUpgrade(w, bench, player)) return false;
     const u = UPGRADES[this.tier(w)];
     for (const [id, n] of u.needs) player.removeItem(id, n);
-    player.addCoins(-u.coins);
+    player.addCoins(-this.workPrice(u.coins, bench));
     this.upgrades.set(w, u.tier);
     this.onChange();
     return true;

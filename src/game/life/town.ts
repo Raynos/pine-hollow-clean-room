@@ -184,6 +184,17 @@ export class Town {
 
   state(id: string): TownState | undefined { return this.folk.find((f) => f.id === id); }
 
+  /** Replace a worker's post between chapters, discarding paths and idles
+   * that belonged to the old site. Keep the same person and interaction. */
+  repost(i: number, def: TownDef): void {
+    this.defs[i] = def;
+    const f = this.folk[i], home = def.posts[0];
+    f.x = home.x; f.z = home.z; f.task = home.task; f.post = f.target = 0;
+    f.speed = f.wait = f.pi = 0; f.path = f.aside = f.seat = null;
+    f.gx = f.gz = NaN; f.pose = 'stand'; f.calm = 99; f.t = 8;
+    f.with = f.say = f.act = ''; f.carry = f.done = f.met = f.out = false;
+  }
+
   tick(dt: number, ctx: TownCtx): void {
     floorOnly = this.offFloor;
     try {

@@ -11,6 +11,7 @@ import { settleFires } from './places';
 import { Fight, type FightDeps } from './fight';
 import { Herald } from './herald';
 import { Chat } from './chat';
+import { Parties } from './partyview';
 import { ChatUI } from './chatui';
 import { FindsView } from './findsview';
 import { locPos } from '../../world/locs';
@@ -19,7 +20,7 @@ import { Crowd, type CrowdWorld } from './crowd';
 import { Stations, duty, type WorkPose } from './stations';
 import { Town, roundsFor, pathLen, type TownCtx, type TownDef, type Person, type Post } from './town';
 import { WalkGrid, NEED } from './walkgrid';
-import { HUBS, lodgeHunterSpots, type HubDef } from './hubs';
+import { HUBS, lodgeHunterSpots, TACK_STAND, type HubDef } from './hubs';
 import { walkProbe } from './walkprobe';
 import type { Physics } from '../../core/physics';
 import type { Interactable } from '../director';
@@ -46,6 +47,7 @@ export class Life {
   readonly fight: Fight | null;
   readonly herald: Herald | null;
   readonly chat: Chat | null;
+  readonly parties: Parties | null;
   chatUI: ChatUI | null = null;
   /** the finds on the walk: caches, hidden paths, sights */
   readonly finds: FindsView | null;
@@ -59,6 +61,7 @@ export class Life {
   private readonly byRef = new Map<string, { g: TownGroup; i: number }>();
   private readonly stations = new Stations();
   private workTime = 0;
+  private camp?: TownDef;
   private readonly townCtx: TownCtx = { player: { x: 0, z: 0 }, threats: [], business: new Set(), people: [] };
   /** where people walk (lane N): baked round the settlements and wherever a hunter's body walks */
   readonly nav: WalkGrid | null;
@@ -128,6 +131,8 @@ export class Life {
       horn: (pos) => audio.play('horn_elven', { pos, volume: 1, pitch: 0.62 }),
     }) : null;
     this.chat = d.fight ? new Chat(this.sim, d.fight.bus) : null;
+    this.parties = d.fight && this.chat ? new Parties(d.fight.game, ground, this.chat, w.los.bind(w)) : null;
+    if (this.parties) d.scene.add(this.parties.group);
     this.finds = d.fight ? new FindsView(d.fight.game, d.fight.bus, groundHeight, d.seed ?? 1) : null;
     if (this.finds) d.scene.add(this.finds.group);
     // the noise of a fight: shots that hit, and the hunters' shots (the townsfolk flinch from them)
@@ -139,6 +144,11 @@ export class Life {
   walkOf(ref: string): WorkPose | null {
     const r = this.byRef.get(ref), f = r?.g.town?.folk[r.i];
     if (!f) return this.stations.state(ref);
+    if (ref === 'tanner' && this.camp) {
+      const { x,z,yaw } = TACK_STAND;
+      if (!f.speed && Math.hypot(f.x-x, f.z-z) < 0.14 && f.calm > 4)
+        return { speed: 0, pose: 'tack', activity: 'bench', yaw, phase: this.workTime };
+    }
     // lane R4-C: what their day says they do (an idle, a stop's task, carrying, sweeping), else the duty list
     f.activity = f.pose === 'talk' ? 'talk' : f.act && f.act !== 'stand' ? f.act : duty(f.id, f.post);
     f.serving = f.pose === 'look' && f.post === 0 && !!NPCS[ref]?.vendor?.length;
@@ -216,6 +226,20 @@ export class Life {
       if (this.build(g) || pumped || !g.nav || g.nav === this.nav || !g.nav.busy) continue;
       g.nav.pump(Math.hypot(feet.x - g.cx, feet.y - g.y, feet.z - g.cz) < 140 ? 3 : 1); pumped = true;
     }
+    const tanner = this.byRef.get('tanner'), lodge = !!this.d.fight?.game.tannerAtLodge;
+    if (tanner && this.town && lodge !== !!this.camp && this.talkWith !== 'tanner') {
+      const i = tanner.i;
+      if (lodge) {
+        const {x,z} = TACK_STAND;
+        this.camp = this.town.defs[i];
+        this.town.repost(i,{id:'tanner',home:{x,z},posts:[{x,z,task:'fit quiet tack',dur:[8,12]}],idles:['bench','bench']});
+      } else {
+        this.town.repost(i,this.camp!);
+        this.camp = undefined;
+      }
+      const {x,z} = this.town.defs[i].home;
+      this.townIts[i].pos.y = groundHeight(x,z);
+    }
     const c = this.townCtx, th = c.threats as { x: number; z: number }[], biz = c.business as Set<string>;
     const sim = this.d.fight?.sim;
     const q = this.d.fight?.game.quests, tq = q?.tracked, tm = tq ? q!.currentMarker(tq) : undefined;
@@ -289,7 +313,7 @@ export class Life {
     }
     // the hunters' sighting calls are surface news: they wait while the hunter is below, indoors, riding or at a boss
     this.chat?.update(dt, feet, !floor || eventsWait(this.d.fight?.game.happenings.where ?? null, 'forest'));
-    this.chatUI?.update(!floor);
+    this.chatUI?.update(!floor || !!this.talkWith);
     this.workTime += dt;
     this.rounds(dt, feet, floor);
     if (this.d.npcs) this.stations.update(dt,feet,this.d.npcs,this.d.world,id=>this.byRef.has(id),this.talkWith);
@@ -306,6 +330,7 @@ export class Life {
         this.markers.push({ id: 'say:' + f.id + ':' + f.say, pos: { x: f.x, y: it.pos.y + 2.0, z: f.z }, name: '\u201c' + f.say + '\u201d', title: '', kind: 'thing', range: 18 });
       }
     }
+    this.parties?.update(dt, feet, floor, this.markers, !!this.talkWith || eventsWait(this.d.fight?.game.happenings.where ?? null, 'forest'));
     if (!floor) return;
     for (const h of this.sim.hunters) {
       const b = this.crowd.body(h.def.id);

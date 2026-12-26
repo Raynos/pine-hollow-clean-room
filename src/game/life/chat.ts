@@ -65,6 +65,13 @@ export class Chat {
 
   get calls(): ChatMsg[] { return this.msgs.filter(m => m.from && !m.answered); }
 
+  /** A working hunter can report their own route, without claiming a kill or
+   * accepting a request for combat help on behalf of the roaming hunters. */
+  witness(from: string, name: string, text: string, pin?: Vec3 & { name: string }): void {
+    if (pin) this.mark(pin, pin.name);
+    this.post({ from, name, text, replies: ['thanks'] });
+  }
+
   private closeCalls(matches: (m: ChatMsg) => boolean): void {
     for (const m of this.msgs) if (m.from && !m.answered && matches(m)) {
       m.answered = true;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Layer } from '../core/physics';
 import { buildMount } from '../world/beasts';
+import { stirrupWraps } from '../world/tack';
 import { FOOTPRINTS } from '../world/kit';
 import type { World } from '../world/world';
 import type { MoveIntent, PlayerController } from './controller';
@@ -17,6 +18,15 @@ export const MOUNT_T = 0.45, DISMOUNT_T = 0.45, STEP = 0.4, FLANK = 0.62;
 
 export class Mount {
   tack?: import('./types').RidingBonuses;
+  private wraps?: THREE.Group;
+  get quietTack(): boolean { return !!this.wraps?.visible; }
+  set quietTack(fitted: boolean) {
+    if (fitted && !this.wraps && this.def.rig === 'horse') {
+      this.wraps = stirrupWraps();
+      this.spine.add(this.wraps);
+    }
+    if (this.wraps) this.wraps.visible = fitted;
+  }
   inRealm = true;
   state: MountState = 'stabled';
   readonly animal: ReturnType<typeof buildMount>;

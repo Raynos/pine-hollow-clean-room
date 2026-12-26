@@ -11,6 +11,8 @@ import { MOUNTS } from './data/mounts';
 import { Save, SAVE_VERSION, type Journey, type SavedPlace, type SaveData, type Settings } from './save';
 import { Hobby } from './hobby/hobby';
 import type { CacheDef } from './hobby/data';
+import { labourShare } from './works';
+import { Expeditions } from './expeditions';
 import { Home } from './home/home';
 
 export interface GameOptions {
@@ -40,6 +42,7 @@ export class Game {
   readonly hobby = new Hobby();
   /** lane Y: the lodge as a home: stash, bed, trophies, the daily board, deeds (src/game/home) */
   readonly home = new Home();
+  readonly expeditions = new Expeditions(this);
   readonly mounts = new Set<string>();
   readonly collected = new Set<string>();
   /** the caches on the walk opened, and the sights and hidden paths come upon (src/game/life/findsview.ts) */
@@ -66,6 +69,8 @@ export class Game {
     const touch = (): void => this.touch();
     this.hobby.onChange = touch;
     this.home.onChange = touch;
+    this.hobby.labourShare = bench => labourShare(this, bench);
+    this.hobby.keeper = () => this.expeditions.trained('keeper');
     this.offs.push(...this.home.attach(this));
     this.offs.push(
       bus.on('discover', (e) => {
@@ -86,7 +91,9 @@ export class Game {
         if (e.boss) this.defeated.set(e.boss, Date.now() + BOSS_RESPAWN * 1000);
         if (e.elite || e.boss) touch();
       }),
-      bus.on('questStarted', touch), bus.on('questStep', touch), bus.on('questDone', touch),
+      bus.on('playerDied', () => this.expeditions.fell()),
+      bus.on('rideStart', () => this.expeditions.boardedRide()),
+      bus.on('questStarted', touch), bus.on('questProgress', touch), bus.on('questStep', touch), bus.on('questDone', touch),
       bus.on('levelUp', touch), bus.on('loot', touch), bus.on('coins', touch), bus.on('weaponUnlocked', touch),
       bus.on('weaponEquipped', touch), bus.on('happeningEnd', touch), bus.on('playerRespawn', touch),
       // xp from a kill or a find is kept even when the page goes seconds later (written on hide at the latest)
@@ -118,6 +125,7 @@ export class Game {
     this.finds.clear(); this.sights.clear();
     this.hobby.reset();
     this.home.reset();
+    this.expeditions.fromJSON(null);
     this.defeated.clear();
     this.playTime = 0;
     this.player.unlockWeapon(STARTER_WEAPON);
@@ -171,12 +179,19 @@ export class Game {
     this.quests.update(dt, pos, look);
     this.happenings.update(dt, pos, look);
     this.home.update(dt);
+    this.expeditions.tick(dt);
+  }
+
+  /** Willem returns to the racks when his camp is under attack. The completed
+   * chapter keeps the workshop open on older saves without another save flag. */
+  get tannerAtLodge(): boolean {
+    return this.quests.isDone('mq2_tanner') && this.happenings.active?.id !== 'hp_tanner_raid';
   }
 
   /** Talk to an NPC: NPC hubs are safe spots, so this also sets the respawn location. */
   talk(npcId: string): DialogueLine[] {
     const npc = NPCS[npcId];
-    if (npc) this.player.safeLoc = npc.loc;
+    if (npc) this.player.safeLoc = npcId === 'tanner' && this.tannerAtLodge ? 'lodge' : npc.loc;
     const lines = this.quests.talk(npcId);
     // lane V: they say what they know of a hidden cache, once, after their own lines
     const told = this.hear(npcId);
@@ -227,6 +242,7 @@ export class Game {
       ...this.placeToWrite(),
       hobby: this.hobby.toJSON(),
       home: this.home.toJSON(),
+      expeditions: this.expeditions.toJSON(),
     };
   }
 
@@ -258,6 +274,7 @@ export class Game {
     this.sights.clear(); for (const c of d.sights ?? []) this.sights.add(c);
     this.hobby.fromJSON(d.hobby);
     this.home.fromJSON(d.home);
+    this.expeditions.fromJSON(d.expeditions);
     this.defeated.clear();
     for (const [k, t] of Object.entries(d.defeated)) this.defeated.set(k, t);
     if (d.safeLoc) this.player.safeLoc = d.safeLoc;

@@ -7,11 +7,15 @@ import type { Journey } from './save';
 import type { PlayerController } from './controller';
 import type { World } from '../world/world';
 import { groundHeight, poi } from '../world/layout';
+import { saddleStand } from '../world/tack';
+import { TACK_STAND } from './life/hubs';
+import { Layer } from '../core/physics';
 
 export class Stable {
   current: Mount;
   private readonly animals = new Map<string, Mount>();
   private readonly lodge = poi('lodge');
+  private stand?: ReturnType<typeof saddleStand>;
   constructor(private readonly world: World, private readonly player: PlayerController,
     private readonly scene: Scene, private readonly game: Game, all: boolean) {
     if (all) for (const d of MOUNTS) game.mounts.add(d.id);
@@ -53,6 +57,18 @@ export class Stable {
     }
     if (this.current.inRealm && this.current.def.realm !== realm) this.current.park();
     this.current.inRealm = this.current.def.realm === realm;
+    const fitted = this.game.quests.isDone('mq2_tanner');
+    if (this.current.def.id === 'horse' && owned.has('horse')) this.current.quietTack = fitted;
+    if (fitted && !this.stand && realm === 'forest' && Math.hypot(p.x-TACK_STAND.x,p.z-TACK_STAND.z)<65) {
+      const {x,z,yaw} = TACK_STAND;
+      this.stand = saddleStand();
+      this.stand.position.set(x,groundHeight(x,z),z);
+      this.stand.rotation.y = yaw;
+      this.scene.add(this.stand);
+      this.world.physics.addBox(x+Math.sin(yaw)*0.59,this.stand.position.y+0.6,z+Math.cos(yaw)*0.59,
+        0.44,0.60,0.15,{x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)},'wood',Layer.Prop);
+    }
+    if (this.stand) this.stand.visible = fitted && realm === 'forest';
     return this.current;
   }
 
