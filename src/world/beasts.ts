@@ -50,8 +50,9 @@ export interface BeastSpec {
   healthy?: boolean;
   /** Optional replacement for the pointed ear plus nearby details in the same skin. */
   earDetail?: (rig:RigBuilder, side:number, ear:string) => void;
-  /** Replace the stock foreleg while retaining its skeleton and hoof. */
+  /** Replace a leg while retaining its skeleton and hoof. */
   foreleg?: (rig:RigBuilder, side:number, name:string, rings:Ring[], colors:RGB[]) => void;
+  hindleg?: BeastSpec['foreleg'];
   /** how high the tail lifts at a run, and how far the head hangs at rest */
   tailUp: number; headLow: number;
 }
@@ -274,7 +275,8 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
       cols.push(legC((i + t) / 3));
     }
     rs.push({ p: pts[3].clone(), r: 1, sx: L.r[3], sy: L.r[3], b0: bi(n + '2'), b1: bi(n + '2'), w1: 0 }); cols.push(legC(1));
-    if (L===s.front && s.foreleg) s.foreleg(R,sx,n,rs,cols);
+    const shape=L===s.front ? s.foreleg : s.hindleg;
+    if (shape) shape(R,sx,n,rs,cols);
     else R.rings(rs, s.tame ? 14 : 12, { shade: (_up, i) => s.tame ? cols[i] : mul(cols[i], 0.78) });   // skin under a coat is darker than the coat
     legSpans.push([legV0, vcount(), L.mid[0] + (L.top[0] - L.mid[0]) * 0.3, L.top[0] + L.r[0] * 0.2]);
     // paw or hoof

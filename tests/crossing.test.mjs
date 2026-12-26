@@ -130,7 +130,7 @@ test('real skinned hooves stay on the same patch at 30 and 60 Hz, across the roa
   assert.equal(scene.children.length,1);
   const triangles=c.group.children.reduce((n,m)=>n+m.geometry.index.count/3*(m.castShadow?2:1),0);
   console.log('Pair including both shadow casters and patches',triangles,'triangles');
-  assert.ok(triangles<24000);
+  assert.ok(triangles<28000);
   for(const deer of [c.doe,c.calf]){
     const {geometry,skeleton}=deer.rig.mesh, a=geometry.attributes;
     for(const id of ['fl1','fr1']){
@@ -142,4 +142,42 @@ test('real skinned hooves stay on the same patch at 30 and 60 Hz, across the roa
       assert.ok(bridge.size>=8,'forearm blends into chest over multiple sections');
     }
   }
+});
+
+test('both stifles remain outside the flanks through the full restored crossing',async()=>{
+  stubDom();
+  const {Crossing}=await load('/src/world/crossing.ts');
+  const T=await load('three');
+  const c=new Crossing(new T.Scene()), input={...ranger(),restored:true,camera:new T.PerspectiveCamera()};
+  const v=new T.Vector3();
+  let clearance=Infinity, samples=0;
+  for(let frame=0;frame<240;frame++){
+    c.update(1/30,input);
+    for(const animal of [c.doe,c.calf]){
+      const mesh=animal.rig.mesh;
+      mesh.updateMatrixWorld(true);
+      const {skinIndex:si,skinWeight:sw}=mesh.geometry.attributes;
+      const stifle=[0,0];
+      let barrel=0;
+      for(let i=0;i<si.count;i++){
+        const bone=mesh.skeleton.bones[si.getX(i)].name;
+        if(bone==='spine' || bone==='hips' || bone==='chest'){
+          barrel=Math.max(barrel,Math.abs(mesh.getVertexPosition(i,v).x));
+        }else if(bone==='rl1' || bone==='rr1'){
+          // Measure the middle of the fold where the thigh meets the shin.
+          const t=sw.getX(i);
+          if(t<.35 || t>.65)continue;
+          const side=bone==='rl1'?0:1;
+          stifle[side]=Math.max(stifle[side],Math.abs(mesh.getVertexPosition(i,v).x));
+        }
+      }
+      for(const width of stifle){
+        const margin=(width-barrel)*mesh.scale.x;
+        assert.ok(margin>.006,`stifle tucked inside ${mesh.name} at frame ${frame}`);
+        clearance=Math.min(clearance,margin);
+        samples++;
+      }
+    }
+  }
+  console.log('Stifle samples',samples,'minimum lateral clearance (m)',clearance);
 });

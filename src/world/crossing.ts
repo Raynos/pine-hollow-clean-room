@@ -20,7 +20,7 @@ function coat(mesh:THREE.SkinnedMesh,young:boolean){
     sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>', /* glsl */ `
     {
       float dapple=phN(vRest*vec3(24.,32.,9.));
-      float rump=smoothstep(.53,.65,-vRest.z + .048*dapple)*smoothstep(.76,.94,vRest.y)*(1.-smoothstep(1.1,1.19,vRest.y));
+      float rump=smoothstep(.52,.68,-vRest.z + .036*dapple-.52*abs(vRest.x))*smoothstep(.76,.94,vRest.y)*(1.-smoothstep(1.1,1.19,vRest.y));
       float bib=smoothstep(.6,.75,vRest.z)*smoothstep(1.06,1.44,vRest.y)*(1.-smoothstep(1.35,1.51,vRest.y));
       float ivory=clamp(rump+.45*bib,0.,1.);
       ${young ? `
@@ -108,11 +108,55 @@ function foreleg(r:RigBuilder,side:number,name:string,leg:Ring[],colors:RGB[]){
   r.rings(rings,16);
 }
 
+// Let the stifle pass outside the barrel as the thigh sweeps forward. The
+// hock returns to the narrow line of the hoof without moving a joint.
+function hindleg(r:RigBuilder,side:number,name:string,leg:Ring[],colors:RGB[]){
+  const chain=['hips',name+'0',name+'1',name+'2'].map(id=>r.bones.indexOf(r.by[id]));
+  // Height, reach, lateral displacement, half width, half depth, joint blend.
+  // Curved centres soften the folds where femur, tibia and cannon meet.
+  const stations=[
+    [1.213,-.49,.081,.053,.072,0],
+    [1.17,-.478,.093,.075,.112,.01],
+    [1.116,-.469,.106,.088,.144,.03],
+    [1.055,-.46,.114,.095,.159,.11],
+    [.996,-.45,.12,.1,.173,.24],
+    [.94,-.436,.124,.104,.173,.42],
+    [.89,-.418,.129,.105,.161,.6],
+    [.844,-.398,.133,.101,.147,.76],
+    [.808,-.383,.137,.097,.133,.88],
+    [.776,-.374,.14,.093,.117,.95],
+    [.747,-.374,.141,.089,.102,1.21],
+    [.722,-.381,.141,.085,.093,1.52],
+    [.699,-.395,.139,.082,.088,1.77],
+    [.674,-.416,.136,.077,.084,1.93],
+    [.648,-.439,.132,.071,.078,2],
+    [.611,-.472,.126,.06,.066,2],
+    [.574,-.506,.119,.05,.053,2],
+    [.54,-.537,.112,.043,.045,2],
+    [.511,-.564,.106,.039,.042,2],
+    [.489,-.582,.102,.04,.044,2.05],
+    [.469,-.595,.099,.042,.047,2.22],
+    [.45,-.6,.097,.043,.046,2.56],
+    [.429,-.599,.095,.038,.039,2.86],
+    [.404,-.596,.093,.032,.031,2.98],
+    [.376,-.593,.091,.027,.026,3],
+  ];
+  const c=colors[9].map(v=>v*.78) as RGB;
+  const rings:Ring[]=stations.map(([y,z,x,sx,sy,t])=>{
+    const j=Math.min(2,Math.floor(t));
+    return {p:V(x*side,y,z),r:1,sx,sy,b0:chain[j+1],b1:chain[j],w1:j+1-t,c};
+  });
+  leg.forEach((ring,i)=>{
+    if(ring.p.y<.35)rings.push({...ring,c:colors[i].map(v=>v*.78) as RGB});
+  });
+  r.rings(rings,16);
+}
+
 function stag(young:boolean){
   const nose=young ? 1.134 : 1.194;
   const r=buildBeast({
     ...STAG,antlers:undefined,healthy:true,earDetail:mask,
-    eyeR:0, foreleg, ears:{...STAG.ears,h:.17,w:.113,out:.65},
+    eyeR:0, foreleg, hindleg, ears:{...STAG.ears,h:.17,w:.113,out:.65},
     skull:[
       [.79,1.563,.049,.055],[.852,1.598,.082,.089],[.912,1.604,.086,.087],
       [.954,1.596,.078,.079],[.996,1.584,.069,.071],
@@ -140,17 +184,20 @@ function stag(young:boolean){
       const v=smoothstep(z,1.016,nose-.021);
       a.color.setXYZ(i,lerp(a.color.getX(i),.76,v),lerp(a.color.getY(i),.57,v),lerp(a.color.getZ(i),.37,v));
     }
-    if(y<.52 || y>1.19 || !/^[rf][lr][01]$/.test(bone))continue;
+    if(y<.52 || y>1.19 || !/^[rf][lr][012]$/.test(bone))continue;
     const front=bone[0]==='f';
     const base=young ? [.64,.253,.065] : [.46,.198,.071];
-    const cream=(front ? .54 : .73)*smoothstep(1-y,.04,.26);
-    const rise=smoothstep(y,front ? .525 : .63,front ? .705 : .84);
+    const cream=front ? .54*smoothstep(1-y,.04,.26)
+      : (.185-.065*smoothstep(Math.abs(a.position.getX(i)),.09,.206))*smoothstep(1-y,.025,.235);
+    const rise=smoothstep(y,front ? .525 : .515,front ? .705 : .849);
     const c=base.map((v,k)=>lerp(v,STAG.coat.pale[k]+.27,cream));
     a.color.setXYZ(i,lerp(a.color.getX(i),c[0],rise),lerp(a.color.getY(i),c[1],rise),lerp(a.color.getZ(i),c[2],rise));
-    if(!front)continue;
+
     const n=V(a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i));
-    const rib=V(a.position.getX(i)/.038,(y-.977)/.084,Math.max(0,z-.345)*16).normalize();
-    n.lerp(rib,smoothstep(y,.602,.79)*.92).normalize();
+    const rib=front ? V(a.position.getX(i)/.038,(y-.977)/.084,Math.max(0,z-.345)*16)
+      : V(a.position.getX(i)/.037,(y-1.02)/.062,Math.min(0,z+.443)*22);
+    const blend=front ? smoothstep(y,.602,.79)*.92 : smoothstep(y,.69,.955)*.87;
+    n.lerp(rib.normalize(),blend).normalize();
     a.normal.setXYZ(i,n.x,n.y,n.z);
   }
   coat(r.mesh,young);
