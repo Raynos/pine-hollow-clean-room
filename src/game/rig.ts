@@ -41,6 +41,8 @@ export class CameraRig {
   yaw = 0; pitch = 0.06;
   /** 0 = third person, 1 = first person (smoothed) */
   fp = 0;
+  observing = false;
+  private observation = 0;
   /** 0..1 aim-down-sights blend */
   ads = 0;
   wantFP = false; wantADS = false;
@@ -322,9 +324,12 @@ export class CameraRig {
     this.t += dt;
     const cam = this.camera;
     if (i.mounted) { this.wantFP = false; this.wantADS = false; this.fp = this.ads = 0; }
-    this.fp = damp(this.fp, this.wantFP ? 1 : 0, 9, dt);
-    if (Math.abs(this.fp - (this.wantFP ? 1 : 0)) < 0.002) this.fp = this.wantFP ? 1 : 0;
-    this.ads = clamp(this.ads + (this.wantADS && (this.wantFP || this.tpAim) ? dt : -dt) / Math.max(0.08, this.adsTime), 0, 1);
+    const watching = this.observing && !i.mounted;
+    const atEye = this.wantFP || watching;
+    this.observation = damp(this.observation, watching ? 1 : 0, watching ? 5.8 : 11, dt);
+    this.fp = damp(this.fp, atEye ? 1 : 0, 9, dt);
+    if (Math.abs(this.fp - (atEye ? 1 : 0)) < 0.002) this.fp = atEye ? 1 : 0;
+    this.ads = clamp(this.ads + (!watching && this.wantADS && (this.wantFP || this.tpAim) ? dt : -dt) / Math.max(0.08, this.adsTime), 0, 1);
     const fp = smoothstep(0, 1, this.fp), ads = smoothstep(0, 1, this.ads);
 
     // recoil spring: fast kick, the view keeps most of the rise (the player pulls down), the rest settles
@@ -545,6 +550,9 @@ export class CameraRig {
     const base = tpFov + (fpFov - tpFov) * fp;
     const zoomed = 2 * Math.atan(Math.tan(base * Math.PI / 360) * this.adsZoom) * 180 / Math.PI;
     this.fov = base + (zoomed - base) * ads + this.fovPunch + clamp(i.speed - 5.6, 0, 2.2) * 2.2 * (1 - ads);
+    // Cross the shoulder before tightening the lens. Use the same eye and
+    // sight line as play so a wall or a bent knee still determines the view.
+    this.fov += ((i.portrait ? 72 : 43) - this.fov) * smoothstep(0, 1, this.observation) * fp;
     this.fov += (fov - this.fov) * focus;
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
   }

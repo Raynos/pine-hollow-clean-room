@@ -793,7 +793,9 @@ async function boot(): Promise<void> {
     if (!mount.aboard && mountedCombat.pending) rig.fp = 1;
     if (mount.changingSeat || attract) { rig.wantFP = false; rig.wantADS = false; }
     // The lakeside camera owns the whole frame. Keep the saved weapon equipped for Continue.
-    if (attract) gfx.viewVisible = false;
+    rig.observing = uiRoot.hasAttribute('data-watching') && !mount.aboard && !mount.changingSeat &&
+      !arsenal.current && !hud.talking && !hold && !attract && !ending;
+    if (attract || rig.observing) gfx.viewVisible = false;
     rig.update(dt, { feet, mounted: mount.aboard && (mount.state !== 'mounting' || rig.fp < 0.002), crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
     const playerVoice = avatar.person.u.uSpeech;

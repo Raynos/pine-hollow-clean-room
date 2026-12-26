@@ -184,3 +184,26 @@ test('only posts whose actual surface fades may pass through the arm', async () 
   assert.equal(p.isThin(handle,0.6),false);
   assert.equal(p.uprights.length,0);
 });
+
+test('field view moves to eye level, keeps the look direction and returns to the previous lens', async () => {
+  for(const portrait of [false,true]){
+    const {THREE,r,cam}=await rig(posts([])), feet=new THREE.Vector3(2,17,226);
+    const frame={...input(feet), portrait};
+    r.snap(feet);
+    for(let i=0;i<50;i++)r.update(DT,frame);
+    const start=cam.position.clone(), lens=cam.fov;
+    r.observing=true;
+    for(let i=0;i<60;i++)r.update(DT,frame);
+    assert.equal(r.fp,1);
+    assert.equal(r.wantFP,false);
+    assert.ok(Math.abs(cam.fov-(portrait?72:43))<.02);
+    assert.ok(Math.hypot(cam.position.x-feet.x,cam.position.z-feet.z)<.01);
+    const ray=new THREE.Vector3();
+    assert.ok(cam.getWorldDirection(ray).dot(r.forward)>.999);
+    r.observing=false;
+    for(let i=0;i<90;i++)r.update(DT,frame);
+    assert.equal(r.fp,0);
+    assert.ok(Math.abs(lens-cam.fov)<.02);
+    assert.ok(cam.position.distanceTo(start)<.03);
+  }
+});
