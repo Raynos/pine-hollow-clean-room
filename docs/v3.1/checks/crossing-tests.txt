@@ -1,0 +1,15 @@
+✔ South Track waits through spawn, pays attention from either side, and lets a quiet walker see the calf (533.641209ms)
+✔ noise breaks a quiet approach and a shot interrupts the crossing, including after restoration (10.146166ms)
+✔ restored doe and calf stop together for a look, with space between them through the exit (3.019083ms)
+✔ both trails clear the South Track lantern, fork and forest trunks (2533.051792ms)
+THREE.WARNING: Multiple instances of Three.js being imported.
+Contact pairs 8566 max displacement (m) 0.00010572069836943843 max vertical deviation (m) 0.005246423423450608
+✔ real skinned hooves stay on the same patch at 30 and 60 Hz, across the road and during the family pause (2277.344291ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7493.417083

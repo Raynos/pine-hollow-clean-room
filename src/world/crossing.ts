@@ -9,7 +9,7 @@ const {sin,cos,PI}=Math;
 const {clamp,smoothstep,lerp}=THREE.MathUtils;
 const ground=Terrain.heightAt;
 
-// The calving coat has two rows of broken spots down the flank. They sit in
+// The calving coat has rows of broken spots down the flank. They sit in
 // skin coordinates so the shapes turn with the hips, even in the flight phase.
 function coat(mesh:THREE.SkinnedMesh,young:boolean){
   const mat=mesh.material as THREE.MeshStandardMaterial;
@@ -38,7 +38,7 @@ function coat(mesh:THREE.SkinnedMesh,young:boolean){
   };
 }
 
-// A cup can catch the light edge on. A line of long pale hairs curves
+// A cup can catch the light edge on. A thin pale rim curves
 // round the dark lining and breaks the outline at the base of each ear.
 function mask(r:RigBuilder,s:number,ear:string){
   const shell:RGB=[.22,.083,.036],rim:RGB=[.84,.68,.47],lining:RGB=[.15,.066,.038];
@@ -71,7 +71,7 @@ function mask(r:RigBuilder,s:number,ear:string){
 function stag(young:boolean){
   const r=buildBeast({
     ...STAG,antlers:undefined,healthy:true,earDetail:mask,
-    eyeR:young?.021:.018, ears:{...STAG.ears,h:.17,w:.113,out:.65},
+    eyeR:young ? .021 : .018, ears:{...STAG.ears,h:.17,w:.113,out:.65},
     front:{...STAG.front,x:.098,r:[.065,.05,.031,.025]},
     rear:{...STAG.rear,x:.091,r:[.117,.068,.033,.024]},
     fur:{body:0,ruff:0,ridge:0,tail:0},
@@ -87,7 +87,7 @@ function stag(young:boolean){
   for(let i=0;i<a.position.count;i++){
     const z=a.position.getZ(i), y=a.position.getY(i);
     if(z>.99){
-      const bridge=.99+(z-.99)*(young?.47:.74);
+      const bridge=.99+(z-.99)*(young ? .47 : .74);
       a.position.setZ(i,bridge);a.aRest.setZ(i,bridge);
       if(a.color.getX(i)>.16 && z>1.07 && y<1.54){
         const v=smoothstep(z,1.07,1.22);
@@ -174,17 +174,19 @@ class Roe {
     mesh.position.set(x,y,z);
     mesh.rotation.y=d.direction;
     mesh.scale.setScalar(size);
-    const b=this.bone, g=phase*2*PI, t=age+(calf?.67:0);
+    const b=this.bone, g=phase*2*PI, t=age+(calf ? .67 : 0);
     // Spine compresses under the forefeet, then the back uncoils on take-off.
-    const lift=flight*.13*Math.max(0,-sin(g*2+.12));
-    b.root.position.y=STAG.bones.spine[0]-.101+.013*run*sin(2*g)+lift;
+    // The leading forefoot lands just before phase .43. Return the torso
+    // to support height before that contact, including at calf stride rates.
+    const lift=flight*.115*smoothstep(-sin(g*2+.60),.49,1);
+    b.root.position.y=STAG.bones.spine[0]-.113+.013*run*sin(2*g)+lift;
     b.root.rotation.x=tilt+.068*flight*cos(g);
     b.spine.scale.x=1+.016*sin(t*2.3);
     b.chest.rotation.x=-.032*flight*cos(g);
     b.hips.rotation.x=.048*flight*cos(g+.52);
     const still=(1-run)*(1-head);
     b.neck.rotation.set(.23-.235*head+.24*still+.16*flight+.032*sin(t*1.6)+.035*sin(2*g)*run,turn*.52,0);
-    b.head.rotation.set(.065-.085*head+.15*still+.056*cos(2.4*t)-.06*flight,turn*.48,.071*head*sin(t*1.7));
+    b.head.rotation.set(.065-.085*head+.15*still+.056*cos(2.4*t)-.06*flight+(calf?-.24:.065)*d.nuzzle,turn*.48,.071*head*sin(t*1.7));
     const shut=.023*Math.pow(Math.max(0,sin(1.61*t-.43)),194);
     b.browearr.position.y=b.browearl.position.y=.08-shut;
     b.jaw.rotation.x=still*.045*(1+sin(t*7));
@@ -193,14 +195,17 @@ class Roe {
     for(const s of [-1,1]){
       const ear=s===1?b.earr:b.earl;
       ear.rotation.set(-.36+.48*ears-.72*flight-flick(s*1.34),s*(.48-.42*ears)+turn*.16,s*(ears*.35-.15-.24*flick(s*.94)));
+      if(s===1 && !calf)ear.rotation.x-=.42*d.nuzzle;
     }
-    b.tail.rotation.set(-.18+flight*1.45+(alarm?.18:0)+.09*sin(t*4.4),sin(t*2.72)*.3,0);
+    b.tail.rotation.set(-.18+flight*1.45+(alarm ? .18 : 0)+.09*sin(t*4.4),sin(t*2.72)*.3,0);
     mesh.updateMatrixWorld(true);
 
     for(const [i,f] of this.feet.entries()){
       // In stance, swing the hoof backwards at precisely the forward speed.
       // The return stroke clears the ground. Four beats turn into two pairs.
-      const stagger=lerp([.51,.04,.27,.54+.21*smoothstep(phase,.03,.34)][i],[.57,.49,.09,1][i],flight);
+      const stopStride=calf ? 3 : 2;
+      const rest=d.restored && !alarm ? smoothstep(Math.abs(phase-stopStride),.01,.37) : 1;
+      const stagger=lerp([.51,.04,.27,.52+.23*smoothstep(phase,.03,.34)*rest][i],[.57,.49,.09,1][i],flight);
       const beat=phase+stagger, k=beat-Math.floor(beat);
       const duty=.616*size/d.stride;
       const swing=clamp((k-duty)/(1-duty),0,1);
@@ -231,7 +236,7 @@ class Roe {
       f.planted=planted;
       const contact=Math.floor(beat);
       if(contact>f.stroke && d.speed>.42 && alpha>.8){
-        audio.play(flight>.4?'hoof_gallop_ground':'hoof_walk_ground',{pos:f.sole,volume:calf?.13:.22,pitch:(calf?1.56:1.31)+(i%2)*.09});
+        audio.play(flight>.4?'hoof_gallop_ground':'hoof_walk_ground',{pos:f.sole,volume:calf ? .13 : .22,pitch:(calf ? 1.56 : 1.31)+(i%2)*.09});
       }
       f.stroke=contact;
       this.patch(i,f.sole,.136*size,alpha*.97*(1-smoothstep(liftFoot,0,.16)));
