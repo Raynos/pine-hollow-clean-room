@@ -1,0 +1,2 @@
+1440 passes video playback, image loading, three comparisons, divider mouse/keyboard input and page width
+390 passes video playback, image loading, three comparisons, divider mouse/keyboard input and page width
