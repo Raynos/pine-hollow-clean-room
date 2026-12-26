@@ -11,10 +11,14 @@ import type { Realm, Vec3 } from '../types';
 import type { Marker } from '../../ui/hud';
 import type { Enemy } from '../ai/types';
 import { ZONES } from '../data';
-import { ANCHORS, bakeLampLight } from '../../world/kit';
-import { HOME_BED, HOME_STASH, TROPHY_YAW, trophySpots } from '../../world/homeplan';
+import { ANCHORS, bakeLampLight, kitHold } from '../../world/kit';
+import { batchStatic } from '../../world/batch';
+import { HOME_BED, fieldSpots, HOME_STASH, TROPHY_YAW, trophySpots } from '../../world/homeplan';
 import { footprints, toLocal } from '../../world/plan';
 import { TROPHY_BY_ID, trophyOf, type TrophyDef } from './data';
+import { ExpeditionView } from './expeditionview';
+import { fieldPrize } from './fieldcraft';
+import type { GroundProbe } from '../avatar';
 import { trophyShape } from './trophies';
 
 const STASH_REACH = 1.9, BED_REACH = 2.0, PLATE_RANGE = 2.6, SHOW = 30, SEE = 40;
@@ -24,6 +28,10 @@ const KIND_NAME: Record<TrophyDef['kind'], string> = { boss: 'Boss', elite: 'Leg
 
 export interface HomeDeps {
   game: Game; bus: EventBus; scene: THREE.Object3D;
+  camera: THREE.PerspectiveCamera;
+  sinceShot: () => number;
+  los: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => boolean;
+  ground?: GroundProbe;
   /** the live enemies (rare, legend and boss sightings) */
   enemies: () => readonly Enemy[];
   /** the world's lamps, for the trophy wall's light */
@@ -33,7 +41,7 @@ export interface HomeDeps {
 }
 
 interface Spot { kind: 'stash' | 'bed'; x: number; y: number; z: number; reach: number }
-interface Wall { id: string; x: number; y: number; z: number; won: THREE.Group | null; plaque: THREE.Group | null; plate: Marker }
+interface Wall { id: string; x: number; y: number; z: number; won: boolean | null; plate: Marker }
 
 export class HomeView {
   readonly group = new THREE.Group();
@@ -41,16 +49,21 @@ export class HomeView {
   readonly markers: Marker[] = [];
   prompt: string | null = null;
   dist = Infinity;
+  private readonly field: ExpeditionView;
+  private medals = 0;
   private readonly spots: Spot[] = [];
   private readonly wall: Wall[] = [];
   private near: Spot | null = null;
   private readonly last = new THREE.Vector3();
   private hasLast = false;
   private seeT = 0;
+  private sightT = 0;
+  private throughDoor = false;
   private readonly plates: Record<'stash' | 'bed', Marker>;
 
   constructor(private readonly d: HomeDeps) {
     this.group.name = 'home';
+    this.field = new ExpeditionView(d);
     const st = ANCHORS[HOME_STASH.id], bed = ANCHORS[HOME_BED.id];
     if (st) this.spots.push({ kind: 'stash', x: st.x, y: st.y, z: st.z, reach: STASH_REACH });
     if (bed) this.spots.push({ kind: 'bed', x: bed.x, y: bed.y, z: bed.z, reach: BED_REACH });
@@ -61,17 +74,34 @@ export class HomeView {
     for (const s of trophySpots()) {
       const a = ANCHORS[s.id]; if (!a) continue;
       const id = s.id.slice('home:trophy:'.length), t = TROPHY_BY_ID[id];
-      this.wall.push({ id, x: a.x, y: a.y, z: a.z, won: null, plaque: null, plate: { id: s.id, pos: { x: a.x + Math.sin(TROPHY_YAW) * 0.4, y: a.y - 0.55, z: a.z + Math.cos(TROPHY_YAW) * 0.4 }, name: t.name, title: KIND_NAME[t.kind], kind: 'thing', range: 8 } });
+      this.wall.push({ id, x: a.x, y: a.y, z: a.z, won: null, plate: { id: s.id, pos: { x: a.x + Math.sin(TROPHY_YAW) * 0.4, y: a.y - 0.55, z: a.z + Math.cos(TROPHY_YAW) * 0.4 }, name: t.name, title: KIND_NAME[t.kind], kind: 'thing', range: 8 } });
     }
     d.scene.add(this.group);
   }
 
-  private shape(w: Wall, won: boolean): THREE.Group {
-    // built in place and baked with the hall's lamps: a piece moved by its group stays unlit (it was black)
-    const g = trophyShape(TROPHY_BY_ID[w.id], won, w.x, w.y, w.z, TROPHY_YAW);
-    bakeLampLight(g, this.d.lamps()); g.visible = false; g.userData = { home: w.id };
-    this.group.add(g);
-    return g;
+  /** All plaques share the same wall and no part moves. Build the current wall once and
+   *  batch by material. Rebuild only when a trophy changes, including on a save switch. */
+  private hangWall(trophies: ReadonlySet<string>): void {
+    this.group.traverse(o => {
+      const m = o as THREE.BatchedMesh;
+      if (m.isBatchedMesh) m.dispose();
+      else if (m.isMesh) m.geometry.dispose();
+    });
+    this.group.clear();
+    this.medals = this.d.game.expeditions.wall;
+    kitHold(() => {
+      if (this.medals) fieldSpots().forEach((s,i) => {
+        const a = ANCHORS[s.id];
+        if (a && this.medals & (9 << i)) this.group.add(fieldPrize(i, this.medals, a.x, a.y, a.z, TROPHY_YAW));
+      });
+      for (const w of this.wall) {
+        w.won = trophies.has(w.id);
+        this.group.add(trophyShape(TROPHY_BY_ID[w.id], w.won, w.x, w.y, w.z, TROPHY_YAW));
+      }
+    });
+    // Bake at world positions before batching. Transparent ornaments stay on their original mounts.
+    bakeLampLight(this.group, this.d.lamps());
+    this.group.add(batchStatic([this.group], 'home:batch'));
   }
 
   /** Per frame. `mounted`: astride the horse; `carried`: on a ride or through a door (no distance counts). */
@@ -94,15 +124,29 @@ export class HomeView {
     }
     // the wall: a won trophy or an empty plaque, drawn near the lodge only
     this.markers.length = 0;
-    let plate: Wall | null = null, pd = PLATE_RANGE;
+    let plate: Wall | null = null, pd = PLATE_RANGE, wallDistance = Infinity, changed = false;
     for (const w of this.wall) {
-      const d = Math.hypot(w.x - feet.x, w.z - feet.z), show = realm === 'forest' && d < SHOW, won = h.trophies.has(w.id);
-      if (show && won && !w.won) w.won = this.shape(w, true);
-      if (show && !won && !w.plaque) w.plaque = this.shape(w, false);
-      if (w.won) w.won.visible = show && won;
-      if (w.plaque) w.plaque.visible = show && !won;
+      const d = Math.hypot(w.x - feet.x, w.z - feet.z), won = h.trophies.has(w.id);
+      if (realm === 'forest') wallDistance=Math.min(wallDistance,d);
+      if (w.won !== won) changed = true;
       if (won && d < pd && Math.abs(w.y - feet.y) < 2.5) { pd = d; plate = w; }
     }
+    // The partition and its plaques are inside the lodge. Outside the
+    // porch, sample across the wall to retain glimpses through an open door.
+    if (wallDistance>=SHOW) { this.sightT=0; this.throughDoor=false; }
+    else if (wallDistance<14) { this.sightT=0; this.throughDoor=true; }
+    else if ((this.sightT-=dt)<=0) {
+      const p=this.d.camera.position;
+      this.throughDoor=this.wall.some((w,i)=>{
+        if (i%3 && i!==this.wall.length-1) return false;
+        const t=w.plate.pos;
+        return this.d.los(p.x,p.y,p.z,t.x,t.y+0.55,t.z);
+      });
+      this.sightT=0.18;
+    }
+    const nearWall=this.throughDoor;
+    this.group.visible = nearWall;
+    if (nearWall && (changed || g.expeditions.wall !== this.medals)) this.hangWall(h.trophies);
     if (plate) { const t = TROPHY_BY_ID[plate.id]; plate.plate.title = `${KIND_NAME[t.kind]} · ${ZONES[t.zone].name}`; this.markers.push(plate.plate); }
     // the chest and the bed: named and used from their own side of the partition
     this.near = null; this.dist = Infinity;
@@ -113,12 +157,17 @@ export class HomeView {
       if (d < 8) this.markers.push(this.plates[s.kind]);
       if (d <= s.reach && d < this.dist) { this.dist = d; this.near = s; }
     }
+    this.field.update(dt, feet, realm, mounted, carried, this.markers);
+    if (this.field.prompt && this.field.dist < this.dist) {
+      this.near = null; this.dist = this.field.dist; this.prompt = this.field.prompt;
+      return;
+    }
     this.prompt = this.near ? (this.near.kind === 'stash' ? 'Open the stash' : h.restWait(g.playTime) > 0 ? 'Rest in the bed' : 'Sleep in the bed') : null;
   }
 
   /** The interact key: true if this view used it. */
   use(): boolean {
-    const s = this.near; if (!s) return false;
+    const s = this.near; if (!s) return this.field.use();
     if (s.kind === 'stash') { this.d.stash(); return true; }
     const g = this.d.game, r = g.home.sleep();
     const text = r.rested

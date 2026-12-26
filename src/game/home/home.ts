@@ -187,7 +187,7 @@ export class Home {
       cache: (realm: Realm) => !!g && CACHES.some((c) => c.realm === realm && !g.hobby.caches.has(c.id)),
       ride: (id: string) => {
         if (!g) return false;
-        if (this.ridden.has(id)) return true;
+        if (this.ridden.has(id) || (g.expeditions.trained('guide') && (id === 'canoe_run' || id === 'zip_crag'))) return true;
         const [q, step] = (RIDE_BY_ID[id]?.unlock ?? '').split(':');
         if (!q) return false;
         if (g.quests.isDone(q)) return true;

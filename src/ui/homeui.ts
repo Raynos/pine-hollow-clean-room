@@ -2,6 +2,7 @@
 // layout): the stash chest (store and take), the daily board's three contracts on the hunting board,
 // the journal's Trophies and Deeds pages, and the bag's Hunter sheet (numbers only). Every control
 // is a tap (data-act, handled in Panels.act).
+import { CAREERS } from '../game/expeditions';
 import type { Game } from '../game/game';
 import type { Rarity, WeaponId } from '../game/types';
 import type { Bonuses } from '../game/combat';
@@ -92,6 +93,7 @@ export function homeRows(g: Game, page: string): string {
   const h = g.home, t = h.trophies.size, d = h.deeds.size;
   const row = (id: string, title: string, sub: string, n: number, all: number): string => `<button type="button" class="pp-srow2${page === id ? ' sel' : ''}" data-act="hpage" data-arg="${id}"><div><b>${title}</b><small>${sub}</small></div><span class="n">${n}<small>/${all}</small></span><i class="pp-prog"><u style="width:${(n / all) * 100}%"></u></i></button>`;
   return `<h4 class="pp-h">Hollow Lodge</h4>`
+    + row('careers', 'Careers & expeditions', g.expeditions.posting?.title ?? 'Tracker, Guide and Keeper pins', CAREERS.filter(c => g.expeditions.trained(c)).length, CAREERS.length)
     + row('trophies', `Trophies ${t} of ${TROPHIES.length}`, 'Bosses, legends and rare beasts on the lodge wall', t, TROPHIES.length)
     + row('deeds', `Deeds ${d} of ${DEEDS.length}`, 'Things done once, each worth a little', d, DEEDS.length);
 }

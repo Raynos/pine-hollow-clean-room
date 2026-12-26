@@ -19,6 +19,7 @@ const REALM_NAME: Record<Realm, string> = { forest: 'the Forest Floor', mines: '
 const count = <T>(xs: Iterable<T>, f: (x: T) => boolean): number => { let n = 0; for (const x of xs) if (f(x)) n++; return n; };
 
 export const DEEDS: DeedDef[] = [
+  { id: 'three_trails', name: 'Three Knots', text: 'Finish all three lodge expeditions.', progress: g => [Object.values(g.expeditions.history).filter(h => h.runs > 0).length, 3] },
   { id: 'lookout', name: 'Up the Cinder Lookout', text: 'Climb every landing of the old fire lookout.', progress: (g) => [count(LOOKOUT_LOCS, (l) => g.player.discovered.has(l)), LOOKOUT_LOCS.length] },
   { id: 'rides', name: 'Every Line and Lift', text: 'Ride every cart, lift, canoe and zipline in the zone.', progress: (g) => [count(RIDE_BASES, (r) => g.home.ridden.has(r)), RIDE_BASES.length] },
   ...(['forest', 'mines', 'canopy', 'heartwood'] as Realm[]).map((realm): DeedDef => {

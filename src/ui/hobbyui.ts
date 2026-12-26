@@ -42,14 +42,15 @@ export function craftHtml(g: Game, bench: BenchId): string {
     const btn = !known ? `<span class="pp-tag">Locked</span>` : `<button type="button" class="pp-btn sm gold" data-act="craft" data-arg="${r.id}"${why ? ' disabled' : ''}>Make</button>`;
     rows += `<div class="pp-vrow ${rc(rar)}${known ? '' : ' dim'}" data-row="${r.id}"><div class="pp-ic ${rc(rar)}">${itemIcon(d)}</div><div class="tx"><b class="${rc(rar)}">${esc(known ? makesName(r) : r.name)}</b><small>${sub}</small></div>${btn}</div>`;
   }
-  rows += `<h4 class="pp-h"${WIDE}>Weapon work</h4>`;
+  const rate = h.labourShare(bench) < 1 ? `<small>${bench === 'lodge' ? 'Mill timber' : 'Hot forge'} · 25% off</small>` : '';
+  rows += `<h4 class="pp-h"${WIDE}>Weapon work${rate}</h4>`;
   let any = false;
   for (const w of WEAPON_ORDER as WeaponId[]) {
     if (!p.owned.has(w)) continue;
     any = true;
     const t = h.tier(w), u = UPGRADES[t], why = h.whyNotUpgrade(w, bench, p), d = ITEMS['w_' + w];
     const now = t ? `${UPGRADES[t - 1].name} · +${Math.round((upgradeMult(t) - 1) * 100)}% damage` : 'As bought';
-    const sub = u ? `${now} → <em>${esc(u.name)}</em>: ${needsLine(u.needs, u.coins, g)}${why && !why.startsWith('Needs') ? ` · ${esc(why)}` : ''}` : `${now} · fully worked`;
+    const sub = u ? `${now} → <em>${esc(u.name)}</em>: ${needsLine(u.needs, h.workPrice(u.coins, bench), g)}${why && !why.startsWith('Needs') ? ` · ${esc(why)}` : ''}` : `${now} · fully worked`;
     const btn = u ? `<button type="button" class="pp-btn sm gold" data-act="upgrade" data-arg="${w}"${why ? ' disabled' : ''}>Work</button>` : `<span class="pp-tag">Done</span>`;
     rows += `<div class="pp-vrow ${rc(d?.rarity ?? 'common')}" data-row="${w}"><div class="pp-ic ${rc(d?.rarity ?? 'common')}">${itemIcon(d)}</div><div class="tx"><b>${esc(WEAPONS[w].name)}</b><small>${sub}</small></div>${btn}</div>`;
   }
