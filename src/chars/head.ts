@@ -125,7 +125,7 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
       for (let k=0; k<7; k++) {
         const t=k/6, a=sign*(.26+.86*u+.39*t+.09*wave);
         const y = front + .021 - .059*u*u - (.014+.018*u)*t + .006*Math.sin(t*4+wave);
-        locks.push(pt(a,y,T*(.96-.82*t*t)+.001,y));
+        locks.push(pt(a,y,T*(.58+.36*Math.sin(Math.PI*t)-.55*t*t)+.0005,y));
       }
       B.tube(locks,t=>[.0021*(1-.92*t*t), .0035*(1-.9*t*t)],4,w1(head),
         {up:v3(sign,.21,1),of:{m:MAT.hair,c:mul(o.hair,.89+.36*wave),ao:.86}});
@@ -147,41 +147,75 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
 
 /** A beard from ear to ear under the mouth, a moustache, and for a long one the mass that hangs from the chin. */
 function buildBeard(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, len: number): void {
-  const head = S.i('head'), NB = o.detail >= 1 ? 16 : 10, NR = o.detail >= 1 ? 6 : 4, A = 1.32, seed = o.hair[0] * 57.3 + F.f.jaw * 21.7;
-  const col = (k: number): RGB => mul(o.hair, 0.95 + 0.3 * k);   // a beard is a shade lighter than the head
-  const rows: number[][] = [];
-  for (let j = 0; j <= NR; j++) {
-    const v = j / NR, row: number[] = [];
+  // Carry each cheek column down to the tip. A separate tuft capped
+  // against the jaw left a bright ledge across both cheeks in profile.
+  const near = o.detail >= 1;
+  const head = S.i('head'), NB = near ? 16 : 10, NR = near ? 5 : 4, A = 1.32, seed = o.hair[0] * 57.3 + F.f.jaw * 21.7;
+  const col = (k: number): RGB => mul(o.hair, 0.95 + 0.3 * k);
+  const L = .003 + .17 * len ** 1.5, n = len > .45 ? 7 : 5;
+  const width = .035 + .012*len, depth = .024 + .010*len;
+  const rows: number[][] = [], back: number[][] = [];
+  for (let j = 0; j <= NR+n; j++) {
+    const v = Math.min(1,j / NR), t = Math.max(0,(j-NR) / n), row: number[] = [];
+    const taper = 1 - .94*t**(len > .45 ? 1.38 : 2.1);
+    const centre = lerp(.056, .05 + .04*len, t) + (o.beardOut ?? 0) * sm(0, .55, t);
+    const move = sm(.37,1,v);
     for (let i = 0; i <= NB; i++) {
-      const a = lerp(-A, A, i / NB), aa = Math.abs(a), top = lerp(-0.087, -0.03, sm(0.3, 1.26, aa) ** 2.3) - 0.004 * G(aa, 0.42, 0.12), bot = lerp(-0.126 - 0.012 * len, -0.1, sm(0.5, 1.3, aa));
-      const y = lerp(top, bot, v), q = F.sect(y), sa = Math.sin(a), ca = Math.cos(a), x = q.W * Math.sign(sa) * Math.abs(sa) ** q.e;
-      const off = (0.0012 + (0.009 + 0.013 * len) * sm(0, 0.42, v) * (1 - 0.4 * sm(0.8, 1, v))) * (1 - 0.6 * sm(0.95, 1.3, aa)) * (1 + 0.16 * Math.sin(a * 9 + v * 5 + seed));
-      const edge = sm(0, 0.3, v) * (1 - 0.8 * sm(1.1, 1.32, aa)), hc = col(0.5 + 0.5 * Math.sin(a * 7 + seed));   // stubble where the beard begins
-      row.push(B.v(v3(origin.x + x + sa * off, origin.y + y, origin.z + F.z(x, y, false) + ca * off), w1(head), { c: hc, m: MAT.hair, ao: 0.95 - 0.25 * v, fx: (1 - edge) * 0.93 }));
+      const u = 2*i/NB - 1, a = u*A, aa = Math.abs(a);
+      const top = lerp(-.084, -.03, sm(.3, 1.26, aa) ** 2.3) - .004*G(aa,.42,.12);
+      const y = lerp(top,-.109,v) - L*t;
+      const q = F.sect(y), sa = Math.sin(a), ca = Math.cos(a), x = q.W * Math.sign(sa) * Math.abs(sa) ** q.e;
+      const off = (.0012+(.005+.005*len)*sm(0,.66,v))*(1-.6*sm(.95,1.3,aa));
+      const wave = 1 + .06*Math.sin(a*15+v*2+t*5+seed);
+      const X = lerp(x+sa*off, width*taper*Math.sin(1.65*u)*wave, move);
+      const Z = lerp(F.z(x,y,false)+ca*off, centre+depth*taper*Math.cos(1.65*u)*wave, move);
+      const edge = sm(0,.36,v) * (1-.82*sm(1.04,1.32,aa)*(1-move));
+      const hc = col(.5+.5*Math.sin(a*12+seed+t));
+      row.push(B.v(v3(origin.x+X,origin.y+y,origin.z+Z),w1(head),
+        {c:hc,m:MAT.hair,ao:.89-.16*v,fx:(1-edge)*.93}));
     }
     rows.push(row);
+    if(j>=NR-2){
+      // Turn the visible sideburn under the jaw before it reaches the
+      // throat. Sink the first return into the head, then open the arc.
+      const edge = B.p(row[NB]);
+      const join = sm(NR-2,NR+1,j);
+      const rear=[row[NB]];
+      for(let i=1; i<6; i++){
+        const a=1.65+(Math.PI-1.65)*i/3;
+        const rw=lerp(.64,1,join)*(edge.x-origin.x);
+        rear.push(B.v(v3(origin.x+rw*Math.sin(a),edge.y,
+          lerp(origin.z+.002,origin.z+centre+depth*taper*Math.cos(a),join)),
+          w1(head),{m:MAT.hair,c:col(.4),ao:.74}));
+      }
+      rear.push(row[0]);back.push(rear);
+    }
   }
-  B.loft(rows, { open: true });
+  for(const surface of [rows,back]) for(let j=1; j<surface.length; j++){
+    const hi=surface[j-1],lo=surface[j];
+    for(let i=0;i<hi.length-1;i++) B.quad(hi[i],lo[i],hi[i+1],lo[i+1]);
+  }
+  const rim = rows[NR+n].concat(back[back.length-1].slice(1,-1));
+  B.cap(rim,v3(origin.x,origin.y-.111-L,origin.z+.05+.04*len+(o.beardOut??0)),
+    w1(head),v3(0,-1,0),{m:MAT.hair,c:col(.25)});
+  if(near) for(let j=0; j<7; j++) {
+    const v = hash3(j,seed,2), a = (j-3)*.39;
+    const start = 1+(j%3);
+    const strands = rows.slice(start).map((row,i)=>{
+      const t = i/(rows.length-start-1), p = B.p(row[2+j*2]);
+      const lift = -.002 + .0035*sm(0,.45,t);
+      return p.add(v3(Math.sin(a)*lift+.0015*Math.sin(5*t+j),t*t*L*(.032-.048*v),Math.cos(a)*lift));
+    });
+    B.tube(strands,t=>{
+      const k=.13+.87*Math.sin(Math.PI*t)**.82;
+      return [.0034*k,.0055*k];
+    },4,w1(head),{up:v3(0,0,1),caps:true,of:{m:MAT.hair,c:col(v),ao:.9}});
+  }
   // the moustache: a lock each way from under the nose, past the corner of the mouth
   for (const sg of [1, -1]) {
     const path: V3[] = [];
     for (let i = 0; i <= 5; i++) { const t = i / 5, x = sg * (0.003 + 0.033 * t), y = -0.0625 - 0.003 * t - (0.012 + 0.012 * len) * t * t; path.push(v3(origin.x + x, origin.y + y, origin.z + F.z(x, y, false) + 0.0035)); }
     B.tube(path, (t) => [0.0062 * (1 - 0.55 * t), 0.0052 * (1 - 0.55 * t)], 6, w1(head), { up: v3(0, 1, 0), caps: true, of: { c: col(0.6), m: MAT.hair, ao: 0.9 } });
-  }
-  // what hangs below the chin
-  const L = 0.012 + 0.17 * len ** 1.5, path: V3[] = [], n = len > 0.45 ? 7 : 5;
-  for (let i = 0; i <= n; i++) { const t = i / n; path.push(v3(origin.x + 0.004 * Math.sin(t * 3 + seed) * len, origin.y - 0.098 - L * t, origin.z + lerp(0.05, 0.05 + 0.04 * len, t) + (o.beardOut ?? 0) * sm(0, 0.55, t))); }
-  const width = .04 + .012*len, depth = .027 + .013*len;
-  const taper = (t:number) => 1 - .88*t**(len > .45 ? 1.38 : 2.7);
-  B.tube(path, t=> [width*taper(t)*(1 + .06*Math.sin(t*8+seed)),depth*taper(t)], 10, w1(head), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: col(0.5 + 0.5 * Math.sin(q.x * 190 + seed)), m: MAT.hair, ao: 0.85 }) });
-  if (o.detail >= 1) for(let j=0; j<7; j++) {
-    const a = (j-3)*.39, v = hash3(j,seed,2);
-    const strands = path.map((p,i)=>{
-      const t=i/n, k=taper(t), flow=a+.11*Math.sin(5*t+j);
-      return p.clone().add(v3(width*k*Math.sin(flow), t*L*(.1*Math.abs(a)-.06*v),depth*k*Math.cos(flow)));
-    });
-    B.tube(strands,t=>[.006*(1-.91*t),.008*(1-.94*t)],4,w1(head),
-      {up:v3(0,0,1),caps:true,of:{m:MAT.hair,c:col(v),ao:.9}});
   }
 }
 

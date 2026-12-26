@@ -1,0 +1,35 @@
+✔ at the edge of the detail band a running trapper's cloth lies in the still hang the cape is skinned to (5188.901083ms)
+✔ the still cape is the cloth's own sheet in its hang, row for row (31.800708ms)
+THREE.WARNING: Multiple instances of Three.js being imported.
+✔ a blink covers each eye and then reveals it again on both detail levels (4377.104541ms)
+✔ the gate mallet meets the mill tally on each strike in both rigs, and leaving puts out the lamp (5267.977833ms)
+✔ a post on the arm, near the lens or near her, never pulls the view in (1939.660334ms)
+✔ a lens craned high over her, close across the ground, does not hide her (159.96225ms)
+✔ the uprights cut are the thin ones on the line from the lens to her, or at the lens (19.057ms)
+✔ the cut: gone across her middle and at the lens, whole behind her and well off the line (0.728666ms)
+✔ talking: a two-shot, the speaker clear of the hunter's own back, even with the arm cut short (80.867375ms)
+✔ lodge dialogue keeps faces and handoff above the text, and returns aim on a manual look (61.820333ms)
+✔ talk camera keeps a hanging shield without a collider out of the face line (4.353792ms)
+✔ only posts whose actual surface fades may pass through the arm (1064.605625ms)
+✔ the sim states are all known (0.662125ms)
+✔ every state and attack of the poacher, the trapper and Garrick Vane maps to a pose (599.655458ms)
+✔ Garrick Vane's phase attacks each wind up in their own way (0.463292ms)
+✔ the rig poses every state and attack: finite bones, never frozen, standing until it falls and lying after (22293.471666ms)
+✔ the missing tanner appears in the blind, then returns to camp on Continue, early departure or a distant kill (2886.820583ms)
+✔ Willem steps down continuously and detours around the waiting ranger on walkable ground (1.302542ms)
+✔ a missing walk route releases the camp objective (6.16775ms)
+✔ scripted offers, questions, responses and greetings have matching recordings (43.379291ms)
+✔ both members of every work party speak their reports, even after a setback (4.481625ms)
+✔ Stillwater and homecoming have matching voice for either question and answer (0.12675ms)
+✔ the spoken campaign has a real file per line, including all weapon substitutions (6.059541ms)
+✔ a late download cannot interrupt a newer line, an old end event cannot advance it (2.182667ms)
+✔ Maren turns the specimen to the light, holds through a reply, then offers the grip and lowers her hand (3598.636625ms)
+✔ close handoff shares the same revolver without a jump, a skip releases it and a distant hunter never reaches (147.279916ms)
+ℹ tests 26
+ℹ suites 0
+ℹ pass 26
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 23522.340125
