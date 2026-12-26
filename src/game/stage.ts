@@ -8,6 +8,7 @@
 // The player can always look away: any turn of the view by hand lets go of the shot for a few seconds,
 // after which it eases back. All moves are eased (never a cut); the camera rig keeps the lens out of
 // walls as always. No three.js scene objects: it writes the rig's yaw, pitch and stageScale.
+import { NPCS } from './data/npcs';
 import { wrapAngle } from '../core/noise';
 import type { CameraRig } from './rig';
 import type { RideState } from './director';
@@ -26,7 +27,7 @@ export const RIDE_SHOT = {
 } as const;
 
 /** A conversation's shot: the arm's scale, the look's pitch, how fast the view swings round (1/s). */
-export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 1.8, letGo: 2.6, ask: 0.5 } as const;
+export const TALK_SHOT = { scale: 0.82, pitch: -0.05, rate: 4.5, letGo: 2.6, ask: 0.5 } as const;
 /** Lane U: the first moment after a ride: the view turns to where the hunter is seen clear (the rig's
  *  clearYaw), for `time` seconds, at `rate` (1/s) but never faster than `max` radians a second. */
 export const LAND_SHOT = { time: 1.6, rate: 3.5, max: 1.8, pitch: 0.02 } as const;
@@ -71,6 +72,7 @@ export class Stage {
     const rig = this.rig;
     if (Math.abs(o.look) > 1e-4) { this.hand = 0; this.grip = 0; } else this.hand += dt;
     if (!o.talking) this.talk = null;
+    rig.talkFocus = null;
     // the leaves' sight line: the hunter's middle, ahead along her way, while the third-person view sees her
     const sp = sightPoint(_sp, o.feet, o.ride ? undefined : o.vel, o.mounted);
     this.sight?.value.set(sp.x, sp.y, sp.z, rig.fp < 0.5 && rig.heroAlpha > 0.5 && !o.ride ? 1 : rig.fp < 0.5 && o.ride ? 0.8 : 0);
@@ -109,6 +111,8 @@ export class Stage {
       }
       if (this.talk) {
         const p = this.talk.pos, f = o.feet;
+        const people = NPCS[this.talk.ref]?.people;
+        rig.talkHeight = people === 'dwarf' ? 1.21 : people === 'elf' ? 1.69 : 1.63;
         face = yawTo(p.x - f.x, p.z - f.z);
         // from about where the lens sits (over the right shoulder, behind), toward the person
         const lx = f.x + Math.cos(rig.yaw) * 0.62 + Math.sin(rig.yaw) * 3.0, lz = f.z - Math.sin(rig.yaw) * 0.62 + Math.cos(rig.yaw) * 3.0;
@@ -121,6 +125,7 @@ export class Stage {
         // Lane R4-A: with its pitch: under a porch roof the shot looks a little down so the roof does not fill it
         if (o.talkYaw) { if ((this.talkAsk -= dt) <= 0) { this.talkAsk = TALK_SHOT.ask; this.talkPick = o.talkYaw(face, p); this.talkPitch = rig.talkPitch ?? TALK_SHOT.pitch; } yaw = this.talkPick; }
         this.pull(dt, yaw, o.talkYaw ? this.talkPitch : TALK_SHOT.pitch, TALK_SHOT.rate);
+        if (this.hand >= TALK_SHOT.letGo && o.talkYaw) rig.talkFocus = p;
         scale = TALK_SHOT.scale;
       } else this.talkRef = '';
     }
@@ -134,7 +139,7 @@ export class Stage {
   /** Ease the view toward (yaw, pitch), letting go while the player turns it by hand. */
   private pull(dt: number, yaw: number, pitch: number, rate: number): void {
     const rig = this.rig;
-    this.grip = this.hand < TALK_SHOT.letGo ? 0 : Math.min(1, this.grip + dt * 0.8);
+    this.grip = this.hand < TALK_SHOT.letGo ? 0 : Math.min(1, this.grip + dt * (this.talk ? 3 : 0.8));
     const k = Math.min(1, dt * rate) * this.grip * this.grip * (3 - 2 * this.grip);
     rig.yaw += wrapAngle(yaw - rig.yaw) * k;
     rig.pitch += (pitch - rig.pitch) * k;

@@ -10,13 +10,13 @@ export interface FaceLook {
 }
 export const FACE0: FaceLook = { eye: 1.08, jaw: 1, nose: 1, lips: 1, brow: 1, cheek: 1, asym: 0.02 };
 /** The landmarks the shader also reads (material.ts uEyeA, uEyeB): one source for mesh and paint. */
-export const FACE = { eyeX: 0.031, eyeW: 0.0149, hu: 0.0052, hl: 0.0044, tilt: 0.0012, mouthY: -0.0758, lipHalf: 0.0255, browY: 0.0195, eyeR: 0.012, eyeLine: 0.075 };
+export const FACE = { eyeX: 0.031, eyeW: 0.013, hu: 0.0052, hl: 0.0042, tilt: 0.00085, mouthY: -0.0758, lipHalf: 0.0255, browY: 0.0175, eyeR: 0.012, eyeLine: 0.075 };
 
 // y, half width, front depth, back depth, squareness
 const SECT = [
   [0.108, 0.02, 0.026, 0.03, 2], [0.1, 0.04, 0.05, 0.054, 2], [0.086, 0.056, 0.07, 0.074, 2.1], [0.066, 0.066, 0.084, 0.09, 2.2], [0.044, 0.0715, 0.0895, 0.097, 2.25],
   [0.022, 0.074, 0.091, 0.1, 2.25], [0, 0.074, 0.0885, 0.098, 2.2], [-0.02, 0.073, 0.088, 0.092, 2.15], [-0.04, 0.069, 0.0885, 0.085, 2.05], [-0.06, 0.061, 0.0885, 0.075, 1.95],
-  [-0.075, 0.0535, 0.0875, 0.068, 1.9], [-0.09, 0.0445, 0.084, 0.06, 1.85], [-0.1, 0.0355, 0.078, 0.052, 1.85], [-0.108, 0.027, 0.066, 0.045, 1.9], [-0.115, 0.024, 0.046, 0.04, 2],
+  [-0.075, 0.055, 0.0875, 0.068, 1.9], [-0.09, 0.0465, 0.084, 0.06, 1.85], [-0.1, 0.0375, 0.078, 0.052, 1.85], [-0.108, 0.030, 0.069, 0.045, 1.9], [-0.115, 0.017, 0.051, 0.04, 2],
 ];
 const NOSE = [[0.014, 0.001, 0.0055], [0.002, 0.0048, 0.0056], [-0.016, 0.0112, 0.0064], [-0.031, 0.0195, 0.0082], [-0.041, 0.0258, 0.0112], [-0.046, 0.0238, 0.0122], [-0.051, 0.013, 0.0112], [-0.055, 0.004, 0.01], [-0.06, 0, 0.009]];
 
@@ -39,13 +39,18 @@ export class Face {
   relief(x: number, y: number): number {
     const f = this.f, ax = Math.abs(x) * (1 + (x > 0 ? f.asym : -f.asym)); let d = 0;
     d += 0.0062 * f.brow * G(y, 0.0205, 0.0072) * sm(0.003, 0.013, ax) * (1 - sm(0.044, 0.064, ax)) + 0.002 * G(y, 0.024, 0.01) * G(ax, 0, 0.012);
-    d -= 0.0138 * G(ax, FACE.eyeX, 0.0175) * G(y, 0.0005, 0.0118) + 0.003 * G(ax, 0.0135, 0.006) * G(y, 0.002, 0.012);   // (and the hollow beside the bridge of the nose)
+    d -= 0.0116 * G(ax, FACE.eyeX, 0.0175) * G(y, 0.0005, 0.0118) + 0.003 * G(ax, 0.0135, 0.006) * G(y, 0.002, 0.012);
+    d += .0026 * G(ax, FACE.eyeX, .014) * G(y, -.011, .0038);
+    d -= .0014 * G(ax, FACE.eyeX, .013) * G(y, -.014, .003);
     d -= 0.004 * G(ax, 0.058, 0.014) * G(y, 0.004, 0.02);                       // the temple side of the socket
     const n = samp(NOSE, clamp(y, -0.06, 0.014)); d += n[1] * f.nose * Math.exp(-Math.pow(ax / n[2], 2.05));
     d += 0.0068 * G(ax, 0.0142, 0.0052) * G(y, -0.0462, 0.0056);                 // the wings of the nose
+    d -= .004 * G(ax,.0095,.0036) * G(y,-.053,.0028);
+    d += .0017 * G(ax,.0048,.0026) * G(y,-.064,.006);
     d -= 0.0022 * G(ax, 0.022, 0.006) * G(y, -0.05, 0.008);                      // the crease beside them
     d += 0.0056 * f.cheek * G(ax, 0.051, 0.017) * G(y, -0.018, 0.013) + 0.0028 * G(ax, 0.031, 0.016) * G(y, -0.04, 0.015);
-    d -= 0.0042 * G(ax, 0.047, 0.014) * G(y, -0.058, 0.02);                      // the hollow under the cheekbone
+    d -= 0.0035 * G(ax, 0.047, 0.014) * G(y, -0.058, 0.02);
+    d -= .0018 * G(ax,.021-.3*(y+.05),.0027) * G(y,-.064,.014);
     d += 0.0042 * G(x, 0, 0.027) * G(y, -0.071, 0.018);                          // the teeth behind the lips
     const lw = 1 - sm(0.011, 0.027, ax), my = FACE.mouthY + 0.0012 * (1 - clamp(1 - (x / FACE.lipHalf) ** 2, 0, 1));
     d += 0.0032 * f.lips * G(y, my + 0.0052, 0.0042) * lw - 0.0012 * G(x, 0, 0.004) * G(y, -0.063, 0.006);
@@ -60,9 +65,15 @@ export class Face {
     const s = this.sect(y), sn = clamp(Math.abs(x) / s.W, 0, 1), sinT = sn ** (1 / s.e), cosT = Math.sqrt(Math.max(0, 1 - sinT * sinT));
     let z = s.Zf * cosT ** s.e + this.relief(x, y) * sm(0.1, 0.45, cosT);
     if (lids) {
-      const side = x > 0 ? 0 : 1, E = this.eye[side], dx = x - E.x, dy = y - E.y, w = FACE.eyeW * this.f.eye;
-      const rho = Math.hypot(dx / (w * 1.18), dy / 0.0098), RL = FACE.eyeR + 0.0013, r2 = RL * RL - dx * dx - dy * dy;
-      if (rho < 1.9 && r2 > 0) z = lerp(z, E.z + Math.sqrt(r2), 1 - sm(1.0, 1.9, rho));
+      const E = this.eye[x > 0 ? 0 : 1], dx = x - E.x, dy = y - E.y;
+      // Continue the curve into the socket instead of dropping off the
+      // sphere at its tangent. The inner canthus sits in the nose plane.
+      const r = Math.hypot(dx, dy);
+      if (r < .023) {
+        const globe = E.z + .0141 - 32 * r * r;
+        const fold = .00065 * G(dy, .009, .0023) * G(dx, .001, .013);
+        z = lerp(z, globe - fold, 1 - sm(.007, .021, r));
+      }
     }
     return z;
   }
@@ -71,7 +82,7 @@ export class Face {
 /** How a bare head wears its hair. crop: short all round. shag: a fringe and hair over the ears to the collar.
  *  tied: drawn back to a tail. long: down the back, a lock before each shoulder. thin: a receded, close crop. */
 export type HairStyle = 'crop' | 'shag' | 'tied' | 'long' | 'thin';
-export interface HeadSpec { /** how far a long beard is carried forward as it hangs, to lie on a deep chest */ beardOut?: number; skin: RGB; hair: RGB; iris: RGB; hood: boolean; detail: number; /** hair for a bare head */ style?: HairStyle; /** 0 none, 0.3 short, 1 to the chest */ beard?: number }
+export interface HeadSpec { /** how far a long beard is carried forward as it hangs, to lie on a deep chest */ beardOut?: number; skin: RGB; hair: RGB; iris: RGB; hood: boolean; detail: number; pointed?: boolean; /** hair for a bare head */ style?: HairStyle; /** 0 none, 0.3 short, 1 to the chest */ beard?: number }
 // thickness, the edge's height at the brow, over the ear and at the nape, how ragged the edge is, the height below which it hangs instead of following the skull
 const HAIRS: Record<HairStyle, [number, number, number, number, number, number]> = {
   crop: [0.011, 0.06, -0.024, -0.064, 0.005, -0.07],
@@ -85,7 +96,7 @@ const HAIRS: Record<HairStyle, [number, number, number, number, number, number]>
  *  its edge so it has a thickness, then whatever the style adds. */
 function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: HairStyle): void {
   const head = S.i('head'), chest = S.i('chest'), [T, front, side, back, chop, hang] = HAIRS[style];
-  const NA = o.detail >= 1 ? 32 : 18, NT = o.detail >= 1 ? 9 : 6, seed = o.hair[0] * 91.7 + F.f.jaw * 37.1 + F.f.nose * 13.3;
+  const NA = o.detail >= 1 ? 38 : 18, NT = o.detail >= 1 ? 9 : 6, seed = o.hair[0] * 91.7 + F.f.jaw * 37.1 + F.f.nose * 13.3;
   const n1 = (a: number, u: number): number => Math.sin(a * 5 + seed + u * 3) * 0.6 + Math.sin(a * 11 + seed * 2.3 + u * 7) * 0.4;
   const pt = (a: number, y: number, off: number, yq: number): V3 => {
     const q = F.sect(yq), sa = Math.sin(a), ca = Math.cos(a);
@@ -94,7 +105,7 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
   const rows: number[][] = []; for (let j = 0; j <= NT + 1; j++) rows.push([]);
   for (let i = 0; i < NA; i++) {
     const a = (i / NA) * Math.PI * 2, aa = a > Math.PI ? Math.PI * 2 - a : a, fr = 1 - sm(0.6, 1.0, aa);
-    const t0 = style === 'shag' || style === 'long' ? 0.78 : 0.98;   // short hair leaves the temple bare; longer hair frames the face
+    const t0 = style === 'shag' || style === 'long' ? 0.73 : 0.84;
     const e = (aa < 1.4 ? lerp(front + 0.005 * Math.cos(aa * 3.4) + 0.004 * Math.sin(a * 2 + seed), side, sm(t0, t0 + 0.34, aa)) : lerp(side, back, sm(1.45, 2.5, aa))) + chop * ((i % 2 ? 0.6 : -0.4) * (1 - fr) + (0.5 + 0.4 * fr) * Math.sin(i * 1.3 + seed) + 0.3 * fr * Math.sin(i * 0.57 + seed * 3)) * (style === 'shag' ? 1 : 1 - 0.6 * fr);
     for (let j = 0; j <= NT; j++) {
       const u = j / NT, y = 0.1 - (0.1 - e) * u ** 1.4;
@@ -105,6 +116,21 @@ function buildHair(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, style: H
   }
   B.loft(rows);
   B.cap(rows[0], v3(origin.x, origin.y + 0.111 + T, origin.z - 0.004), w1(head), v3(0, 1, 0), { c: mul(o.hair, 0.9), m: MAT.hair });
+  // Shorter wisps turn into the temple. They meet the opaque hair mass
+  // well below the crown so the silhouette stays continuous in profile.
+  if (o.detail >= 1) for (const sign of [-1,1]) {
+    for (let j=0; j<5; j++) {
+      const u = j/5, wave = n1(sign*j,.38);
+      const locks = [];
+      for (let k=0; k<7; k++) {
+        const t=k/6, a=sign*(.26+.86*u+.39*t+.09*wave);
+        const y = front + .021 - .059*u*u - (.014+.018*u)*t + .006*Math.sin(t*4+wave);
+        locks.push(pt(a,y,T*(.96-.82*t*t)+.001,y));
+      }
+      B.tube(locks,t=>[.0021*(1-.92*t*t), .0035*(1-.9*t*t)],4,w1(head),
+        {up:v3(sign,.21,1),of:{m:MAT.hair,c:mul(o.hair,.89+.36*wave),ao:.86}});
+    }
+  }
   if (style === 'tied') {
     // a tail from the back of the crown, bound once
     const path: V3[] = [], zb = F.sect(0.03).Zb;
@@ -143,15 +169,26 @@ function buildBeard(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3, len: nu
     B.tube(path, (t) => [0.0062 * (1 - 0.55 * t), 0.0052 * (1 - 0.55 * t)], 6, w1(head), { up: v3(0, 1, 0), caps: true, of: { c: col(0.6), m: MAT.hair, ao: 0.9 } });
   }
   // what hangs below the chin
-  const L = 0.012 + 0.17 * len ** 1.5, path: V3[] = [], n = len > 0.45 ? 7 : 4;
+  const L = 0.012 + 0.17 * len ** 1.5, path: V3[] = [], n = len > 0.45 ? 7 : 5;
   for (let i = 0; i <= n; i++) { const t = i / n; path.push(v3(origin.x + 0.004 * Math.sin(t * 3 + seed) * len, origin.y - 0.098 - L * t, origin.z + lerp(0.05, 0.05 + 0.04 * len, t) + (o.beardOut ?? 0) * sm(0, 0.55, t))); }
-  B.tube(path, (t) => { const k = 1 - 0.72 * t ** 1.3; return [(0.04 + 0.012 * len) * k * (1 + 0.06 * Math.sin(t * 8 + seed)), (0.027 + 0.013 * len) * k]; }, 10, w1(head), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: col(0.5 + 0.5 * Math.sin(q.x * 190 + seed)), m: MAT.hair, ao: 0.85 }) });
+  const width = .04 + .012*len, depth = .027 + .013*len;
+  const taper = (t:number) => 1 - .88*t**(len > .45 ? 1.38 : 2.7);
+  B.tube(path, t=> [width*taper(t)*(1 + .06*Math.sin(t*8+seed)),depth*taper(t)], 10, w1(head), { up: v3(1, 0, 0), caps: true, of: (q) => ({ c: col(0.5 + 0.5 * Math.sin(q.x * 190 + seed)), m: MAT.hair, ao: 0.85 }) });
+  if (o.detail >= 1) for(let j=0; j<7; j++) {
+    const a = (j-3)*.39, v = hash3(j,seed,2);
+    const strands = path.map((p,i)=>{
+      const t=i/n, k=taper(t), flow=a+.11*Math.sin(5*t+j);
+      return p.clone().add(v3(width*k*Math.sin(flow), t*L*(.1*Math.abs(a)-.06*v),depth*k*Math.cos(flow)));
+    });
+    B.tube(strands,t=>[.006*(1-.91*t),.008*(1-.94*t)],4,w1(head),
+      {up:v3(0,0,1),caps:true,of:{m:MAT.hair,c:col(v),ao:.9}});
+  }
 }
 
 /** Builds the head, eyes and side locks round `origin` (the eye line, in body space). */
 export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): void {
   const head = S.i('head'), det = o.detail;
-  const nf = det >= 1 ? 15 : 9, nb = det >= 1 ? 17 : 11, stepF = (48 / nf) * Math.PI / 180;
+  const nf = det >= 1 ? 19 : 9, nb = det >= 1 ? 16 : 10, stepF = (48 / nf) * Math.PI / 180;
   // columns: k = -nf..nf across the face, then round the back
   const ang: number[] = []; for (let k = -nf; k <= nf; k++) ang.push(k * stepF);
   for (let k = 1; k <= nb; k++) ang.push(nf * stepF + (k / (nb + 1)) * (Math.PI * 2 - 2 * nf * stepF));
@@ -164,11 +201,15 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
   const xAt = (k: number) => { const s = F.sect(0); return s.W * Math.sign(Math.sin(ang[col(k)])) * Math.abs(Math.sin(ang[col(k)])) ** s.e; };
   let k0 = 1, k1 = nf; while (xAt(k0 + 1) < FACE.eyeX - w - 0.005) k0++; while (xAt(k1 - 1) > FACE.eyeX + w + 0.006) k1--;
   const inBlock = (k: number, j: number) => j > jt && j < jb && Math.abs(k) > k0 && Math.abs(k) < k1;
-  const hairline = (a: number) => { const aa = Math.abs(a > Math.PI ? a - Math.PI * 2 : a); return 0.064 - 0.05 * sm(0.5, 1.3, aa) - 0.09 * sm(1.3, 2.2, aa); };
+  const hairline = (a: number) => {
+    const aa = Math.abs(a > Math.PI ? a - Math.PI * 2 : a);
+    const [,fr, side, back] = HAIRS[o.style ?? 'crop'];
+    return lerp(lerp(fr + .005 * Math.cos(4*a), side, sm(.84, 1.34, aa)), back, sm(1.5, 2.55, aa));
+  };
   const vert = (x: number, y: number, z: number, front: boolean, a: number): number => {
     const hl = hairline(a), h = sm(hl - 0.004, hl + 0.007, y), d = o.hood ? clamp(sm(0.118, 0.02, z) * 0.6 + sm(-0.03, 0.09, y) * 0.4, 0, 1) : 0;
     const c: RGB = [lerp(o.skin[0], o.hair[0], h), lerp(o.skin[1], o.hair[1], h), lerp(o.skin[2], o.hair[2], h)];
-    return B.v(v3(origin.x + x, origin.y + y, origin.z + z + (h > 0.5 ? 0.003 : 0)), w1(head), { c, m: MAT.skin, ao: 1 - 0.5 * d, hood: d, fx: x, fy: front ? y : -1 });
+    return B.v(v3(origin.x + x, origin.y + y, origin.z + z), w1(head), { c, m: MAT.skin, ao: 1 - 0.5 * d, hood: d, fx: x, fy: front ? y : -1 });
   };
   const grid: number[][] = [];
   for (let j = 0; j < ys.length; j++) {
@@ -180,12 +221,42 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
     }
     grid.push(row);
   }
+  const lip = ys.indexOf(-.075);
+  const corners = det >= 1 ? 9 : 4;
   for (let j = 0; j < ys.length - 1; j++) for (let i = 0; i < NC; i++) {
     const i2 = (i + 1) % NC, a = grid[j][i], b = grid[j][i2], c = grid[j + 1][i], d = grid[j + 1][i2];
     if (a < 0 || b < 0 || c < 0 || d < 0) continue;
+    if (j===lip && i>=nf-corners && i<nf+corners) continue;
     // columns run toward +x (the viewer's right), rows run down: seen from the front a, c, b is counter-clockwise
     B.quad(a, c, b, d);
   }
+  // Turn the lip edges inwards around a recessed mouth. The inner surface
+  // stretches with the lower lip. A fixed tooth arc sits just under the top one.
+  const lining: number[][] = [];
+  for (const [row,dip,depth,colour] of [[lip,0,0,0x632b27],[lip,.0005,.003,0x481311],
+    [lip,0,.008,0x1f0907],[lip+1,0,.008,0x280b09],[lip+1,0,.003,0x63221f],[lip+1,0,0,0x793831]]) {
+    const ring:number[]=[];
+    for(let i=nf-corners;i<=nf+corners;i++) {
+      const p=B.p(grid[row][i]), x=p.x-origin.x, y=p.y-origin.y;
+      p.z-=depth; p.y-=dip;
+      // Positive fy distinguishes mouth lining from painted skin.
+      ring.push(B.v(p,w1(head),{c:rgb(colour),m:MAT.skin,fx:x,fy:row===lip ? .2 : .3,ao:.72}));
+    }
+    lining.push(ring);
+  }
+  for(let j=1;j<lining.length;j++)for(let i=0;i<2*corners;i++)
+    B.quad(lining[j-1][i],lining[j][i],lining[j-1][i+1],lining[j][i+1]);
+  const teeth:number[][]=[];
+  for(const y of [-.074,-.0787]){
+    const row:number[]=[];
+    for(let i=-8;i<=8;i++){
+      const x=i*.0024, k=1-(x/.021)**2;
+      row.push(B.v(v3(origin.x+x,origin.y+y+.001*(1-k),origin.z+F.z(x,FACE.mouthY)-.0047),
+        w1(head),{c:mul(rgb(0xbda38c),(.44+.52*k)*(i%3===0?.83:1)),m:MAT.skin,ao:.54}));
+    }
+    teeth.push(row);
+  }
+  for(let i=0;i<16;i++) B.quad(teeth[0][i],teeth[1][i],teeth[0][i+1],teeth[1][i+1]);
   B.cap(grid[0], v3(origin.x, origin.y + 0.111, origin.z - 0.004), w1(head), v3(0, 1, 0), { c: o.hair, m: MAT.skin, ao: 0.6 });
   B.cap(grid[ys.length - 1], v3(origin.x, origin.y - 0.119, origin.z), w1(head), v3(0, -1, 0), { c: o.skin, m: MAT.skin, ao: 0.5 });
 
@@ -209,9 +280,12 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
       for (let i = 0; i < P; i++) {
         const [ex, ey] = edge(i); B.p(per[i], tmp); const px = tmp.x - origin.x - E.x, py = tmp.y - origin.y - E.y;
         let dx: number, dy: number, z: number; const up = ey > 0.0002 + FACE.tilt * (ex / w) * sg;
-        if (r < 0) { dx = ex * 0.95; dy = ey * 0.9; z = E.z + Math.sqrt(Math.max(1e-8, (FACE.eyeR + 0.0002) ** 2 - dx * dx - dy * dy)); }
+        if (r < 0) { dx = ex * 0.95; dy = ey * 0.9; z = F.z(E.x+dx,dy) - .0014; }
         else { const t = (r / K) ** 1.25; dx = lerp(ex, px, t); dy = lerp(ey, py, t); z = F.z(E.x + dx, E.y + dy); }
-        const lw = !up ? 0 : r <= 0 ? 1 : r === 1 ? 0.62 : 0.26, x = E.x + dx, y = E.y + dy, d = o.hood ? clamp(sm(0.118, 0.02, z) * 0.6 + sm(-0.03, 0.09, y) * 0.4, 0, 1) : 0;
+        // Pin both corners. The moving rim meets the lower lid over the whole arc.
+        const [top,bottom] = F.lid(ex,sg);
+        const lw = !up ? 0 : (top-bottom)/(.0094*F.f.eye) * (r <= 0 ? 1 : r === 1 ? .73 : .4);
+        const x = E.x + dx, y = E.y + dy, d = o.hood ? clamp(sm(0.118, 0.02, z) * 0.6 + sm(-0.03, 0.09, y) * 0.4, 0, 1) : 0;
         ring.push(B.v(v3(origin.x + x, origin.y + y, origin.z + z), wmix([lid, lw], [head, 1 - lw]), { c: r < 0 ? mul(o.skin, 0.62) : o.skin, m: MAT.skin, ao: (r < 0 ? 0.55 : 1) * (1 - 0.5 * d), hood: d, fx: x, fy: y }));
       }
       rings.push(ring);
@@ -223,7 +297,7 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
     B.cap(rings[0], v3(origin.x + E.x, origin.y + E.y, origin.z + E.z + 0.003), w1(head), v3(0, 0, 1), { c: mul(o.skin, 0.42), m: MAT.skin, ao: 0.5, hood: o.hood ? 0.35 : 0, fx: E.x, fy: 0 });
     // the ball: rings round the gaze axis, coloured pupil, iris, limbal ring, white
     const al = [5, 9, 11, 15, 20, 25, 28, 30.5, 36, 46, 60, 78, 96].map((d) => d * Math.PI / 180), NS = det >= 1 ? 14 : 10, eo = v3(origin.x + E.x, origin.y + E.y, origin.z + E.z);
-    const white: RGB = [0.6, 0.57, 0.53], pupil: RGB = [0.008, 0.008, 0.01];
+    const white: RGB = [0.42, 0.38, 0.34], pupil: RGB = [0.005, 0.006, 0.008];
     const ball = al.map((a, ri) => {
       const pts: V3[] = [], rr = FACE.eyeR + (a < 0.52 ? 0.0007 * (1 - (a / 0.52) ** 2) : 0);
       for (let i = 0; i < NS; i++) { const b = (i / NS) * Math.PI * 2; pts.push(v3(eo.x + rr * Math.sin(a) * Math.cos(b), eo.y + rr * Math.sin(a) * Math.sin(b), eo.z + rr * Math.cos(a))); }
@@ -236,6 +310,7 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
     B.cap(ball[0], v3(eo.x, eo.y, eo.z + FACE.eyeR + 0.0007), w1(eyeB), v3(0, 0, 1), { c: pupil, m: MAT.eye, fx: E.x, fy: 0 });
   }
   const style = o.hood ? null : o.style ?? 'crop';
+  if (style && !o.pointed) ears(B,head,origin,o);
   if (style) buildHair(B, S, F, o, origin, style);
   if (o.beard) buildBeard(B, S, F, o, origin, o.beard);
   // hair that shows inside the hood, or falls before the shoulders of long hair: locks down each cheek
@@ -243,5 +318,28 @@ export function buildHead(B: MeshB, S: Skel, F: Face, o: HeadSpec, origin: V3): 
     const path: V3[] = [];
     for (let i = 0; i <= 7; i++) { const t = i / 7; path.push(v3(origin.x + sg * (x0 + 0.004 * Math.sin(t * 5 + ph) - 0.006 * t * t), origin.y + 0.05 - len * t, origin.z + z0 + 0.006 * Math.sin(t * 4 + ph * 2) + 0.012 * t)); }
     B.tube(path, (t) => [r * (1 - 0.75 * t * t) * 0.8, r * (1 - 0.75 * t * t)], 6, w1(head), { up: v3(sg, 0, 0.3), caps: true, of: { c: o.hair, m: MAT.hair, ao: 0.8, hood: o.hood ? 0.4 : 0 } });
+  }
+}
+
+// Flared rim, antihelix and a warm recessed bowl. The lobe at the bottom
+// shares the pin position of Maren's hoop. Dimensions here are millimetres.
+function ears(B: MeshB, head: number, origin: V3, o: HeadSpec): void {
+  const contour = [[7,21], [2,29], [-8,32], [-14,27], [-17,17],
+    [-15,2], [-10,-11], [-8,-21], [-4,-28], [3,-31], [8,-29],
+    [10,-22], [8,-12], [11,-7], [9,1], [6,6]];
+  const near = o.detail >= 1, outline = near ? contour : contour.filter((_,i)=>i%2===0);
+  const rings = near ? [[.78,-10,.59],[1,0,.75],[.92,3,1],[.68,2,.84],[.57,-2,.51],[.46,.7,.88],[.3,-1,.62]]
+    : [[.72,-10,.54],[1,0,.76],[.8,2,1],[.52,-1,.62]];
+  for (const side of [-1,1]) {
+    const root = w1(head);
+    const p = (x:number,y:number,z:number) =>
+      v3(origin.x + side * (.079 + (x - z*.45 + y*.10)*.001),origin.y + (y-12)*.001,origin.z+z*.001);
+    const rows = rings.map(([scale,depth,value]) =>
+      B.ring(outline.map(([z,y])=>p(depth, y*scale, z*scale)),root, {
+        c:mul(o.skin,value),m:MAT.skin,ao:.56+.44*value
+      }));
+    B.loft(rows);
+    B.cap(rows[0],p(-15,0,0),root,v3(-side,0,0),{m:MAT.skin,c:mul(o.skin,.54)});
+    B.cap(rows[rows.length-1],p(-5,-4,2),root,v3(side,0,0),{m:MAT.skin,c:mul(o.skin,.31),ao:.6});
   }
 }

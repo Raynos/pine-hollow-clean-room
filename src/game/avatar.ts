@@ -68,7 +68,7 @@ export class Avatar {
     this.ground = o.ground ?? ((_x, _z, y, n) => { n?.set(0, 1, 0); return y; });
     this.group.add(P.root);
     const cm = charMaterial({ double: true, fx: o.fx });
-    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest'), P.skel.at('hips')); if (this.worn) this.group.add(this.cloak.mesh);
+    this.cloak = new Cloak(cm.mat, rgb(P.look.cloak), P.skel.at('chest'), P.skel.at('hips'), P.look === HUNTER); if (this.worn) this.group.add(this.cloak.mesh);
     if (o.scale) P.root.scale.set(o.scale[0], o.scale[1], o.scale[0]);
     this.gear = new THREE.SkinnedMesh(buildGear(P, this.carry), P.mat); this.gear.bind(P.mesh.skeleton, P.mesh.bindMatrix);
     this.gear.castShadow = true; this.gear.receiveShadow = true; P.root.add(this.gear);
@@ -99,12 +99,19 @@ export class Avatar {
     for (const m of this.mats) { m.colorWrite = !h; m.depthWrite = !h; }
   }
 
+  /** Career pins live in the existing gear draw. A new pin rebuilds it once. */
+  insignia(badges: number): void {
+    if ((this.carry.badges ?? 0) === badges) return;
+    this.carry.badges = badges;
+    this.gear.geometry.dispose(); this.gear.geometry = buildGear(this.person, this.carry);
+  }
+
   /** What she carries: the loadout's weapons, the one drawn, and the charms worn. Rebuilds the gear mesh only on a change. */
   setCarry(loadout: readonly (string | null)[], drawn: string | null, charms: readonly (string | null)[], bandolier = false): void {
     const key = loadout.join() + '|' + drawn + '|' + charms.join() + (bandolier ? '|b' : '');
     if (key === this.carryKey) return;
     this.carryKey = key;
-    this.carry = { loadout: [...loadout], drawn, charms: charms.filter((c): c is string => !!c).map((c) => ITEMS[c]?.icon ?? 'charm'), bandolier };
+    this.carry = { badges: this.carry.badges, loadout: [...loadout], drawn, charms: charms.filter((c): c is string => !!c).map((c) => ITEMS[c]?.icon ?? 'charm'), bandolier };
     this.gear.geometry.dispose(); this.gear.geometry = buildGear(this.person, this.carry);
     this.cloak.tight = loadout.some((w) => w && holdOf(w) !== 'pistol') ? 1 : 0;
     this.tip = this.drawnTip();

@@ -7,9 +7,10 @@
 import { wrapAngle } from '../core/noise';
 import * as THREE from 'three';
 import { clamp, lerp, sm, v3, type V3 } from './build';
-import type { Person } from './person';
+import { HUNTER, type Person } from './person';
 
 export type Hold = null | 'bow' | 'pistol' | 'rifle';
+const fingerFlex = [['index',.86,.93,.59],['grip',.99,1.04,.66],['ring',1.04,1.09,.70],['little',1.09,1.1,.71]] as const;
 export type Ride = null | 'hang' | 'paddle' | 'sit' | 'stand' | /** in a saddle: the pose's origin is 0.55 m under the seat (src/game/mount.ts riderFeet) */ 'astride';
 export interface MotionIn {
   dt: number; pos: V3; /** facing wanted: forward is (sin yaw, 0, cos yaw) */ yaw: number; vel: V3;
@@ -42,6 +43,8 @@ export class Animator {
   /** feet: world position of the sole under each ankle, for contact shadows and checks */
   readonly feet: Foot[] = [];
   yaw = 0; phase = 0; speed = 0; moving = false; time = 0;
+  /** A companion with a shorter stride takes more steps to cover the same ground. */
+  cadence = 1;
   /** how far the bearing foot's ground point crept while planted, and the ground covered meanwhile */
   slide = 0; travel = 0;
   /** head forward and position in the world after the last update (the hood's shade and the cloak read them) */
@@ -50,6 +53,9 @@ export class Animator {
   private first = true; private wasGround = true; private readonly last = v3();
   private readonly acc = v3(); private readonly vPrev = v3();
   private readonly sLean: [number, number] = [0, 0]; private readonly sRoll: [number, number] = [0, 0]; private readonly sHip: [number, number] = [0, 0];
+  private readonly slingSwing: [number, number] = [0, 0];
+  private readonly slingPitch: [number, number] = [0, 0];
+  private readonly settle: [number, number] = [0, 0];
   private readonly land: [number, number] = [0, 0]; private readonly sAir: [number, number] = [0, 0]; private readonly sCrouch: [number, number] = [0, 0]; private readonly sRun: [number, number] = [0, 0];
   private readonly sHold: [number, number] = [0, 0]; private readonly sRide: [number, number] = [0, 0]; private readonly sSwim: [number, number] = [0, 0];
   private readonly sHeadY: [number, number] = [0, 0]; private readonly sHeadP: [number, number] = [0, 0]; private readonly sTip: [number, number] = [0, 0]; private readonly sTipX: [number, number] = [0, 0];
@@ -62,6 +68,10 @@ export class Animator {
 
   constructor(person: Person) {
     this.P = person; this.b = person.bone;
+    // The figures in a gathering should not blink in unison.
+    const phase = Math.abs(Math.sin(person.look.face.jaw * 47 + person.look.face.eye * 107));
+    this.blinkT = 1.05 + 2.36 * phase;
+    this.glanceT = .74 + 1.43 * (1 - phase);
     for (const s of [1, -1]) this.feet.push({ s, down: true, x: 0, y: 0, z: 0, yaw: 0, n: v3(0, 1, 0), lx: 0, ly: 0, lz: 0, lyaw: 0, tau: 1, step: false, pitch: 0, cx: 0, cy: 0, cz: 0, ex: 0, ez: 0, a: v3() });
     const S = person.skel, fw = v3(0, 0, 1);
     for (const n of ['L', 'R']) for (const [a, c] of [['thigh', 'shin'], ['shin', 'foot'], ['upper', 'fore'], ['fore', 'hand']]) {
@@ -90,7 +100,7 @@ export class Animator {
     const moving = speed > 0.25 && i.grounded && !free;
     const tx = speed > 0.05 ? i.vel.x / sp0 || 0 : F.x, tz = speed > 0.05 ? i.vel.z / sp0 || 0 : F.z;   // travel direction
     // ---- the gait clock: cadence from speed, the stride as long as the ground covered
-    const hz = 1.0 + 0.185 * Math.min(speed, 7.6);
+    const hz = this.cadence * (1.0 + 0.185 * Math.min(speed, 7.6));
     const reach = 0.74 - 0.04 * run, duty = moving ? clamp((reach * hz) / speed, 0.2, 0.62) : 0.6, S = moving ? (speed * duty) / hz : 0;
     if (moving && !this.moving) this.phase = 0.76;
     if (moving) this.phase = (this.phase + hz * dt) % 1;
@@ -98,9 +108,12 @@ export class Animator {
     P.root.position.copy(i.pos); P.root.rotation.set(0, yaw, 0); this.rootQ.setFromAxisAngle(UP, yaw);
     const gy = (x: number, z: number, n?: V3) => { const h = i.ground(x, z, i.pos.y, n); return Math.abs(h - i.pos.y) > 0.5 ? (n?.set(0, 1, 0), i.pos.y) : h; };
     const width = lerp(0.1, 0.06, run);
+    const ranger = P.look === HUNTER;
+    const rest = ranger ? spring(this.settle, i.hands || moving || !i.grounded || free ? 0 : (1-holdK)*(1-cr),.09,dt) : 0;
     // ---- feet
     for (let fi = 0; fi < 2; fi++) {
-      const f = this.feet[fi], o = this.feet[1 - fi], s = f.s, mx = i.pos.x + L.x * s * width, mz = i.pos.z + L.z * s * width;
+      const f = this.feet[fi], o = this.feet[1 - fi], s = f.s;
+      const mx = i.pos.x + L.x * s * width + F.x * s * rest * .11, mz = i.pos.z + L.z * s * width + F.z * s * rest * .11;
       if (this.first) { f.down = !free && i.grounded; f.x = mx; f.z = mz; f.y = gy(mx, mz, f.n); f.yaw = yaw + s * 0.12; f.tau = 1; f.step = false; f.cx = f.x; f.cy = f.y; f.cz = f.z; f.pitch = 0; }
       if (free || !i.grounded) { f.down = false; f.step = false; f.tau = 1; continue; }
       if (!this.wasGround) { f.down = true; f.x = clamp(f.cx, mx - 0.25, mx + 0.25); f.z = clamp(f.cz, mz - 0.25, mz + 0.25); f.y = gy(f.x, f.z, f.n); f.yaw = yaw + s * 0.12; f.pitch = 0; }
@@ -170,6 +183,14 @@ export class Animator {
     sp.rotation.set(lean * 0.3 + 0.2 * cr + 0.006 * breath, -hipYaw * 0.7, -hipRoll * 0.6 + roll * 0.4, 'YXZ');
     ch.rotation.set(lean * 0.3 + 0.1 * cr - 0.014 * breath * (1 + idle), -hipYaw * 0.3 - cy0, -hipRoll * 0.7 + roll * 0.3, 'YXZ');
     for (const n of ['L', 'R']) b['clav' + n].rotation.set(0, 0, (n === 'L' ? 1 : -1) * 0.02 * breath * idle);
+    if (ranger) {
+      ch.rotation.y += rest * (.15 + .028 * breath);
+      ch.rotation.z -= rest * .04;
+      b.clavL.rotation.z += rest * .08;
+      // The rifle rocks about the suspension point where the strap goes taut.
+      b.sling.rotation.z = spring(this.slingSwing,clamp(-.004*sideAcc + .023*run*Math.sin(ph2),-.12,.12),.083,dt);
+      b.sling.rotation.x = spring(this.slingPitch,clamp(.002*fwdAcc - .12*this.land[0] + .014*run*Math.cos(2*ph2),-.012,.065),.06,dt);
+    }
     // ---- free poses of the pelvis: swimming and rides
     if (swim > 0.01) { const prone = 0.45 + 0.85 * sm(0.3, 1.6, speed); hpitch = lerp(hpitch, prone, swim); hips.position.y = lerp(hips.position.y, 0.93 + 0.03 * Math.sin(t * 2.2), swim); }
     if (rideK > 0.01) {
@@ -251,6 +272,12 @@ export class Animator {
       up.rotation.set(-armA * sw + 0.04 + 0.08 * cr - air * lerp(0.9, -0.2, fall) - idle * 0.03, -s * 0.3 * run * gait, s * (-0.055 + 0.13 * run * gait + air * lerp(0.35, 0.75, fall) + idle * 0.015 * breath), 'YXZ');
       fo.rotation.set(-(0.17 + 0.13 * gait + 1.2 * run * gait + 0.25 * cr + 0.3 * armA * Math.max(0, sw) + air * 0.7), 0, 0);
       hd.rotation.set(0, 0, 0);
+      if (ranger) {
+        up.rotation.x += rest*(ai ? .16 : -.06);
+        up.rotation.z += s*rest*(ai ? .21 : .10);
+        fo.rotation.x -= rest*(ai ? .41 : .23);
+        hd.rotation.y += s*rest*.24;
+      }
       let curl = fist;
       if (swim > 0.01) {   // a crawl: each arm reaches, pulls under the body, recovers over the water
         const a = t * 3 + ai * Math.PI, pull = Math.sin(a), k2 = swim * sm(0.3, 1.2, speed), tread = swim * (1 - sm(0.3, 1.2, speed));
@@ -260,7 +287,12 @@ export class Animator {
       const ik = this.armTarget(ai, i, holdK, rideK, lookP, sway, t);
       if (ik) { this.armIK(ai, ik.p, ik.pole, ik.q, ik.k); curl = lerp(curl, ik.curl, ik.k); }
       b['elbow' + n].quaternion.copy(QI).slerp(fo.quaternion, 0.5);
-      for (const fg of ['index', 'grip']) { b[fg + '1' + n].rotation.z = -s * curl * 1.05; b[fg + '2' + n].rotation.z = -s * curl * 1.25; }
+      for (const [fg,a,c,d] of fingerFlex) {
+        const k = -s * curl;
+        b[fg+'1'+n].rotation.z = k*a;
+        b[fg+'2'+n].rotation.z = k*c;
+        b[fg+'3'+n].rotation.z = k*d;
+      }
       b['thumb1' + n].rotation.set(0, -s * curl * 0.35, s * curl * 0.25); b['thumb2' + n].rotation.set(0, -s * curl * 0.5, 0);
     }
     // ---- head: 86% of the turn toward where the player looks, the eyes take most of the rest
@@ -270,11 +302,29 @@ export class Animator {
     const torsoPitch = hpitch + sp.rotation.x + ch.rotation.x, level = clamp(-torsoPitch * 0.75, -1.2, 0.4) + (swim > 0.01 ? -0.35 * swim : 0);
     nk.rotation.set(level * 0.45 - hp * 0.4, hyaw * 0.4, -roll * 0.3, 'YXZ'); hdB.rotation.set(level * 0.55 - hp * 0.6 + 0.02 * idle * Math.sin(t * 0.43), hyaw * 0.6, -roll * 0.3 - (sp.rotation.z + ch.rotation.z) * 0.5, 'YXZ');
     this.glanceT -= dt; if (this.glanceT <= 0) { this.glanceT = 1.5 + 3.5 * Math.abs(Math.sin(t * 78.233)); this.glance = (Math.sin(t * 43.7) > 0 ? 1 : -1) * (0.4 + 0.6 * Math.abs(Math.sin(t * 9.1))); }
-    const ey = clamp((lookYaw * see - bodyTurn - hyaw) * 0.8 + this.glance * 0.12 * idle, -0.4, 0.4), ep = clamp((lookP * see - hp) * 0.8, -0.3, 0.3);
+    // The listener briefly looks aside and returns to eye contact. A smaller,
+    // faster dip to the other speaker's mouth rides on the sustained gaze.
+    const attention = sm(.035, .18, Math.abs(P.u.uFace.value.x) + P.u.uSpeech.value);
+    const aside = sm(.46, .36, this.glanceT) * sm(.0, .16, this.glanceT);
+    const glance = this.glance * idle * lerp(.12, .085 * aside, attention);
+    const ey = clamp((lookYaw * see - bodyTurn - hyaw) * 0.8 + glance, -0.4, 0.4);
+    const ep = clamp((lookP * see - hp) * 0.8 - .048 * aside * idle * attention, -0.3, 0.3);
     this.gaze += (ey - this.gaze) * (1 - Math.exp(-dt * 36)); this.gazeP += (ep - this.gazeP) * (1 - Math.exp(-dt * 36));
     this.blinkT -= dt; if (this.blinkT <= 0) this.blinkT = 2.2 + 3.5 * Math.abs(Math.sin(t * 31.7));
-    const bl = this.blinkT < 0.16 ? Math.sin((this.blinkT / 0.16) * Math.PI) : 0; this.blink = bl;
-    for (const n of ['L', 'R']) { b['eye' + n].rotation.set(-this.gazeP, this.gaze, 0, 'YXZ'); b['lid' + n].rotation.set(0.1 + bl * 0.72 - this.gazeP * 0.5, 0, 0); }
+    const bl = sm(.212,.14,this.blinkT) * sm(0,.108,this.blinkT); this.blink = bl;
+    const follow = (.0011 - this.gazeP * .006) * (1 - bl);
+    const size = P.look.frame?.head ?? 1;
+    for (const n of ['L', 'R']) {
+      const converged = this.gaze + (n === 'L' ? -.015 : .015) * attention;
+      b['eye' + n].rotation.set(-this.gazeP, converged, 0, 'YXZ');
+      // Move the rim down and around the cornea. Rotating the whole upper
+      // lid about the eye left a patch of pupil punching through the skin.
+      const lid = b['lid' + n], eye = b['eye' + n];
+      lid.rotation.set(0,0,0);
+      lid.position.copy(eye.position);
+      lid.position.y -= size * (follow + bl * .01025 * P.look.face.eye);
+      lid.position.z += size * (.00335 * bl + .0035 * bl * (1-bl) + .3 * follow);
+    }
     // the hood's peak lags the head
     const tip = b.hoodTip; tip.rotation.set(spring(this.sTip, clamp(-fwdAcc * 0.012 - speed * 0.035 - air * this.vy * 0.03, -0.5, 0.4), 0.14, dt), 0, spring(this.sTipX, clamp(this.yawRate * 0.05, -0.4, 0.4), 0.14, dt));
     if (i.post) i.post(b, P.root);

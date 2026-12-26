@@ -3,12 +3,18 @@
 import * as THREE from 'three';
 import type { Director, Interactable } from '../game/director';
 import { Avatar, type AvatarPose } from '../game/avatar';
-import { NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
+import { MAREN, NPC_LOOKS, varyLook, type Look, type NpcLook } from '../chars/person';
+import { speech } from '../audio/speech';
+import { NPC_SHORT } from '../game/data/npcs';
 import { speakerTurn } from '../game/talkpick';
-import { wrapAngle } from '../core/noise';
+import { smoothstep, wrapAngle } from '../core/noise';
+import { Terrain } from './terrain';
 import { Kit, bakePlaced, ANCHORS } from './kit';
 import { folkAnchors } from '../game/life/hubs';
 import { canoe } from './sites';
+import { WardenHandoff, trackSketch } from './warden';
+import { FitTack } from './tack';
+import { Rescue } from './rescue';
 import type { Fx } from '../fx/fx';
 import { Layer, type Physics } from '../core/physics';
 
@@ -20,29 +26,51 @@ Object.assign(ANCHORS, folkAnchors());
 const NPC_NEAR = 14;
 
 /** Quest props, built around the origin (y = 0 is the floor). Exported for the hobbies (src/game/hobby/view.ts). */
-export function prop(name: string): THREE.Group {
+export function prop(name: string, ground?: {x:number,y:number,z:number}, yaw=0): THREE.Group {
   const k = new Kit(0, 0, 0, 0);
   let lid: THREE.Group | null = null;
   switch (name) {
+    case 'quiet-root':
     case 'root': {
-      // The glowing root: a knee of the Heartpine's root heaved out of the bank, as thick as a thigh, its bark
-      // burst along the crown where the sap has swollen it. The sap is the light: it shows through the split and
-      // has run down both flanks and set. (It was six twigs, a stub and one lit box.) Its ends go deep: the bank
-      // is steep, and a root that stops at the turf hangs in the air on the low side.
-      const arch = [[-2.1, -1.3, 0.5, 0.2], [-1.5, -0.1, 0.28, 0.27], [-0.9, 0.62, 0.05, 0.33], [-0.1, 0.92, -0.1, 0.36], [0.7, 0.7, 0.0, 0.33], [1.35, 0.1, 0.22, 0.28], [2.0, -1.3, 0.55, 0.2]];
-      k.limb('bark', arch, { seg: 11, steps: 36, gnarl: 0.16 });
-      // lesser roots that leave the knee, run along the ground and dive
-      k.limb('bark', [[-0.9, 0.5, 0.1, 0.2], [-1.25, 0.05, 0.8, 0.17], [-1.7, -0.6, 1.4, 0.13], [-2.2, -1.9, 1.9, 0.08]], { seg: 8, gnarl: 0.14 });
-      k.limb('bark', [[-0.3, 0.75, -0.2, 0.2], [-0.5, 0.2, -1.0, 0.18], [-0.3, -0.4, -1.7, 0.13], [0.1, -1.9, -2.3, 0.08]], { seg: 8, gnarl: 0.14 });
-      k.limb('bark', [[0.8, 0.55, -0.1, 0.18], [1.25, 0.1, -0.8, 0.15], [1.8, -0.5, -1.2, 0.11], [2.3, -1.9, -1.5, 0.07]], { seg: 8, gnarl: 0.14 });
-      k.limb('bark', [[1.0, 0.4, 0.2, 0.16], [1.35, -0.1, 0.9, 0.13], [1.5, -1.8, 1.5, 0.07]], { seg: 7, gnarl: 0.14 });
-      // the split along the crown, on both shoulders: the sap inside shows through
-      k.limb('molten', [[-1.0, 0.86, 0.06, 0.05], [-0.5, 1.12, -0.06, 0.09], [0.0, 1.22, -0.1, 0.1], [0.5, 1.1, -0.05, 0.08], [0.95, 0.83, 0.02, 0.04]], { seg: 5, steps: 14 });
-      for (const sd of [-1, 1]) k.limb('ember', [[-0.7, 0.72, sd * 0.3, 0.02], [-0.2, 0.98, sd * 0.3 - 0.1, 0.035], [0.35, 0.95, sd * 0.31 - 0.08, 0.03], [0.8, 0.66, sd * 0.3, 0.02]], { seg: 4, steps: 10 });
-      // beads of set sap down both flanks
-      for (const [x, y, z, r] of [[-0.25, 0.62, 0.36, 0.06], [0.2, 0.58, 0.36, 0.05], [0.5, 0.42, 0.34, 0.04], [-0.55, 0.4, 0.36, 0.045], [0.0, 0.36, 0.4, 0.035], [-0.1, 0.6, -0.42, 0.055], [0.35, 0.5, -0.4, 0.045], [-0.5, 0.42, -0.36, 0.04]] as const) k.log('molten', x, y + r * 1.1, z, x, y - r * 0.5, z, r * 0.3, { r2: r * 0.7, seg: 7 });
-      // the bark it shed
-      for (const [x, z, a] of [[-0.7, 0.85, 0.4], [0.75, 0.9, 1.9], [0.3, -0.8, 2.8]] as const) k.box('bark', x, 0.03, z, 0.32, 0.04, 0.16, { yaw: a, roll: 0.2, solid: false });
+      // An exposed fork follows the sloping bank. All points are authored
+      // in metres above the actual ground, including the buried ends.
+      const point=(x:number,h:number,z:number,r:number) => {
+        const y = ground ? Terrain.heightAt(ground.x+x,ground.z+z)-ground.y : 0;
+        return [x*Math.cos(yaw)-z*Math.sin(yaw),y+h,x*Math.sin(yaw)+z*Math.cos(yaw),r];
+      };
+      const limb=(pts:number[][],material:'bark'|'molten'|'ember'='bark',seg=9,gnarl=.17)=>{
+        k.limb(material,pts.map(([x,h,z,r])=>point(x,h,z,r)),{seg,gnarl,steps:(pts.length-1)*4});
+      };
+      const trunk = [[-2.46,-.24,1.33,.086],[-1.62,.06,1.03,.146],[-1.08,.085,.54,.193],[-.64,.27,.28,.274],[-.18,.51,.16,.34],
+        [.23,.46,-.04,.397],[.59,.23,-.41,.343],[.83,.14,-.79,.26],[1.61,.05,-1.04,.185],[2.52,-.22,-1.22,.12]];
+      limb(trunk,'bark',14,.21);
+      // Bark curls over the two edges of the wound, leaving a torn lip.
+      limb([[-1.36,.09,.85,.092],[-.86,.319,.48,.105],[-.28,.61,.422,.135],[.08,.667,.315,.122],[.47,.41,.196,.15],[.94,.104,.18,.137],[1.48,-.16,.48,.055]]);
+      limb([[-1.32,-.11,.42,.077],[-.9,.27,.194,.128],[-.45,.59,.015,.13],[-.12,.69,-.16,.158],[.03,.44,-.4,.18],[-.37,.21,-.78,.127],[-.95,-.14,-1.49,.07]]);
+      limb([[-.64,.24,.23,.133],[-.83,.135,-.12,.095],[-1.3,.088,-.55,.081],[-1.79,-.14,-.48,.03]]);
+      limb([[.39,.46,-.29,.183],[.9,.23,-.22,.143],[1.22,.102,-.13,.12],[1.66,.12,-.45,.098],[2.43,-.13,-.32,.044]]);
+      limb([[-.31,.36,.461,.121],[-.48,.22,.74,.103],[-.39,.12,1.22,.062],[-.84,-.09,1.64,.029]]);
+      for(let i=0;i<5;i++) {
+        const dx=.064*i, h=i*.014, side=i%2?1:-1;
+        limb([[.51+dx,.135,-.22,.08],[.7+dx,.096,.13+h,.068],[.85+dx,.04,.42+dx,.049],
+          [.69+dx*2,.027,.76+side*dx,.032],[.72+dx*3,-.16,1.36+dx,.01]],'bark',6);
+      }
+      // The weathered seam and its grey callus remain when the sap recedes.
+      const seam=[[-1.05,.249,.485,.01],[-.79,.414,.344,.035],[-.54,.625,.296,.014],[-.42,.685,.242,.047],
+        [-.24,.834,.16,.038],[-.102,.845,.184,.061],[.036,.814,.11,.045],[.195,.83,-.035,.036],
+        [.32,.792,-.083,.064],[.36,.757,-.176,.013],[.543,.55,-.37,.047],[.71,.448,-.49,.022],[.97,.247,-.88,.013]];
+      limb(seam.map(([x,h,z,r])=>[x,h-.047,z-.046,r+.059]),'bark',8);
+      if (name==='quiet-root') break;
+      limb(seam,'molten',7,.28);
+      const split = [[-1.18,.257,.61,.012],[-.82,.455,.423,.042],[-.77,.51,.438,.024],[-.59,.63,.414,.067],
+        [-.44,.748,.448,.037],[-.389,.787,.404,.055],[-.24,.814,.391,.034],[-.147,.805,.364,.037],
+        [-.089,.798,.309,.023],[.119,.79,.337,.006]];
+      limb(split,'molten',7,.46);
+      limb(split.map(([x,h,z,r],i)=>[x-.75*r,h+.53*r,z+(i%2?.38:.16)*r,r*.42]),'ember',6,.48);
+      limb([[-.445,.735,.409,.024],[-.598,.689,.301,.035],[-.71,.541,.246,.014],[-.887,.4,.184,.004]],'ember',6);
+      limb([[-.24,.812,.16,.03],[-.346,.758,.328,.024],[-.238,.667,.442,.034],[-.311,.618,.536,.013],[-.365,.426,.559,.025],[-.427,.4,.597,.005]],'ember',6);
+      limb([[.301,.81,-.088,.036],[.133,.76,.095,.025],[.233,.691,.219,.029],[.084,.59,.387,.028],
+        [.242,.431,.376,.023],[.17,.315,.334,.025],[.248,.177,.377,.005]],'molten',6,.24);
       break; }
     case 'tracks': for (let i = 0; i < 4; i++) { const x = (i % 2 ? 0.2 : -0.2), z = i * 0.5 - 0.8; k.box('ember', x, 0.03, z, 0.13, 0.02, 0.16, { yaw: 0.2 }); k.box('ember', x - 0.07, 0.03, z - 0.13, 0.05, 0.02, 0.06); k.box('ember', x + 0.07, 0.03, z - 0.13, 0.05, 0.02, 0.06); } break;
     case 'ledger': {
@@ -190,20 +218,54 @@ export class Actors {
   walk: ((ref: string) => import('../game/life/stations').WorkPose | null) | null = null;
   /** lane R: the NPC the player is talking with (ref): faces the player and talks with a hand */
   talking: string | null = null;
+  restored = false;
+  private dryRoot?: THREE.Group;
+  private sketch?: THREE.Mesh;
+  readonly handoff = new WardenHandoff();
+  readonly rescue = new Rescue();
+  hunter?: Avatar;
+  private readonly fitting = new FitTack();
   private talkK = 0;
   private glance: Npc | null = null;
   private nextGlance = 0;
   private glanceEnd = 0;
-  /** lane R: a speaker's hand gesture, laid over the bones (AvatarPose.post): the right forearm lifts and turns
-   *  with the words, the chest leans in a little, the head nods now and then */
+  private take = -1;
+  private phrase = 0;
+  private listening = false;
+  private readonly expression = new THREE.Vector4();
+  /** Hold the pose in the silences. A player response gets a listening beat
+   * even when the line has no recording or the player has muted speech. */
   private readonly gesture = (b: Record<string, THREE.Bone>): void => {
-    const k = this.talkK, t = this.t; if (k < 0.01) return;
-    const beat = 0.5 + 0.5 * Math.sin(t * 2.3) * Math.sin(t * 0.9 + 1);
-    b.upperR.rotateX(-0.32 * k * (0.7 + 0.3 * beat)); b.upperR.rotateZ(0.12 * k);
-    b.foreR.rotateX(-(0.9 + 0.35 * beat) * k); b.foreR.rotateY(0.25 * k * Math.sin(t * 1.7));
-    b.chest.rotation.x += 0.05 * k; b.chest.rotation.y += 0.06 * k * Math.sin(t * 0.8);
-    b.head.rotation.x += 0.07 * k * Math.max(0, Math.sin(t * 3.1)) * Math.max(0, Math.sin(t * 0.7));
+    const k=this.talkK, t=this.phrase, cue=speech.cue;
+    const assent=cue==='warden' ? 2.81 : this.listening ? 1.32 : .74;
+    const nod=smoothstep(assent-.13,assent+.12,t)-smoothstep(assent+.12,assent+.44,t);
+    const offerAt=cue==='warden' ? 3.86 : cue==='fire' ? 2.52 : .44;
+    const offer=this.listening || cue==='welcome' ? 0 :
+      k*(smoothstep(offerAt-.36,offerAt+.24,t)-smoothstep(offerAt+.98,offerAt+1.68,t));
+    b.upperR.rotateX(-.32*offer); b.upperR.rotateZ(.08*offer);
+    b.foreR.rotateX(-(1.05+.16*nod)*offer); b.foreR.rotateY(.18*offer);
+    b.handR.rotateY(-.86*offer); b.handR.rotateZ(-.15*offer);
+    b.chest.rotation.x+=k*(this.listening ? .075 : .03);
+    b.chest.rotation.y+=.06*offer;
+    b.head.rotation.x+=k*(.1*nod-.035*offer);
+    b.head.rotation.z+=k*(this.listening ? -.08 : .032*nod);
   };
+
+  private performLine(a: Avatar, dt: number): void {
+    if(this.take!==speech.takeNumber) { this.take=speech.takeNumber; this.phrase=0; }
+    const cue=speech.cue, t=this.phrase=speech.elapsed ?? this.phrase+dt;
+    this.listening=speech.speaking('You');
+    const welcome=cue==='grey'||cue==='welcome'||cue==='blanket'||cue==='market';
+    const question=cue==='warden' ? smoothstep(.45,1.58,t)-smoothstep(2,2.52,t) : 0;
+    const good=cue==='warden' ? smoothstep(2.63,2.85,t)-smoothstep(3.36,3.8,t) : 0;
+    const stress=cue==='amber'||cue==='heartpine'||cue==='wolves'||cue==='willem1-3';
+    const mouth=a.person.u.uSpeech.value;
+    const round=cue==='warden' ? good : cue==='wolves' ? 1-smoothstep(.15,.42,t) : .24;
+    this.expression.set(this.listening ? .46 : stress ? -.57 : .82*question+.15,
+      welcome ? .84 : stress ? .44 : .3*good,
+      welcome ? .87 : this.listening ? .09 : good*.5-(stress ? .34 : 0),mouth*round);
+    a.person.u.uFace.value.lerp(this.expression,1-Math.exp(-dt*12));
+  }
 
   constructor(private readonly director: Director, private readonly fx: Fx, private readonly physics: Physics,
     ready: (realm: Interactable['realm']) => boolean = () => true) {
@@ -214,11 +276,16 @@ export class Actors {
       if (it.kind === 'npc' || it.kind === 'vendor') {
         // a person of their trade, built when first seen (src/chars/person.ts NPC_LOOKS)
         const kind = NPC_LOOKS[it.prop] ?? NPC_LOOKS.hunter;
-        this.npcs.push({ it, kind, look: varyLook(kind.look, i * 7 + it.ref.length * 131 + it.ref.charCodeAt(0), it.prop === 'miller' || it.prop.startsWith('elf') || it.prop === 'dwarf_thane'), near: null, far: null, cur: null, yaw: i * 2.4, speed: 0, stride: 0, feet: new THREE.Vector3(), seen: false, stagger: i });
+        const look = it.ref === 'warden' ? MAREN : varyLook(kind.look, i * 7 + it.ref.length * 131 + it.ref.charCodeAt(0), it.prop === 'miller' || it.prop.startsWith('elf') || it.prop === 'dwarf_thane');
+        if (it.ref === 'tanner') {
+          look.garb = 'apron'; look.beard = 0.46; look.hairStyle = 'shag'; look.hair = 0x665142;
+          look.tunic = 0x31595c; look.jerkin = 0x7b492a;
+        }
+        this.npcs.push({ it, kind, look, near: null, far: null, cur: null, yaw: i * 2.4, speed: 0, stride: 0, feet: new THREE.Vector3(), seen: false, stagger: i });
       } else if (it.kind === 'ride') {
         const obj = vehicle(it.prop, it.id.includes('deep')); obj.visible = false; this.group.add(obj); this.rides.push({ it, obj });
       } else if (it.kind !== 'board') {
-        let src = cache.get(it.prop); if (!src) { src = it.prop==='roadcart'?vehicle('cart'):prop(it.prop); cache.set(it.prop, src); }
+        let src = cache.get(it.prop); if (!src) { src = it.prop==='roadcart'?vehicle('cart'):prop(it.prop,it.pos,i*1.9); cache.set(it.prop, src); }
         const obj = src.clone(); obj.visible = false; obj.rotation.y = i * 1.9; this.group.add(obj);
         if (it.kind !== 'collectible' && ready(it.realm)) placeFootprint(physics, it.prop, it.pos.x, it.pos.y, it.pos.z, obj.rotation.y);
         this.things.push({ it, obj, float: it.kind === 'collectible' });
@@ -229,7 +296,7 @@ export class Actors {
   /** The light of the props that glow (the amber root of the first quest): lamps for the world's pool, so the
    *  root lights the bank it lies on and is seen from the road. */
   glows(): { x: number; y: number; z: number; color: number; intensity: number; dist: number; flicker: number }[] {
-    return this.things.filter((t) => t.it.prop === 'root').map((t) => ({ x: t.it.pos.x, y: t.it.pos.y + 2.0, z: t.it.pos.z, color: 0xffa040, intensity: 22, dist: 12, flicker: 0.4 }));
+    return this.things.filter((t) => t.it.prop === 'root').map((t) => ({ x: t.it.pos.x-.48, y: t.it.pos.y+1.19, z: t.it.pos.z+.42, color: 0xff9236, intensity: 22, dist: 12, flicker: 0.4, bare: true }));
   }
 
   placeRealm(realm: string): void {
@@ -251,7 +318,9 @@ export class Actors {
   private body(n: Npc, near: boolean): Avatar {
     let a = near ? n.near : n.far;
       if (!a) {
-        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale });
+        a = new Avatar({ phone: !near, look: n.look, cloak: n.kind.cloak, scale: n.kind.scale,
+          ground:n.it.ref==='tanner' ? this.rescue.ground : undefined });
+        if (n.look.warden) a.setCarry([], null, [], true);
         a.group.name = 'npc:' + n.it.ref + (near ? ':near' : ':far');
         if (!near) a.group.traverse((o) => { o.castShadow = false; });
         a.group.visible = false; this.group.add(a.group); if (near) n.near = a; else n.far = a;
@@ -272,6 +341,12 @@ export class Actors {
     this.t += dt; this.moteT -= dt;
     this.talkK += ((this.talking ? 1 : 0) - this.talkK) * Math.min(1, dt * 3); const mote = this.moteT <= 0; if (mote) this.moteT = 0.22;
     const realm = this.director.area.realm;
+    const desk = ANCHORS['sketch:warden'];
+    if (this.restored && desk && !this.sketch && Math.hypot(player.x - desk.x, player.z - desk.z) < 50) {
+      this.sketch = trackSketch(desk);
+      this.group.add(this.sketch);
+    }
+    if (this.sketch) this.sketch.visible = this.restored;
     this.frame++;
     if (this.t >= this.nextGlance) {
       let nearest: Npc | null = null, best = 9;
@@ -285,7 +360,14 @@ export class Actors {
       this.nextGlance = this.t + (nearest ? 2.2 + (nearest.stagger%5)*0.18 : 0.24);
     }
     for (const n of this.npcs) {
-      const p = n.it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
+      const tanner=n.it.ref==='tanner';
+      if(tanner) {
+        this.rescue.towardCamp(dt,n.it.pos,player);
+        n.it.active=!this.rescue.active;
+      }
+      const onTrail=tanner && this.rescue.active;
+      const p = onTrail ? this.rescue.pos : n.it.pos;
+      const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
       const vis = n.it.realm === realm && d2 < 90 * 90;
       if (!vis) { if (n.cur) { n.cur.group.visible = false; n.cur = null; } n.seen = false; continue; }
       // the full person close by, the phone level beyond (with a band between, so it does not flicker)
@@ -295,6 +377,11 @@ export class Actors {
       // far ones move at a quarter of the frames
       const slow = d2 > 45 * 45, step = slow ? 4 : 1;
       if (slow && n.seen && (this.frame + n.stagger) % 4 !== 0) continue;
+      if(onTrail) {
+        this.rescue.perform(a,n.seen?dt*step:.016,player);
+        n.seen=true;
+        continue;
+      }
       const dx = player.x - p.x, dz = player.z - p.z, pd2 = dx * dx + dz * dz;
       const w = this.walk ? this.walk(n.it.ref) : null; // lane F hook: rounds set facing and gait
       n.speed = w ? w.speed : 0;
@@ -305,8 +392,16 @@ export class Actors {
       const moving = n.speed > 0.25, look = talk || (n === this.glance && this.t < this.glanceEnd && pd2 < 9) ? Math.atan2(dx, dz) : n.yaw;
       const P: AvatarPose = { speed: n.speed, moveYaw: n.yaw + Math.PI, grounded: true, crouch: false, swimming: false, vy: 0, stride: n.stride };
       if (!moving) P.face = n.yaw + Math.PI;
-      if (talk) P.post = this.gesture;
-      else if (w && (w.serving || w.pose==='work' || w.pose==='talk' || w.activity==='carry' && moving)) {
+      const jaw = a.person.u.uSpeech;
+      jaw.value += ((talk ? speech.mouth(NPC_SHORT[n.it.ref]) : 0) - jaw.value) * (1 - Math.exp(-dt * 24));
+      if (jaw.value < 0.001) jaw.value = 0;
+      const watching=talk || look!==n.yaw;
+      const eye=a.person.skel.at('eyeL').y*a.person.root.scale.y;
+      const pitch=watching ? Math.atan2(player.y+1.635-p.y-eye,Math.sqrt(pd2)) : 0;
+      a.pitch+=(pitch-a.pitch)*(1-Math.exp(-dt*7));
+      if (talk) { this.performLine(a,dt); P.post = this.gesture; }
+      else a.person.u.uFace.value.multiplyScalar(Math.exp(-dt*10));
+      if (!talk && w && (w.serving || w.pose==='work' || w.pose==='talk' || w.activity==='carry' && moving)) {
         P.post = b => {
           const beat=Math.sin(w.phase*2.5);
           switch(w.activity) {
@@ -320,14 +415,36 @@ export class Actors {
           }
         };
       }
+      if (n.look.warden) {
+        this.handoff.pose(a, P, dt, talk, speech.cue, speech.elapsed);
+        this.handoff.approach(n.feet, this.hunter, P, dt);
+      }
+      if (tanner && w?.pose==='tack') {
+        a.pitch = this.fitting.fit(dt,P,n.yaw-w.yaw,talk);
+      }
       a.update(n.seen ? dt * step : 0.016, n.feet, look + Math.PI, P, false);
+      if (n.look.warden) {
+        this.handoff.lightFace(a);
+        this.handoff.receive(this.hunter);
+      }
       n.seen = true;
     }
+    if(this.dryRoot) this.dryRoot.visible=false;
     for (const th of this.things) {
       const it = th.it, p = it.pos; const d2 = (p.x - cam.x) ** 2 + (p.y - cam.y) ** 2 + (p.z - cam.z) ** 2;
       const event = it.ref==='road_cart'?'hp_road_cart':it.ref==='mill_shutters'?'hp_mill_shutters':null;
       const vis = (!event || this.director.happeningId===event) && it.realm === realm && d2 < 80 * 80 && !(th.float && it.spent); th.obj.visible = vis; if (!vis) continue;
       th.obj.position.set(p.x, p.y - (it.ref==='mill_shutters' && it.spent ? .65 : 0) + (th.float ? Math.sin(this.t * 1.8 + p.x) * 0.12 : 0), p.z);
+      if (it.prop==='root') {
+        if(this.restored && !this.dryRoot) {
+          this.dryRoot=prop('quiet-root',it.pos,th.obj.rotation.y);
+          this.dryRoot.rotation.copy(th.obj.rotation);
+          this.dryRoot.position.copy(th.obj.position);
+          this.group.add(this.dryRoot);
+        }
+        if(this.dryRoot) this.dryRoot.visible=this.restored;
+        th.obj.visible=!this.restored;
+      }
       if (th.float) th.obj.rotation.y += dt * 1.2;
       if (mote && it.active && !it.spent && d2 < 45 * 45) this.fx.glow(_p.set(p.x + (Math.random() - 0.5) * 0.7, p.y + 0.3 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.7), 0.16, 0.02, 1.5, th.float ? [0.7, 1.6, 2.2] : [2.4, 1.5, 0.45], 0.7);
     }

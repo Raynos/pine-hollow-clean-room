@@ -44,8 +44,19 @@ export class Cloak {
   private acc = 0; private fresh = true; private t = 0; private readonly fd: Float32Array; private readonly chord: number[];
 
   /** `chestRest`, `hipsRest`: where those bones stand in the person's own space at rest (the hang rides them) */
-  constructor(mat: THREE.Material, color: RGB, private readonly chestRest: V3, private readonly hipsRest: V3 | null = null) {
-    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) this.rest.push(cloakRest(i / (COLS - 1), j / (ROWS - 1)));
+  constructor(mat: THREE.Material, color: RGB, private readonly chestRest: V3, private readonly hipsRest: V3 | null = null, ranger = false) {
+    // The ranger cuts the coat short over her holster. Draft the cloth before
+    // building the length constraints so the hem can trail freely in a turn.
+    const cut = (u: number, v: number, p = v3()) => {
+      cloakRest(u, v, p);
+      if (ranger) {
+        p.y += v * (0.075 + 0.195 * sm(.45, .98, u) + .08 * sm(.32, 0, u) + .026 * Math.sin(12*u));
+        p.x *= 1 - .13 * sm(.1,.67,v);
+        p.z += .044 * v;
+      }
+      return p;
+    };
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) this.rest.push(cut(i / (COLS - 1), j / (ROWS - 1)));
     const id = (i: number, j: number) => j * COLS + i, link = (a: number, b: number, k: number) => { this.con.push(a, b, this.rest[a].distanceTo(this.rest[b]), k); };
     for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
       if (i < COLS - 1) link(id(i, j), id(i + 1, j), 1); if (j < ROWS - 1) link(id(i, j), id(i, j + 1), 1);
@@ -56,12 +67,13 @@ export class Cloak {
     for (let j = 0; j < SR; j++) for (let i = 0; i < SC; i++) {
       const k = j * SC + i, u = i / (SC - 1), v = j / (SR - 1), c = cloakColor(color, u, v);
       col[k * 3] = c[0]; col[k * 3 + 1] = c[1]; col[k * 3 + 2] = c[2];
-      cloakRest(u, v, tmp); rst[k * 3] = tmp.x; rst[k * 3 + 1] = tmp.y; rst[k * 3 + 2] = tmp.z; mt[k] = MAT.cloth;
+      cut(u, v, tmp); rst[k * 3] = tmp.x; rst[k * 3 + 1] = tmp.y; rst[k * 3 + 2] = tmp.z; mt[k] = MAT.cloth;
       msk[k * 4] = lerp(0.55, 1, sm(0, 0.12, v)); msk[k * 4 + 2] = v; msk[k * 4 + 3] = -2;   // z, w: how far down the sheet, and that this is the cloak (the hem tears in the material)
+      if (ranger) msk[k * 4 + 3] = -4 + u;
       if (i < SC - 1 && j < SR - 1) idx.push(k, k + SC, k + 1, k + 1, k + SC, k + SC + 1);
     }
     this.fd = new Float32Array(nv); this.chord = [];
-    for (let j = 0; j < SR; j++) { this.chord.push(cloakRest(0, j / (SR - 1)).distanceTo(cloakRest(1, j / (SR - 1)))); for (let i = 0; i < SC; i++) this.fd[j * SC + i] = fold(i / (SC - 1), j / (SR - 1)); }
+    for (let j = 0; j < SR; j++) { this.chord.push(cut(0, j / (SR - 1)).distanceTo(cut(1, j / (SR - 1)))); for (let i = 0; i < SC; i++) this.fd[j * SC + i] = fold(i / (SC - 1), j / (SR - 1)) * (ranger ? .65 : 1); }
     this.sub = new Float32Array(nv * 3); this.pos = new THREE.BufferAttribute(this.sub, 3); this.pos.setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('position', this.pos); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aRest', new THREE.BufferAttribute(rst, 3)); g.setAttribute('aMat', new THREE.BufferAttribute(mt, 1)); g.setAttribute('aMsk', new THREE.BufferAttribute(msk, 4));

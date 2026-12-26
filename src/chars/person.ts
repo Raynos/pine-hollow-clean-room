@@ -24,6 +24,10 @@ export interface Look {
   ears?: boolean;
   /** a wide felt hat of this colour on a bare head, with a hide band and two feathers */
   hat?: number;
+  /** Warden's rolled mantle, amber brooch and swept-back hair */
+  warden?: boolean;
+  /** Short shoulder-length work cape, worn without a trailing cloth panel. */
+  mantle?: boolean;
   /** a cartridge belt slung across the chest (worn by src/chars/gear.ts) */
   bandolier?: boolean;
 }
@@ -35,7 +39,7 @@ export const DWARF_FRAME: Frame = { leg: 0.6, torso: 0.92, girth: 1.34, legGirth
 export const ELF_FRAME: Frame = { leg: 1.07, torso: 1.0, girth: 0.9, legGirth: 0.92, head: 0.96, arm: 1.05, armGirth: 0.9, hand: 1.0, foot: 1 };
 export const HUNTER: Look = {
   skin: 0xb98a68, hair: 0x2c1d13, eyes: 0x5e4426,
-  cloak: 0x36412e, tunic: 0x746a55, jerkin: 0x493625, trousers: 0x38322a, boots: 0x44321f, belt: 0x2a1e16, metal: 0xa08040,
+  cloak: 0x486056, tunic: 0x917456, jerkin: 0x70452d, trousers: 0x39322c, boots: 0x563923, belt: 0x372620, metal: 0xa08040,
   hood: true, face: FACE0,
 };
 
@@ -57,6 +61,12 @@ export const LIFE_LOOKS: Record<string, Look> = {
  *  trade wears one. `scale`: [girth, height] of the whole body, for the dwarves and the elves. */
 export interface NpcLook { look: Look; cloak: boolean; scale?: [number, number] }
 const TOWN: Look = { ...HUNTER, hood: false };
+/** Maren's silver tied hair, russet mantle and fir-green tunic stay the same across trades and LODs. */
+export const MAREN: Look = {
+  ...TOWN, warden: true, hairStyle: 'tied', beard: 0, hair: 0x695e55, eyes: 0x496254, skin: 0xc18a70,
+  cloak: 0x792f1b, tunic: 0x475848, jerkin: 0x56311d, metal: 0xc39954, trousers: 0x34362f,
+  face: { ...FACE0, jaw: 1.08, eye: 1.01, nose: .89, brow: 1.02, lips: 1.07, cheek: 1.04, asym: 0.05 },
+};
 const DWARF: Look = { ...TOWN, frame: DWARF_FRAME, garb: 'coat', hairStyle: 'shag', beard: 1.45, skin: 0xb07a5a, hair: 0x5a3018, eyes: 0x3a2a1a, boots: 0x2a1e16, face: { ...FACE0, eye: 0.96, jaw: 1.2, nose: 1.2, brow: 1.2, cheek: 1.08 } };
 const ELF: Look = { ...HUNTER, frame: ELF_FRAME, garb: 'robe', ears: true, hood: false, hairStyle: 'long', skin: 0xdcc0a4, hair: 0xc8c0a0, eyes: 0x6a8a7a, boots: 0x3a382e, belt: 0x3a3426, metal: 0xb8b8a8, face: { ...FACE0, eye: 1.15, jaw: 0.9, nose: 0.92, cheek: 1.05, asym: 0.01 } };
 export const NPC_LOOKS: Record<string, NpcLook> = {
@@ -116,6 +126,11 @@ function torsoPt(y: number, a: number, off = 0): V3 {
 const thin = <T>(a: T[], det: number): T[] => det >= 1 ? a : a.filter((_, i) => i === 0 || i === a.length - 1 || i % 2 === 0);
 const sides = (n: number, det: number): number => det >= 1 ? n : Math.max(6, Math.round(n * 0.6 / 2) * 2);
 
+// Finger bases across the convex palm, lengths, pad radii and two joint offsets.
+const fingers = [
+  ['index', .0290,.068,.0092,.027,.047], ['grip',.0105,.077,.0096,.030,.054],
+  ['ring', -.0092,.070,.0090,.028,.049], ['little',-.0265,.054,.0078,.021,.038],
+] as const;
 export function skeleton(F: Face): Skel {
   const S = new Skel();
   S.add('root', null, 0, 0, 0); S.add('hips', 'root', 0, 0.985, 0); S.add('spine', 'hips', 0, 1.1, -0.004); S.add('chest', 'spine', 0, 1.25, -0.008);
@@ -123,6 +138,7 @@ export function skeleton(F: Face): Skel {
   const ey = 1.555 + FACE.eyeLine;
   for (const [n, e] of [['L', F.eye[0]], ['R', F.eye[1]]] as [string, V3][]) { S.add('eye' + n, 'head', e.x, ey + e.y, 0.004 + e.z); S.add('lid' + n, 'head', e.x, ey + e.y, 0.004 + e.z); }
   S.add('hoodTip', 'head', 0, 1.65, -0.11);
+  S.add('sling', 'chest', .1, 1.43, -.2);
   S.add('prop', 'chest', 0, 1.47, 0.28);
   for (const s of [1, -1]) {
     const n = s > 0 ? 'L' : 'R';
@@ -130,8 +146,11 @@ export function skeleton(F: Face): Skel {
     S.add('elbow' + n, 'upper' + n, 0.212 * s, 1.145, -0.02); S.add('fore' + n, 'upper' + n, 0.212 * s, 1.145, -0.02); S.add('hand' + n, 'fore' + n, 0.24 * s, 0.895, 0);
     const hx = 0.24 * s, ky = 0.895 - 0.088;
     S.add('thumb1' + n, 'hand' + n, hx - 0.004 * s, 0.865, 0.028); S.add('thumb2' + n, 'thumb1' + n, hx - 0.012 * s, 0.845, 0.052);
-    S.add('index1' + n, 'hand' + n, hx, ky, 0.03); S.add('index2' + n, 'index1' + n, hx, ky - 0.027, 0.03);
-    S.add('grip1' + n, 'hand' + n, hx, ky, 0.0); S.add('grip2' + n, 'grip1' + n, hx, ky - 0.03, 0.0);
+    for (const [name,z,,,j,k] of fingers) {
+      S.add(name+'1'+n,'hand'+n,hx,ky,z);
+      S.add(name+'2'+n,name+'1'+n,hx,ky-j,z);
+      S.add(name+'3'+n,name+'2'+n,hx,ky-k,z);
+    }
     S.add('thigh' + n, 'hips', 0.092 * s, 0.93, 0); S.add('knee' + n, 'thigh' + n, 0.097 * s, 0.5, 0.012); S.add('shin' + n, 'thigh' + n, 0.097 * s, 0.5, 0.012);
     S.add('foot' + n, 'shin' + n, 0.1 * s, 0.085, -0.015); S.add('toe' + n, 'foot' + n, 0.1 * s, 0.02, 0.105);
   }
@@ -251,6 +270,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
   }
   for (const [a, w, h, d] of (sash ? [] : garb === 'apron' ? [[2.25, 0.046, 0.075, 0.03]] : [[-0.95, 0.052, 0.085, 0.034], [2.25, 0.046, 0.075, 0.03], [0.9, 0.034, 0.06, 0.024]])) {
     // a pouch: a rounded bag under a flap, hung from the belt
+    if (look === HUNTER && a > 2) continue;
     const at = torsoPt(0.985, a, 0.004), nrm = v3(Math.sin(a), 0, Math.cos(a)), tan = v3(Math.cos(a), 0, -Math.sin(a)), np = sides(10, det);
     const bag = [[0.012, 0.55, 0.5], [0.0, 0.92, 0.9], [-0.035, 1, 1], [-0.07, 0.96, 1.05], [-0.086, 0.7, 0.8]].map(([dy, kw, kd]) =>
       B.ring(ell(v3(at.x, at.y + dy * (h / 0.085), at.z).addScaledVector(nrm, d * kd * 0.55), tan, nrm, w * kw, d * kd, np, 3), w1(hips), { c: mul(jerkin, 0.9), m: MAT.leather, ao: dy > 0 ? 0.6 : 1 }));
@@ -279,7 +299,10 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     };
     B.c = tunic; B.m = MAT.cloth;
     const us = thin([-0.035, -0.015, 0.02, 0.06, 0.1, 0.14, 0.18, 0.21, 0.235, 0.255, 0.27, Lu, Lu + 0.015, Lu + 0.03, Lu + 0.045, Lu + 0.062], det);
-    const sl = us.map((u) => aring(u, 0, { ao: u < 0.03 ? 0.6 : 1 }, 0.02 + 0.05 * G(u, Lu, 0.05) + 0.03 * G(u, 0.1, 0.05)));
+    // A matching facing runs under the mantle where the arm lifts the edge.
+    const faced = look.warden || look===HUNTER;
+    const sl = us.map((u) => aring(u, faced ? -.008*sm(.132,.025,u) : 0,
+      { c: faced && u<.115 ? mul(cloak,.91) : tunic, ao: u < 0.03 ? 0.6 : 1 }, 0.02 + 0.05 * G(u, Lu, 0.05) + 0.03 * G(u, 0.1, 0.05)));
     B.loft(sl); B.cap(sl[0], at(-0.052), wArm(-0.05), du.clone().negate());
     B.loft([aring(Lu + 0.04, 0.004, { ao: 0.6 }), aring(Lu + 0.07, 0.003, undefined, 0.05), aring(Lu + 0.075, -0.004, { ao: 0.5 })]);   // the sleeve bunched over the bracer
     B.c = jerkin; B.m = MAT.leather;
@@ -296,11 +319,20 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     const palm = [B.ring(ell(v3(Wr.x, Wr.y + 0.014, Wr.z), AX, AZ, 0.012, 0.0235, np), wmix([hand, 0.5], [fore, 0.5])), ...PA.map(([d, hx, hz, zc]) => B.ring(ell(v3(Wr.x, Wr.y - d, Wr.z + zc), AX, AZ, hx, hz, np, 2.6), wH))];
     B.loft(palm); B.cap(palm[palm.length - 1], v3(Wr.x, Wr.y - 0.094, Wr.z), wH, v3(0, -1, 0));
     const ky = Wr.y - 0.088, nfg = sides(6, det);
-    for (const [zo, len, r0, b1, b2, jo] of [[0.03, 0.068, 0.0088, 'index1', 'index2', 0.027], [0.0105, 0.077, 0.009, 'grip1', 'grip2', 0.03], [-0.0095, 0.071, 0.0086, 'grip1', 'grip2', 0.03], [-0.028, 0.055, 0.0075, 'grip1', 'grip2', 0.03]] as [number, number, number, string, string, number][]) {
-      const i1 = S.i(b1 + n), i2 = S.i(b2 + n), path: V3[] = [], m = det >= 1 ? 8 : 5;
-      for (let i = 0; i <= m; i++) path.push(v3(Wr.x, ky + 0.006 - (len + 0.006) * (i / m), Wr.z + zo * (1 + 0.1 * (i / m))));
-      const wf = (p: V3): W => { const d = ky - p.y; if (d < 0.008) { const k = sm(-0.008, 0.008, d); return wmix([hand, 1 - k], [i1, k]); } const k = sm(jo - 0.008, jo + 0.008, d); return wmix([i1, 1 - k], [i2, k]); };
-      B.tube(path, (t) => { const r = r0 * (1 - 0.26 * t) * (1 + 0.08 * G(t, 0.42, 0.06) + 0.06 * G(t, 0.72, 0.05)); return [r * 0.92, r]; }, nfg, wf, { up: AX, caps: true });
+    for (const [name,zo,len,r0,jo,tip] of fingers) {
+      const i1=S.i(name+'1'+n), i2=S.i(name+'2'+n), i3=S.i(name+'3'+n);
+      const ds=det>=1 ? [-.012,-.005,.003,jo-.007,jo,jo+.007,tip-.006,tip,tip+.006,len-.007,len-.003,len] : [-.01,0,jo,tip,len-.006,len];
+      const path=ds.map(d=>v3(Wr.x,ky-d,Wr.z+zo*(1+.06*d/len)));
+      const wf = (_:V3,i:number) => {
+        const d=ds[i];
+        if(d<.007) { const k=sm(-.009,.007,d); return wmix([hand,1-k],[i1,k]); }
+        if(d<jo+.008) { const k=sm(jo-.008,jo+.008,d); return wmix([i1,1-k],[i2,k]); }
+        const k=sm(tip-.006,tip+.006,d); return wmix([i2,1-k],[i3,k]);
+      };
+      B.tube(path, (_,i) => {
+        const d=ds[i], r=r0*(1-.2*d/len+.09*G(d,jo,.005)+.05*G(d,tip,.004))*(1-.73*sm(len-.006,len,d));
+        return [r,r*.97];
+      }, nfg,wf,{up:AX,caps:true,of:(_,i)=>({c:mul(skin,.97-.18*G(ds[i],jo,.005)-.12*G(ds[i],tip,.004)),ao:.74+.26*sm(0,jo,ds[i])})});
     }
     { const t1 = S.i('thumb1' + n), t2 = S.i('thumb2' + n), a = S.at('thumb1' + n), dir = v3(-0.26 * s, -0.6, 0.76).normalize(), path: V3[] = [];
       for (let i = 0; i <= 6; i++) path.push(a.clone().addScaledVector(dir, -0.012 + 0.07 * (i / 6)));
@@ -313,8 +345,45 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
   B.loft([[1.45, 0.056, -0.012], [1.49, 0.051, -0.01], [1.53, 0.048, -0.006], [1.565, 0.05, -0.002]].map(([y, r, z]) => B.ring(ell(v3(0, y, z), AZ, AX, r * 1.02, r, sides(12, det)), wmix([chest, sm(1.5, 1.45, y)], [neck, 1], [head, sm(1.5, 1.565, y) * 1.4]))));
   B.ao = 1; B.hood = 0;
   const HO = v3(0, 1.555 + FACE.eyeLine, 0.004);
-  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det, style: look.hairStyle, beard: look.beard, beardOut: stout ? 0.085 : 0 }, HO);
+  buildHead(B, S, F, { skin, hair, iris: rgb(look.eyes), hood: look.hood, detail: det, style: look.hairStyle, beard: look.beard, beardOut: stout ? 0.085 : 0, pointed:look.ears }, HO);
 
+  if (look.warden || look.mantle) {
+    // A waxed wool mantle, pulled into a clasp at the throat. The outer folds
+    // sit on the upper arms, the rim of the collar follows the base of the neck.
+    const rows = [
+      // height, half width, front, back, droop at clasp, value
+      [1.30, .287, .18, .18, .047, .52], [1.312, .291, .181, .183, .048, .74],
+      [1.32, .291, .181, .183, .048, 1], [1.35, .282, .172, .18, .042, .93],
+      [1.435, .266, .151, .16, .045, 1], [1.465, .208, .133, .14, .038, .80],
+      [1.48, .15, .114, .124, .041, .55], [1.495, .142, .125, .124, .043, .90],
+      [1.518, .122, .116, .110, .045, 1.13], [1.52, .102, .096, .106, .044, .67],
+      [1.537, .100, .092, .104, .036, .92], [1.53, .074, .077, .104, .036, .48],
+      [1.47, .057, .058, .084, .02, .34],
+    ];
+    const bind = (p: V3): W => {
+      const side = p.x > 0 ? 'L' : 'R', stretch = sm(.112,.216,Math.abs(p.x));
+      // Raise the hem with the reach, keeping the collar anchored at the clavicle.
+      const lift = (look.warden ? .61 : .49) * sm(1.483,1.33,p.y);
+      return wmix([chest, 1 - stretch], [S.i('clav' + side), stretch * (1-lift)], [S.i('upper' + side), stretch * lift]);
+    };
+    const mantle = rows.map(([y, rw, rf, rb, sag, value], j) => {
+      const pts = Array.from({length: det === 1 ? 44 : 24}, (_, i) => {
+        const a = i * Math.PI * 2 / (det === 1 ? 44 : 24), side = Math.sin(a);
+        const fold = Math.sin(9*a + .2*j) + Math.cos(5*a) * .47;
+        return hpt(y - sag*Math.max(0,Math.cos(a))**4 + .006*fold + .008*side, a, 0,
+          rw + .009*sm(1.505,1.445,y) + (look.warden ? .015 : 0)*G(y,1.447,.024), rf, rb, 2.5, 1 + .024*fold);
+      });
+      return B.ring(pts, bind, { c: j === 1 ? mul(metal,.76) : mul(cloak,value), m: MAT.cloth });
+    });
+    B.loft(mantle);
+  }
+  if (look.warden) {
+    const center = v3(-.018, 1.353, .184), gold = { c: metal, m: MAT.metal };
+    const gem = B.ring(ell(center, AX, AY, .027, .031, 12), w1(chest), { c: rgb(0x943404), m: MAT.metal });
+    B.cap(gem, v3(center.x, center.y, center.z+.016), w1(chest), AZ, { c: rgb(0xffbf54), m: MAT.metal });
+    B.tube(ell(center, AX, AY, .029, .033, 16), () => [.004,.005], 6, w1(chest), { closed:true, up:AZ, of:gold });
+    wardenLocks(B,HO,w1(head),hair,det);
+  }
   if (look.ears) for (const sg of [1, -1]) {
     // an ear that comes to a point, standing back and out through the hair
     const path = [[0.07, -0.03, -0.004], [0.079, -0.012, -0.012], [0.087, 0.012, -0.024], [0.094, 0.04, -0.04], [0.098, 0.066, -0.056]].map(([x, y, z]) => v3(sg * x, HO.y + y, HO.z + z));
@@ -356,12 +425,13 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     const psi = (y: number) => 0.733 * Math.sqrt(Math.max(0.01, 1 - ((y - 1.632) / 0.118) ** 2));
     const rowPsi = (j: number) => j < jb ? lerp(uni, psi(HR[jb][0]), sm(jb - 4, jb, j)) : j > jt ? lerp(psi(HR[jt][0]), uni * 0.7, sm(jt, jt + 3, j)) : psi(HR[j][0]);
     const hoodTip = S.i('hoodTip');
+    const ranger = look === HUNTER;
     const wHood = (p: V3): W => {
       const y = p.y;
       if (y >= 1.56) { const t = sm(-0.05, -0.125, p.z) * sm(1.56, 1.62, y) * (1 - sm(1.73, 1.79, y)) * 0.75; return wmix([head, 1 - t], [hoodTip, t]); }
       if (y >= 1.5) { const k = sm(1.5, 1.56, y); return wmix([neck, 1 - k], [head, k]); }
       if (y >= 1.45) { const k = sm(1.45, 1.5, y); return wmix([chest, 1 - k], [neck, k]); }
-      const sd = p.x > 0 ? 'L' : 'R', ax = Math.abs(p.x), cl = sm(0.13, 0.21, ax) * 0.55, up = sm(0.15, 0.25, ax) * sm(1.45, 1.3, y) * 0.62;
+      const sd = p.x > 0 ? 'L' : 'R', ax = Math.abs(p.x), cl = sm(0.13, 0.21, ax) * 0.55, up = sm(0.13, 0.23, ax) * sm(1.47, 1.33, y) * (ranger ? 1.04 : .62);
       return wmix([chest, 1 - cl - up], [S.i('clav' + sd), cl], [S.i('upper' + sd), up]);
     };
     const shell = (inner: boolean): number[][] => {
@@ -376,6 +446,13 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
           const kf = mant ? 1 + (0.05 * Math.sin(a * 9 + j * 1.7) + 0.035 * Math.sin(a * 5 + 1.3 + j * 0.6)) * sm(1.46, 1.25, y0) : j < jb ? fold(a, y0, 5, 0.07) : fold(a, y0, 8, 0.012) * (1 + 0.028 * Math.sin(a * 7 + y0 * 9) * back * sm(1.78, 1.7, y0));
           const y = y0 - (j === 0 ? 0.022 * Math.sin(a) ** 2 + 0.008 * Math.sin(a * 9) : 0) - (j >= jt - 1 && j <= jt ? 0.012 * sm(0.5, 0, Math.abs(a)) : 0);
           const p = hpt(y, a, cz, rx + off, rzF + off, rzB + off + (inner ? 0 : 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a)) + 0.028 * G(y0, 1.735, 0.03) * sm(2.5, 3.14, Math.abs(a))), lerp(3.1, 2.2, sm(1.43, 1.5, y0)), kf);
+          if (ranger && !inner) {
+            // Bias-cut yoke and a gathered peak hanging low at the nape.
+            const tip = back * G(y0,1.645,.065);
+            p.z -= .058*tip + .009*back*Math.sin(5*a + j*.57);
+            p.x += .032*tip + .021*Math.sin(a)*sm(1.49,1.4,y0);
+            p.y -= .046*tip + .055*(1-sm(0,5,j))*(back-.75*Math.sin(a));
+          }
           row.push(B.v(p, wHood(p), inner ? { c: mul(cloak, 0.5), ao: 0.4, hood: 0.75 } : { c: mul(cloak, j === 0 ? 0.62 : j === 1 ? 0.88 : 1), ao: j < 2 ? 0.9 : 1, ...(j < 2 ? { fx: j === 0 ? 1 : 0.55, fy: -2 } : {}) }));   // fx, fy: the hem tears in the material, as the cloak's does
         }
         rows.push(row);
@@ -407,12 +484,27 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     // (From behind she was one smooth green dome: "at level 1 the hood is a green blob".)
     {
       const at = (j: number, a: number, lift: number): V3 => { const [y0, rx, rzF, rzB, cz] = HR[j]; return hpt(y0, a, cz, rx + lift, rzF + lift, rzB + lift + 0.02 * G(y0, 1.63, 0.05) * sm(2.2, 3.1, Math.abs(a)) + 0.028 * G(y0, 1.735, 0.03) * sm(2.5, 3.14, Math.abs(a)), lerp(3.1, 2.2, sm(1.43, 1.5, y0))); };
-      const thread: VOpt = { c: mul(cloak, 0.5), m: MAT.cloth, ao: 0.7 }, bind: VOpt = { c: mul(rgb(look.jerkin), 0.9), m: MAT.leather };
-      const seam: V3[] = []; for (let j = 1; j < HR.length; j++) seam.push(at(j, Math.PI, 0.002));
+      const thread: VOpt = { c: mul(cloak, ranger ? 1.42 : 0.5), m: MAT.cloth, ao: 0.7 }, bind: VOpt = { c: mul(rgb(look.jerkin), 0.9), m: MAT.leather };
+      const seam: V3[] = []; for (let j = 1; j < HR.length; j++) seam.push(ranger ? B.p(out[j][half]).add(v3(0,0,-.002)) : at(j, Math.PI, 0.002));
       seam.push(v3(0, 1.797, -0.012)); for (let j = HR.length - 1; j >= jt; j--) seam.push(at(j, 0, 0.002));
       B.tube(seam, () => [0.0042, 0.0085], 5, wHood, { up: AX, of: thread });
-      if (det >= 1) {
-        const hem: V3[] = []; for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2 - Math.PI, q = at(1, a, 0.003); q.y -= 0.03; hem.push(q); }
+      if (det >= 1 || ranger) {
+        const hem: V3[] = [];
+        if (ranger) {
+          // Rolled storm collar and saddle stitching follow the actual shell.
+          for (let i = 0; i < nh; i++) hem.push(B.p(out[0][i]).lerp(B.p(out[1][i]),.33));
+          for (const j of [4,5,6]) {
+            const band = out[j].map((v,i) => {
+              const p = B.p(v), a = i / nh * Math.PI * 2;
+              p.x *= j===4 ? .91 : 1.045;
+              p.y += .013 * Math.sin(3*a + j*.55) - .018 * Math.cos(a-.7);
+              p.z *= j===4 ? 1.14 : 1.22;
+              return p;
+            });
+            B.tube(band, () => [j===4 ? .012 : .022, .019], 7, wHood, {closed:true,up:AY,of:{c:rgb(j===6 ? 0xa14e24 : j===5 ? 0x73311f : 0x49261c),m:MAT.cloth}});
+          }
+          B.tube(hem, () => [.011,.005], 5, wHood, {closed:true,up:AY,of:{c:rgb(0xcf9454),m:MAT.cloth}});
+        } else for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2 - Math.PI, q = at(1, a, 0.003); q.y -= 0.03; hem.push(q); }
         B.tube(hem, () => [0.003, 0.011], 5, wHood, { closed: true, up: AY, of: bind });
         const face: V3[] = lo.map((i) => { const q = B.p(i, v3()); q.z += 0.004; return q; });
         B.tube(face, () => [0.0035, 0.0075], 5, wHood, { closed: true, up: AZ, of: bind });
@@ -446,7 +538,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     const Hn = (k: number, p: V3, o: V3): V3 => o.copy(p).sub(arms[k].Wr).multiplyScalar(f.arm * f.hand).add(arms[k].Wr1);
     const Hd = (p: V3, o: V3): V3 => o.copy(p).sub(N).multiplyScalar(f.head).add(N1);
     // which part each bone belongs to: 0 trunk and legs, 1 2 arms, 3 4 hands, 5 head
-    const part = S.bones.map((b) => { const n = b.name, k = n.endsWith('L') ? 0 : 1; return /^(upper|elbow|fore)[LR]$/.test(n) ? 1 + k : /^(hand|thumb\d|index\d|grip\d)[LR]$/.test(n) ? 3 + k : /^(head|eye[LR]|lid[LR]|hoodTip)$/.test(n) ? 5 : 0; });
+    const part = S.bones.map((b) => { const n = b.name, k = n.endsWith('L') ? 0 : 1; return /^(upper|elbow|fore)[LR]$/.test(n) ? 1 + k : /^(hand|thumb\d|index\d|grip\d|ring\d|little\d)[LR]$/.test(n) ? 3 + k : /^(head|eye[LR]|lid[LR]|hoodTip)$/.test(n) ? 5 : 0; });
     const by = (g: number, p: V3, o: V3): V3 => g === 0 ? T(p, o) : g < 3 ? A(g - 1, p, o) : g < 5 ? Hn(g - 3, p, o) : Hd(p, o);
     const p0 = v3(), q = v3(), acc = v3();
     for (let i = 0; i < B.count; i++) {
@@ -459,6 +551,7 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     S.bones.forEach((b, i) => { const pa = b.parent as THREE.Bone | null; if (pa && S.idx[pa.name] !== undefined) b.position.copy(S.rest[i]).sub(S.rest[S.idx[pa.name]]); else b.position.copy(S.rest[i]); });
   }
   const { mat, u } = charMaterial({ fx });
+  u.uWeathered.value = look.warden ? 1 : look.beard ? .54 : .16;
   u.uHair.value.setRGB(hair[0], hair[1], hair[2]);
   u.uEyeA.value.set(FACE.eyeX, FACE.eyeW * look.face.eye, FACE.hu * look.face.eye, FACE.hl * look.face.eye);
   u.uEyeB.value.set(FACE.tilt, FACE.mouthY, FACE.lipHalf, FACE.browY);
@@ -470,4 +563,49 @@ export function buildPerson(look: Look = HUNTER, detail = 1, fx?: CharFx): Perso
     root, mesh, skel: S, bone: S.by, look, face: F, mat, u, tris: B.tris, detail: det, torso: torsoPt, torsoW: wTorso,
     dim: { thigh: S.at('thighL').distanceTo(S.at('shinL')), shin: S.at('shinL').distanceTo(S.at('footL')), upper: S.at('upperL').distanceTo(S.at('foreL')), fore: S.at('foreL').distanceTo(S.at('handL')), hipY: S.at('thighL').y, ankle: S.at('footL').y },
   };
+}
+
+/** Maren pulls her hair from a low left part into a knot. Lay overlapping
+ * sweeps over the opaque scalp. Each sweep contains narrower silver strands. */
+function wardenLocks(B: MeshB, origin: V3, w: W, hair: RGB, detail: number): void {
+  const near = detail>=1;
+  const pt=(x:number,y:number,z:number)=>v3(x,y,z).add(origin);
+  const strand = (path:V3[],r:number,tint:RGB,normal:V3) =>
+    B.tube(path,t=>[r*.52*(1-.92*t*t),r*(1-.91*t*t)],r>.003?6:4,w,{up:normal,caps:true,
+      of:(_,i)=>({m:MAT.hair,c:mul(tint,.57+.48*Math.sin(Math.PI*i/(path.length-1))),ao:.86})});
+  for(const side of [-1,1]){
+    const n = near ? 16 : 7;
+    for(let j=0;j<n;j++){
+      const u=j/n, seed= Math.sin(j*7.29+side*6);
+      const wave=.003*seed;
+      const path=[
+        pt(.017+wave, .057+.042*u,.073-.046*u),
+        pt(.017+.028*side, .071+.037*u+wave,.08-.04*u+wave),
+        pt(.009+.051*side, .072+.029*u,.076-.047*u),
+        pt(.068*side, .048+.042*u+wave,.063-.039*u),
+        pt(.079*side, .027+.043*u+wave,.032-.029*u),
+        pt(.084*side, .012+.046*u+wave,-.014-.019*u),
+        pt(.073*side,.013+.031*u,-.064),
+        pt(.046*side,.022*u,-.101),
+        pt(0,.004,-.115)
+      ];
+      // Smooth the individual sweeps into the crown.
+      const comb=path.flatMap((p,i)=> i===path.length-1 ? [] : [p.clone().lerp(path[i+1],.22),p.clone().lerp(path[i+1],.78)]);
+      strand(comb, j%3===1 ? .008 : .004, mul(hair,.93+.25*seed),v3(side,.15,1));
+      if(near && j%2) strand(comb.map((p,i)=>p.clone().add(v3(.0028*side,.0025,.004*(1-i/10)))),.0009, rgb(j%3===1 ? 0x9b8b77:0x70625a),AY);
+    }
+    // A curled temple lock and the finer hairs that come free of it.
+    for(let j=0;j<(near?5:2);j++){
+      const k=j*.0018;
+      strand([pt(side*.056,.065,.067),pt(side*(.07+k),.034,.061-k),
+        pt(side*(.077+k),-.002,.045-k),pt(side*(.071+k),-.028,.046-k),
+        pt(side*(.070+k),-.047-.003*j,.055),pt(side*(.077+k),-.062-.005*j,.049+k)],
+        j===0?.005:.0012,mul(hair,j===3?2.1:.65+.21*j),AZ);
+    }
+    B.tube(ell(pt(.082*side,-.042,.007),AY,AZ,.009,.007,10),()=>[.0016,.0016],4,w,{closed:true,up:AX,of:{c:rgb(0xd39c50),m:MAT.metal}});
+  }
+  // Short brass pin through the bound knot.
+  const knot=pt(.009,.008,-.119);
+  B.tube(ell(knot,AX,AY,.026,.025,16),()=>[.024,.021],8,w,{closed:true,up:AZ,of:{c:hair,m:MAT.hair}});
+  B.tube([pt(-.058,.022,-.122),pt(.067,-.006,-.121)],()=>[.003,.003],6,w,{up:AZ,caps:true,of:{c:rgb(0xb68852),m:MAT.metal}});
 }

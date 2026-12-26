@@ -5,9 +5,9 @@
 import * as THREE from 'three';
 import { MAT, MeshB, v3, w1, type RGB, type V3, type VOpt } from './build';
 import type { Hold } from './motion';
-import type { Person } from './person';
+import { HUNTER, type Person } from './person';
 
-export interface Carry { /** weapon ids in loadout order */ loadout: (string | null)[]; /** the one in hand, or null */ drawn: string | null; /** charm icons on the belt */ charms: string[]; /** a cartridge belt across the chest */ bandolier?: boolean }
+export interface Carry { badges?: number; /** weapon ids in loadout order */ loadout: (string | null)[]; /** the one in hand, or null */ drawn: string | null; /** charm icons on the belt */ charms: string[]; /** a cartridge belt across the chest */ bandolier?: boolean }
 export const holdOf = (id: string | null): Hold => id === null ? null : id === 'bow' || id === 'starstring' ? 'bow' : id === 'revolver' || id === 'pistol' ? 'pistol' : 'rifle';
 
 const WOOD: RGB = [0.16, 0.095, 0.05], DARKWOOD: RGB = [0.075, 0.05, 0.035], STEEL: RGB = [0.2, 0.2, 0.215], BLACK: RGB = [0.035, 0.036, 0.04], BRASS: RGB = [0.5, 0.36, 0.14], HIDE: RGB = [0.2, 0.115, 0.06], CORD: RGB = [0.5, 0.45, 0.36];
@@ -42,6 +42,12 @@ function handgun(B: MeshB, revolver: boolean): void {
   }
   bar(B, [[0, 0.012, 0.012, 0.003], [0, -0.012, 0.022, 0.003], [0, -0.014, 0.045, 0.003], [0, 0.012, 0.055, 0.003]], metal(), 4);
 }
+/** The Lodge handoff uses the player's actual weapon, held by the barrel. */
+export function revolverGeometry(): THREE.BufferGeometry {
+  const b = new MeshB();
+  handgun(b, true);
+  return b.geometry(false);
+}
 function longgun(B: MeshB, id: string): void {
   if (id === 'crossbow') {
     bar(B, [[0, -0.045, -0.36, 0.019, 0.05], [0, -0.02, -0.22, 0.018, 0.036], [0, 0, -0.06, 0.017, 0.026], [0, 0.008, 0.12, 0.019, 0.024], [0, 0.008, 0.36, 0.016, 0.02]], wood(DARKWOOD), 8);
@@ -69,8 +75,44 @@ function longgun(B: MeshB, id: string): void {
   bar(B, [[0, 0.01, 0.16, 0.019, 0.022], [0, 0.012, 0.42, 0.016, 0.018]], wood(wc), 8);
   if (th) { for (const x of [-0.016, 0.016]) bar(B, [[x, 0.036, 0.16, 0.0165], [x, 0.036, 0.62, 0.0165], [x, 0.036, 0.626, 0.019], [x, 0.036, 0.66, 0.02]], metal(), 8); }
   else { bar(B, [[0, 0.036, 0.16, 0.0105], [0, 0.036, 0.74, 0.0095]], metal(), 8); bar(B, [[0, 0.014, 0.42, 0.008], [0, 0.014, 0.66, 0.008]], metal(), 6); }
+  if (!th) {
+    // The rifle's brass butt plate, bound cheek piece, barrel bands and rear sight.
+    bar(B, [[0,-.065,-.409,.017,.054],[0,-.065,-.398,.019,.057]],metal(BRASS));
+    for (let i=0;i<4;i++) {
+      const z = -.334+.02*i, y = -.05+.004*i;
+      bar(B, [[0,y,z,.022,.057-i*.002],[0,y+.003,z+.015,.022,.056-i*.002]],hide(i===2?HIDE:DARKWOOD));
+    }
+    for (const z of [.195,.38,.605]) {
+      const small = z > .42;
+      bar(B, [[0,.02,z,small?.012:.021,small?.026:.033],[0,.02,z+.017,small?.012:.021,small?.026:.033]],metal(z===.38?BRASS:BLACK));
+    }
+    bar(B, [[0,.045,.142,.013,.014],[0,.055,.17,.01,.012]],metal(BLACK),5);
+    for (const x of [-.017,.017]) for (const z of [-.01,.115])
+      bar(B, [[x,.018,z,.007],[x*1.27,.018,z,.006]], metal(BRASS),6,v3(0,1,0));
+  }
   // the lever loop, or the big gun's guard
   bar(B, [[0, 0.0, -0.01, 0.0035], [0, -0.035, 0.0, 0.0035], [0, -0.04, 0.07, 0.0035], [0, -0.03, 0.1, 0.0035], [0, 0.0, 0.11, 0.0035]], metal(), 4);
+}
+/** A load-bearing strap over the shoulder, slackening back toward the butt.
+ * The outer edge is rolled over contrasting hide and runs through a brass keeper. */
+function sling(B: MeshB, offset: number): void {
+  const points = [
+    [.086,1.445,-.179],[.133,1.49,-.11],[.163,1.502,-.038],
+    [.183,1.46,-.093],[.182,1.416,-.143],[.162,1.35,-.179],
+    [.126,1.254,-.201],[.083,1.163,-.215],[.012,1.064,-.224],
+    [-.075,.958,-.222],[-.128,.88,-.215],
+  ].map(([x,y,z],i)=>v3(x,y,z-offset*Math.max(0,(i-4)/6)));
+  B.tube(points,()=>[.029,.007],8,W0,{of:hide([.26,.096,.038])});
+  for (const side of [-1,1]) {
+    const hem = points.map((p,i)=>p.clone().add(v3(side*.022, i<5?0:-side*.01,-.005)));
+    B.tube(hem,()=>[.002,.002],4,W0,{of:hide([.55,.31,.13])});
+  }
+  const keeper = [.032,-.032].flatMap((h,i)=>(i?[1,-1]:[-1,1]).map(w=>points[6].clone().add(v3(w*.034+h*.43,h-w*.014,-.014+h*.18))));
+  B.tube(keeper,()=>[.004,.005],6,W0,{closed:true,up:v3(0,0,1),of:metal(BRASS)});
+  for (const i of [5,7,8,9]) {
+    const p=points[i];
+    bar(B,[[p.x,p.y,p.z-.005,.007],[p.x,p.y,p.z-.013,.006]],metal(i===8?BLACK:BRASS),6);
+  }
 }
 function quiver(B: MeshB, len: number): void {
   const pts = [[0, 0, 0.004, 0.03, 0.026], [0, 0, 0.02, 0.043, 0.036], [0, 0, 0.12, 0.045, 0.038], [0, 0, len - 0.05, 0.05, 0.042], [0, 0, len - 0.03, 0.054, 0.045], [0, 0, len, 0.053, 0.044]];
@@ -123,6 +165,16 @@ export function buildGear(P: Person, carry: Carry): THREE.BufferGeometry {
   const part = (f: (b: MeshB) => void, m: THREE.Matrix4, bone: number) => { const b = new MeshB(); f(b); B.merge(b, m, bone); };
   const back = v3(0, 0, -1);
   void back;
+  // The three lodge pins sit on the left shoulder. Gold rims, a different cut stone per career.
+  if (carry.badges) for (let i = 0; i < 3; i++) {
+    if (!(carry.badges & (1 << i))) continue;
+    const an = 0.42 + i * 0.21, p = P.torso(1.39, an, 0.023);
+    const out = P.torso(1.39, an, 0.055).sub(p).normalize();
+    part(b => {
+      bar(b, [[0,-0.008,0,0.011], [0,0.002,0,0.018], [0,0.006,0,0.016]], metal(BRASS), 8);
+      bar(b, [[0,0.006,0,0.013], [0,0.011,0,0.009], [0,0.012,0,0.002]], metal(i === 0 ? [0.8,0.72,0.47] : i === 1 ? [0.72,0.16,0.07] : [0.08,0.46,0.39]), 4 + i);
+    }, place(p, out, v3(0,1,0)), chest);
+  }
   if (bowId) {
     // the quiver over the right shoulder, on the cloak; its strap crosses the chest
     const base = v3(-0.035, 1.03, -0.222), mouth = v3(-0.15, 1.5, -0.212), ax = v3().copy(mouth).sub(base);
@@ -132,8 +184,11 @@ export function buildGear(P: Person, carry: Carry): THREE.BufferGeometry {
   }
   if (longId) {
     // slung muzzle up over the left shoulder, lying flat on the back
-    const dir = v3(0.33, 1, 0.045).normalize(), o = v3(-0.05, 1.08, -0.208 - (bowId ? 0.04 : 0));
-    part((b) => longgun(b, longId), place(o, dir, v3(-1, 0.3, 0)), chest);
+    const own = P.look === HUNTER, shift = bowId ? .056 : 0;
+    const dir = v3(own ? .55 : .33, 1, own ? .09 : .045).normalize();
+    const o = v3(-.05, own ? 1.145 : 1.08, (own ? -.24 : -.208) - shift);
+    if (own) part(b => sling(b,shift),new THREE.Matrix4(),chest);
+    part((b) => longgun(b, longId), place(o, dir, v3(-1, 0.3, 0)), own ? S.i('sling') : chest);
     strap(B, P, 1.44, 1.12, 1, [0.1, 0.075, 0.05], 0.013);
   }
   if (carry.bandolier) {
