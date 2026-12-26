@@ -1,0 +1,18 @@
+camera     tier     calls  (shad)      tris   (shadow)  cpu med  p95  fps*
+first      desktop   328   (126)    1.68 M    (573 k)    12.8  15.4   30
+lodge      desktop   364   (155)    1.40 M    (551 k)    12.1  15.2   30
+heartpine  desktop   175    (63)     880 k    (320 k)    10.6  13.0   30
+fight      desktop   279    (95)    1.28 M    (447 k)    10.3  12.4   30
+mines      desktop   305     (0)     380 k      (0 k)     4.5   5.8   30
+canopy     desktop   219    (87)    1.01 M    (338 k)    12.1  15.7   30
+heartwood  desktop    66     (0)     124 k      (0 k)     3.5   4.3   30
+first      phone     280    (85)     989 k    (229 k)     9.3  12.2   30
+lodge      phone     282   (127)     907 k    (354 k)    11.8  15.0   30
+heartpine  phone     186    (45)     609 k    (138 k)    11.0  13.3   30
+fight      phone     220    (70)     753 k    (251 k)    11.5  14.7   30
+mines      phone     260     (0)     317 k      (0 k)     5.6   6.4   30
+canopy     phone     152    (54)     576 k    (215 k)    18.9  22.7   30
+heartwood  phone      57     (0)     125 k      (0 k)     3.4   6.8   30
+cpu: ms of the frame callback (median, 95th pct); fps*: from rAF gaps, headless
+budget (forest cameras): desktop 1.80 M / 450 calls, phone 1.00 M / 300 calls
+ceiling (every camera, fails): desktop 2.10 M / 375 calls, phone 1.40 M / 330 calls

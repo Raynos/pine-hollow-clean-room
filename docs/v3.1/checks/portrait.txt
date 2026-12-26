@@ -1,0 +1,4 @@
+First request interrupted per resource. Total attempts { 'pine_roots.glb': 2, 'boughs.webp': 2 }
+Eye, facing and fov [ 222.49161991849542, 0.06, 0, 72.01323360693654, 1.2996000000000005 ]
+Family time 3.3494999999999964
+Returned to third person

@@ -1,0 +1,7 @@
+[INEFFECTIVE_DYNAMIC_IMPORT] src/world/mines.ts is dynamically imported by src/world/world.ts but also statically imported by src/main.ts, dynamic import will not move module into another chunk.
+✓ built in 32.11s
+  30.9s     96%    254  122ms  30.9s  plugin bake-static-caves · transform
+459 files, 82249062 bytes, all served unchanged over HTTP, including 374 voice clips.
+No errors detected in compressed data of .asset-cache/pine-hollow-v3.1.zip.
+a884e5e715374f50eb8f123bea00d53b27a2fa40eb7a0c58b7b48351d0fe676a  .asset-cache/pine-hollow-v3.1.zip
+03dc789213d995a7cb8f2ea07b4f8339e6d53b0d871f693ae60c6da17b5a6a7e  docs/v3.1/after-the-rain.mp4
