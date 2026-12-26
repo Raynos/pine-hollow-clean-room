@@ -173,8 +173,8 @@ const MEDIA_CLIPS = [
   }, ['', '', '']),
   CL('marens-handoff', 'Maren hands over the revolver', 8, { keep: true, poster: 0.35, views: ['p', 'l'] }, async (M, A) => {
     await stage(M, A, SPOT.lodge, { step: 'mq1_tracks:report', level: 1 });
-    await speak(M, A, 'warden', 1, 0.6);
-  }, async (M, A) => { await toLine(M, A, 2); await M.secs(7.4); }, ['', '', '']),
+    await speak(M, A, 'warden', 1, 1.6);
+  }, async (M, A) => { await M.secs(1.2); await toLine(M, A, 3); await M.secs(6.8); }, ['', '', '']),
   CL('the-king-freed', 'The Hollow King freed', 9, { keep: true, poster: 0.6 }, async (M, A) => {
     await stage(M, A, { near: 'crown', dir: [0, 1], d: 10 }, { step: 'mq9_king:king', level: 15 });
     const p = A.at('crown'); A._foes = [A.spawn('bs_king', p.x, p.z, { y: p.y, aggro: true, yaw: 0 })];

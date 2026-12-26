@@ -99,7 +99,7 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Stillwater Dock from the path above: the boardwalk running out over dark water between two moored boats, journal page 2 marked beside it. Weak: the camera looks steeply down and the hunter is cut by the slope, and ragged dark scraps hang in the air at the top left.
+- **What:** Stillwater Dock from the path above: the boardwalk running out over dark water between two moored boats, journal page 2 marked beside it. Weak: the camera looks steeply down and the hunter is cut by the slope, and pieces of a broken rock hang in the air at the top left.
 - **Where:** Stillwater Dock on the Stillwater, south of the lodge; the hunter at (-64, 138) on the path down.
 - **Why:** Ponds and lakes break the forest open (src/world/layout.ts).
 
