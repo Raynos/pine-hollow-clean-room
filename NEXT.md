@@ -1,8 +1,72 @@
-# Pine Hollow: where V1 stands and what comes next
+# Pine Hollow · Next session
 
-> The current build is [V3.1 · After the Rain](docs/v3.1/RESULTS.md).
-> See the [plan](docs/v3.1/PLAN.md), [interactive comparisons](docs/v3.1/index.html)
-> and [return to South Track](docs/v3.1/after-the-rain.mp4).
+## V3.1 · After the Rain · 26 December 2026
+
+**Start with a blind playtest of the shipped build.** The playable checkpoint is
+`dbae54c` on `main`. The last game code change was `0b55fab`. The 9/10 goal
+and a win over all three leading rooms on every criterion are still unscored.
+Keep these notes, the films and the scorecard away from first-time players.
+
+[Release evidence](docs/v3.1/RESULTS.md) · [Plan](docs/v3.1/PLAN.md) ·
+[Interactive comparisons](docs/v3.1/index.html) · [After the Rain](docs/v3.1/after-the-rain.mp4)
+
+### Pick up the build
+
+- The Mac mini preview was running at [localhost:54785](http://localhost:54785/)
+  at handoff. To restart from the checkout, run `pnpm build`, then
+  `pnpm exec vite preview --host 127.0.0.1 --port 54785 --strictPort`.
+  Continue uses the same browser profile and origin. Use a separate profile
+  for a fresh journey so the existing save stays intact.
+- The Mini's ignored `.asset-cache/` holds `pine-hollow-v3.1.zip`,
+  `pine-hollow-v3-remaster.zip` and `After-the-Rain-4K.mp4`. Preserve both game
+  archives for comparison. The [checksums](docs/v3.1/checks/build.txt) identify
+  the V3.1 ZIP and the committed 1080p film. The MacBook copy of the 4K film
+  played in QuickTime from `~/Movies/Pine-Hollow-JYGaNl/`.
+- For a focused check after blind play, tap **C**, walk about 3.5 m with **W**
+  on South Track, stop and press **U**. Look slightly left and down. Compare
+  sprinting from spawn and returning after the King. On touch, choose
+  **Settings → Field view → Watch the forest**. The [crossing](docs/v3.1/CROSSING.md)
+  reacts to the player. The eight-second film stages the return with a separate camera.
+
+### What passed
+
+- The build and [471 tests](docs/v3.1/checks/suite.txt) passed. All 459 files
+  matched over HTTP and in the ZIP. [30 input checks](docs/v3.1/checks/field-view.txt)
+  covered mounted exits, touch, title, Continue and simulated gamepad prompts.
+- The [accelerated campaign walk](docs/v3.1/checks/walk.json) finished all nine
+  chapters at level 15 in 47.9 simulated minutes, covering 11,699 m with zero
+  deaths or teleports. It preceded the last camera, deer and foliage refinements.
+- All [14 camera samples](docs/v3.1/checks/cameras.txt) passed. The phone preset
+  submitted 989,444 triangles on South Track, just 10,556 below the forest target.
+  Recheck that view before adding more detail. These were headless browser runs.
+
+### Next work, in order
+
+1. **Measure ordinary play.** Freeze the four revisions, hardware, settings and
+   saves. Run the [56 trials](docs/v3/SCORECARD.md) against Driftwood Isle,
+   Brasscap Mesa and Nine Dragon City 2 **Both Hands**. Follow the
+   [two-round review protocol](docs/V3-MASTER-PLAN.md#how-to-decide-whether-it-won).
+   Preserve raw losses, ties and unknowns. The target is at least 9 on every
+   row and a strict win against each peer.
+2. **Check real devices and a human campaign.** On MacBook and iPhone Safari,
+   play through the ending, Continue an older save, skip dialogue, retry a
+   boss and run a postgame expedition. Test a physical controller and listen
+   on speakers. On iPhone, check both orientations, cold and warm starts and
+   30 minutes in the worst area. Record frame times, render scale, heat and memory.
+3. **Capture the five [uncut portrait tests](docs/v3/MEGA-PLAN.md#the-five-ten-second-tests)**
+   with controls and HUD visible. Cover Stillwater, the sawmill, forge, lift
+   and King. Keep the ten seconds on either side of each action for review.
+4. **Fix the largest observed losses first.** Inspect [distant trees and wet
+   reflections](docs/v3.1/ROAD.md), the tightly folded foreleg and framing of
+   both deer in [portrait](docs/v3.1/frames/field-portrait.jpg). Check
+   [mouth timing](docs/v3.1/CAST.md) against speech and the
+   [15 optional Willem and Sorrel lines](docs/AUDIO.md#spoken-dialogue) still
+   using text. Repeat affected trials on the packaged build.
+
+## Earlier handoffs · V3, V2 and V1
+
+The remaining notes record older builds. Their scores, local processes and
+task lists describe those sessions. Use the V3.1 priorities above for current work.
 
 > For the playable V3 remaster, start with the [production results](docs/v3/production/RESULTS.md),
 > [production plan](docs/v3/MEGA-PLAN.md) and [Stillwater film](docs/v3/production/stillwater.mp4).
