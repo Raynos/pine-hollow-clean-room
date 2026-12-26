@@ -1,0 +1,30 @@
+PASS U hides HUD
+PASS caption and subtitle remain visible
+PASS U returns
+PASS watch before arming
+PASS arming exits
+PASS U holsters weapon
+PASS Escape shows settings
+PASS Escape closes settings
+PASS W moves and releases
+PASS mounted field view
+PASS right exit leaves rider seated
+PASS mounted field view
+PASS left exit leaves rider seated
+PASS next click starts mounted combat
+PASS title Close leaves cursor free
+PASS Continue accepts mouse click
+PASS phone settings
+PASS Watch the forest closes settings and hides controls
+PASS drag turns camera and stays in field view
+PASS tap restores controls
+PASS stick moves and releases
+PASS watch before damage
+PASS damage restores health display
+PASS danger prevents re-entry
+PASS stick moves and releases
+PASS held Y opens door once
+PASS KeyE dispatches once with pad connected
+PASS KeyF dispatches once with pad connected
+PASS Y speaks to Maren
+PASS Y boards canoe

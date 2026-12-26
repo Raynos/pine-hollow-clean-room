@@ -91,7 +91,7 @@ async function titleSettings() {
 }
 async function gamepadPrompts() {
   // Supply a standard pad to the live input poller and count actual use calls.
-  await evaluate(`(async () => {
+  await evaluate(`(() => {
     const {hud,player,rig,director,sim} = __ph;
     sim.grace(90);
     const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
@@ -107,9 +107,10 @@ async function gamepadPrompts() {
       rig.yaw=0; rig.pitch=0; rig.snap(player.body.position);
     };
     while(hud.lines.length) hud.advance();
-    const {HINGES,doorwayOf}=await import('/src/world/hinges.ts');
-    const door=HINGES[0], c=doorwayOf(door,{});
-    player.teleport(c.x+Math.sin(door.yaw)*1.3,c.y+0.05,c.z+Math.cos(door.yaw)*1.3);
+    // Start inside Hollow Lodge, 1.3 m behind the east door. Use the
+    // actual threshold in both Vite and the standalone production build.
+    player.teleport(-57.72,__ph.groundHeight(-58,116)+.75,116.35);
+    rig.yaw=.67+Math.PI; rig.pitch=0; rig.snap(player.body.position);
   })()`);
   const triangle = async () => {
     await evaluate('triangle.pressed=true');
