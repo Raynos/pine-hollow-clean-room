@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { audio } from '../audio/audio';
 import { TRAIL, Family, type Deer, type Approach } from '../game/crossing';
 import { STAG, buildBeast } from './beasts';
-import { V, type SkinRig, type RigBuilder, type RGB } from './rigs';
+import { V, type SkinRig, type RigBuilder, type Ring, type RGB } from './rigs';
 import { Terrain } from './terrain';
 
 const {sin,cos,PI}=Math;
@@ -34,7 +34,11 @@ function coat(mesh:THREE.SkinnedMesh,young:boolean){
       `:''}
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.83,.58)*(.58+.48*dapple),min(1.,ivory));
     }
-    #include <roughnessmap_fragment>`);
+    #include <roughnessmap_fragment>
+    if (vGlow > .5) {
+      diffuseColor.rgb=vColor.rgb;
+      roughnessFactor=.21;
+    }`);
   };
 }
 
@@ -53,25 +57,70 @@ function mask(r:RigBuilder,s:number,ear:string){
     r.panel([p(0,.79,.35),p(0,1,.34),p(1,.79,.35),p(1,1,.34)],rim);
     r.panel([p(0,.79,.35),p(0,0,-.09),p(1,.79,.35),p(1,0,-.09)],lining);
   }
-  // Narrow lid, pale orbital ring, dark tear duct, and a catchlight.
-  const spot=(x:number,y:number,z:number,w:number,c:RGB)=>{
-    r.blob('head',V(s*(x-.003),y,z-.002),V(s*x,y,z),[[0,w],[1,w*.89]],{seg:6,c});
-  };
+  // Elliptical iris with a transverse pupil. The front of the cornea sits
+  // proud of the orbital rim. Tag only the wet surface in the coat shader.
   const lid='brow'+ear;
   r.bone(lid,'head',s*.076,1.64,.955);
-  r.blob(lid,V(.078*s,1.634,.921),V(.057*s,1.625,.986),
-    [[0,.002],[.4,.0085],[1,.002]],{seg:7,c:[.15,.058,.018]});
-  r.blob('head',V(.079*s,1.597,.921),V(.065*s,1.594,1.004),
-    [[0,.005],[.45,.012],[1,.002]],{seg:6,c:rim});
-  spot(.101,1.624,.962,.0036,[2.4,2.3,2.24]);
-  spot(.073,1.606,.989,.008,[.04,.019,.007]);
-  spot(.028,1.507,1.237,.005,[.007,.003,.002]);
+  r.blob(lid,V(.079*s,1.634,.923),V(.064*s,1.625,.987),
+    [[0,.002],[.36,.007],[.7,.005],[1,.002]],{seg:8,c:[.17,.073,.024]});
+  r.blob('head',V(.078*s,1.598,.924),V(.068*s,1.595,.993),
+    [[0,.003],[.42,.008],[.75,.005],[1,.002]],{seg:8,c:rim});
+  const eye=(x:number,y:number,z:number)=>V(s*x,y,z);
+  r.blob('head',eye(.068,1.614,.951),eye(.087,1.614,.956),
+    [[0,.014],[.41,.016],[.65,.015],[.86,.012],[1,.004]],
+    {seg:16,sy:1.38,c:[.073,.028,.013],g:1});
+  r.blob('head',eye(.082,1.614,.955),eye(.088,1.614,.957),
+    [[0,.006],[.65,.0065],[1,.003]],{seg:12,sy:2.03,c:[.004,.002,.002],g:1});
+  r.blob('head',eye(.084,1.62,.962),eye(.087,1.62,.962),
+    [[0,.0028],[1,.0022]],{seg:8,c:[1.9,2,2.18],g:1});
+}
+
+// Carry the shoulder blade down to a broad triceps, a pointed elbow
+// and a narrow cannon. Weight the upper half to the chest as it glides
+// over the ribcage. The last rings follow the wrist and hoof exactly.
+function foreleg(r:RigBuilder,side:number,name:string,leg:Ring[],colors:RGB[]){
+  const bone=(id:string)=>r.bones.indexOf(r.by[id]);
+  const chest=bone('chest'),lower=bone(name+'1');
+  // Height, reach, half width and depth, outward offset, forearm influence.
+  // Projecting the upper-arm skin from the chest to the elbow transfers
+  // weight gradually even when the tip of the elbow is tucked against a rib.
+  const stations=[
+    [1.16,.346,.046,.073,.098,0],
+    [1.09,.368,.081,.127,.098,0],
+    [1.015,.381,.099,.155,.099,.01],
+    [.952,.384,.106,.163,.102,.025],
+    [.89,.378,.106,.159,.107,.065],
+    [.836,.366,.102,.15,.11,.136],
+    [.79,.362,.098,.14,.11,.23],
+    [.748,.359,.09,.124,.11,.35],
+    [.715,.36,.081,.107,.107,.52],
+    [.684,.362,.069,.089,.104,.68],
+    [.643,.366,.057,.067,.1,.86],
+    [.599,.37,.047,.05,.098,.97],
+    [.554,.373,.038,.039,.098,1],
+  ];
+  const rings:Ring[]=stations.map(([y,z,sx,sy,x,w])=>({
+    p:V(x*side,y,z),r:1,sx,sy,b0:lower,b1:chest,w1:1-w,c:colors[0],
+  }));
+  leg.forEach((ring,i)=>{
+    if(ring.p.y<.54)rings.push({...ring,c:colors[i].map(v=>v*.78) as RGB});
+  });
+  r.rings(rings,16);
 }
 
 function stag(young:boolean){
+  const nose=young ? 1.134 : 1.194;
   const r=buildBeast({
     ...STAG,antlers:undefined,healthy:true,earDetail:mask,
-    eyeR:young ? .021 : .018, ears:{...STAG.ears,h:.17,w:.113,out:.65},
+    eyeR:0, foreleg, ears:{...STAG.ears,h:.17,w:.113,out:.65},
+    skull:[
+      [.79,1.563,.049,.055],[.852,1.598,.082,.089],[.912,1.604,.086,.087],
+      [.954,1.596,.078,.079],[.996,1.584,.069,.071],
+      [lerp(1,nose,.31),1.566,.056,.056],[lerp(1,nose,.61),1.551,.047,.046],
+      [nose-.031,1.544,.046,.041],[nose-.012,1.542,.039,.034],[nose,1.546,.024,.022],
+    ],
+    jaw:[[.907,1.533,.059,.042],[.967,1.521,.054,.034],[1.018,1.513,.045,.026],
+      [nose-.071,1.503,.036,.021],[nose-.029,1.5,.033,.018],[nose-.011,1.502,.017,.01]],
     front:{...STAG.front,x:.098,r:[.065,.05,.031,.025]},
     rear:{...STAG.rear,x:.091,r:[.117,.068,.033,.024]},
     fur:{body:0,ruff:0,ridge:0,tail:0},
@@ -81,26 +130,28 @@ function stag(young:boolean){
   r.u.uSleek.value=.62;
   r.mesh.receiveShadow=true;
   r.u.uGlowAmt.value=0;
-  // A short bridge on a young face and a cream muzzle. The dark nose
-  // stays on the end of the bridge, together with the jaw and nostrils.
+  // Ease from the lower leg into the same pale undercoat and normals
+  // as the barrel. A bright rim at the point of contact reads as a seam.
   const a=r.mesh.geometry.attributes;
   for(let i=0;i<a.position.count;i++){
     const z=a.position.getZ(i), y=a.position.getY(i);
-    if(z>.99){
-      const bridge=.99+(z-.99)*(young ? .47 : .74);
-      a.position.setZ(i,bridge);a.aRest.setZ(i,bridge);
-      if(a.color.getX(i)>.16 && z>1.07 && y<1.54){
-        const v=smoothstep(z,1.07,1.22);
-        a.color.setXYZ(i,lerp(a.color.getX(i),.76,v),lerp(a.color.getY(i),.57,v),lerp(a.color.getZ(i),.37,v));
-      }
+    const bone=r.mesh.skeleton.bones[a.skinIndex.getX(i)].name;
+    if(z>1.016 && y<1.594 && a.color.getX(i)>.16){
+      const v=smoothstep(z,1.016,nose-.021);
+      a.color.setXYZ(i,lerp(a.color.getX(i),.76,v),lerp(a.color.getY(i),.57,v),lerp(a.color.getZ(i),.37,v));
     }
-    if(z<.52 && y>.63 && y<1.19){
-      const bone=r.mesh.skeleton.bones[a.skinIndex.getX(i)].name;
-      if(!/^[rf][lr][01]$/.test(bone))continue;
-      const cream=1-smoothstep(y,.7,1),rise=smoothstep(y,.63,.87);
-      a.color.setXYZ(i,lerp(a.color.getX(i),.46+.27*cream,rise),
-        lerp(a.color.getY(i),.20+.35*cream,rise),lerp(a.color.getZ(i),.071+.31*cream,rise));
-    }
+    if(y<.52 || y>1.19 || !/^[rf][lr][01]$/.test(bone))continue;
+    const front=bone[0]==='f';
+    const base=young ? [.64,.253,.065] : [.46,.198,.071];
+    const cream=(front ? .54 : .73)*smoothstep(1-y,.04,.26);
+    const rise=smoothstep(y,front ? .525 : .63,front ? .705 : .84);
+    const c=base.map((v,k)=>lerp(v,STAG.coat.pale[k]+.27,cream));
+    a.color.setXYZ(i,lerp(a.color.getX(i),c[0],rise),lerp(a.color.getY(i),c[1],rise),lerp(a.color.getZ(i),c[2],rise));
+    if(!front)continue;
+    const n=V(a.normal.getX(i),a.normal.getY(i),a.normal.getZ(i));
+    const rib=V(a.position.getX(i)/.038,(y-.977)/.084,Math.max(0,z-.345)*16).normalize();
+    n.lerp(rib,smoothstep(y,.602,.79)*.92).normalize();
+    a.normal.setXYZ(i,n.x,n.y,n.z);
   }
   coat(r.mesh,young);
   return r;
@@ -241,7 +292,7 @@ class Roe {
       f.stroke=contact;
       this.patch(i,f.sole,.136*size,alpha*.97*(1-smoothstep(liftFoot,0,.16)));
     }
-    this.patch(4,mesh.position,size*.76,alpha*(.38-lift*.82));
+    this.patch(4,mesh.position,size*.98,alpha*(.50-lift*1.08));
     this.shadow.geometry.attributes.position.needsUpdate=this.shadow.geometry.attributes.color.needsUpdate=true;
   }
 }

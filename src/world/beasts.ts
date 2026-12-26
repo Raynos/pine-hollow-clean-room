@@ -50,6 +50,8 @@ export interface BeastSpec {
   healthy?: boolean;
   /** Optional replacement for the pointed ear plus nearby details in the same skin. */
   earDetail?: (rig:RigBuilder, side:number, ear:string) => void;
+  /** Replace the stock foreleg while retaining its skeleton and hoof. */
+  foreleg?: (rig:RigBuilder, side:number, name:string, rings:Ring[], colors:RGB[]) => void;
   /** how high the tail lifts at a run, and how far the head hangs at rest */
   tailUp: number; headLow: number;
 }
@@ -272,7 +274,8 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
       cols.push(legC((i + t) / 3));
     }
     rs.push({ p: pts[3].clone(), r: 1, sx: L.r[3], sy: L.r[3], b0: bi(n + '2'), b1: bi(n + '2'), w1: 0 }); cols.push(legC(1));
-    R.rings(rs, s.tame ? 14 : 12, { shade: (_up, i) => s.tame ? cols[i] : mul(cols[i], 0.78) });   // skin under a coat is darker than the coat
+    if (L===s.front && s.foreleg) s.foreleg(R,sx,n,rs,cols);
+    else R.rings(rs, s.tame ? 14 : 12, { shade: (_up, i) => s.tame ? cols[i] : mul(cols[i], 0.78) });   // skin under a coat is darker than the coat
     legSpans.push([legV0, vcount(), L.mid[0] + (L.top[0] - L.mid[0]) * 0.3, L.top[0] + L.r[0] * 0.2]);
     // paw or hoof
     const [fw, fl, fh] = s.foot, fz = L.foot[1];
@@ -321,8 +324,10 @@ export function buildBeast(s: BeastSpec, base: RGB): SkinRig {
   for (const sx of [-1, 1]) {
     // eyes: a dark socket with a lit iris
     const e = V(sx * s.eye[0], s.eye[1], s.eye[2]);
-    R.blob('head', e.clone().add(V(-sx * 0.006, 0, -0.016)), e.clone().add(V(sx * 0.007, 0, 0.014)), [[0, s.eyeR * 0.9], [0.5, s.eyeR * 1.35], [1, s.eyeR * 0.5]], { seg: 7, c: [0.02, 0.016, 0.014] });
-    R.blob('head', e.clone().add(V(sx * 0.002, 0.001, -0.008)), e.clone().add(V(sx * 0.011, 0.001, 0.012)), [[0, s.eyeR * 0.5], [0.5, s.eyeR * 0.82], [1, s.eyeR * 0.3]], s.tame || s.healthy ? { seg: 6, c: [0.09, 0.07, 0.06] } : { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
+    if (s.eyeR > 0) {
+      R.blob('head', e.clone().add(V(-sx * 0.006, 0, -0.016)), e.clone().add(V(sx * 0.007, 0, 0.014)), [[0, s.eyeR * 0.9], [0.5, s.eyeR * 1.35], [1, s.eyeR * 0.5]], { seg: 7, c: [0.02, 0.016, 0.014] });
+      R.blob('head', e.clone().add(V(sx * 0.002, 0.001, -0.008)), e.clone().add(V(sx * 0.011, 0.001, 0.012)), [[0, s.eyeR * 0.5], [0.5, s.eyeR * 0.82], [1, s.eyeR * 0.3]], s.tame || s.healthy ? { seg: 6, c: [0.09, 0.07, 0.06] } : { seg: 6, g: 1, c: [0.1, 0.06, 0.02] });
+    }
     if (s.wolf) {
       if (s.closeCoat) {
         // Smaller dark pupil over a honey iris with a wet upper catchlight.

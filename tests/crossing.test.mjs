@@ -128,5 +128,18 @@ test('real skinned hooves stay on the same patch at 30 and 60 Hz, across the roa
   assert.equal(c.family.age,frozen);
   assert.equal(c.group.children.length,4);
   assert.equal(scene.children.length,1);
-  assert.ok(c.group.children.reduce((n,m)=>n+m.geometry.index.count/3*(m.castShadow?2:1),0)<20000);
+  const triangles=c.group.children.reduce((n,m)=>n+m.geometry.index.count/3*(m.castShadow?2:1),0);
+  console.log('Pair including both shadow casters and patches',triangles,'triangles');
+  assert.ok(triangles<24000);
+  for(const deer of [c.doe,c.calf]){
+    const {geometry,skeleton}=deer.rig.mesh, a=geometry.attributes;
+    for(const id of ['fl1','fr1']){
+      const bridge=new Set();
+      for(let i=0;i<a.position.count;i++){
+        if(skeleton.bones[a.skinIndex.getX(i)].name!==id || skeleton.bones[a.skinIndex.getY(i)].name!=='chest')continue;
+        if(a.skinWeight.getY(i)>.01 && a.skinWeight.getY(i)<.99)bridge.add(a.skinWeight.getY(i));
+      }
+      assert.ok(bridge.size>=8,'forearm blends into chest over multiple sections');
+    }
+  }
 });
