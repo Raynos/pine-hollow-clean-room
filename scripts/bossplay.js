@@ -44,7 +44,8 @@
     p.arsenal.equip(weapon);
   };
   const log = [], start = clock.now();
-  const positions=[];
+  const positions=[], counters=[];
+  p.bus.on('bossCounter',({feature})=>counters.push(feature));
   const phases = new Set(), adds = new Set(), attacks = new Set(), joined = new Set(), aliveAt = [];
   let peakAlive = 0;
   p.bus.on('enemyAttack',e=>{if(e.def===def.base)attacks.add(e.attack);});
@@ -71,7 +72,7 @@
     const seconds = elapsed() - (first ?? 0);
     log.push([won ? 'DONE' : 'STUCK', def.id, weapon, 'L' + P.level, seconds.toFixed(1) + 's',
       deaths + ' deaths' + (killers.length ? ' (' + killers.join(',') + ')' : ''), 'hurt ' + JSON.stringify(blows), hits + '/' + shots + ' hits', dodges + ' dodges', reloads + ' reloads',
-      'adds ' + joined.size + ' total, ' + peakAlive + ' peak', 'alive/5s ' + aliveAt.join(',')].join(' '));
+      'counters ' + counters.length, 'adds ' + joined.size + ' total, ' + peakAlive + ' peak', 'alive/5s ' + aliveAt.join(',')].join(' '));
     window.__trialMetrics={phases:[...phases],adds:adds.size,joined:joined.size,peakAlive,aliveAt,attacks:[...attacks],positions};
     if (won) log.push('THE_END');
     done = true; bot.stop();
@@ -114,7 +115,9 @@
       }
     }
     if (P.hp < P.maxHp * 0.45) p.hud.useTonic();
-    const aim = window.__fromSave ? p.sim.weakPoint(e,{x:0,y:0,z:0}) : {x:e.pos.x,y:e.pos.y + e.def.height * 0.55 * e.scale / (e.def.scale ?? 1),z:e.pos.z};
+    const fieldTarget = p.sim.counters?.get(e);
+    const aim = fieldTarget?.open && def.id!=='bs_ashmantle' ? fieldTarget.centre :
+      (window.__fromSave || p.sim.knots.has(e)) ? p.sim.weakPoint(e,{x:0,y:0,z:0}) : {x:e.pos.x,y:e.pos.y + e.def.height * 0.55 * e.scale / (e.def.scale ?? 1),z:e.pos.z};
     const cam = p.gfx.camera.position, dx = aim.x - cam.x, dz = aim.z - cam.z;
     const d = Math.hypot(dx, dz), y = aim.y;
     const yaw = Math.atan2(-dx, -dz);

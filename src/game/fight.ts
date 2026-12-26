@@ -120,7 +120,14 @@ export class Fight {
       if (e.state === 'dying' || e.state === 'dead') continue;
       const t = this.aims[n] ?? (this.aims[n] = { x: 0, y: 0, z: 0, r: 0 });
       const k = e.scale / (e.def.scale ?? 1);
-      t.x = e.pos.x; t.z = e.pos.z; t.y = e.pos.y + e.def.height * k * 0.55; t.r = e.def.radius * k; n++;
+      t.x = e.pos.x; t.z = e.pos.z; t.y = e.pos.y + e.def.height * k * 0.55; t.r = e.def.radius * k;
+      const knot=this.sim.knots.get(e);
+      if(knot){this.sim.weakPoint(e,t); t.r=knot.radius;}
+      n++;
+      const prop = this.sim.counters.get(e);
+      if (prop?.open && e.boss?.id!=='bs_ashmantle') {
+        this.aims[n++]={...prop.centre,r:prop.radius};
+      }
     }
     this.aims.length = n;
     return this.aims;

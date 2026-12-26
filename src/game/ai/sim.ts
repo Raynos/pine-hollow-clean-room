@@ -1,6 +1,8 @@
+import { canCounter, counters, freshCounter, type Counter } from './counters';
 // Enemy simulation for Pine Hollow: camp streaming, perception, local steering, behaviours,
 // telegraphed attacks, enemy projectiles and hit volumes. No three.js, no DOM.
 // Allocation-free per frame in steady state; spawns and bus events allocate (they are rare).
+import { antler, releaseDamage, type Knot } from './crown';
 import type { AttackDef, BossDef, BossPhase, CampDef, EliteDef, EnemyDef, GameEvents, Vec3 } from '../types';
 import { BOSSES, CAMPS, ELITES, ENEMIES } from '../data';
 import { bus as globalBus, type EventBus } from '../events';
@@ -106,7 +108,8 @@ class Mob implements Enemy {
   // lane R4-B, bosses: adds over this fight (BossDef.addBudget) and the waves on their way
   addsTotal = 0; waves: Wave[] = [];
   // cannot reach: seconds without reaching the hunter, best gap so far; on guard after giving up
-  noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0;
+  drivenUntil = 0;
+  noReachT = 0; bestGap = 1e9; guarded = false; guardT = 0; nextKnotHint = 0;
   // a boss with the hunter out of its fight (SIM.bossOut): seconds so far, and whether the hunter is beyond its leash now
   outT = 0; away = false;
   // relation to the player, refreshed every tick
@@ -130,6 +133,11 @@ class Mob implements Enemy {
 }
 
 export class EnemySim {
+  readonly counters = new WeakMap<Enemy,Counter>();
+  readonly knots = new WeakMap<Enemy,Knot>();
+  /** The two forks of the amber vein on the last visible shoulder pose. */
+  readonly seams = new WeakMap<Enemy,[Vec3,Vec3]>();
+  readonly split = new WeakSet<Enemy>();
   /** alive + dying enemies; order is not stable */
   readonly enemies: Enemy[];
   /** live enemy projectiles (+ ones that ended this update with alive=false) */
@@ -264,8 +272,9 @@ export class EnemySim {
       if (m.state === 'dying') {
         m.stateTime += dt;
         m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
-        this.fall(m, dt);
         m.moveSpeed = 0;
+        if (m.boss?.id === 'bs_king') this.walkFree(m, dt);
+        else this.fall(m, dt);
         if (m.stateTime >= m.stateDur) this.removeAt(i);
         continue;
       }
@@ -316,7 +325,14 @@ export class EnemySim {
     for (let i = 0; i < this.mobs.length; i++) {
       const m = this.mobs[i];
       if (m.state === 'dying') continue;
-      const wr = m.def.weakPoint.radius * m.hitK + radius;
+      const prop = this.counters.get(m);
+      if (prop?.open && this.time >= prop.next && m.boss?.id !== 'bs_ashmantle') {
+        const c = prop.centre;
+        const contact = raySphere(ox,oy,oz,dx,dy,dz,c.x,c.y,c.z,prop.radius+radius);
+        if (contact>=0 && contact<bestT) { best=m; bestT=contact; bestWeak=true; }
+      }
+      const knot = this.knots.get(m);
+      const wr = (knot?.radius ?? m.def.weakPoint.radius * m.hitK) + radius;
       // broad phase: sphere around the whole creature
       const cy = m.pos.y + m.h * 0.5;
       const br = Math.max(m.h * 0.5, Math.abs(m.wpY - m.h * 0.5)) + m.r + wr + radius + m.wpF;
@@ -329,9 +345,16 @@ export class EnemySim {
       if (y1 < y0) { y0 = y1 = m.pos.y + m.h * 0.5; }
       const tb = rayVCapsule(ox, oy, oz, dx, dy, dz, m.pos.x, y0, y1, m.pos.z, r);
       const weakPoint=this.weakPoint(m,this.sp);
-      const tw = raySphere(ox, oy, oz, dx, dy, dz, weakPoint.x,weakPoint.y,weakPoint.z,wr);
+      let tw = raySphere(ox, oy, oz, dx, dy, dz, weakPoint.x,weakPoint.y,weakPoint.z,wr);
+      const seam = this.seams.get(m);
+      if (seam && !this.split.has(m)) {
+        for (const p of seam) {
+          const contact=raySphere(ox,oy,oz,dx,dy,dz,p.x,p.y,p.z,0.129*m.scale+radius);
+          if(contact>=0 && (tw<0 || contact<tw)) tw=contact;
+        }
+      }
       let t = -1, weak = false;
-      if (tw >= 0 && (tb < 0 || tw <= tb + 2 * wr)) { t = tw; weak = true; } else if (tb >= 0) t = tb;
+      if (tw >= 0 && (knot || tb < 0 || tw <= tb + 2 * wr)) { t = tw; weak = true; } else if (tb >= 0) t = tb;
       if (t >= 0 && t <= bestT) { best = m; bestT = t; bestWeak = weak; }
     }
     if (!best) return null;
@@ -356,6 +379,8 @@ export class EnemySim {
   /** weak-point centre of an enemy (for aim assist / debug) */
   weakPoint(e: Enemy, out: Vec3): Vec3 {
     const m = e as Mob;
+    const knot = this.knots.get(e);
+    if(knot){ Object.assign(out,knot.centre); return out; }
     const pose=m.state==='attack'?m.motion.attackHead:m.state==='windup'?m.motion.windupHead:undefined;
     let fwd=m.wpF,up=m.wpY;
     if(pose){
@@ -383,6 +408,33 @@ export class EnemySim {
       return;
     }
     amount = Math.max(0, amount);
+    if (m.boss?.id === 'bs_king') {
+      const side = antler(m.hp,m.maxHp);
+      const knot = this.knots.get(m);
+      const hit = info.part==='weak' && !info.by && !!knot && knot.side===side &&
+        hypot(knot.centre.x-info.point.x, knot.centre.y-info.point.y, knot.centre.z-info.point.z)<=knot.radius+0.24;
+      amount = releaseDamage(m.hp,m.maxHp,amount,hit);
+      if (!amount) {
+        if(this.time >= m.nextKnotHint) {
+          this.bus.emit('toast', {text:'Spare the stag. Shoot the bright knot on his antler.',kind:'warn'});
+          m.nextKnotHint=this.time+3;
+        }
+        return;
+      }
+      if (side === -1 && m.hp-amount <= m.maxHp/8) this.bus.emit('toast',{text:'One bond left. The other antler!',kind:'good'});
+    }
+    const prop = this.counters.get(m);
+    if (m.boss && prop?.open && this.time>=prop.next && !info.by && info.part==='weak') {
+      const c = prop.centre, p = info.point;
+      if (Math.hypot(c.x-p.x,c.y-p.y,c.z-p.z) <= prop.radius+0.21 &&
+          counters[m.boss.id].feature !== 'plate' && this.breakGuard(m,prop)) {
+        amount += m.maxHp * 0.048;
+      }
+    }
+    if (info.part==='weak' && amount>0 && !this.split.has(m)) {
+      const p=info.point;
+      if (this.seams.get(m)?.some(s=>hypot(p.x-s.x,p.y-s.y,p.z-s.z)<0.19*m.scale+0.07)) this.split.add(m);
+    }
     m.hp -= amount; this.lastPart = info.part;
     if (m.elite && m.hp > 0) { const t = trickDue(m.elite.id, (m.hp + amount) / m.maxHp, m.hp / m.maxHp); if (t) this.legendTrick(m, t); }
     const killed = m.hp <= 0;
@@ -446,6 +498,12 @@ export class EnemySim {
     m.maxHp = m.hp = Math.max(1, enemyHp(def, level, m.copts));
     m.stagMax = rare ? 1.6 : SIM.staggerMax;
     for (let i = 0; i < def.attacks.length; i++) m.cd[i] = rng() * 0.4 * def.attacks[i].cooldown;
+    // Ashmantle opens at range. A random initial cooldown on this attack
+    // used to send him into melee before the hunter could bait the plate.
+    if (def.id==='b_ashmantle') {
+      const rush=def.attacks.findIndex(a=>a.kind==='charge');
+      if(rush>=0) m.cd[rush]=0;
+    }
     m.seed = rng() * TAU; m.orbitR = 6 + rng() * 3; m.orbitSign = rng() < 0.5 ? -1 : 1; m.strafeSign = m.orbitSign;
     m.holdR = holdRadius(rng());
     // the body: a knee-high step scaled to the creature (0.45 m for a wolf), a sweep radius that keeps
@@ -531,7 +589,7 @@ export class EnemySim {
   private bound(m: Mob): boolean { return m.group !== null && !m.boss; }
 
   /** Nothing notices the hunter during a respawn's grace, nor while on safe ground. */
-  private noticeBlocked(m: Mob): boolean { return this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)) || !!m.group?.hush || this.calmNow; }
+  private noticeBlocked(m: Mob): boolean { return m.drivenUntil>this.time || this.graceT > 0 || (this.safeIn !== null && this.bound(m)) || (m.boss !== undefined && this.beyondLeash(m)) || !!m.group?.hush || this.calmNow; }
 
   // =============================================================================================
   // attack slots (slots.ts)
@@ -723,6 +781,19 @@ export class EnemySim {
   // =============================================================================================
   // per-enemy brain
 
+  /** A ruse, a pressure release or a diverted current. No death event, loot or
+   * hunt credit. The pack resumes its normal patrol after the hunter passes. */
+  scatterCamps(camps: readonly string[], seconds=18): void {
+    if (!(seconds>0)) return;
+    for(const m of this.mobs) {
+      if(m.drivenUntil>this.time || m.boss || m.elite || !m.camp || !camps.includes(m.camp) || m.hp<=0) continue;
+      this.cancelAttack(m);
+      m.aggro=false; m.alertT=-1; m.slot=false;
+      m.drivenUntil=this.time+seconds;
+      this.setState(m, 'flee', seconds);
+    }
+  }
+
   private think(m: Mob, dt: number): void {
     m.stateTime += dt;
     m.hitFlash = Math.max(0, m.hitFlash - SIM.hitFlashDecay * dt);
@@ -737,6 +808,15 @@ export class EnemySim {
     if (m.guardT > 0) m.guardT -= dt;
     m.desSpeed = 0; m.hasFace = false; m.forced = false;
     this.relate(m);
+    if (m.drivenUntil>this.time) {
+      m.aggro=false; m.alertT=-1;
+      if(m.beh!=='turret' && m.pd<27 && m.stateTime<7) this.away(m,m.def.runSpeed);
+      return;
+    }
+    if (m.drivenUntil>0) {
+      m.drivenUntil=0;
+      this.startReturn(m);
+    }
 
     if (m.alertT >= 0 && !m.aggro) {
       m.alertT -= dt;
@@ -871,6 +951,7 @@ export class EnemySim {
     this.bus.emit('enemyAlert', { enemyId: m.id, def: m.def.id, pos: v3(m.pos.x, m.pos.y, m.pos.z) });
     if (m.boss && !m.bossActive) {
       m.bossActive = true; m.addsTotal = 0;
+      if (counters[m.boss.id]) this.counters.set(m, freshCounter());
       this.hushGround(m, true);
       this.bus.emit('bossStart', { boss: m.boss.id });
       const p0 = m.phases[m.phase];   // a resumed fight opens at the phase it reached, adds and all
@@ -1381,6 +1462,16 @@ export class EnemySim {
   // ---------------------------------------------------------------------------------------------
   // attacks
 
+  private breakGuard(m: Mob, prop: Counter): boolean {
+    const rule = counters[m.boss!.id];
+    if (this.time<prop.next || !canCounter(rule.feature,m)) return false;
+    prop.open=false; prop.next=this.time+rule.recovery; prop.struck=this.time; prop.hits++;
+    this.enterStagger(m,rule.time,STAGGER.bossImmune,0);
+    this.bus.emit('bossCounter',{feature:rule.feature, pos:v3(prop.centre.x,prop.centre.y,prop.centre.z)});
+    this.bus.emit('toast',{text:rule.result,kind:'good'});
+    return true;
+  }
+
   private startAttack(m: Mob, i: number): void {
     const a = m.def.attacks[i];
     m.atkIdx = i; m.attack = a; m.intent = -1; m.hitDone = false; m.attackAt = this.time; m.backT = 0;
@@ -1501,6 +1592,11 @@ export class EnemySim {
       return;
     }
     if (m.state === 'attack') {
+      if (m.boss?.id==='bs_ashmantle' && a.kind==='charge') {
+        const prop=this.counters.get(m);
+        if (prop?.open && Math.hypot(m.pos.x-prop.centre.x,m.pos.z-prop.centre.z)<prop.radius+m.r &&
+            this.breakGuard(m,prop)) return;
+      }
       this.activeTick(m, a, dt);
       if (m.state === 'attack' && m.stateTime >= m.stateDur) this.beginRecover(m, a, 1);
       return;
@@ -2031,10 +2127,30 @@ export class EnemySim {
   // ---------------------------------------------------------------------------------------------
   // death / removal
 
+  // The freed stag uses the non-targetable retirement state. He bows, then walks
+  // toward the open centre of the bowl, stopping short of another piece of cover.
+  private walkFree(m: Mob, dt: number): void {
+    if (m.stateTime < 3.7) return;
+    // If freed at his home mark, head for the open north lip instead.
+    const dx = m.home.x - m.pos.x, dz = m.home.z - 6 - m.pos.z;
+    const d = Math.hypot(dx,dz);
+    const turn = Math.atan2(dx,dz) - m.yaw;
+    const arc = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (d > 0.8) m.yaw += clamp(arc, -dt*1.6, dt*1.6);
+    if (Math.abs(arc) > 0.44 || d < 0.8) return;
+    const step = Math.min(1, m.stateTime-3.7) * dt * 1.87;
+    const x = m.pos.x+step*dx/d, z = m.pos.z+step*dz/d;
+    const y = this.world.floorY(x,m.pos.y+0.3,z);
+    if (y === null || Math.abs(y-m.pos.y)>0.3 ||
+        this.world.clear && !this.world.clear(x,y,z,0.7,0.2,2)) return;
+    m.pos.x=x; m.pos.z=z; m.pos.y=y;
+    m.moveSpeed = step / Math.max(dt,0.00001);
+  }
+
   private kill(m: Mob, by?: string): void { // lane F hook: by
     this.cancelAttack(m);
     m.hp = 0; m.aggro = false; m.alertT = -1;
-    this.setState(m, 'dying', SIM.dyingDur);
+    this.setState(m, 'dying', m.boss?.id === 'bs_king' ? 12 : SIM.dyingDur);
     // the body keeps its own momentum plus a shove along the shot (a big body less), then falls() to rest
     const kn = (m.hitK > 0 && this.lastPart === 'weak' ? FLINCH.deathKnockWeak : FLINCH.deathKnock) / Math.max(1, m.r / 0.5);
     m.vel.x = m.vel.x * 0.8 + m.lastHitDir.x * kn; m.vel.z = m.vel.z * 0.8 + m.lastHitDir.z * kn; m.vel.y = 0; m.vy = 0; m.moveSpeed = 0;
@@ -2235,7 +2351,8 @@ export class EnemySim {
     if (!m.flies) return;
     if (m.state === 'attack' && m.attack && m.attack.kind === 'dive') return;
     const bob = Math.sin(this.time * 1.7 + m.seed) * 0.35;
-    const ty = m.floorRef + m.hover + bob;
+    const clipped = m.boss?.id==='bs_stormcrest' && this.time-(this.counters.get(m)?.struck ?? -99)<2.9;
+    const ty = m.floorRef + (clipped ? 1.2 : m.hover) + bob;
     const dy = ty - m.pos.y;
     const maxV = 4 * dt;
     m.pos.y += dy > maxV ? maxV : dy < -maxV ? -maxV : dy;
