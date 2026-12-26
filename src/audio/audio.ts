@@ -12,6 +12,7 @@
 import { TRIMS } from './mix-trims';
 import { speech } from './speech';
 import { Ambience } from './ambience';
+import { Throughfall, type ThroughfallFrame } from './throughfall';
 import { CombatAudio } from './combat';
 import { bus } from '../game/events';
 import type { Enemy } from '../game/ai/types';
@@ -119,6 +120,7 @@ export class AudioEngine implements Audio3D {
   }
   private supported: boolean;
   private bank!: Bank;
+  private foley?: Throughfall;
   private vols: Volumes = loadVolumes();
   private env: Env = 'forest';
   private wetness = 1;
@@ -296,6 +298,7 @@ export class AudioEngine implements Audio3D {
     }
 
     this.ambience = new Ambience(ac, this.bank, this.ambBus, this.ambRev);
+    this.foley = new Throughfall(this.bank, this.ambBus, this.sfxBus);
     this.musicEng = new Music(ac, this.bank, this.musicBus, this.bank.ir('music', MUSIC_IR));
     this.taps = { pre, sfx: this.sfxBus, ambience: this.duckA, music: this.duckM, reverb: this.revOut, echo: this.echoOut, menu: this.menuBus };
 
@@ -738,6 +741,10 @@ export class AudioEngine implements Audio3D {
   }
 
   // ───────────────────────── per frame ─────────────────────────
+
+  throughfall(dt: number, frame: ThroughfallFrame): void {
+    if (!this.paused && !this.hidden()) this.foley?.update(dt,frame,this.vols);
+  }
 
   update(_dt: number): void {
     const ac = this.ac;
