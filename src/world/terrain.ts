@@ -10,6 +10,11 @@ const STEP = 2; // metres per quad
  *  starts sliding onto the half-density surface and where it is there (metres from the lens, level), skirt depth */
 export const LOD_CH = 30, LOD_NEAR = 120, LOD_FAR = 160, SKIRT = 0.6;
 
+/** Opening lanterns, world x, z and yaw. The timber, packing and earth share these centres. */
+export const TRACK_LAMPS = [[-.6,212,1.57],[5.9,196,-1.57]] as const;
+const trackContact = TRACK_LAMPS.map(([x,z]) =>
+  `length(wp.xz-vec2(${x.toFixed(2)},${z.toFixed(2)}))`).join(',');
+
 // Store the vector to the cart road at each metre, so bilinear sampling
 // across its centre keeps the two wheel marks separate even on a bend.
 // The blue channel holds contact shade beneath the forest and root flare.
@@ -146,7 +151,9 @@ export class Terrain {
                        + nT.a*.14 + wheel*.24 - stone*.29 - lip*.1;
           float head = hollow + .19*uSoil - .847 - (1.-gn.y)*3.2;
           float edge = min(.085,.028 + footprint*.66);
-          float basin = wT*smoothstep(.90,.99,gn.y)*smoothstep(.02,.29,uSoil);
+          // Churned-up packing interrupts the puddle around each lamp foot.
+          float post = 1.-smoothstep(.082,.32,min(${trackContact})+(fracture-.5)*.105);
+          float basin = wT*smoothstep(.90,.99,gn.y)*smoothstep(.02,.29,uSoil)*(1.-post);
           float pud = basin*smoothstep(-edge,edge,head);
           float soak = basin*smoothstep(-.19,-.018,head);
           float closePool = 1.-smoothstep(.018,.106,footprint);
@@ -182,6 +189,8 @@ export class Terrain {
           alb = mix(alb, aT.rgb*vec3(.98,.90,.72),shore*.78);
           alb *= 1.-.68*bed.b;
           phAO *= 1.-.62*bed.b;
+          alb *= 1.-.59*post;
+          phAO *= 1.-.57*post;
           alb *= 1.-.23*rain;
           alb *= mix( 1.0, 0.55, wet );
           phRough = mix( phRough, 0.21, damp * 0.91 );

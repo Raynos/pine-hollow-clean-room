@@ -8,6 +8,7 @@ import { logShell } from './shell';
 import { furnish } from './rooms';
 import { anchorHome } from './homeplan';
 import { crossings, groundHeight, poi, POND } from './layout';
+import { Terrain, TRACK_LAMPS } from './terrain';
 import type { Lamps } from './lamps';
 
 let seed = 99; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -137,7 +138,10 @@ function lodgeEntry(k: Kit, y: number): void {
     k.limb('pale', [[5.1, y + 3.36, 0, 0.08], [5.22, y + 3.52, s * 0.5, 0.064],
       [5.17, y + 3.74, s * 0.77, 0.046], [5.14, y + 4.13, s * 0.87, 0.006]], { seg: 6, steps: 9 });
     for (const [z, h, len] of [[0.26, 3.43, 0.36], [0.52, 3.53, 0.62], [0.72, 3.68, 0.32]]) {
-      k.log('pale', 5.2, y + h, s * z, 5.29, y + h + len, s * (z - 0.1), 0.047, { seg: 5, r2: 0.004 });
+      const broken = s < 0 && z === 0.72;
+      const rise = broken ? 0.16 : len + s * 0.024;
+      k.limb('pale', [[5.2, y + h, s * z, 0.047], [5.28, y + h + rise * 0.46, s * (z - 0.065), 0.032],
+        [5.29, y + h + rise, s * (z - 0.084), broken ? 0.023 : 0.003]], { seg: 5, steps: 4, cap: broken });
     }
     // Split wooden gutters, patched with iron straps and draining to either end.
     for (const x of [5.28, 5.44]) k.beam('dark', x, y + 2.65, 0, x, y + 2.54, s * 8.39, 0.065, 0.15);
@@ -184,19 +188,22 @@ function lodgeSkull(k: Kit, y: number): void {
   // Bevelled crosscut plaque. The dark reveal separates the bleached bone from the wood.
   k.log('logs', 4.84, y + 3.39, 0, 5.05, y + 3.39, 0, 0.37, { seg: 10, r2: 0.37 });
   k.log('old', 5.05, y + 3.39, 0, 5.1, y + 3.39, 0, 0.37, { seg: 10, r2: 0.32 });
-  k.log('dark', 5.1, y + 3.39, 0, 5.124, y + 3.39, 0, 0.293, { seg: 10 });
+  k.log('dark', 5.09, y + 3.39, 0, 5.124, y + 3.39, 0, 0.293, { seg: 10 });
   for (const s of [-1, 1]) {
     const p = (x: number, h: number, z: number) => [x, y + h, s * z];
     const crown = p(5.19, 3.57, 0), brow = p(5.32, 3.4, 0), bridge = p(5.34, 3.23, 0);
     const temple = p(5.19, 3.49, 0.157), cheek = p(5.23, 3.22, 0.105);
     const back = p(5.11, 3.37, 0.15), jaw = p(5.12, 3.16, 0.068);
     const tip = p(5.37, 3.055, 0), tooth = p(5.32, 3.015, 0.046);
+    const heel = p(5.24, 3.05, 0.037), palate = p(5.29, 3.02, 0);
     k.tri('pale', [crown, temple, brow]);
     k.quad('pale', [crown, temple, back, p(5.1, 3.51, 0)], true);
     k.quad('pale', [back, cheek, jaw, p(5.11, 3.15, 0)], true);
     k.quad('pale', [bridge, cheek, tooth, tip], true);
-    k.quad('pale', [cheek, jaw, p(5.24, 3.05, 0.037), tooth], true);
-    k.tri('dark', [tip, tooth, p(5.29, 3.02, 0)]);
+    k.quad('pale', [cheek, jaw, heel, tooth], true);
+    k.quad('pale', [jaw, heel, palate, p(5.11, 3.15, 0)], true);
+    k.tri('pale', [heel, tooth, palate]);
+    k.tri('dark', [tip, tooth, palate]);
     // A raised orbital rim turns inward to a recessed socket.
     const face = [brow, temple, back, cheek, bridge];
     const rim = [p(5.312, 3.36, 0.069), p(5.3, 3.39, 0.158), p(5.25, 3.32, 0.182),
@@ -345,8 +352,18 @@ function startCamp(physics: Physics, lamps: Lamps): THREE.Group {
   // where the ranger walks in: a wayside shrine-post, a cold fire, a lantern to pull the eye up the track
   const k = new Kit(2, groundHeight(2, 226), 226, 0);
   signpost(k, 3.4, groundHeight(5.4, 220) - k.y, -6, [[3.91, 'Hollow Lodge'], [1.7, "Tanner's Camp"]]);   // up the track, and east
-  lampPost(k, -2.6, groundHeight(-0.6, 212) - k.y, -14, 1.57);
-  lampPost(k, 3.9, groundHeight(5.9, 196) - k.y, -30, -1.57);
+  for(const [x,z,yaw] of TRACK_LAMPS) {
+    lampPost(k,x-k.x,groundHeight(x,z)-k.y,z-k.z,yaw);
+    // A few wedging stones on the uphill side. Sink each in the actual
+    // sloping mesh, clear of the cart ruts, with no change to the collider.
+    kitHold(()=>{
+      for(const [dx,dz,w,h,d] of [[-.077,.072,.19,.154,.136],[.051,.1,.131,.078,.09],
+          [.075,-.065,.128,.12,.092],[-.17,.14,.082,.049,.063]]){
+        const a=x+dx*Math.sign(yaw),b=z+dz;
+        k.stone('rock',a-k.x,Terrain.heightAt(a,b)-k.y-.008,b-k.z,w,h,d,yaw*.35);
+      }
+    });
+  }
   lamps.add(k.lamps, k.fires, k.smokes);
   return k.finish(physics, 'start');
 }
