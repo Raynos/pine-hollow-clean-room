@@ -15,6 +15,8 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 - [Mossfall](#mossfall)
 - [Brakkenhold Gate](#brakkenhold-gate)
 - [The Old Bridge](#the-old-bridge)
+- [Ashcloak Camp](#ashcloak-camp)
+- [The Listening Stones](#the-listening-stones)
 - [The Market Hall: a stall and its keeper](#the-market-hall-a-stall-and-its-keeper)
 - [The Market Hall](#the-market-hall)
 - [Glimmerdeep](#glimmerdeep)
@@ -30,7 +32,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The foot of the Heartpine from Elk Meadow, the low sun behind its flank, lift ropes running off it, a younger pine dark on the right.
+- **What:** The foot of the Heartpine from Elk Meadow: its trunk and flared roots fill the frame, the low sun behind its left flank, bridges and round decks of the city hung between the giants above, a leaning pine dark at the left.
 - **Where:** Lens in Elk Meadow at (-54, 1.6 m up, 36), looking at the trunk 40 m up.
 - **Why:** The one landmark everything is placed around (src/world/layout.ts).
 
@@ -40,9 +42,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Stillwater in the dawn mist: a mossy boulder and a fallen log on the near bank at the left, the dock, a moored boat and a giant pine across the water in grey. Weak: the boulder takes a third of the frame and the mist is light at this hour.
+- **What:** The Stillwater in the dawn mist: the dock and its moored boats across dark still water, a lamp at its end, the forest and one giant trunk behind in pale grey. Weak: a broken rock hangs over the shore end of the dock.
 - **Where:** Lens at (-90, 1.5, 134) toward (-62, 160).
-- **Why:** The opening mood of every session (src/main.ts).
+- **Why:** The opening mood of every session (src/world/weather.ts).
 
 ## The Stillwater in the rain
 
@@ -50,9 +52,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The same lens in a shower: rain streaks over the water and the boulder, the far shore greyer still.
+- **What:** The same lens in a shower: rings on the water, faint rain streaks, the far shore flat and grey. Weak: the same broken rock over the dock.
 - **Where:** Lens at (-90, 1.5, 134).
-- **Why:** Rain is the weather (src/main.ts).
+- **Why:** Rain is the weather (src/world/weather.ts).
 
 ## The Stillwater in clear light
 
@@ -60,9 +62,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The same lens with the mist gone: the far pines sharper, sun on the giant pine across the water. Weak: little changes from the misty take at this lens.
+- **What:** The same lens with the mist gone: blue between the crowns, the pines and the giant trunk doubled in the water. Weak: the same broken rock over the dock, and little else changes from the misty take.
 - **Where:** Lens at (-90, 1.5, 134).
-- **Why:** SUN_DIR in src/core/gfx.ts.
+- **Why:** The sun stands at one low morning angle all day (SUN_DIR in src/core/gfx.ts).
 
 ## Hollow Lodge
 
@@ -70,7 +72,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Hollow Lodge at the end of the trail: its windows lit, the quartermaster's stall and the hunting board out front, the lodge's people and a horse by the fire, a giant pine behind.
+- **What:** Hollow Lodge at the end of the trail: the log hall under its antler gable, the market stall and lamp at the left, a cook fire and the lodge's people out front, a giant pine behind.
 - **Where:** Lens at (-34, 2.2, 127).
 - **Why:** The quest hub of Stillwater Woods (src/world/layout.ts).
 
@@ -80,7 +82,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The South Track running north into the forest under tall pines, a signpost at the right.
+- **What:** The South Track running north between tall pines, wet ruts in the grass, a signpost at the right and light coming down between the trunks.
 - **Where:** Lens at (2, 1.7, 232).
 - **Why:** The zone's front door (src/world/layout.ts).
 
@@ -90,7 +92,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Mossfall dropping off the ridge into its pool between two boulders and a fallen log, backlit.
+- **What:** Mossfall dropping off the ridge into its dark pool, a fallen log laid across two boulders in front of it, the whole fall lit from behind.
 - **Where:** Lens at (145, 2, -142).
 - **Why:** The waterfall that hides the way to the dwarves (src/world/layout.ts).
 
@@ -100,7 +102,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Brakkenhold's gatehouse at the end of the trail between birches, the sun behind it.
+- **What:** Brakkenhold's gatehouse in low sun: the stone front with its cross and lines of light on the doors, seen between two birches over sunlit ferns.
 - **Where:** Lens at (110, 2, -86).
 - **Why:** The way down to the dwarves (src/world/doors.ts).
 
@@ -110,9 +112,29 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Old Bridge over the river at the south-west, pine boughs hanging over the near bank.
+- **What:** The Old Bridge, a low timber span at the bend of the river, foam on the water, a young spruce on the near bank and a giant trunk behind.
 - **Where:** Lens at (-162, 2, 212); in portrait it turns a little east, onto the bridge.
 - **Why:** The canoe run ends here (src/game/data/rides.ts).
+
+## Ashcloak Camp
+
+<a href="ashcloak-camp-p.jpg"><img src="ashcloak-camp-p.jpg" height="180" alt="Ashcloak Camp, portrait 402x874"></a> <a href="ashcloak-camp-l.jpg"><img src="ashcloak-camp-l.jpg" height="180" alt="Ashcloak Camp, landscape 874x402"></a> <a href="ashcloak-camp-d.jpg"><img src="ashcloak-camp-d.jpg" height="180" alt="Ashcloak Camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The poachers' camp empty of people: a cook fire under its tripod in the middle, hide tents, a drying frame, the sharpened palisade, one bar of sun. Weak: a broken fence takes the near left corner.
+- **Where:** Lens at (-120, 2.2, -67), looking east across the camp.
+- **Why:** The Ashcloaks are the forest's human enemy (src/world/layout.ts).
+
+## The Listening Stones
+
+<a href="the-listening-stones-p.jpg"><img src="the-listening-stones-p.jpg" height="180" alt="The Listening Stones, portrait 402x874"></a> <a href="the-listening-stones-l.jpg"><img src="the-listening-stones-l.jpg" height="180" alt="The Listening Stones, landscape 874x402"></a> <a href="the-listening-stones-d.jpg"><img src="the-listening-stones-d.jpg" height="180" alt="The Listening Stones, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Listening Stones: tall mossed stones with pale blue runes standing in ferns round a stone table, a giant pine's root flare at the left and a wall of dark rock behind.
+- **Where:** Lens at the ring's edge, in the Hush (106, -196).
+- **Why:** The heart-seed chapter starts here (mq8_seed in src/game/data/quests.ts).
 
 ## The Market Hall: a stall and its keeper
 
@@ -120,9 +142,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A stall of the Market Hall under its yellow awning, its keeper in red before the counter, glowing mushrooms on the shelf, more stalls and bunting beyond. Weak: a cart's corner takes the bottom right.
+- **What:** A stall of the Market Hall under its yellow awning, cheeses and pots on its shelves, its keeper in red before the counter, more stalls and bunting beyond. Weak: a coal bin takes the bottom right.
 - **Where:** Lens 13 m north-east of the Market Hall's centre, 2 m up.
-- **Why:** Checks goods, cloth and the hall's people (src/world/mines.ts stall).
+- **Why:** Goods, cloth and the hall's people (src/world/mines.ts).
 
 ## The Market Hall
 
@@ -130,7 +152,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Brakkenhold's Market Hall: a wide stone floor under hanging lamps, stalls along the walls, a brazier on a raised ring.
+- **What:** Brakkenhold's Market Hall: a wide worn floor, a row of stalls under coloured awnings, crossed strings of bunting and an iron chandelier, a dwarf in red walking past the tables.
 - **Where:** Lens 10 m east of the Market Hall's centre, 3 m up.
 - **Why:** The dwarves' city under the forest (src/world/locs.ts).
 
@@ -140,7 +162,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Glimmerdeep's violet and ice-blue crystals on the cave floor, a mine trestle behind.
+- **What:** Glimmerdeep's violet and ice-blue crystals standing on the cave floor, more in the roof, a mine trestle behind.
 - **Where:** Lens 9 m west of Glimmerdeep's centre.
 - **Why:** Light growing in the dark (src/world/locs.ts).
 
@@ -150,9 +172,9 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Great Forge's hall: stone walls and lamps, the hearth burning at the back, anvils and benches, and channels of glowing metal round the floor. Weak: a bench and its tub take the near foreground, and the hall's people stand out of frame.
-- **Where:** Lens 9 m south of the forge.
-- **Why:** The forge chapter (src/world/locs.ts).
+- **What:** The Great Forge relit: fire in the tall hearth at the back, molten metal running in the channels across the floor, lamps on the stone walls. Weak: a trough takes the near left corner, and the hall's people are out of frame.
+- **Where:** Lens 9 m south of the forge, after "The Cold Forge".
+- **Why:** The forge chapter relights it (mq6_forge in src/game/data/quests.ts).
 
 ## Silverbough Plaza
 
@@ -160,7 +182,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Silverbough Plaza's round deck: the Crown Gate's ring of light in the trunk, two green pavilions and the bridges beyond. Weak: a lamp post, a banner and a bough cut across the foreground.
+- **What:** Silverbough Plaza against the trunk of the Heartpine: the leaf-shaped arch with its ring of lights, two green pavilions, a great bough reaching over the deck. Weak: a lamp post and a banner stand across the foreground.
 - **Where:** Lens 11 m south-west of the plaza, 4 m up.
 - **Why:** A city in the crowns (src/world/locs.ts).
 
@@ -170,7 +192,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The landing of Dawnward Bridge: a pavilion on a round deck, lanterns and rails, the crowns in haze behind. Weak: a post and a rope cut down the left of the frame.
+- **What:** The landing of Dawnward Bridge: a green pavilion in the middle of a round deck, the Heartpine straight behind it, the plaza's lamps small on a branch at the left.
 - **Where:** Lens 10 m east of the bridge.
 - **Why:** Bridges join the decks (src/world/locs.ts).
 
@@ -180,7 +202,7 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Heartchamber: amber veins in the dark, gold rings on the floor, the glowing cradle in its root arch.
+- **What:** The Heartchamber: a cradle of roots glowing amber from inside, rings and veins of light in the dark wood of the floor and walls.
 - **Where:** Lens 9 m south of the chamber's centre.
 - **Why:** The tree's heart, where the seed is planted (src/world/locs.ts).
 
@@ -190,6 +212,6 @@ Re-shoot: `node tools/media/shoot.mjs golden/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The crown at the top of the Heartpine in golden light: gold rings on the floor, root seats round the edge, the last boughs against the sky.
+- **What:** The crown of the Heartpine: rings and spokes of gold in the floor, stumps round the edge, the tree's last boughs against a pale sky.
 - **Where:** Lens 10 m south of the crown's centre.
 - **Why:** The last fight is fought here (src/world/locs.ts).
