@@ -85,22 +85,32 @@ function fernPart(seed: number, material: THREE.MeshStandardMaterial): Part {
   for (let f = 0; f < outer + 2; f++) {
     const young = f >= outer;
     const az = (f / outer) * 6.283 + rnd() * 0.68, L = young ? 0.34 + rnd() * 0.16 : 0.52 + rnd() * 0.46, half = L * 0.248;
-    let ang = young ? 1.3 : 0.81 + rnd() * 0.52;             // from the ground
+    const startAngle = young ? 1.3 : 0.81 + rnd() * 0.52;
     const droop = young ? 0.6 : 1.3 + rnd() * 0.55;         // how far it bends over, in all
     const cx = Math.sin(az), cz = Math.cos(az), sx = cz, sz = -cx;
-    let r = 0.015, y = 0;
+    // Integrate a curved spine. Roll each pair of leaflets around that
+    // spine, leaving the crown fixed. Keep the placement random stream intact.
+    const turn = Math.sin(az * 3.2 + seed) * (young ? .26 : .54);
+    const radius = L / droop;
     const b = pos.length / 3;
     for (let j = 0; j <= segs; j++) {
-      const t = j / segs, nx = -Math.sin(ang) * cx, ny = Math.cos(ang), nz = -Math.sin(ang) * cz;
+      const t = j / segs, ang = startAngle - droop * t;
+      const nx = -Math.sin(ang) * cx, ny = Math.cos(ang), nz = -Math.sin(ang) * cz;
+      const r = .015 + radius * (Math.sin(startAngle) - Math.sin(ang));
+      const y = radius * (ny - Math.cos(startAngle));
+      const roll = turn * Math.sin(t * 2.23), width = half * Math.cos(roll);
+      const tip = turn * L * .13 * t * t;
       for (let k = -1; k <= 1; k++) {
-        pos.push(cx * r + sx * half * k, y - (k === 0 ? 0 : half * 0.2), cz * r + sz * half * k);
+        const edge = tip + width * k;
+        const offset = half * (Math.sin(roll) * k - Math.abs(k) * (.12 + .19 * t));
+        pos.push(cx * r + sx * edge + nx * offset, y + ny * offset, cz * r + sz * edge + nz * offset);
         uv.push(0.5 + k * 0.5, t);
-        const ax = nx * 0.55 + sx * k * 0.3, ay = ny * 0.55 + 0.55, az2 = nz * 0.55 + sz * k * 0.3, al = Math.hypot(ax, ay, az2);
+        const lateral = k * .3 - Math.sin(roll) * .55;
+        const ax = nx * .55 + sx * lateral, ay = ny * .55 + .55, az2 = nz * .55 + sz * lateral, al = Math.hypot(ax, ay, az2);
         nor.push(ax / al, ay / al, az2 / al);
         const shade = (0.42 + 0.66 * Math.sqrt(t)) * (young ? 1.12 : 0.92 + rnd() * 0.16);   // dark in the crown
         col.push(shade, shade, shade * 0.94);
       }
-      r += Math.cos(ang) * L / segs; y += Math.sin(ang) * L / segs; ang -= droop / segs;
     }
     for (let j = 0; j < segs; j++) for (let k = 0; k < 2; k++) { const a = b + j * 3 + k; idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
   }

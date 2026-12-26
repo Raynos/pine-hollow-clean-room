@@ -108,6 +108,10 @@ export function card(g: Geo, base: THREE.Vector3, dir: THREE.Vector3, side: THRE
   const segs = o.segs ?? 2, bend = o.bend ?? 0, crop = o.vCrop ?? 0;
   const start = g.count;
   const [u0, v0, cw, ch] = o.cell;
+  // Twist small sprays at their free end. From below this breaks the
+  // straight bottom edge while the stem remains attached to the branch.
+  const twist = !o.flat && o.len < 4 && (o.cell === CELL.birch || o.cell === CELL.spruce)
+    ? .39 * Math.sin(base.x * 5.3 + base.y * 2.1 + base.z + dir.x * 4.8) : 0;
   for (let j = 0; j <= segs; j++) {
     const t = j / segs;
     _a.copy(base).addScaledVector(dir, o.len * t);
@@ -117,11 +121,12 @@ export function card(g: Geo, base: THREE.Vector3, dir: THREE.Vector3, side: THRE
     const vv = v0 + ch * lerp(crop, 1, t);
     // slight cupping: edges droop relative to the spine
     const cup = o.flat ? 0 : (o.curl ?? 0.08) * o.width;
+    const across = twist && t ? _d.copy(side).applyAxisAngle(dir, twist * t) : side;
     for (let k = 0; k < 3; k += o.flat ? 2 : 1) {
       const sx = k - 1;
-      _b.copy(_a).addScaledVector(side, sx * o.width * 0.5);
+      _b.copy(_a).addScaledVector(across, sx * o.width * 0.5);
       if (k !== 1) _b.y -= cup;
-      _c.copy(o.nrm).addScaledVector(side, sx * 0.45).normalize();
+      _c.copy(o.nrm).addScaledVector(across, sx * 0.45).normalize();
       g.v(_b, _c, u0 + cw * (k * 0.5), vv, o.tint[0] * ao, o.tint[1] * ao, o.tint[2] * ao, w * (k === 1 ? 0.8 : 1.15));
     }
   }
