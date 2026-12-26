@@ -40,7 +40,7 @@ async function tap(x,y) {
   await touch('touchStart',x,y);
   await touch('touchEnd');
 }
-async function tapControl(selector) {
+async function tapControl(selector, activate = tap) {
   await wait(visible(selector), 4000);
   const point = await evaluate(`(() => {
     const el = document.querySelector('${selector}');
@@ -48,7 +48,96 @@ async function tapControl(selector) {
     const r = el.getBoundingClientRect();
     return [r.x+r.width/2,r.y+r.height/2];
   })()`);
-  await tap(...point);
+  await activate(...point);
+}
+async function click(x=640,y=400,button='left') {
+  for (const type of ['mousePressed','mouseReleased'])
+    await call('Input.dispatchMouseEvent',{type,x,y,button,clickCount:1});
+}
+async function mountedClicks() {
+  await evaluate(`{
+    const {game,mount,player,groundHeight} = __ph;
+    const x=-65.21,z=106.91,y=groundHeight(x,z);
+    game.mounts.add('horse');
+    player.teleport(x,y+0.02,z);
+    mount.position.set(x,y,z);
+    mount.state='ridden';
+  }`);
+  if (!await evaluate('__ph.input.pointerLocked')) await click();
+  await wait('__ph.input.pointerLocked',4000);
+  for (const button of ['right','left']) {
+    await press('KeyU');
+    await check('mounted field view',hidden + " && __ph.mount.state === 'ridden'");
+    await click(640,400,button);
+    await check(button+' exit leaves rider seated',restored +
+      " && __ph.mount.state === 'ridden' && !__ph.arsenal.current && !__ph.input.down('aim') && __ph.input.pointerLocked");
+  }
+  await click();
+  await check('next click starts mounted combat',"__ph.mount.state !== 'ridden' && __ph.arsenal.current");
+}
+async function titleSettings() {
+  // Visit the title only in this session, after saving its own fresh journey.
+  await evaluate('__ph.game.saveNow()');
+  await call('Page.navigate',{url:`http://localhost:${port}/`});
+  await wait('document.querySelector("#title.ready [data-go=continue].show")',60000);
+  await wait(visible('[data-go=settings]'),4000);
+  await tapControl('[data-go=settings]',click);
+  await wait("__ph.panels.open === 'gear'",4000);
+  await tapControl('button.pp-x',click);
+  await check('title Close leaves cursor free',`!__ph.panels.open && !document.pointerLockElement &&
+    !__ph.input.pointerLocked && ${visible('[data-go=continue]')}`);
+  await tapControl('[data-go=continue]',click);
+  await check('Continue accepts mouse click',restored);
+}
+async function gamepadPrompts() {
+  // Supply a standard pad to the live input poller and count actual use calls.
+  await evaluate(`(async () => {
+    const {hud,player,rig,director,sim} = __ph;
+    sim.grace(90);
+    const buttons=Array.from({length:17},()=>({pressed:false,value:0}));
+    window.triangle=buttons[3];
+    navigator.getGamepads=()=>[{buttons,axes:[0,0,0,0],connected:true}];
+    dispatchEvent(new Event('gamepadconnected'));
+    window.uses=0;
+    const use=hud.onUse;
+    hud.onUse=()=>{ window.uses++; use(); };
+    window.facePrompt=ref=>{
+      const {x,y,z}=director.interactables.find(it=>it.ref===ref).pos;
+      player.teleport(x,y+0.05,z+1.2);
+      rig.yaw=0; rig.pitch=0; rig.snap(player.body.position);
+    };
+    while(hud.lines.length) hud.advance();
+    const {HINGES,doorwayOf}=await import('/src/world/hinges.ts');
+    const door=HINGES[0], c=doorwayOf(door,{});
+    player.teleport(c.x+Math.sin(door.yaw)*1.3,c.y+0.05,c.z+Math.cos(door.yaw)*1.3);
+  })()`);
+  const triangle = async () => {
+    await evaluate('triangle.pressed=true');
+    await frames();
+    await evaluate('triangle.pressed=false');
+    await frames();
+  };
+  await wait("__ph.hud.prompt === 'Open'",5000);
+  await triangle();
+  await check('held Y opens door once',"uses===1 && __ph.hud.prompt==='Close'");
+  for (const [code,count] of [['KeyE',2],['KeyF',3]]) {
+    await press(code);
+    await check(code+' dispatches once with pad connected','uses==='+count);
+  }
+  await evaluate("facePrompt('warden')");
+  await wait("__ph.director.focus?.ref==='warden' && __ph.hud.prompt===__ph.director.focus.verb",5000);
+  await triangle();
+  await check('Y speaks to Maren','uses===4 && __ph.hud.talking');
+  await evaluate(`{
+    const {hud,game}=__ph;
+    while(hud.talking) hud.advance();
+    game.quests.start('sq_canoe',true);
+    game.quests.completeObjective('sq_canoe',0);
+    facePrompt('canoe_run');
+  }`);
+  await wait("__ph.director.focus?.ref==='canoe_run' && __ph.hud.prompt===__ph.director.focus.verb",5000);
+  await triangle();
+  await check('Y boards canoe',"uses===5 && __ph.director.ride?.id==='canoe_run'");
 }
 async function walk(phone) {
   const [x,z] = await evaluate('[__ph.player.body.position.x,__ph.player.body.position.z]');
@@ -89,6 +178,8 @@ try {
   await press('Escape');
   await check('Escape closes settings',restored);
   await walk(false);
+  await mountedClicks();
+  await titleSettings();
 
   await load('portrait',402,874);
   await tapControl('.ph-menu .ph-ib:last-child');
@@ -112,6 +203,7 @@ try {
   await press('KeyU');
   await check('danger prevents re-entry',restored + ' && __ph.hud.unsafeToWatch');
   await walk(true);
+  await gamepadPrompts();
 } finally {
   b.close();
 }

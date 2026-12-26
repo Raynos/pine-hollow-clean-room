@@ -270,6 +270,8 @@ export class Input {
       this.requestPointerLock();
     }
   }
+  /** A panel opened from the title returns to a cursor, not gameplay. */
+  cancelMenuRelock(): void { this.lockWanted = false; }
   get uiMode(): boolean { return this._uiMode; }
   set uiMode(v: boolean) {
     if (v === this._uiMode) return;
@@ -298,6 +300,9 @@ export class Input {
     this.ensurePolled();
     if ((this._uiMode || this.still) && !UI_PASS.has(b)) return false;
     return this.pressedE[IDX[b]] !== 0;
+  }
+  get padInteractPressed(): boolean {
+    return this.pressed('interact') && (this.src[IDX.interact] & SRC_PAD) !== 0;
   }
   released(b: Button): boolean {
     this.ensurePolled();
@@ -680,7 +685,7 @@ export class Input {
 
     // --- mouse
     c.addEventListener('mousedown', (e) => {
-      if (this._uiMode || this.isSyntheticFromTouch(e)) return;
+      if (e.defaultPrevented || this._uiMode || this.isSyntheticFromTouch(e)) return;
       if (!this._locked && 'requestPointerLock' in c) {
         // First click only grabs the pointer (no accidental shot).
         e.preventDefault();

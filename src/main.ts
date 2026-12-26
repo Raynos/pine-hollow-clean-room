@@ -180,6 +180,7 @@ async function boot(): Promise<void> {
   const fight = new Fight(bus, sim, () => arsenal.current, () => arsenal.nearShot);
   let blockedAt = -1;
   arsenal.onBlocked = () => {
+    latch.cancel();
     if (sim.time-blockedAt<1) return;
     blockedAt=sim.time; bus.emit('toast',{text:'Muzzle blocked · Step clear of cover',kind:'warn'});
   };
@@ -253,7 +254,9 @@ async function boot(): Promise<void> {
     if (saved?.ride && director.resumeRide(saved.ride.id, saved.ride.seconds)) {
       const p = director.ride!.pos;
       player.teleport(p.x,p.y,p.z);
-    } else if (saved?.mount) resumeMount(saved.mount);
+    }
+    // A parked animal and a scripted ride can coexist in the same save.
+    if (saved?.mount && (!director.ride || !saved.mount.aboard)) resumeMount(saved.mount);
   };
   if (!attract) resumeTravel();
   game.liveJourney = () => {
@@ -421,8 +424,14 @@ async function boot(): Promise<void> {
     if (e.code === 'KeyU' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) fieldView();
   });
   let viewTap: { x:number; y:number; id:number } | null = null;
+  // Pointer lock can deliver mousedown even after a canceled pointerdown.
+  // Consume the exit click before Input queues mounted fire or aim.
+  canvas.addEventListener('mousedown', e => {
+    if (uiRoot.hasAttribute('data-watching')) e.preventDefault();
+  }, { capture: true });
   canvas.addEventListener('pointerdown', e => {
-    if (uiRoot.hasAttribute('data-watching')) viewTap = {x:e.clientX,y:e.clientY,id:e.pointerId};
+    if (!uiRoot.hasAttribute('data-watching')) return;
+    viewTap = {x:e.clientX,y:e.clientY,id:e.pointerId};
   });
   canvas.addEventListener('pointermove', e => {
     if (viewTap?.id===e.pointerId && Math.hypot(e.clientX-viewTap.x,e.clientY-viewTap.y)>10) viewTap=null;
@@ -525,7 +534,12 @@ async function boot(): Promise<void> {
     titleEl.addEventListener('click', (e) => {
       const go = (e.target as HTMLElement).closest<HTMLElement>('[data-go]')?.dataset.go; if (!go || !attract) return;
       audio.unlock(); audio.play('ui_open');
-      if(go==='settings'){ titleEl.style.display='none';document.getElementById('ui')!.style.display='';panels.show('gear','title');return; }
+      if(go==='settings'){
+        titleEl.style.display='none';document.getElementById('ui')!.style.display='';
+        panels.show('gear','title');
+        input.cancelMenuRelock();
+        return;
+      }
       if(go==='cancel'){ choices(false);return; }
       if(go==='new' && has){ choices(true);return; }
       if (go === 'overwrite' && has) { game.newGame(); location.search = '?go'; return; }
@@ -692,13 +706,15 @@ async function boot(): Promise<void> {
       realm==='forest' && trackingRoot(game.quests));
     const lk = input.consumeLook();
     const lkx = lk.x * (1 - arsenal.friction), lky = lk.y * (1 - arsenal.friction);
-    const changingSeat = mount.changingSeat;
-    if (!changingSeat) rig.look(lkx, lky);
-    if (!changingSeat && input.pressed('holster')) arsenal.toggleHolster(lastWeapon);
-    if (!changingSeat && input.pressed('weaponNext')) arsenal.cycleWeapon(1);
-    if (!changingSeat && input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
-    for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (!changingSeat && w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
-    if (!changingSeat && input.pressed('skill1')) hud.useTonic();
+    const controlsEnabled = !attract && !mount.changingSeat;
+    if (controlsEnabled) {
+      rig.look(lkx, lky);
+      if (input.pressed('holster')) arsenal.toggleHolster(lastWeapon);
+      if (input.pressed('weaponNext')) arsenal.cycleWeapon(1);
+      if (input.pressed('weaponPrev')) arsenal.cycleWeapon(-1);
+      for (let k = 0; k < 4; k++) { const w = game.player.loadout[k]; if (w && input.pressed(('slot' + (k + 1)) as 'slot1')) arsenal.equip(arsenal.current === w ? null : w); }
+      if (input.pressed('skill1')) hud.useTonic();
+    }
     if (canOpenPanel()) { if (input.pressed('map')) panels.toggle('map'); if (input.pressed('inventory')) panels.toggle('bag'); if (input.pressed('quests')) panels.toggle('quests'); if (input.pressed('menu') && !panels.open && !panels.justClosed) panels.show('gear'); }
     if (arsenal.current) lastWeapon = arsenal.current;
     const hold = !!panels.open && !attract && !ending, sdt = hold ? 0 : dt;
@@ -707,7 +723,7 @@ async function boot(): Promise<void> {
     if (game.mounts.size !== ownedBefore) hud.setMountOwned(true);
     if (input.pressed('mount')) mountAction();
     if (input.pressed('gait') && mount.state === 'ridden') mount.cruise = (mount.cruise+1)%4;
-    if (!changingSeat && input.pressed('crouch')) crouch = !crouch;
+    if (controlsEnabled && input.pressed('crouch')) crouch = !crouch;
     const mv = input.move;
     intent.x = mv.x + dbg.mx; intent.y = mv.y + dbg.my; intent.yaw = rig.yaw;
     intent.sprint = input.down('sprint') || dbg.sprint; intent.jumpHeld = input.down('jump') || dbg.jump; intent.jump = input.pressed('jump') || dbg.jump; dbg.jump = false;
@@ -755,7 +771,11 @@ async function boot(): Promise<void> {
 
     // desktop clicks switch held actions on and off (src/game/trigger.ts); touch and pads hold
     const wdef = arsenal.current ? WEAPONS[arsenal.current] : null;
-    if (arsenal.current !== latchW || input.uiMode || !wdef || game.player.dead) { if (latch.on) { latch.cancel(); arsenal.cancelDraw(); } latchW = arsenal.current; }
+    if (arsenal.current !== latchW || input.uiMode || !wdef || game.player.dead) {
+      latch.cancel();
+      arsenal.cancelDraw();
+      latchW = arsenal.current;
+    }
     if (wdef?.mode === 'auto' && (arsenal.reloading || (arsenal.ammo[wdef.id] ?? 1) <= 0)) latch.cancel();
     if (!keepAim({ armed: !!arsenal.current || mount.aboard, dead: game.player.dead, menu: input.uiMode || hud.talking, riding: !!director.ride })) input.clearAim();   // the sights toggle holds through reload and swap (aimassist.ts)
     const trigger = mountedCombat.trigger(arsenal, latch, rig.fp, input.down('fire') || dbg.fire,
@@ -763,7 +783,7 @@ async function boot(): Promise<void> {
       input.toggles && !dbg.fire, wdef?.mode ?? 'semi', input.uiMode || game.player.dead || !!going || !!director.ride || attract || ending);
     const fire = trigger.fire;
     fi.fire = fire; fi.firePressed = fire && !wasFire; fi.fireReleased = !fire && wasFire; wasFire = fire;
-    fi.aim = trigger.aim; fi.reload = !changingSeat && (input.pressed('reload') || dbg.reload); dbg.reload = false;
+    fi.aim = trigger.aim; fi.reload = controlsEnabled && (input.pressed('reload') || dbg.reload); dbg.reload = false;
     fi.sprinting = player.sprinting; fi.speed = speed; fi.grounded = player.grounded; fi.vy = v.y; fi.lookX = lkx; fi.lookY = lky; fi.touch = input.isTouch;
     arsenal.thirdPerson = game.settings.fightView === 'tp' || q.has('tp'); arsenal.aimHelp = game.settings.aimHelp !== false;
     if (!hold) arsenal.update(sdt, fi);
@@ -890,11 +910,20 @@ async function boot(): Promise<void> {
     }
     if (hz) hz.camera(gfx.camera);
     settleRain(realm === 'forest' && !HERE.room);
+    if (realm==='forest' && !HERE.room && !attract && !ending && !game.player.dead) {
+      audio.throughfall(sdt, {
+        listener:gfx.camera.position, forward:rig.forward, feet,
+        geometry:runoff.points.geometry, time:shared.uTime.value,
+        dripping:runoff.points.visible ? wx.dripping : 0, soil:wx.soil, exposure:1,
+        step:ev.footstep && ev.footSurface==='ground' && !mount.aboard && !player.frozen
+          ? (player.crouching ? .32 : player.sprinting ? 1 : .7) : 0,
+      });
+    }
     crossing.update(sdt, {feet, camera:gfx.camera, speed, crouched:player.crouching,
       sinceShot:arsenal.sinceShot, forest:realm==='forest' && !attract && !ending,
       restored:restored(game.quests), paused:hold || game.player.dead});
     // ---- prompt, markers, place label
-    fieldwork.update(dt,feet,player.crouching,arsenal.sinceShot);
+    fieldwork.update(sdt,feet,player.crouching,arsenal.sinceShot);
     const focus = director.focus;
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
     // Looking at a quest turn-in should talk to the smith even when the
@@ -906,6 +935,11 @@ async function boot(): Promise<void> {
     homeFirst = freeToWork && !!home.prompt && home.dist < focusDistance && (!hobbyFirst || home.dist < hobby.dist);
     if (homeFirst) hobbyFirst = false;
     hud.prompt = ride || game.player.dead || going ? null : fieldwork.prompt && !mount.aboard ? fieldwork.prompt : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : game.happenings.invitation ? 'Join: ' + game.happenings.invitation : life.parties?.prompt ?? null;
+    // E/F and touch already dispatch through the HUD's event handlers.
+    if (input.padInteractPressed && hud.prompt && canUse()) {
+      hud.hints.done('interact');
+      hud.onUse?.();
+    }
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
