@@ -37,14 +37,20 @@ try{
     const step=1/${rate};
     let time=0;
     const sounds=window.steps=[];
-    audio.play=(id,opts)=>{if(id.startsWith('hoof_')||id==='horse_breath')sounds.push({time,id,opts:structuredClone(opts)})};
+    audio.play=(id,opts)=>{
+      if(!id.startsWith('hoof_') && id!=='horse_breath')return;
+      const forward=c.getWorldDirection(new p.THREE.Vector3());
+      const up=c.up.clone().applyQuaternion(c.quaternion);
+      sounds.push({time,id,opts:structuredClone(opts),listener:[{...c.position},{...forward},{...up}]});
+    };
     const ease=x=>x<0?0:x>1?1:x*x*(3-2*x);
     window.takeFrame=i=>{
       time=i*step;
       const t=Math.max(0,time), approach=ease((t+.35)/5.1), turn=ease((t-4.2)/3.4);
       const quiet=!input.restored;
       const pan=quiet?ease(t/5.8):turn;
-      c.position.set(.67-.32*approach-.31*turn,17.48+.21*approach-.08*turn,222.65-.84*approach);
+      const side=input.restored?1.94:0;
+      c.position.set(.67+side-.32*approach-.31*turn,17.48+.21*approach-.08*turn,222.65-.84*approach);
       c.lookAt((quiet ? .87 : .36)-(quiet ? 1.6 : 1.65)*pan,16.94+.055*approach,216);
       c.fov=(quiet?39:35)-2.65*approach+turn*1.8;
       c.updateProjectionMatrix();c.updateMatrixWorld();
@@ -77,8 +83,12 @@ try{
     const job={name:'South Track',group:'crossing',dur:${count/rate},setup(e,at){
       e.setVolumes({music:0,ambience:.74});e.setEnvironment('forest');
       e.setAmbienceParams({wind:.24,water:0,danger:0});
-      e.setListener({x:.3,y:17.6,z:222},{x:0,y:0,z:-1},{x:0,y:1,z:0});
-      for(const cue of ${JSON.stringify(cues)})at(cue.time,()=>e.play(cue.id,cue.opts));
+      const contacts=${JSON.stringify(cues)};
+      e.setListener(...contacts[0].listener);
+      for(const cue of contacts)at(cue.time,()=>{
+        e.setListener(...cue.listener);
+        e.play(cue.id,cue.opts);
+      });
     }};
     const ch=await render(job),pcm=new Int16Array(ch[0].length*2);
     for(let i=0;i<pcm.length;i++)pcm[i]=Math.round(Math.min(1,Math.max(-1,ch[i%2][i>>1]))*32767);
