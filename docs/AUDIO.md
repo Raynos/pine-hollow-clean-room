@@ -1,15 +1,36 @@
 # Audio
 
-Every sound in Pine Hollow is generated in code with Web Audio: no
-sample files. The code is in `src/audio/`. This page says what is
-there, how a sound reaches the speakers, which ids other code can play,
-and how to measure the sound without listening to it.
+Pine Hollow synthesizes music, ambience and effects with Web Audio.
+For dialogue it streams individual MP3s from `public/voice/`. The code
+for both lives in `src/audio/`.
+
+## Spoken dialogue
+
+The 374 clips produced with Sound cover main and side quest steps, hunt
+turn-ins, weapon substitutions, all 80 player questions and responses,
+72 matching NPC answers, 10 side quest offers, 44 greetings and 24
+reports from six named hunters. The Voices slider starts at 100%.
+
+Willem and Sorrel's quest steps have audio. Their eight optional replies,
+six greetings and Sorrel's offer are text-only. Dynamic gear remarks,
+trader chatter and other townsfolk also use text. A nearby work party
+speaks over its own chat message only when the dialogue channel is free.
+Quest dialogue can interrupt a work party, including a pending download.
+
+Each clip matches a speaker and the exact words on screen. A script edit,
+missing file or muted voice leaves the subtitles available. The next line
+loads ahead, with a three-clip cache. A skip fades the current clip over
+35 ms and invalidates late downloads. A completed performance advances
+the conversation. During dialogue use Replay or P to hear the current
+line again. At a choice, Replay returns to the preceding line without
+selecting an answer. Run `node --test tests/speech.test.mjs` after script edits.
 
 ## Files
 
 | file               | what it holds                                     |
 |--------------------|---------------------------------------------------|
 | `audio.ts`         | the engine: buses, spaces, mix, `play`, `watch`   |
+| `speech.ts`        | dialogue takes, playback, jaw motion, voice cues  |
 | `dsp.ts`           | synthesis helpers (noise, osc, modal, voice ...)  |
 | `types.ts`         | every id, grouped; creature and role lists        |
 | `sfx-guns.ts`      | guns (four layers), rifle bolt and clip, impacts  |
@@ -30,8 +51,9 @@ and how to measure the sound without listening to it.
 ```
 voices -> [distance low-pass, panner] -> sfx bus ---------------+
        -> reverb send (space IR) and echo send (slap-backs) ----+
-ambience beds -> amb bus -> cue dip -> duck --------------------+-> pre
-score -> music bus -> cue dip -> duck --------------------------+
+recorded dialogue -> speech bus --------------------------------+-> pre
+ambience beds -> amb bus -> cue dip -> duck -> dialogue dip -----+
+score -> music bus -> cue dip -> duck -> dialogue dip ----------+
 pre -> glue compressor -> peak limiter -> soft clipper -> master
 ```
 

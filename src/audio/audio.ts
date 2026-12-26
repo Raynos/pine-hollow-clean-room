@@ -1,4 +1,4 @@
-// Pine Hollow audio engine: fully procedural Web Audio (no sample files).
+// Pine Hollow audio engine: procedural Web Audio and recorded dialogue.
 //
 //   voices ─┬─ [lowpass(distance) → equalpower panner] ─→ sfxBus ─────────────┐
 //           ├─ reverb send (env IR, crossfaded) ─────────→ reverb return ──────┤
@@ -10,6 +10,7 @@
 // Everything is a no-op until unlock() is called from a user gesture, and permanently a no-op
 // where Web Audio is unavailable (SSR / headless tests).
 import { TRIMS } from './mix-trims';
+import { speech } from './speech';
 import { Ambience } from './ambience';
 import { CombatAudio } from './combat';
 import { bus } from '../game/events';
@@ -81,7 +82,7 @@ function ceilingCurve(ceil: number): Float32Array<ArrayBuffer> {
 
 const dbGain = (db: number): number => Math.pow(10, db / 20);
 
-const DEFAULT_VOLUMES: Volumes = { master: 1, sfx: 1, music: 0.7, ambience: 0.8 };
+const DEFAULT_VOLUMES: Volumes = { master: 1, sfx: 1, music: 0.7, ambience: 0.8, speech: 1 };
 
 function loadVolumes(): Volumes {
   const v: Volumes = { ...DEFAULT_VOLUMES };
@@ -89,7 +90,7 @@ function loadVolumes(): Volumes {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEY) : null;
     if (raw) {
       const o = JSON.parse(raw) as Partial<Volumes>;
-      for (const k of ['master', 'sfx', 'music', 'ambience'] as const) {
+      for (const k of ['master', 'sfx', 'music', 'ambience', 'speech'] as const) {
         const x = o[k];
         if (typeof x === 'number' && isFinite(x)) v[k] = clamp(x, 0, 1);
       }
@@ -130,6 +131,7 @@ export class AudioEngine implements Audio3D {
   private sfxBus!: GainNode;
   private ambBus!: GainNode;
   private musicBus!: GainNode;
+  private speechBus!: GainNode;
   private duckA!: GainNode;
   private duckM!: GainNode;
   /** music and ambience dips under wind-up cues (separate from the transient duck) */
@@ -245,11 +247,17 @@ export class AudioEngine implements Audio3D {
     this.worldBus = G(this.paused ? 0 : 1, pre);
     this.menuBus = G(this.vols.sfx, pre);
     this.sfxBus = G(this.vols.sfx, this.worldBus);
-    this.duckA = G(1, this.worldBus);
+    const bed = G(1, this.worldBus);
+    this.speechBus = G(this.vols.speech, this.worldBus);
+    if (!this.isOffline) {
+      speech.connect(this.speechBus, bed);
+      speech.setMuted(!this.vols.speech || !this.vols.master);
+    }
+    this.duckA = G(1, bed);
     this.cueA = G(1, this.duckA);
     // every bed is trimmed by what the forest bed needs (scripts/audio-mix.mjs)
     this.ambBus = G(this.vols.ambience, G(dbGain(TRIMS['amb:forest'] ?? 0), this.cueA));
-    this.duckM = G(1, this.worldBus);
+    this.duckM = G(1, bed);
     this.cueM = G(1, this.duckM);
     this.musicBus = G(this.vols.music, this.cueM);
 
@@ -709,7 +717,7 @@ export class AudioEngine implements Audio3D {
   }
 
   setVolumes(v: Partial<Volumes>): void {
-    for (const k of ['master', 'sfx', 'music', 'ambience'] as const) {
+    for (const k of ['master', 'sfx', 'music', 'ambience', 'speech'] as const) {
       const x = v[k];
       if (typeof x === 'number' && isFinite(x)) this.vols[k] = clamp(x, 0, 1);
     }
@@ -718,6 +726,8 @@ export class AudioEngine implements Audio3D {
     if (!ac) return;
     const now = ac.currentTime;
     this.master.gain.setTargetAtTime(this.vols.master, now, 0.05);
+    this.speechBus.gain.setTargetAtTime(this.vols.speech, now, 0.03);
+    if (!this.isOffline) speech.setMuted(!this.vols.speech || !this.vols.master);
     this.menuBus.gain.setTargetAtTime(this.vols.sfx, now, 0.05);
     this.sfxBus.gain.setTargetAtTime(this.vols.sfx, now, 0.05);
     this.sfxRev.gain.setTargetAtTime(this.vols.sfx, now, 0.05);

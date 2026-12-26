@@ -65,7 +65,11 @@ export class CombatAudio {
 
   constructor(private out: CombatOut, bus: EventBus) {
     this.offs.push(bus.on('enemyHit', ({ enemyId, info }) => this.onHit(enemyId, info)));
-    this.offs.push(bus.on('enemyKilled', ({ def, pos }) => {
+    this.offs.push(bus.on('enemyKilled', ({ def, pos, boss }) => {
+      if (boss==='bs_king') {
+        this.out.play('horn_elven',{pos,volume:0.68,pitch:0.78});
+        return;
+      }
       const a = archOf(def);
       if (a) this.out.play(`${a}_death`, { pos, pitch: rnd(0.95, 1.05) });
       this.out.play('enemy_death_dissolve', { pos, volume: 0.45 });

@@ -48,6 +48,7 @@ export function hoofFall(tag: unknown, speed: number, pos: Vec3, rear: boolean):
 
 /** What riding.ts reads of the mount each frame (src/game/mount.ts). */
 export interface MountView {
+  quietTack?: boolean;
   state: string; inRealm: boolean; speed: number; lean: number;
   position: Vec3; speeds: GaitSpeeds;
 }
@@ -71,6 +72,8 @@ export class RidingAudio {
       audio.play(`hoof_${s.gait}_${s.ground}` as SfxId, { pos: s, volume: Math.min(1, 0.72 * s.w * pair), pitch: rand(0.92, 1.08) * (s.n > 1 ? 0.95 : 1) });
     }
     if (!m.inRealm || m.state === 'stabled') { this.state = m.state; return; }
+    // Willem's felt muffles the stirrups. Stealth still requires tracker training.
+    const iron = m.quietTack ? 0.33 : 1;
     const p = { x: m.position.x, y: m.position.y + 1.5, z: m.position.z };   // the head and the saddle
     // the whistle, the answer, the arrival, swinging up and down
     if (m.state !== this.state) {
@@ -80,15 +83,15 @@ export class RidingAudio {
       } else if (m.state === 'waiting' && this.state === 'coming') {
         audio.play('horse_snort', { pos: p, delay: 0.15 });
       } else if (m.state === 'mounting' || m.state === 'dismounting') {
-        audio.play('tack_creak', { pos: p, volume: 0.9 });
-        if (m.state === 'mounting') audio.play('tack_creak', { pos: p, delay: 0.32, volume: 0.6, pitch: 1.1 });
+        audio.play('tack_creak', { pos: p, volume: 0.9 * iron });
+        if (m.state === 'mounting') audio.play('tack_creak', { pos: p, delay: 0.32, volume: 0.6 * iron, pitch: 1.1 });
       }
       this.state = m.state;
     }
     // a hard turn makes the saddle talk
     this.leanT -= dt;
     if (m.state === 'ridden' && Math.abs(m.lean) > 0.07 && this.leanT <= 0) {
-      audio.play('tack_creak', { pos: p, volume: Math.min(0.8, Math.abs(m.lean) * 5) });
+      audio.play('tack_creak', { pos: p, volume: iron * Math.min(0.8, Math.abs(m.lean) * 5) });
       this.leanT = rand(1.2, 2);
     }
     // effort builds at a gallop and drains at rest; it sets how hard and how often the horse breathes

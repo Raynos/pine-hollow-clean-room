@@ -25,7 +25,7 @@ export interface AmbienceParams {
   danger?: number;
 }
 
-export interface Volumes { master: number; sfx: number; music: number; ambience: number }
+export interface Volumes { master: number; sfx: number; music: number; ambience: number; speech: number }
 
 export type MusicState =
   | 'none' | 'explore' | 'tension' | 'combat' | 'boss' | 'victory' | 'elven' | 'dwarven';
