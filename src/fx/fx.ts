@@ -1,6 +1,7 @@
 // Effects: GPU-simulated particles (two draw calls), tracers, impact decals and a pooled flash light.
 // Emitting writes a few floats into ring buffers; nothing is simulated on the CPU per frame.
 import * as THREE from 'three';
+import { disturbWater } from '../world/ripples';
 import { shared } from '../core/gfx';
 
 const CAP = 3072, TRACERS = 64, DECALS = 160;
@@ -225,6 +226,7 @@ export class Fx {
     const vel = (out: THREE.Vector3, spread: number, sp: number) => out.copy(_n).multiplyScalar(sp * (0.5 + rnd() * 0.5)).addScaledVector(_t, sr() * spread * sp).addScaledVector(_b, sr() * spread * sp);
     const col = surface === 'wood' ? [0.42, 0.3, 0.17] : surface === 'stone' ? [0.5, 0.5, 0.48] : surface === 'metal' ? [0.5, 0.5, 0.52] : surface === 'leaf' ? [0.2, 0.34, 0.12] : [0.3, 0.25, 0.17];
     if (surface === 'water') {
+      disturbWater(pos.x, pos.z, power);
       for (let i = 0; i < 10; i++) { vel(_p, 0.35, 5 * power); this.alpha.spawn(pos.x, pos.y, pos.z, _p.x, Math.abs(_p.y) + 2, _p.z, 0.5 + rnd() * 0.3, 0.05, 0.14, 0.8, 0.9, 1, 0.5, 0, 12, 0.6, 0.6, 0); }
       this.alpha.spawn(pos.x, pos.y + 0.05, pos.z, 0, 0.6, 0, 0.6, 0.2, 1.4, 0.85, 0.92, 1, 0.3, 1, 0, 1, 0, 0.4);
       return;
