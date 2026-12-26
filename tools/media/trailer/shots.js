@@ -360,6 +360,7 @@
       const p = A.at('glimmer');
       const f = await fight(M, A, p.x - 6, p.z - 4, p.x + 4, p.z + 2, 'ar15', [['bk_crawler', 4.6, -1.1], ['bk_crawler', 5.8, -3], ['bk_crawler', 7, -4.2], ['bk_crawler', 7.8, -2.4]], { y: p.y, at: 0.3 });
       c.f = f;
+      for (const e of f.es) cue(A, e, []);   // no spit of theirs: from the side it is a flat white ball across the frame
       const B = A.g.player.body.position, [fx, fz] = fwd(f.yaw), [rx, rz] = rgt(f.yaw);
       lampOn(A, () => [B.x + rx * 2 + fx * 1.4, B.y + 2.1, B.z + rz * 2 + fz * 1.4], 0xffe0b4, 16, 7);
       duo(M, A, { yaw: f.yaw, e: f.es[0], az: [1.05, 0.8], d: [5.2, 4], h: [0.7, 0.6], foeR: 2, soft: 0.04, maxFov: 74 });

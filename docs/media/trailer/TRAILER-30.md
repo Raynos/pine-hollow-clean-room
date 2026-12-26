@@ -51,8 +51,9 @@ the frame.
     flat dark frame).
 21. Garrick Vane, the Taproot Engine and Stormcrest: not in the cut
     (no room: one boss a realm was kept).
-22. The Stillwater lodge and dock: not in the cut (hazy next to the
-    falls; the falls were kept).
+22. The Stillwater lodge and dock, and the two short scenes on its
+    shore: not in the cut (they need more than the 1.5 s a slot has;
+    they are in `../clips/`).
 
 Covered: 18 of 22, 82%.
 
@@ -99,7 +100,8 @@ Act two, the play (beats 16-40, 8-20 s), music `combat`. Boom on 16.
 8. Beat 22, 11.0 s, `t30-zipline` (3). Down the zip line, both hands
    on the bar. Lens leads at her front right. Zip attach, rope creak.
 9. Beat 25, 12.5 s, `t30-crawlers` (3). The carbine on crawlers in
-   Glimmerdeep. Low push-in. Hiss, carbine on its own shots.
+   Glimmerdeep, cut as one rears up near the lens; they do not spit
+   here. Low push-in. Hiss, carbine on its own shots.
 10. Beat 28, 14.0 s, `t30-unit7` (2). The Thunderbore rocks Unit
     Seven; the blast on the cut. Orbit to her front. Design hit.
 11. Beat 30, 15.0 s, `t30-canoe` (2). The canoe down the river, she
@@ -136,18 +138,18 @@ No supers: the pictures carry it.
 ## The bar (B1-B30)
 
 Review: `review.mjs ... --card 26 --cuts ...` says "machine checks
-pass": 30.00 s, 42.8 MB, 11.1 Mbps, -14.1 LUFS, true peak -2.3 dBTP, no
+pass": 30.00 s, 42.8 MB, 11.2 Mbps, -14.0 LUFS, true peak -1.8 dBTP, no
 flat frames, no freezes, no silences, no repeated frames. Read against
 sheets of the final video: each shot's start, middle and end, and the
 frames round the fights' hits. Every world shot was also scanned frame
-by frame for a model swap: none is left. Every one of the 900 encoded
-frames was compared with its source: each is the right one.
+by frame for a model swap: none is left. Each of the 780 encoded frames
+before the card was compared with its source: each is the right one.
 
 | B   | Verdict | Why                                                    |
 |-----|---------|--------------------------------------------------------|
 | B1  | pass    | 1920x1080 30 fps yuv420p High, 30.00 s, faststart      |
-| B2  | pass    | 11.1 Mbps, 42.8 MB (its own 45 MB cap in floors.json)  |
-| B3  | pass    | -14.1 LUFS, -2.3 dBTP, no drop-out                     |
+| B2  | pass    | 11.2 Mbps, 42.8 MB (its own 45 MB cap in floors.json)  |
+| B3  | pass    | -14.0 LUFS, -1.8 dBTP, no drop-out                     |
 | B4  | pass    | opens on the Heartpine in sun shafts, no fade          |
 | B5  | pass    | no flat frame; the cart cut, the card's flash gone     |
 | B6  | pass    | no freeze; shots 1-2 s, the card 4 s                   |
