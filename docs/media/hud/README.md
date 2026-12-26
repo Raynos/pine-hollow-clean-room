@@ -45,7 +45,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** First person behind Holt's Lever Rifle with the sights raised on a Hollowed Wolf across the meadow: the crosshair closes on it, the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: in portrait the rifle's body covers the middle of the frame.
+- **What:** First person behind Holt's Lever Rifle with the sights raised across the meadow, a Hollowed Wolf's name plate over the front sight; the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: the rifle's body covers the wolf, and in portrait most of the middle of the frame.
 - **Where:** Elk Meadow (-48, 33), looking west over the hunters' camp. Staged: the wolf spawned.
 - **Why:** Drawing a weapon puts the camera in the hunter's eyes; third person is for walking (src/game/rig.ts, src/ui/hud.ts).
 
@@ -55,7 +55,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Hollowed Wolves coming in past a hunters' tent: their names, levels and health bars float over them, the sights on the lead wolf, the magazine down to seven.
+- **What:** Hollowed Wolves coming in past the hunters' tents: their names, levels and health bars float over them, the lever rifle's sights up, the magazine down to seven. Weak: the rifle covers the lead wolf.
 - **Where:** Elk Meadow (-48, 33). Staged: the pack spawned, the hunter cannot die.
 - **Why:** Feedback without opening a panel (the enemyHit, xp and loot lines in src/ui/hud.ts).
 
@@ -75,7 +75,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Old Whitemuzzle with her pack: a legend gets the big bar across the top with her name and "Legend of the Forest", her title "Alpha of the Wolfden" in the middle, and a gold name plate over her. Weak: she is small behind the hunter.
+- **What:** Old Whitemuzzle with her pack: a legend gets the big bar across the top with her name and "Legend of the Forest", her title "Alpha of the Wolfden" in large gold letters, and a gold name plate over her. Weak: she runs in behind the hunter, and in portrait the large title prints over the bar's own name.
 - **Where:** Staged in Elk Meadow (-48, 33); she lives at Greyjaw Den. Spawned and set on the hunter.
 - **Why:** Ten named legends hold the side places, one per haunt (ELITES in src/game/data/enemies.ts).
 
@@ -85,9 +85,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout: the boss bar across the top and his taunt as a subtitle.
+- **What:** Garrick Vane on the top landing of Cinder Lookout, the bell over the hunter's head: the boss bar across the top with his counter under his name, "Ring the bell as Vane takes aim", and his taunt as a subtitle. Weak: in landscape the subtitle covers him.
 - **Where:** Cinder Lookout's top landing, at level 6. Staged: the chief spawned and set on the hunter.
-- **Why:** Bosses talk as they fight; their lines come in at the phases (BOSSES in src/game/data/enemies.ts, bossPhase in src/ui/hud.ts).
+- **Why:** Each boss's bar says how he is beaten, and bosses talk as they fight (src/game/ai/counters.ts, bossPhase in src/ui/hud.ts).
 
 ## Talking: Maren Holt
 
@@ -95,9 +95,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Maren Holt, the Warden, at the lodge door: her line in the dialogue box at the bottom with a TAP hint; the camera swings round to her and the rest of the HUD steps away while she talks.
+- **What:** Maren Holt, the Warden, at the lodge wall, her hand open as she talks: "See that smoke? That's Barrow Sawmill." Her line is typed in the dialogue box; the camera swings round to her and the rest of the HUD steps away while she talks.
 - **Where:** Hollow Lodge (-58, 116), at "Smoke over Barrow".
-- **Why:** Every quest is handed over face to face (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts).
+- **Why:** Every quest is handed over face to face, and the main story is voiced (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts).
 
 ## The use prompt
 
@@ -105,7 +105,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** At the foot of the Whisper Lift: the use prompt "Ride the lift up to Silverbough"; Lisse, the lift's tender, stands at the left in landscape.
+- **What:** The hunter on the Whisper Lift's platform between its pale blue lanterns: the use prompt "Ride the lift up to Silverbough"; Lisse, the lift's tender, stands at the left in landscape.
 - **Where:** The Whisper Lift base (62, -48).
 - **Why:** One button for everything you can use; the prompt names the act (director.focus in src/game/director.ts).
 
@@ -115,7 +115,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Halfway up the Whisper Lift into the crowns: the HUD stays but the weapon bar and move stick have no work until it stops.
+- **What:** Riding the Whisper Lift: the hunter in the open timber cage beside a baggage chest, going up between the giants' trunks, other tree platforms and stairs in the haze above. The HUD stays up for the ride.
 - **Where:** The Whisper Lift, between the forest floor and Whisper Landing.
 - **Why:** The realms are joined by rides, not loading screens (RIDES in src/game/data/rides.ts).
 
@@ -155,7 +155,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Settings: look sensitivity for touch, mouse and gamepad, invert look, click-to-toggle or hold for the sights, aim help, the fight view (through the sights or over the shoulder) and the minimap's turn; beside them the controls for touch in landscape and the keys on desktop. Weak: the quality choice and volume sliders sit below the fold in every view.
+- **What:** Settings: look sensitivity for touch, mouse and gamepad, invert look, click-to-toggle or hold for the sights, aim help, the fight view (through the sights or over the shoulder) and the minimap's turn; beside or under them the field view, "Put your weapon away and hide the interface". Weak: the volume sliders sit below the fold in every view.
 - **Where:** The settings button, or Esc.
 - **Why:** Phones differ: the quality and sensitivity are the player's (src/ui/panels.ts).
 
@@ -175,9 +175,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Aldo Fenn's hunting board: three of today's contracts (find a hidden cache, cull seven Bristle Boars, gather Weeping Pine), already in progress, and under them the bounties Thin the Pack, Bristle Season and the elite bounty on Old Whitemuzzle with Accept buttons. Weak: in portrait and landscape only the contracts fit; the bounties show on desktop.
+- **What:** Aldo Fenn's hunting board: "Three expeditions open here at level 15", then today's contracts (find a hidden cache, cull seven Bristle Boars, gather Weeping Pine), already in progress, and on desktop the bounties under them with Accept buttons. Weak: in portrait and landscape only the contracts fit.
 - **Where:** Hollow Lodge, the board by the porch.
-- **Why:** Daily contracts and repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts).
+- **Why:** Daily contracts and repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts); features/the-expedition-board shows it at level 15.
 
 ## Level up
 
