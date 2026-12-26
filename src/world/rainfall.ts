@@ -148,7 +148,8 @@ export class BootTrail {
     const s=Math.sin(yaw), c=Math.cos(yaw);
     const hand=this.next%2?-1:1;
     x+=hand*.114*c; z-=hand*.114*s;
-    if(Math.abs(y-Terrain.heightAt(x,z))>.2 || y<waterLevel(x,z)||noGrowth(x,z,.1))return;
+    const ground=Terrain.heightAt(x,z);
+    if(Math.abs(y-ground)>.2 || ground<=waterLevel(x,z)||noGrowth(x,z,.1))return;
     const g=this.mesh.geometry, {position,mark}=g.attributes;
     this.last=shared.uTime.value;
     for(let j=0;j<5;j++)for(let i=0;i<3;i++){
