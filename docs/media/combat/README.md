@@ -34,6 +34,12 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 - [Boss: the Tarnmother](#boss-the-tarnmother)
 - [Boss: Stormcrest](#boss-stormcrest)
 - [Boss: the Hollow King](#boss-the-hollow-king)
+- [Vane's counter: the fire bell](#vanes-counter-the-fire-bell)
+- [The Engine's counter: the brass piston](#the-engines-counter-the-brass-piston)
+- [Ashmantle's counter: the blue stone](#ashmantles-counter-the-blue-stone)
+- [The Tarnmother's counter: the hanging lantern](#the-tarnmothers-counter-the-hanging-lantern)
+- [Stormcrest's counter: the white feather](#stormcrests-counter-the-white-feather)
+- [The King's counter: the amber knots](#the-kings-counter-the-amber-knots)
 
 ## The Lodge Rifle against a wolf
 
@@ -41,7 +47,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Lodge Rifle, the hunter's first gun, fired at a Hollowed Wolf on the South Track: 112 and +11 experience over the wolf as it drops, the magazine down to four. Weak: the wolf is small in the haze and a dark shape (the hunter's own shoulder) edges in at the right in landscape and desktop.
+- **What:** The Lodge Rifle, the hunter's first gun, fired at a Hollowed Wolf on the South Track: 112 and +11 experience over the wolf, the magazine down to four. Weak: the wolf is small down the track, and in landscape the hunter's own dark glove fills the right edge behind the buttons.
 - **Where:** The South Track (2, 236), at level 2. Staged: the wolf spawned.
 - **Why:** Every hunter starts with a short bolt-action from the lodge (WEAPONS.rifle in src/game/data/weapons.ts).
 
@@ -51,7 +57,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Ashwood Hunting Bow drawn in first person, the arrow at the cheek, a Hollowed Wolf loping in on the crosshair and a second behind it.
+- **What:** The Ashwood Hunting Bow drawn in first person, a Hollowed Wolf coming in through the ferns under the crosshair, amber cracks along its back, a second behind it.
 - **Where:** Elk Meadow (-48, 33), at level 2. Staged: the wolves spawned and set on the hunter.
 - **Why:** Silent, drawn and loosed, harder the longer the draw (WEAPONS.bow in src/game/data/weapons.ts).
 
@@ -61,7 +67,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Marshal's Six revolver fired at a Bristle Boar charging across the meadow: the hit numbers over the boar, its charge line on the grass, the cylinder down to four.
+- **What:** The Marshal's Six revolver fired at a Bristle Boar across the meadow: 48 over the boar, the cylinder down to four, tents and a lookout behind. Weak: the boar is small at this range.
 - **Where:** Elk Meadow (-48, 33), at level 3. Staged.
 - **Why:** The sidearm: six quick shots, a slow reload (WEAPONS.revolver).
 
@@ -71,7 +77,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Holt's Lever Rifle raised on a Hollowed Stag across the meadow by the hunters' camp. Weak: the rifle's body covers the stag; only its name plate shows above the sights.
+- **What:** Holt's Lever Rifle at the hip, brass receiver and wooden fore-end, a Hollowed Stag standing across the meadow by the hunters' tents. Weak: the stag is far off; its name plate reads first.
 - **Where:** Elk Meadow (-48, 33), at level 4. Staged.
 - **Why:** Every creature has a weak point for extra damage; the stag's is its antler crown (weakPoint in src/game/data/enemies.ts).
 
@@ -81,7 +87,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Barrow Service Pistol fired twice at two Ashcloak Hounds running in through the poachers' camp: 74 and 37 over them.
+- **What:** The Barrow Service Pistol fired twice at two Ashcloak Hounds running in past the camp fire: damage over the first, the magazine down to twelve.
 - **Where:** Ashcloak Camp (-112, -62), at level 5. Staged.
 - **Why:** Quick, light and accurate; hounds hunt in a pack (WEAPONS.pistol; behavior pack in src/game/data/enemies.ts).
 
@@ -91,7 +97,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Vane's Windlass Crossbow through its scope: a bolt into an Ashcloak Poacher for 242 and +38 experience, a one-shot kill.
+- **What:** Vane's Windlass Crossbow through its ring sight, the limbs right across the frame: 242 and +38 experience, a one-shot kill on an Ashcloak Poacher.
 - **Where:** Ashcloak Camp (-112, -62), at level 6. Staged.
 - **Why:** Garrick Vane's own crossbow, the reward for beating him: heavy, slow single bolts (WEAPONS.crossbow).
 
@@ -101,7 +107,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Surveyor's Carbine on full auto into Cave Crawlers among the Glimmerdeep crystals, a red hit arc and damage over the swarm.
+- **What:** The Surveyor's Carbine on full auto into Cave Crawlers on the floor of Glimmerdeep, big spiders with banded glowing backs, damage over the swarm, crystals behind.
 - **Where:** Glimmerdeep, under Brakkenhold, at level 8. Staged.
 - **Why:** The only automatic weapon, from the surveyor's cache: made for swarms (WEAPONS.ar15; behavior swarm).
 
@@ -111,7 +117,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The dwarven Thunderbore charged and fired into a Rogue Automaton in the Foundry: 441 damage and +124 experience, the two numbers over each other.
+- **What:** The dwarven Thunderbore, its barrel glowing in bands, just fired at a Rogue Automaton across the Foundry, smoke still hanging, three charges left. Weak: the automaton is small and dark at the far side.
 - **Where:** The Foundry, Brakkenhold, at level 8. Staged.
 - **Why:** The forge's reward: hold to charge, release for one huge shot (WEAPONS.thunderbore, mode charge).
 
@@ -121,8 +127,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The elven Starstring drawn on a Gloomwing over the Aerie, the owl on the crosshair against the boughs. Weak: the owl is a small dark shape; its name plate reads best.
-- **Where:** The Aerie, Silverbough (y 149), at level 12. Staged.
+- **What:** The elven Starstring drawn on a Gloomwing that comes down past the Heartpine's bough, the owl under the crosshair, pale blue light along the bow. Weak: the bow's glowing limb cuts right across the frame.
+- **Where:** Silverbough Plaza, at level 12. Staged.
 - **Why:** The elves' bow, the last weapon: drawn like the hunting bow but far stronger (WEAPONS.starstring).
 
 ## An Ashridge Bear
@@ -131,7 +137,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** An Ashridge Bear coming down the path at the foot of the crag, the revolver up.
+- **What:** An Ashridge Bear coming down the path between the banks at the foot of the crag, birches behind, the revolver up.
 - **Where:** Foot of the Crag (-104, -98), at level 5. Staged.
 - **Why:** The bear is the brute: slow, a lot of health, a heavy swipe (ar_bear, behavior brute).
 
@@ -141,7 +147,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** An Ashcloak Trapper closing on the hunter by the camp fence, an Ashcloak Poacher holding back behind him, third person.
+- **What:** Ashcloak people fighting back by their camp fire: a Trapper closing on the hunter, a Poacher holding back beyond, a red arc showing where the last hit came from.
 - **Where:** Ashcloak Camp (-112, -62), at level 5. Staged.
 - **Why:** People fight differently from beasts: gunners hold range, trappers close in (behavior gunner and skirmisher).
 
@@ -151,9 +157,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Two Deepwing Bats swooping down the platform at Cobbleworth Station, the carbine up.
-- **Where:** Cobbleworth Station, Brakkenhold, at level 8. Staged.
-- **Why:** Divers drop in from above and pull away (bk_bat, behavior diver).
+- **What:** Two Deepwing Bats beating toward the hunter across Glimmerdeep, the crosshair red on the nearer, violet and blue crystals and the cart trestle behind, the first dive marked in orange on the ground. Weak: black bats on dark rock; in landscape one hides behind the other.
+- **Where:** Glimmerdeep, Brakkenhold, at level 8. Staged.
+- **Why:** Fliers dive and pull away (bk_bat, behavior flyer).
 
 ## A Bastion Automaton
 
@@ -161,7 +167,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Bastion Automaton, the hold's fixed gun, in the Foundry by the valve wheel, its shots glowing on the way in; on desktop its firing lane lit on the floor.
+- **What:** A Bastion Automaton, the hold's fixed gun, firing across the Foundry's wet floor, its shots glowing on the way in, a red arc round the crosshair. Weak: the gun itself is small in the dark.
 - **Where:** The Foundry, Brakkenhold, at level 8. Staged.
 - **Why:** A turret that never moves: break its line of sight (bk_turret, behavior turret).
 
@@ -171,9 +177,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Bough Sentinel, a living wooden guard with glowing blue seams, under the pavilion on Dawnward Bridge, the pistol up.
+- **What:** A Bough Sentinel under the pavilion on Dawnward Bridge, about to loose: its aim shows as a broad orange cone and a bright bolt gathers in front of it. Weak: the cone and bolt hide most of the guard.
 - **Where:** Dawnward Bridge, Silverbough (y 131), at level 12. Staged.
-- **Why:** Its weak point is the amber knot in its chest (sb_sentinel).
+- **Why:** Every blow is shown before it lands (the tells in src/game/tellfx.ts); its weak point is the amber knot in its chest (sb_sentinel).
 
 ## Hollow wisps
 
@@ -181,8 +187,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Two Hollow Wisps, white lights with name plates, over the Aerie's deck, their orange beams crossing toward the hunter.
-- **Where:** The Aerie, Silverbough (y 149), at level 12. Staged.
+- **What:** Two Hollow Wisps, small white lights with name plates, over the plaza among the elves, their orange beams crossing the deck toward the hunter.
+- **Where:** Silverbough Plaza, at level 12. Staged.
 - **Why:** Casters keep their distance and throw light (sb_wisp, behavior caster).
 
 ## Greywood stalkers
@@ -191,8 +197,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Three Greywood Stalkers on the slope above the hunter, closing in.
-- **Where:** Greywood Edge (-112, -208), the Hush, at level 14. Staged.
+- **What:** Three Greywood Stalkers on the Hushward Track, pale spotted wolves spread out round the hunter, one with its rush marked on the ground in orange.
+- **Where:** The Hushward Track (-3, -231), the Hush, at level 14. Staged.
 - **Why:** The Hush is the last band, levels 13 to 15; its wolves are the stalkers (hu_stalker).
 
 ## A Greywood Treant
@@ -201,7 +207,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** A Greywood Treant, five metres of walking tree, coming down the Hushward Track.
+- **What:** A Greywood Treant, a walking tree as tall as the young pines, coming down the Hushward Track toward the revolver.
 - **Where:** The Hushward Track (-3, -231), at level 14. Staged.
 - **Why:** The forest itself turned on the hunter (hu_treant, behavior brute).
 
@@ -211,7 +217,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** An Amber-Eyed Wolf, the rare form of the Hollowed Wolf, its name plate in blue, coming across the meadow on the crosshair.
+- **What:** An Amber-Eyed Wolf, the rare form of the Hollowed Wolf, its name plate in blue, trotting in across the meadow.
 - **Where:** Elk Meadow (-48, 33), at level 3. Staged: spawned rare.
 - **Why:** Every creature has a rare form with better loot (rareName in src/game/data/enemies.ts).
 
@@ -221,8 +227,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Sootpaw, Legend of the Forest, a black bear coming down the path at the foot of the crag, the revolver up, the legend bar and her title "Keeper of the Bear Cave" across the top.
-- **Where:** Staged at the foot of the crag; she keeps Cinderden, the bear cave.
+- **What:** Sootpaw, Legend of the Forest, a great bear coming down the path at the foot of the crag, the legend bar and her title "Keeper of the Bear Cave" across the top, the revolver up.
+- **Where:** Staged at the foot of the crag; she keeps Cinderden.
 - **Why:** A legend is a named, stronger form of a creature (el_sootpaw).
 
 ## Legend: Unit Seven
@@ -231,7 +237,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Unit Seven, the Rust Warden, a legend automaton on the rails of Cobbleworth Station under the platform roof, the legend bar and his title across the top, the hunter on the platform at the left.
+- **What:** Unit Seven, the Rust Warden, a legend automaton on the rails of Cobbleworth Station, the legend bar and his title across the top, the hunter on the platform at the left.
 - **Where:** Cobbleworth Station, Brakkenhold. Staged.
 - **Why:** el_unit_seven in src/game/data/enemies.ts.
 
@@ -241,7 +247,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Thornwarden, a legend Bough Sentinel, on the landing of Dawnward Bridge under the legend bar.
+- **What:** The Thornwarden, Guardian of the West Bridge, a tall wooden sentinel with pale blue blades for arms, under the pavilion on the round deck, the hunter at the left by the rail.
 - **Where:** Staged on Dawnward Bridge; he guards Duskward Bridge.
 - **Why:** el_thornwarden in src/game/data/enemies.ts.
 
@@ -251,7 +257,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Old Greybark, a treant legend, striding down the Hushward Track under the legend bar.
+- **What:** Old Greybark, Eldest of the Greywood, a treant legend striding down the Hushward Track under the legend bar.
 - **Where:** The Hushward Track (-3, -231), at level 14. Staged; he walks the Greywood.
 - **Why:** el_greybark in src/game/data/enemies.ts.
 
@@ -261,8 +267,8 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top and his taunt "A Warden. Up all those stairs, just to die at the top."
-- **Where:** Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter. In landscape his subtitle sits across his head.
+- **What:** Garrick Vane, Chief of the Ashcloaks, in his wide hat under the roof of Cinder Lookout, the bell hanging between him and the hunter, the boss bar with his counter across the top and his taunt "A Warden. Up all those stairs, just to die at the top."
+- **Where:** Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter.
 - **Why:** The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts).
 
 ## Boss: the Taproot Engine
@@ -271,9 +277,9 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Taproot Engine, Drinker of the Deep, a machine with a glowing core at the bottom of the lost mine: "The engine shudders awake. Amber light floods its pipes."
+- **What:** The Taproot Engine, a brass machine twice the hunter's height with a glowing green core, on its round floor between brick columns: "The engine shudders awake. Amber light floods its pipes."
 - **Where:** The deep arena (0, -222, 0), at level 13. Staged.
-- **Why:** The second boss (bs_engine).
+- **Why:** The second boss, at the bottom of the lost mine (bs_engine).
 
 ## Boss: Ashmantle
 
@@ -281,7 +287,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Ashmantle, The Mountain That Walks, on a stone among the Listening Stones, the Starstring drawn on him. Weak: in portrait he is small between the stones.
+- **What:** Ashmantle behind the stone table among the Listening Stones, his rush already marked in orange right up to the hunter, the Starstring drawn. Weak: the table hides most of him.
 - **Where:** The Listening Stones (106, -196), the Hush, at level 14. Staged.
 - **Why:** One of the Hush's world bosses (bs_ashmantle).
 
@@ -291,7 +297,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Tarnmother, Brood of the Black Water, a giant spider-crawler with a glowing back on the Undertarn's shore, the Starstring drawn.
+- **What:** The Tarnmother, a giant spider-crawler with a banded glowing back and green eyes, on the stone shore of the Undertarn, the Starstring drawn.
 - **Where:** The Undertarn, Brakkenhold, at level 14. Staged.
 - **Why:** A world boss under the hold (bs_tarnmother).
 
@@ -301,7 +307,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** Stormcrest, Mother of the Highbough, a great owl wheeling over the highest deck in the low sun, the Starstring drawn.
+- **What:** Stormcrest, a great owl hanging over the highest deck against the low sun, the Starstring drawn.
 - **Where:** Highbough, Silverbough (y 146), at level 14. Staged.
 - **Why:** A world boss in the crowns (bs_stormcrest).
 
@@ -311,6 +317,66 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
-- **What:** The Hollow King, Antlered Warden of the Heartpine, his glowing antlers over the crown, the boss bar and his line "The crown is mine to keep. Go down, little hunter."
+- **What:** The Hollow King on the crown: a tall stag with glowing orange antlers that reach out of the frame, the boss bar and his line "The crown is mine to keep. Go down, little hunter."
 - **Where:** Crown of the Heartpine (0, 222, 0), at level 14. Staged.
 - **Why:** The last boss; his fall ends the story (bs_king).
+
+## Vane's counter: the fire bell
+
+<a href="vane-and-the-bell-p.jpg"><img src="vane-and-the-bell-p.jpg" height="180" alt="Vane's counter: the fire bell, portrait 402x874"></a> <a href="vane-and-the-bell-l.jpg"><img src="vane-and-the-bell-l.jpg" height="180" alt="Vane's counter: the fire bell, landscape 874x402"></a> <a href="vane-and-the-bell-d.jpg"><img src="vane-and-the-bell-d.jpg" height="180" alt="Vane's counter: the fire bell, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Vane takes aim: a wide orange lane runs from him to the hunter, and over its line the brass bell is lit at both rims, "Ring the bell as Vane takes aim". Weak: Vane is a dark shape behind his own lane, and in portrait the bell is cut by the left edge.
+- **Where:** Cinder Lookout's top landing, at level 6, with Holt's Lever Rifle. Staged: the attack started by script.
+- **Why:** A shot on the bell breaks his aim (src/game/ai/counters.ts).
+
+## The Engine's counter: the brass piston
+
+<a href="the-engine-piston-p.jpg"><img src="the-engine-piston-p.jpg" height="180" alt="The Engine's counter: the brass piston, portrait 402x874"></a> <a href="the-engine-piston-l.jpg"><img src="the-engine-piston-l.jpg" height="180" alt="The Engine's counter: the brass piston, landscape 874x402"></a> <a href="the-engine-piston-d.jpg"><img src="the-engine-piston-d.jpg" height="180" alt="The Engine's counter: the brass piston, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Engine winding up, its green core open in the middle of the frame, and the brass piston standing up out of the floor at the right with bright white rings: "Shoot the rising brass piston".
+- **Where:** The deep arena, at level 13, with the Thunderbore. Staged: the attack started by script.
+- **Why:** The piston rises only while the Engine is about to strike; a hit stalls the drive (src/game/ai/counters.ts).
+
+## Ashmantle's counter: the blue stone
+
+<a href="ashmantle-and-the-blue-stone-p.jpg"><img src="ashmantle-and-the-blue-stone-p.jpg" height="180" alt="Ashmantle's counter: the blue stone, portrait 402x874"></a> <a href="ashmantle-and-the-blue-stone-l.jpg"><img src="ashmantle-and-the-blue-stone-l.jpg" height="180" alt="Ashmantle's counter: the blue stone, landscape 874x402"></a> <a href="ashmantle-and-the-blue-stone-d.jpg"><img src="ashmantle-and-the-blue-stone-d.jpg" height="180" alt="Ashmantle's counter: the blue stone, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Ashmantle, a black bear with rock along his back and amber in its cracks, by the stone table, and at the hunter's feet the blue stone lit in a star of pale lines: "Bait the rush onto the blue stone, then dodge".
+- **Where:** The Listening Stones, at level 14. Staged.
+- **Why:** His own rush cracks the stone under him, if the hunter stands on the right side of it (src/game/ai/counters.ts).
+
+## The Tarnmother's counter: the hanging lantern
+
+<a href="the-tarnmother-and-the-lantern-p.jpg"><img src="the-tarnmother-and-the-lantern-p.jpg" height="180" alt="The Tarnmother's counter: the hanging lantern, portrait 402x874"></a> <a href="the-tarnmother-and-the-lantern-l.jpg"><img src="the-tarnmother-and-the-lantern-l.jpg" height="180" alt="The Tarnmother's counter: the hanging lantern, landscape 874x402"></a> <a href="the-tarnmother-and-the-lantern-d.jpg"><img src="the-tarnmother-and-the-lantern-d.jpg" height="180" alt="The Tarnmother's counter: the hanging lantern, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The Tarnmother out on the causeway, a square lantern lit over the water beside her: "Break the lantern over her reflection". Weak: a dark place, two lamp piers crowd the edges on desktop, and in portrait the lantern is behind the bow.
+- **Where:** The Undertarn, at level 14. Staged: the attack started by script.
+- **Why:** Light drives her out of the dark (src/game/ai/counters.ts).
+
+## Stormcrest's counter: the white feather
+
+<a href="stormcrest-and-the-white-feather-p.jpg"><img src="stormcrest-and-the-white-feather-p.jpg" height="180" alt="Stormcrest's counter: the white feather, portrait 402x874"></a> <a href="stormcrest-and-the-white-feather-l.jpg"><img src="stormcrest-and-the-white-feather-l.jpg" height="180" alt="Stormcrest's counter: the white feather, landscape 874x402"></a> <a href="stormcrest-and-the-white-feather-d.jpg"><img src="stormcrest-and-the-white-feather-d.jpg" height="180" alt="Stormcrest's counter: the white feather, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Stormcrest wheeling up before a dive over Highbough's awning, wings spread at the top of the frame: "Clip the white feather before the dive". Weak: only half of her is in frame on the wide views, and the feather is small.
+- **Where:** Highbough, at level 14. Staged: the attack started by script.
+- **Why:** One feather is the target, and only while she climbs (src/game/ai/counters.ts).
+
+## The King's counter: the amber knots
+
+<a href="the-kings-last-bond-p.jpg"><img src="the-kings-last-bond-p.jpg" height="180" alt="The King's counter: the amber knots, portrait 402x874"></a> <a href="the-kings-last-bond-l.jpg"><img src="the-kings-last-bond-l.jpg" height="180" alt="The King's counter: the amber knots, landscape 874x402"></a> <a href="the-kings-last-bond-d.jpg"><img src="the-kings-last-bond-d.jpg" height="180" alt="The King's counter: the amber knots, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** The King near the end of the fight: one knot of bright amber left on his antlers, his bar down to its last piece, "Free the stag. Shoot the bright knot". Weak: his head goes up behind the bar.
+- **Where:** Crown of the Heartpine, at level 15, his health set low by script.
+- **Why:** He is won by breaking the bonds, not by killing him (the knots in src/game/ai/sim.ts).

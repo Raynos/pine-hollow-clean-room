@@ -410,6 +410,8 @@ window.MEDIA_ADAPTER = {
     h.bannerT = 0;
     if (h.banner) h.banner.classList.remove('go');
     if (h.feed) h.feed.innerHTML = '';
+    // the staging's own rewards wait in the toast queue and would come out one by one through a clip
+    if (h.toasts) { h.toasts.length = 0; h.toastCur = null; h.toastT = 0; }
   },
 
   // ----------------------------------------------------------- the thumbs
