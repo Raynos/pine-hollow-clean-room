@@ -14,6 +14,27 @@ after(unload);
 
 const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 
+test('the site depth pass shares opaque faces without dropping or duplicating a caster',async()=>{
+  const {batchStatic}=await load('/src/world/batch.ts');
+  const {LAYER_SHADOW}=await load('/src/world/lod.ts');
+  const root=new THREE.Group();
+  for(let i=0;i<5;i++) {
+    const material=new THREE.MeshStandardMaterial({side:i===2?THREE.DoubleSide:THREE.FrontSide,alphaTest:i===3?0.8:0});
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry().translate(i*2,0,0),material);
+    mesh.castShadow=i!==4;
+    root.add(mesh);
+  }
+  const batch=batchStatic([root],'test',{shareDepth:true});
+  const main=batch.children.filter(m=>m.layers.isEnabled(0));
+  const depth=batch.children.filter(m=>m.layers.isEnabled(LAYER_SHADOW));
+  assert.equal(main.length,5);
+  assert.equal(main.filter(m=>m.castShadow).length,1,'alpha-tested geometry keeps its own material');
+  assert.equal(depth.length,2,'one draw per winding');
+  assert.ok(depth.every(m=>m.castShadow && !m.layers.isEnabled(0)));
+  assert.equal(depth.reduce((n,m)=>n+tris(m.geometry),0),36);
+  assert.equal(main.reduce((n,m)=>n+tris(m.geometry),0),60);
+});
+
 // Triangles per instance, bark + leaf, as built at the base of lane P (seeds as src/world/forest.ts builds
 // them). A model may grow a little (10 %); past that, its LOD rings and the budget have to be looked at again.
 // (The lead raised pine and birch from 655/113 and 629/92 when their crowns were rebuilt as many small masses.)

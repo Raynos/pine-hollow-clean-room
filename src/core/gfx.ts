@@ -3,6 +3,7 @@ import {Resolution} from './resolution';
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { OCC_GLSL, OCC_MAX } from '../game/occluders';
+import { contactShader, forestLightShader } from './contact';
 
 /** Direction from the world toward the sun: low morning sun in the north-east. */
 export const SUN_DIR = new THREE.Vector3(0.46, 0.56, -0.79).normalize();
@@ -76,6 +77,8 @@ export const shared = {
   uCanopyScale: { value: new THREE.Vector4(1 / 660, 0.5, 0, 0) }, // uv = xz * x + y
   uWind: { value: new THREE.Vector4(1, 0, 0.35, 0) }, // dir.xz, strength, gust
   uWet: { value: 0 },
+  uSoil: { value: 0.55 }, // retained surface moisture after the sky clears
+  uCloud: { value: 0.18 },
   uIndoors: { value: 0 }, // 0 under the sky, 1 inside a building (eased): lit windows glow only from outside
   /** lane R: the hunter's chest (xyz) and how much the third-person view sees her (w, 0..1): foliage on the line from the lens to her thins out (nearFade) */
   uSight: { value: new THREE.Vector4(0, -1e4, 0, 0) },
@@ -99,6 +102,8 @@ export interface PatchOpts {
    *  a number is how far out the thinning reaches, metres (3 when true). Lane R: it also thins on the line from the lens to the
    *  hunter (shared.uSight), so leaves between the two never hide her */
   nearFade?: boolean | number;
+  /** Fade suspended bridge hardware together along its height, preserving a close first-person look. */
+  rigging?: boolean;
   /** lane W: wood that thin uprights are made of (posts, trunks): cut where one crosses the third-person sight line (shared.uOcc) */
   occ?: boolean;
   uniforms?: Record<string, THREE.IUniform>;
@@ -112,7 +117,7 @@ export const thinFadeMaterials = new WeakSet<THREE.Material>();
 export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {}): T {
   if (o.occ) thinFadeMaterials.add(mat);
   else thinFadeMaterials.delete(mat);
-  const key = `ph:${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? String(o.nearFade) : 0}${o.occ ? 'o' : ''}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
+  const key = `ph:${o.rigging ? 'r' : ''}${o.key ?? ''}:${o.nra ? 1 : 0}${o.canopy ? 1 : 0}${o.softAlpha ? 1 : 0}${o.nearFade ? String(o.nearFade) : 0}${o.occ ? 'o' : ''}:${(o.vertexMain ?? '').length}:${(o.fragmentColor ?? '').length}:${(o.fragmentNormal ?? '').length}:${(o.fragmentEnd ?? '').length}`;
   mat.customProgramCacheKey = () => key;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, o.uniforms ?? {});
@@ -125,6 +130,7 @@ export function patchMaterial<T extends THREE.Material>(mat: T, o: PatchOpts = {
       `#include <common>
 uniform float uTime;
 uniform float uWet;
+uniform float uSoil;
 uniform sampler2D uCanopy;
 uniform vec4 uCanopyScale;
 varying vec3 vPhWorld;
@@ -185,7 +191,11 @@ reflectedLight.indirectSpecular *= ambientOcclusion * ambientOcclusion;`);
       const far = typeof o.nearFade === 'number' ? o.nearFade : 3.0, near = far * 0.45;
       fs = fs.replace('#include <common>', '#include <common>\nuniform vec4 uSight;').replace('#include <alphatest_fragment>', `#include <alphatest_fragment>
 { float phIg = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) );
-  float phNd = length( vViewPosition ); if ( phNd < ${far.toFixed(2)} && phIg > smoothstep( ${near.toFixed(2)}, ${far.toFixed(2)}, phNd ) ) discard;
+  float phNd = length( vViewPosition );
+  ${o.rigging ? `vec3 phDelta = vPhWorld - cameraPosition;
+    float phNear = length(vec3(phDelta.xz, max(0.,abs(phDelta.y)-4.6)));
+    phNd = mix(phNd * 6., phNear, uSight.w);` : ''}
+  if ( phNd < ${far.toFixed(2)} && phIg > smoothstep( ${near.toFixed(2)}, ${far.toFixed(2)}, phNd ) ) discard;
   vec3 phSl = uSight.xyz - cameraPosition; float phSL = dot( phSl, phSl );
   if ( uSight.w > 0.01 && phSL > 0.25 ) {
     float phT = clamp( dot( vPhWorld - cameraPosition, phSl ) / phSL, 0.0, 1.0 );
@@ -384,12 +394,13 @@ export class Gfx {
         v = ( v + 12.47393 ) / 16.5;
         v = agxCurve( v );
         // look: gentle filmic punch
-        float l = dot( v, vec3( 0.2126, 0.7152, 0.0722 ) );
         v = pow( max( v, 0.0 ), vec3( 1.34 ) );
-        v = l + 1.3 * ( v - l );
+        float l = dot( v, vec3( 0.2126, 0.7152, 0.0722 ) );
+        v = l + 1.23 * ( v - l );
         return clamp( mi * v, 0.0, 1.0 );
       }
-      float hash( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
+      ${contactShader(phone)}
+      ${forestLightShader(phone)}
       void main() {
         vec2 uv = vUv;
         vec2 cc = uv - 0.5;
@@ -398,10 +409,12 @@ export class Gfx {
           vec2 o = cc * uChroma * 0.012;
           col = vec3( texture2D( tScene, uv + o ).r, texture2D( tScene, uv ).g, texture2D( tScene, uv - o ).b );
         } else col = texture2D( tScene, uv ).rgb;
+        float z = rangeAt(uv);
+        col = surfaceLight(uv,col,z) + forestLight(uv,z);
         vec3 bloom = texture2D( tBloom, uv ).rgb;
         vec3 rays = texture2D( tRays, uv ).rgb;
         rays /= 1.0 + dot( rays, vec3( 0.34 ) ) * 0.9; // soft knee: shafts never white the frame out
-        col += bloom * uBloom + rays;
+        col += bloom * uBloom + rays * mix(.12,.88,smoothstep(.45,14.,z));
         col *= uExposure * uTint;
         // split-tone before the curve: cool shadows, warm highlights
         float lum = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
@@ -412,11 +425,14 @@ export class Gfx {
         float r2 = dot( cc, cc );
         col *= 1.0 - uVignette * smoothstep( 0.12, 0.85, r2 * 1.6 );
         col = mix( col, vec3( 0.55, 0.04, 0.02 ) * ( 0.4 + g ), uDamage * smoothstep( 0.1, 0.62, r2 * 1.5 ) );
-        col += ( hash( gl_FragCoord.xy + fract( uTime ) * 91.7 ) - 0.5 ) * 0.022;
+        // Sub-LSB screen dither keeps a motionless wall quiet.
+        col += (fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) - .5) / 255.0;
         col *= 1.0 - uFade;
         gl_FragColor = vec4( col, 1.0 );
       }`, {
       tScene: { value: null }, tBloom: { value: null }, tRays: { value: null }, uExposure: { value: 1 }, uBloom: { value: 0.1 }, uVignette: { value: 0.3 },
+      uEyeToWorld: { value: this.camera.matrixWorld }, uSunDir: { value: SUN_DIR }, uCanopy: shared.uCanopy, uCanopyScale: shared.uCanopyScale, uAir: { value: 0 },
+      tDepth: { value: null }, uLens: { value: new THREE.Vector3() }, uContact: { value: 1 },
       uSat: { value: 1 }, uDamage: { value: 0 }, uTime: shared.uTime, uTint: { value: this.fx.tint }, uChroma: { value: 0 }, uFade: { value: 0 }, uRes: { value: new THREE.Vector2() },
     });
     this.resize();
@@ -452,7 +468,8 @@ export class Gfx {
     this.renderer.setDrawingBufferSize(w, h, pr);
     const pw = Math.max(2, Math.floor(w * pr)), ph = Math.max(2, Math.floor(h * pr));
     this.rtScene?.dispose();
-    this.rtScene = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.quality.msaa, depthBuffer: true, stencilBuffer: false });
+    this.rtScene = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.quality.msaa,
+      depthTexture: new THREE.DepthTexture(pw, ph, THREE.UnsignedIntType), depthBuffer: true, stencilBuffer: false });
     this.rtScene.texture.minFilter = THREE.LinearFilter; this.rtScene.texture.magFilter = THREE.LinearFilter;
     this.rtMips.forEach((t) => t.dispose()); this.rtMips = [];
     this.rtUps.forEach((t) => t.dispose()); this.rtUps = [];
@@ -541,10 +558,17 @@ export class Gfx {
     this.afterWorld?.(r,this.camera);
     if (this.viewScene.children.length > 3 && this.viewVisible) {
       this.lightView();
-      r.clearDepth();
-      const sm = r.shadowMap.enabled; r.shadowMap.enabled = false;
-      r.render(this.viewScene, this.viewCamera);
-      r.shadowMap.enabled = sm;
+      // Keep the scene depth for contact shading. The weapon occupies a
+      // separate near slice, ignored by all world-space depth samples.
+      const gl = r.getContext(), sm = r.shadowMap.enabled;
+      try {
+        gl.depthRange(0, 0.0625);
+        r.shadowMap.enabled = false;
+        r.render(this.viewScene, this.viewCamera);
+      } finally {
+        gl.depthRange(0, 1);
+        r.shadowMap.enabled = sm;
+      }
     }
     // bloom pyramid
     const mips = this.rtMips;
@@ -576,6 +600,10 @@ export class Gfx {
       prev = ups[i];
     }
     const u = this.mFinal.uniforms;
+    u.uAir.value = this.fx.rays * (1 - shared.uWet.value*.48);
+    u.tDepth.value = this.rtScene.depthTexture;
+    u.uLens.value.set(this.camera.near, 1 - this.camera.near / this.camera.far,
+      0.5 * this.rtScene.height * this.camera.projectionMatrix.elements[5]);
     u.tScene.value = this.rtScene.texture; u.tBloom.value = prev.texture; u.tRays.value = this.rtRays.texture;
     u.uExposure.value = this.exposure; u.uBloom.value = 0.085 * this.fx.bloom; u.uVignette.value = this.fx.vignette; u.uSat.value = this.fx.saturation;
     u.uDamage.value = this.fx.damage; u.uChroma.value = this.fx.chroma; u.uFade.value = this.fx.fade;
