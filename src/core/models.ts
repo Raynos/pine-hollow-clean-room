@@ -10,7 +10,14 @@ const cache = new Map<string, Promise<Part[]>>();
 export function loadModel(name: string, opts: { canopy?: boolean; tint?: number; roughness?: number } = {}): Promise<Part[]> {
   let p = cache.get(name);
   if (p) return p;
-  p = loader.loadAsync(`./assets/models/${name}.glb`).then((gltf) => {
+  const url = `./assets/models/${name}.glb`;
+  p = loader.loadAsync(url).catch(async err => {
+    // During a network change Chrome can abort just one prop. Retry a
+    // transport failure once. A bad asset still reports the parsing error.
+    if (!(err instanceof TypeError)) throw err;
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return loader.loadAsync(url);
+  }).then((gltf) => {
     const parts: Part[] = [];
     gltf.scene.updateMatrixWorld(true);
     const mats = new Map<THREE.Material, THREE.MeshStandardMaterial>();
