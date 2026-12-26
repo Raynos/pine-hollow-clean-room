@@ -1,0 +1,2 @@
+{"name":"first","tier":"desktop","forest":true,"calls":328,"tris":1682182,"mainCalls":202,"mainTris":1114607,"shadowCalls":126,"shadowTris":567575,"frames":144,"cpuMed":17.9,"cpuP95":21.6,"renderMed":8,"gapMed":33.3,"gapP95":50,"pr":0.75,"w":1536,"h":1024,"cam":[2.6,19.4,229.4]}
+{"name":"first","tier":"phone","forest":true,"calls":279,"tris":980736,"mainCalls":195,"mainTris":766808,"shadowCalls":84,"shadowTris":213928,"frames":145,"cpuMed":17.8,"cpuP95":22.8,"renderMed":7.5,"gapMed":33.3,"gapP95":50,"pr":1.2,"w":402,"h":874,"cam":[2.3,19.8,230.2]}

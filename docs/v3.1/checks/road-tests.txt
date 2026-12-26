@@ -1,0 +1,21 @@
+✔ the site depth pass shares opaque faces without dropping or duplicating a caster (181.10875ms)
+✔ tree models stay within their triangle budget per LOD (91.611333ms)
+✔ culling draws every instance in view and every shadow that can reach it, and nothing else (54.776125ms)
+✔ the giant firs' far crown is the near one with flat cards: half the triangles, the same cards (20.780209ms)
+✔ a beast's fur locks thin by a stable shuffle beyond 35 m, never below a share (414.799584ms)
+✔ far ground is a quarter of the triangles, and the near ground slides onto exactly that surface (2471.971708ms)
+✔ the canopy town and the sites draw one batch per material, every triangle kept, the town in chunks (5623.48425ms)
+✔ the two crowns of each species fit the same middle-distance trunk batch (175.143208ms)
+✔ shore colonies start at the rendered waterline and the wash fits one compact draw (1324.590792ms)
+✔ road vectors keep the wheel marks apart on both sides of South Track (461.187625ms)
+✔ water contacts reuse four vectors in surface coordinates and game time (50.395708ms)
+✔ the wolf holds its feet during the growl, then crosses its prints in order (29.801333ms)
+✔ the six middle-distance pine limbs meet the same needle clusters at both levels (588.224959ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9107.311459

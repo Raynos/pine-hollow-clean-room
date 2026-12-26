@@ -176,8 +176,8 @@ export class Forest {
       const lodMesh: THREE.InstancedMesh[][] = [];
       for (let l = 0; l < 2; l++) {
         const cap = l === 0 ? CAP0 : CAP1;
-        // Both variants keep distinct crowns, sharing the middle ring's
-        // bare trunk and its two shadow batches. No limb geometry at LOD 1.
+        // Both variants keep distinct crowns and share a middle-distance
+        // trunk, the pine's six main limbs and their two shadow batches.
         const sharedBark = l === 1 && v > 0;
         const b = sharedBark ? this.kinds[sp * Forest.VAR].lodMesh[1][0]
           : new THREE.InstancedMesh(model[l].bark, barkMats[sp], l === 1 ? cap * Forest.VAR : cap);
