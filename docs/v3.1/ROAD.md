@@ -24,6 +24,8 @@ For the tread view place the camera at x −0.23, z 224.9, 1.18 m above the rend
 
 ## Checks
 
-TypeScript passed. The [13 focused tests](checks/road-tests.txt) include a [new geometry check](../../tests/pine-branches.test.mjs) for both pine variants, the middle-distance trunk batches, geometry budgets, road vectors, clipping and contacts. Run `node --test tests/pine-branches.test.mjs tests/budget.test.mjs tests/forest-wash.test.mjs`.
+The first full-suite run found only 83% of the second pine's leaf vertices inside its camera exclusion volume. I recentered both [pine volumes](../../src/world/crowns.ts) on the mean X and Z of the new crowns, leaving height, radii and the test thresholds unchanged. The volumes now hold about 86% and 88% of the respective leaf vertices. These measurements use the static model. Wind can move individual tips beyond the volume.
+
+TypeScript passed. The [16 focused tests](checks/road-tests.txt) include a [new geometry check](../../tests/pine-branches.test.mjs) for both pine variants, [crown fit and camera clearance](../../tests/crowns.test.mjs), the middle-distance trunk batches, geometry budgets, road vectors, clipping and contacts. Run `node --test tests/crowns.test.mjs tests/pine-branches.test.mjs tests/budget.test.mjs tests/forest-wash.test.mjs`.
 
 The [first-camera sample](checks/road-budget-wip.jsonl) during integration measured 328 draws and 1,682,182 triangles on desktop, 279 draws and 980,736 triangles on the phone tier. These samples predate the lamp packing and final integration. They came from a busy development machine in headless Chrome. They measure submitted geometry and browser timing. Physical phone performance remains unverified.

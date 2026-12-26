@@ -24,7 +24,8 @@ export interface CrownShape {
 /** per species, fitted to the lod-0 leaf cards of treegen.ts (scratch fit: lane R) */
 export const CROWN: Partial<Record<Species, CrownShape>> = {
   // buildPine: limbs from 0.56..0.64 H, masses of needles on each limb and twig, the widest low down
-  [Species.Pine]: { lo: 0.58, hi: 1.05, r0: 0.23, r1: 0.15, off: [[0.012, -0.017], [0.003, 0.043]] },
+  // Mean local XZ of the new near needle clusters, divided by model height.
+  [Species.Pine]: { lo: 0.58, hi: 1.05, r0: 0.23, r1: 0.15, off: [[0.0004, -0.0074], [-0.0095, -0.0022]] },
   // buildSpruce: drooping boughs from about 0.14 H to a narrow tip
   [Species.Spruce]: { lo: 0.13, hi: 1.03, r0: 0.155, r1: 0.05, off: [[0.001, 0.003], [0.003, -0.001]] },
   // buildBirch: arching limbs from 0.36 H with hanging sprays, wide low, a narrow standing top
