@@ -10,23 +10,29 @@ Pine Hollow is a single-player game that plays like one zone of an
 MMO: a 500 x 500 x 500 m cube of tall, dense boreal forest with three
 realms stacked in it. On the forest floor are the hunters, woodsmen and
 rangers of Stillwater Woods, Ashridge and the grey Hush; high in the
-crowns of the giant trees is Silverbough, an elven city of decks and
-bridges; below the ground are Brakkenhold, the dwarves' halls and
-mines, and a lost deep mine under them. At the centre stands the
+crowns of the giant trees is Silverbough, an elven city of round decks
+and rope bridges; below the ground are Brakkenhold, the dwarves' halls
+and mines, and a lost deep mine under them. At the centre stands the
 Heartpine, one colossal tree with a dungeon inside it, rising from the
-roots to a crown above everything. The hunter levels from 1 to 15
-through a nine-quest main story, nine ranged weapons (the Lodge Rifle
-to start, eight won along the way), ten named legends and six bosses,
-and ends it by beating the Hollow King on the crown. Lifts, carts, a
+roots to a crown above everything. Amber is running through its roots
+and turning the animals, and the hunter follows it from a wolf that
+does not fear fire, through a nine-quest main story with voiced talk,
+to the Hollow King on the crown, who is set free, not killed. The
+hunter levels from 1 to 15 with nine ranged weapons, against ten named
+legends and six bosses, each boss with a counter of its own: a bell to
+ring, a piston to shoot, a stone to bait it onto. Lifts, carts, a
 canoe and a zipline join the realms, and a horse, an elk and a ram can
-be ridden. Between quests there are other hunters in the woods who
-call out what they see, townsfolk at their work, herbs, resin and ore
-to gather, workbenches, hidden caches, puzzles, a stash and a hunter
-sheet at the lodge, and daily contracts on the hunting board. It is phone first (portrait and landscape
-touch HUDs) with a full desktop HUD, third person with first person
-whenever a weapon is drawn, and built in TypeScript with three.js and
-Rapier, no server. The brief is `README.md` and the zone spec is
-`ZONE-DESCRIPTION.md` at the repo root.
+be ridden. What the hunter mends stays mended: a mill wheel turns, a
+footbridge stands, the great forge burns. Between quests there are
+other hunters who call out what they see and pairs of them at work in
+the woods, townsfolk, herbs and ore to gather, benches, hidden caches,
+puzzles, a drawn journal, a trophy wall and daily contracts, and at
+level 15 three expeditions of two trails each. It is phone first
+(portrait and landscape touch HUDs) with a full desktop HUD, third
+person with first person whenever a weapon is drawn, and built in
+TypeScript with three.js and Rapier, no server. The brief is
+`README.md` and the zone spec is `ZONE-DESCRIPTION.md` at the repo
+root.
 
 ## How it is organised
 
@@ -48,14 +54,14 @@ caption says so and starts "Weak:".
 
 | Section   | Files                                        | Size     |
 |-----------|----------------------------------------------|----------|
-| zone/     | 51 stills, 153 takes                         | 16.7 MB  |
-| golden/   | 17 stills, 51 takes                          | 4.8 MB   |
-| hud/      | 22 stills, 66 takes                          | 6.1 MB   |
-| combat/   | 28 stills, 84 takes                          | 9.7 MB   |
-| features/ | 21 stills, 63 takes                          | 5.8 MB   |
-| clips/    | 17 videos with posters, silent               | 19.6 MB  |
-| trailer/  | 1 trailer: master, web copy, silent loop     | 73.9 MB  |
-| Total     | 139 stills (417 takes), 17 clips, 1 trailer  | 136.6 MB |
+| zone/     | 56 stills, 168 takes                         | 18.9 MB  |
+| golden/   | 19 stills, 57 takes                          | 5.4 MB   |
+| hud/      | 22 stills, 66 takes                          | 6.2 MB   |
+| combat/   | 34 stills, 102 takes                         | 11.8 MB  |
+| features/ | 67 stills, 201 takes                         | 20.4 MB  |
+| clips/    | 24 clips, 28 videos with posters, silent     | 11.5 MB  |
+| trailer/  | 1 trailer: master, web copy, silent loop     | 73.8 MB  |
+| Total     | 198 stills (594 takes), 24 clips, 1 trailer  | 148.1 MB |
 
 Every still is shot three times, once per layout with that layout's
 own HUD: portrait, landscape and desktop (golden frames keep the HUD
@@ -65,30 +71,21 @@ one row.
 ## What is not here yet
 
 Shots that were staged, looked at, and dropped because the frame did
-not show what the caption had to say. Each is a gap, not a hidden
-picture:
+not show what the caption had to say, and things not shot. Each is a
+gap, not a hidden picture:
 
-- zone: the Heartpine from its own ring deck, Cinder Den and the
-  Listening Stones in the rain. In this dense forest the camera pulls
-  in on its boom when it meets a trunk, and near boughs or walls
-  filled these frames or the place was too dark to read. The
-  Listening Stones are in combat/ behind Ashmantle.
-- golden: Ashcloak Camp and the Listening Stones, for the same
-  reason (the camp is in zone/ and combat/).
-- features: rain in the crowns (the shower does not show against the
-  sky from the decks) and a quest target (no marker or prompt was on
-  screen when staged).
+- zone: Cinderden and the Boarwallow. Both are places by name only: the
+  bears and the boars live there, but nothing stands there, so the
+  frame is plain woodland. Greyjaw Den is the same and is kept, marked
+  weak.
+- features: the revolver changing hands is one moment of a longer
+  scene; the still holds one frame of it, the clip marens-handoff the
+  whole of it.
+- features: of the six expedition trails, one stop each is shot, not
+  the whole run.
 - clips have no sound: the kit records frames on the fixed clock. The
-  trailer carries the game's own sound, rendered offline.
-- The newer systems are shot once each, not yet in depth: the elk
-  and the ram (only the lodge horse is shot), gathering a herb or
-  ore node, a hidden cache, a puzzle being solved (the Turning
-  Stones show only as a name and a prompt in zone/elk-meadow), the
-  journal's Trophies and Deeds pages, the forge and archive benches,
-  and no clip of riding or of the hunters' chat. The trailer does
-  show the horse and the elk ridden.
-- features/a-happening shows the happening in the tracker but not
-  its banner; the banner is in clips/the-howl-at-the-dock.
+  trailer carries the game's own sound, rendered offline, but not the
+  voices, so the voiced talk is shown here only by its subtitles.
 - There is no night, dusk or noon, and no melee: see below.
 
 ## Single-view shots
@@ -120,34 +117,36 @@ changes play was used:
 - Camera holds: the game's own rig is held at a yaw, pitch and boom
   length, or a fixed lens is set after the rig runs each frame (a
   wrapper on the actor update, before the world draws).
-- Weather: the game asks `?rain` twice a frame (the shower it wants,
-  then whether to drop the dawn mist); the adapter answers that check
-  per shot, so clear, dawn mist and rain are all reachable.
-- Quality: there is no `?q`. The phone tier comes from
-  `(pointer: coarse)`, which the kit reports on every view, and the
-  dynamic resolution reads the fixed frame time, so it stays at full
-  resolution.
+- Weather: the adapter holds the weather's own fields (how wet, how
+  misty) at the shot's setting every frame, so clear, dawn mist and
+  rain are all reachable and none drifts in by itself.
+- Input: the desktop take reports a mouse, the two phone takes a touch
+  screen (`tools/media/init.js`), so each layout is the one a player
+  gets there.
+- Quality: the dynamic resolution reads the fixed frame time, so it
+  stays at full resolution.
 - Wall clock: the hunter's breathing, swimming and paddling read
   `performance.now()` and legend respawns read `Date.now()`; the kit's
   virtual clock steps both with the frames, so clips run at true
   speed.
 - Staging: the hunter cannot die (except in the death still), natural
   spawns and happenings are off unless a shot asks, and the story is
-  stepped through the game's own quest log.
-- Quiet woods: the other hunters' chat and the happenings' herald
-  (src/game/life/) stay quiet unless a shot asks, and every first-use
-  hint (src/ui/hints.ts) is marked seen, as for a hunter who has
-  played before.
+  stepped through the game's own quest log to a quest or to one step
+  of it.
+- Quiet woods: the other hunters' chat, the happenings' herald, the
+  work parties on their rounds, the doe and her calf, and the two
+  Stillwater scenes start only when a shot asks for them, and every
+  first-use hint is marked seen, as for a hunter who has played
+  before.
 - Facing and mounts: the hunter's facing is held through the avatar's
-  own animator, and the lodge horse is called and mounted through the
-  game's stable (`Stable.resume`).
+  own animator, and mounts are called through the game's stable
+  (`Stable.resume`).
 
 ## How it was shot
 
-The stills and clips were shot from the production build of commit
-`035c546`, served locally, on 2026-12-04, with a pool of three
-browsers. The trailer was shot the same way from commit `2e58da7` on
-2026-12-18.
+Everything here, the trailer too, was shot from the production build of
+commit `ea37291`, served locally, on 2026-12-26, with a pool of two
+browsers.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -164,7 +163,7 @@ browsers. The trailer was shot the same way from commit `2e58da7` on
   off, cut to a 120 bpm grid, scored offline from the game's own audio
   code (`tools/media/trailer/audio.ts`), and mastered over a layer of
   booms, risers and hits (`tools/media/trailer/design-30.json`).
-- Every shot starts from a fresh save with the phone quality tier, a
+- Every shot starts from a fresh save with its layout's own input, a
   seeded RNG and natural spawns off. Most stage the scene directly:
   the story is stepped to the right quest, the hunter is teleported,
   the weather is set, enemies are spawned, the hunter cannot die and
@@ -221,7 +220,8 @@ frame, a clipped hunter, debug overlays, or a frame that does not show
 what its caption says.
 
 Sizes: this folder is in git, so keep stills at their view's size
-(JPEG q80), clips under about 3 MB each, and the sections in the table
-above under 150 MB in all. The trailer runs at about 11 Mbps so foliage
-and water never block. `tools/media/floors.json` (`trailers.files`) caps
-the master at 45 MB, the web copy at 24 MB and the loop at 8 MB.
+(JPEG q80), clips at the kit's own crf 35 (about 0.4 MB each), and the
+sections in the table above under 150 MB in all. The trailer runs at
+about 11 Mbps so foliage and water never block.
+`tools/media/floors.json` (`trailers.files`) caps the master at 45 MB,
+the web copy at 24 MB and the loop at 8 MB.
