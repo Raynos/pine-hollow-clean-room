@@ -1,3 +1,18 @@
+/** Quest summaries belong in the journal. These are the words that start a conversation. */
+export const OFFERS: Record<string, string> = {
+  sq_wheel: 'I can hear the clock in my kitchen from here. That’s how quiet the mill is.',
+  sq_dam: 'Take a look at my kettle. I drew that water from the creek this morning.',
+  sq_jory: 'Can you spare me a minute? It’s my nephew.',
+  sq_canoe: 'How steady are you in a canoe? I’ve a sack of flour for the bridge camp.',
+  sq_zipline: 'Ever wonder why there’s an iron ring in that pine above the mill?',
+  sq_switches: 'If you see a cart go by with a trout in it, send it back.',
+  sq_lanterns: 'The boatmen are feeling their way home with poles. Every lamp on the lake is out.',
+  sq_songleaf: 'This leaf used to sing when I turned it over. Here, try it.',
+  sq_aerie: 'Keep your voice down. There are healthy chicks up there, and I want them out.',
+  sq_stones: 'I shut my windows last night. I could still hear the stones.',
+  sq_lastshift: 'See these empty hooks? I used to hang the tags here at the end of a shift.',
+};
+
 /** What the hunter asks at a giver's pause, and that person's answer. */
 export const REPLIES: Record<string, readonly (readonly [string, string])[]> = {
   warden: [['Who came back?', 'The miller. She kept count of the ones who didn’t.'], ['I’ll take the road.', 'Leave the porch light to me.']],
@@ -20,7 +35,7 @@ export const REPLIES: Record<string, readonly (readonly [string, string])[]> = {
 type ReplyPairs = readonly (readonly [string, string])[];
 const SCENES: Record<string, ReplyPairs> = {
   'mq1_tracks/warden/warden': [
-    ['When did they stop running?', 'Two nights ago. My torch went out before that wolf so much as blinked.'],
+    ['When did they stop running?', 'My torch went out before that wolf so much as blinked.'],
     ['What should I bring back?', 'A piece of whatever has taken hold. Wrap it before you pocket it.'],
   ],
   'mq1_tracks/report/warden': [

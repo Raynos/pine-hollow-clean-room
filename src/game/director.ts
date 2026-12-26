@@ -1,3 +1,4 @@
+import { restored, shorePacks } from './stillwater';
 // Director: the non-visual glue between the game systems and the world. Owns everything the player
 // can use (NPCs, quest targets, rides, collectibles, the hunt board), the player's place / zone /
 // realm, happening spawns, camp gating and the death -> respawn timer. No three.js, no DOM.
@@ -11,6 +12,7 @@ import {
   MAIN_QUEST_ORDER, NPCS, PLACE_NAMES, PLACE_RADIUS, QUESTS, RIDE_BY_ID, RIDES, TARGETS, WORLD_BOSSES, ZONES,
   type RideDef, type RideKind, type TargetDef,
 } from './data';
+import { brakeFitted } from './works';
 import type { Game } from './game';
 import type { EnemySim, WorldQuery } from './ai/sim';
 import type { HappeningHost } from './happenings';
@@ -222,7 +224,7 @@ export class Director {
       if (dealt > 0) this.onPlayerHit?.(dealt, from, knock);
     };
     this.sim.openingHunt = () => !q.isDone('mq2_tanner');
-    this.sim.campEnabled = (c: CampDef) => !c.requires || this.reached(c.requires);
+    this.sim.campEnabled = (c: CampDef) => (!c.requires || this.reached(c.requires)) && !(shorePacks.has(c.id) && restored(q));
     // one rule for every boss: it is in its arena only once the story sends the hunter to it (a story
     // boss from the step of its quest that names it, on for re-runs after; a world boss once the main
     // quest is done), and wherever it is it fights (tests/bosses.test.mjs)
@@ -527,6 +529,12 @@ export class Director {
   private startRide(s: RideSlot): boolean {
     if (!s.path) this.buildPath(s);
     if (!s.path) return false;
+    // The first ascent carries the new brake shoes. Derive the faster run from the
+    // saved trip record on Continue too, preserving the ease into both platforms.
+    if (!s.dur && (s.def.id === 'whisper_lift' || s.def.reverseOf === 'whisper_lift') && brakeFitted(this.game)) {
+      s.dur = s.path.dur * .8;
+      this.setPath(s, s.path.pts, s.path.n);
+    }
     const rs = this.rs;
     rs.id = s.def.id; rs.kind = s.def.kind;
     const P = s.path.pts, k = Math.min(s.path.n - 1, 4) * 3;
@@ -605,7 +613,7 @@ export class Director {
       for (let i = 0; i < HUNT_BOARD.length; i++) if (q.status(HUNT_BOARD[i]) === 'available') { this.board.it.mark = '!'; break; }
     }
     for (let i = 0; i < groups.length; i++) this.refreshGroup(groups[i]);
-    for (let i = 0; i < rides.length; i++) { const s = rides[i]; s.entry.it.active = this.reached(s.def.unlock) && !!s.path; }
+    for (let i = 0; i < rides.length; i++) { const s = rides[i]; s.entry.it.active = !!s.path && (this.reached(s.def.unlock) || (this.game.expeditions.trained('guide') && (s.def.kind === 'canoe' || s.def.kind === 'zip'))); }
     for (let i = 0; i < cols.length; i++) { const e = cols[i], has = this.game.collected.has(e.col!); e.it.spent = has; e.it.active = !has; }
     this.dirty = false;
   }
@@ -945,7 +953,8 @@ export class Director {
     // beside the hub's NPC, else at a ride landing there, else the location itself
     for (let i = 0; i < this.npcList.length; i++) {
       const e = this.npcList[i];
-      if (e.loc !== l.id) continue;
+      // A camp saved before Willem moved to the paddock is still his camp.
+      if (e.loc !== l.id || (e.it.ref === 'tanner' && this.game.tannerAtLodge)) continue;
       const p = e.it.pos;
       let dx = p.x - b.x, dz = p.z - b.z;
       const r = Math.hypot(dx, dz);

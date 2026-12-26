@@ -52,6 +52,7 @@ export class Arsenal {
   targets: Targets | null = null;
   /** fight over the shoulder (third person) instead of in first person (Settings, ?tp) */
   thirdPerson = false;
+  onBlocked?: () => void;
   onShot?: (def: WeaponDef) => void;
   /**
    * Every place a shot strikes, by surface (lane R4-B): the world's wood, stone, metal, leaf and
@@ -238,10 +239,17 @@ export class Arsenal {
   // ------------------------------------------------------------------ firing
   private fire(def: WeaponDef, vm: ViewModel, dmgMult: number, velMult: number): void {
     const rig = this.rig, eye = rig.eye;
+    if (this.thirdPerson) this.handsPoint(this.muzzleWorld); else this.muzzlePoint(vm, this.muzzleWorld);
+    // A wall between the stock and the muzzle blocks the action. Do this
+    // before spending ammo, advancing the mechanism, or reporting a shot.
+    _d.subVectors(this.muzzleWorld,eye);
+    const arm = _d.length();
+    if (arm>0.01 && this.physics.raycast(eye,_d.normalize(),arm,Layer.World)) {
+      this.cooldown=0.24; this.onBlocked?.(); return;
+    }
     if (def.mode !== 'draw') this.ammo[def.id] = (this.ammo[def.id] ?? def.mag) - 1;
     this.cooldown = 60 / def.rpm; this.cycleT = 0; this.cycleDur = Math.min(0.9, 60 / def.rpm);
     this.sinceShot = 0;
-    if (this.thirdPerson) this.handsPoint(this.muzzleWorld); else this.muzzlePoint(vm, this.muzzleWorld);
     this.drawnFrom.copy(this.muzzleWorld);
     // (a gun more than 1.5 m off the hands point is mid-swap or mid-vault: keep the hands point)
     if (this.thirdPerson && this.drawnMuzzle?.(_m) && _m.distanceTo(this.muzzleWorld) < 1.5) this.drawnFrom.copy(_m);

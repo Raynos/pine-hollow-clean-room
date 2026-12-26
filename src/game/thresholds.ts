@@ -2,6 +2,16 @@ import { realmAt } from './director';
 import { loc } from '../world/locs';
 import type { Vec3 } from './types';
 
+/** Follow the east edge of the long southern buttress and cross the
+ * open shelf beyond its tip. Its spine runs diagonally from (19,30)
+ * to (12,64), cutting right across the door's radial bearing. */
+export function rootApproach(f: Vec3, door: Vec3, ground: (x: number, z: number) => number): Vec3 | null {
+  if (f.z < 26 || f.z > 72 || f.x < 0 || f.x > 35 || Math.abs(f.y - door.y) > 8) return null;
+  if (f.x <= 19 - (f.z - 30) * 0.21) return null;
+  const [x, z] = f.z < 61.5 ? [25, 62.5] : [9, 68];
+  return { x, y: ground(x, z), z };
+}
+
 /** A solid band of heartwood separates the chamber and the Upper Rings.
  * Only the waking sap and the outside crown gate join those floors. */
 export function walkCost(a: Vec3, b: Vec3): number {

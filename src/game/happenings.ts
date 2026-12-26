@@ -1,3 +1,4 @@
+import { restored } from './stillwater';
 // Happenings: timed world events that pop up near the player (one at a time, with cooldowns), and
 // the wave runner for every `defend` objective (happening quests and story quests alike).
 // The world layer spawns enemies through a HappeningHost; this file never touches three.js.
@@ -48,12 +49,12 @@ const NONE: number[] = [];
  * 222 m under it in the Taproot Engine's arena, docs/REVIEW-R3-INTERIM.md, W11 and "Anything
  * broken" 5), indoors, on a ride or in a boss fight: nothing starts, counts down or fails then.
  */
-export interface Whereabouts { realm: string; indoors: boolean; riding: boolean; boss: boolean }
+export interface Whereabouts { realm: string; indoors: boolean; riding: boolean; boss: boolean; learning?: boolean; speaking?: boolean }
 
 /** True when the world's events near `realm` must wait for a hunter at `w` (null: free). */
 export function eventsWait(w: Whereabouts | null, realm: string | undefined): boolean {
   if (!w) return false;
-  if (w.boss || w.riding || w.indoors) return true;
+  if (w.boss || w.riding || w.indoors || w.speaking) return true;
   return realm !== undefined && realm !== w.realm;
 }
 
@@ -181,7 +182,9 @@ export class Happenings {
 
   /** lane F: herald a happening now; it begins `inS` seconds later. False if one is running or heralded, or it must wait. */
   warn(i: number, pos: Vec3, inS = HERALD): boolean {
+    if (this.where?.learning) return false;
     const d = HAPPENINGS[i];
+    if (d?.id === 'hp_dock_howl' && restored(this.quests)) return false;
     if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || this.hI >= 0 || !QUESTS[d.quest] || this.waits(i)) return false;
     this.acceptedHerald = false;
     this.hI = i; this.hT = inS; this.hPos.x = pos.x; this.hPos.y = pos.y; this.hPos.z = pos.z;
@@ -196,6 +199,15 @@ export class Happenings {
 
   /** Per frame. Allocation-free except when a wave spawns. */
   update(dt: number, pos: Vec3, look: LocLookup): void {
+    if (restored(this.quests)) {
+      if (HAPPENINGS[this.hI]?.id==='hp_dock_howl') this.hI=-1;
+      if (HAPPENINGS[this.cur]?.id==='hp_dock_howl') {
+        const quest=HAPPENINGS[this.cur].quest;
+        this.cur=-1; this.nearby=false; this.stopDefense();
+        this.quests.abandon(quest);
+      }
+      this.scars.delete('hp_dock_howl');
+    }
     for (let i = 0; i < this.cooldowns.length; i++) if (this.cooldowns[i] > 0) this.cooldowns[i] = Math.max(0, this.cooldowns[i] - dt);
     if (this.hI >= 0) {
       // lane F: the herald runs out and the happening begins; one left far behind passes by. While
@@ -220,7 +232,7 @@ export class Happenings {
       }
       this.tickActive(dt);
     }
-    else if ((this.gap -= dt) <= 0 && (this.scan -= dt) <= 0 && !this.inBoss && !this.defense.running && !this.player.dead) {
+    else if (!this.where?.learning && (this.gap -= dt) <= 0 && (this.scan -= dt) <= 0 && !this.inBoss && !this.defense.running && !this.player.dead) {
       this.scan = 1;
       this.trySchedule(pos, look);
     }
@@ -230,6 +242,7 @@ export class Happenings {
   /** Start a specific happening now (debug / scripted). */
   begin(i: number, participate = true): boolean {
     const d = HAPPENINGS[i];
+    if (d?.id === 'hp_dock_howl' && restored(this.quests)) return false;
     if (!d || !this.roadAllowed(d.id) || this.cur >= 0 || !QUESTS[d.quest]) return false;
     this.doneAtStart = this.quests.timesDone(d.quest);
     if (participate && !this.quests.start(d.quest, true)) return false;
@@ -246,6 +259,7 @@ export class Happenings {
     let best = -1, bestD = Infinity;
     for (let i = 0; i < HAPPENINGS.length; i++) {
       const d = HAPPENINGS[i];
+      if (d.id === 'hp_dock_howl' && restored(this.quests)) continue;
       if (!this.roadAllowed(d.id) || this.cooldowns[i] > 0 || this.player.level < d.minLevel || d.scripted || this.waits(i)) continue;
       const z = ZONES[d.zone];
       if (z && (this.player.level < z.levels[0] || this.player.level > z.levels[1] + OUTGROWN)) continue;

@@ -3,8 +3,11 @@
 // rideEnd) plus a small API for things only the world knows (talk, reach, defend completion).
 import type { DialogueLine, GameEvents, LocId, Objective, QuestDef, Vec3, WeaponId } from './types';
 import { bus as defaultBus, type EventBus } from './events';
-import { BOSSES, CAMPS, ELITES, HAPPENINGS, ITEMS, MAIN_QUEST_ORDER, NPCS, QUESTS, WEAPONS } from './data';
-import { repliesFor } from './data/replies';
+import { BOSSES, CAMPS, ELITES, ENEMIES, HAPPENINGS, ITEMS, MAIN_QUEST_ORDER, NPCS, QUESTS, WEAPONS } from './data';
+import { enemyXp, MAX_LEVEL, xpTotal } from './combat';
+import { stationAt, type Station } from './passages';
+import { currentTactic } from './fieldwork';
+import { OFFERS, repliesFor } from './data/replies';
 import type { PlayerState } from './player';
 
 export type QuestStatus = 'locked' | 'available' | 'active' | 'done';
@@ -18,6 +21,11 @@ export interface QuestLogJSON { replies?: Record<string, number>; active: { id: 
 
 export const needOf = (o: Objective): number =>
   o.kind === 'kill' || o.kind === 'collect' ? Math.max(1, o.count) : o.kind === 'interact' ? Math.max(1, o.count ?? 1) : 1;
+/** The journal lists the whole chapter. Maren's final hand-in excludes
+ * experience already earned while carrying the seed up to the crown. */
+export const handInReward = (q: QuestDef): QuestDef['reward'] =>
+  q.id === 'mq9_king' ? { ...q.reward, xp: 0 } : q.reward;
+
 const matchId = (spec: string | string[], id: string | undefined): boolean =>
   id !== undefined && (typeof spec === 'string' ? spec === id : spec.indexOf(id) >= 0);
 
@@ -87,9 +95,11 @@ export class QuestLog {
   objectiveText(id: string): ObjectiveLine[] {
     const r = this.run(id);
     if (!r) return [];
-    return r.def.steps[r.step].objectives.map((o, i) => {
+    const step = r.def.steps[r.step];
+    return step.objectives.map((o, i) => {
       const need = needOf(o);
-      return { text: o.text, have: r.have[i], need, done: r.have[i] >= need };
+      const station = stationAt(id, step.id, r.have[i]);
+      return { text: station?.hint ?? o.text, have: r.have[i], need, done: r.have[i] >= need };
     });
   }
 
@@ -109,6 +119,8 @@ export class QuestLog {
       if (o.kind === 'talk') return o.npc;
       if (o.kind === 'interact') return o.target;
       if (o.kind === 'ride') return o.ride;
+      const station = stationAt(id, st.id, r.have[i]);
+      if (station) return station.site;
       if (o.kind === 'kill' && st.huntMarkers?.[r.have[i]]) return st.huntMarkers[r.have[i]];
       if (st.marker) return st.marker;
       switch (o.kind) {
@@ -227,7 +239,7 @@ export class QuestLog {
       const offer = this.available(npcId).find((d) => d.kind !== 'hunt');
       if (offer) {
         scene = offer.id + '/offer/' + npcId;
-        this.lines.push({ who: npc?.name ?? npcId, text: offer.summary });
+        this.lines.push({ who: npc?.name ?? npcId, text: OFFERS[offer.id] ?? offer.summary });
         this.bus.emit('questOffered', { quest: offer.id });
         this.start(offer.id);
         handled = true;
@@ -255,6 +267,39 @@ export class QuestLog {
 
   /** Equivalent to the world emitting `rideEnd`. */
   rideDone(ride: string): void { this.bus.emit('rideEnd', { ride }); }
+
+  /** Match only the uncompleted part of this leg. A kill just before a
+   * projectile arrives can change the station or finish the step. */
+  station(): Station | undefined {
+    for (const r of this.runs) {
+      const station = stationAt(r.def.id, r.def.steps[r.step].id, r.have[0]);
+      if (station) return station;
+    }
+  }
+
+  fieldCredit(quest: string, step: string, station?: Station): boolean {
+    const r = this.run(quest);
+    if (!r || this.player.dead || r.def.steps[r.step].id !== step) return false;
+    const st = r.def.steps[r.step], o = st.objectives[0];
+    if (o.kind !== 'kill' || stationAt(quest,step,r.have[0]) !== station) return false;
+    if (!station && currentTactic(this)?.quest !== quest) return false;
+    const end = station?.end ?? o.count;
+    if (end <= r.have[0]) return false;
+    // Use normal enemy XP at the encounter level, with neither loot nor
+    // hunt/deed credit. Matching only the remainder also protects old saves.
+    const ids = typeof o.enemy === 'string' ? [o.enemy] : o.enemy;
+    const camp = CAMPS.find(c => c.id === (station?.camp ?? o.camp));
+    let xp = 0;
+    for (let n = r.have[0]; n < end; n++) {
+      const def = ENEMIES[ids[n % ids.length]];
+      const level = camp?.level[0] ?? Math.max(def.levels[0],Math.min(def.levels[1],r.def.level));
+      xp += enemyXp(def,level,this.player.level);
+    }
+    this.progress(r,0,end-r.have[0]);
+    this.player.addXp(xp,station?.name ?? st.title);
+    this.flush();
+    return true;
+  }
 
   /** Mark one objective of the current step complete (defend runs, scripted moments). */
   completeObjective(questId: string, objective: number): void {
@@ -342,6 +387,13 @@ export class QuestLog {
     const st = r.def.steps[r.step];
     r.have.length = st.objectives.length;
     r.have.fill(0);
+    if (notify && r.def.id === 'mq9_king') {
+      // Pay the seed and rings before observers checkpoint the new step.
+      // Maren keeps the physical rewards for the walk home.
+      const previous = r.def.steps[r.step - 1];
+      if (previous.id === 'plant') this.player.addXp(r.def.reward.xp * 0.4, previous.title);
+      if (previous.id === 'rings') this.crownReward();
+    }
     if (notify) this.bus.emit('questStep', { quest: r.def.id, step: r.step });
     if (st.onStart) this.lines.push(...st.onStart);
     if (st.objectives.length === 0) this.advance(r);
@@ -355,12 +407,22 @@ export class QuestLog {
     this.beginStep(r, true);
   }
 
+  private crownReward(): void {
+    const p = this.player;
+    if (p.level >= MAX_LEVEL) return;
+    // A short route may have skipped almost all incidental fights. Clearing
+    // the upper rings earns the rest of the final rank in the same XP event.
+    const gap = xpTotal(MAX_LEVEL) - xpTotal(p.level) - p.xp;
+    const credit = Math.max(QUESTS.mq9_king.reward.xp * 0.6, gap);
+    p.addXp(credit, 'The Upper Rings');
+  }
+
   private complete(r: Run): void {
     const id = r.def.id;
     const i = this.runs.indexOf(r);
     if (i >= 0) this.runs.splice(i, 1);
     this.done.set(id, this.timesDone(id) + 1);
-    const rw = r.def.reward, p = this.player;
+    const rw = handInReward(r.def), p = this.player;
     if (rw.xp > 0) p.addXp(rw.xp, r.def.name);
     if (rw.coins > 0) p.addCoins(rw.coins);
     if (rw.items) for (const it of rw.items) p.give(it, 1);
@@ -435,5 +497,11 @@ export class QuestLog {
       }
     }
     this.tracked = typeof j.tracked === 'string' && this.run(j.tracked) ? j.tracked : this.pickTracked();
+    // Older saves paid this XP only at the lodge. Preserve health on load
+    // and do not replay an XP event, cutscene, loot roll or quest transition.
+    if (this.isStepReached('mq9_king:crown') && this.player.level < MAX_LEVEL) {
+      this.player.level = MAX_LEVEL;
+      this.player.xp = 0;
+    }
   }
 }

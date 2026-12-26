@@ -148,6 +148,7 @@ export interface GameEvents {
   enemyStagger: { enemyId: number; def: string; pos: Vec3; dir: Vec3; dur: number; cut?: string; boss?: string };
   bossStart: { boss: string }; bossPhase: { boss: string; phase: number; say?: string }; bossEnd: { boss: string; win: boolean };
   /** lane R4-B: a boss's wave of adds will come in at `pos` in `in` seconds (a marker for the hunter to see it coming) */
+  bossCounter: { feature: string; pos: Vec3 };
   bossWave: { boss: string; enemy: string; count: number; pos: Vec3; in: number };
   playerHurt: { amount: number; from?: Vec3; source: string }; playerHealed: { amount: number }; playerDied: { source: string }; playerRespawn: { loc: LocId };
   xp: { amount: number; source: string; pos?: Vec3 }; levelUp: { level: number };
