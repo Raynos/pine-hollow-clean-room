@@ -159,7 +159,7 @@ Re-shoot: `node tools/media/shoot.mjs combat/` (see `../README.md`). Captions li
 
 - **What:** Two Deepwing Bats beating toward the hunter across Glimmerdeep, the crosshair red on the nearer, violet and blue crystals and the cart trestle behind, the first dive marked in orange on the ground. Weak: black bats on dark rock; in landscape one hides behind the other.
 - **Where:** Glimmerdeep, Brakkenhold, at level 8. Staged.
-- **Why:** Fliers dive and pull away (bk_bat, behavior flyer).
+- **Why:** Fliers dive and pull away (bk_bat, behavior diver).
 
 ## A Bastion Automaton
 

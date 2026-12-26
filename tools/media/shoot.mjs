@@ -296,7 +296,7 @@ async function take(P, job, v, wk, reframe) {
   const rec = ((Date.now() - t0) / 1000).toFixed(0);
   encode([
     ['-framerate', '30', '-i', join(tmp, '%04d.jpg'), '-vf', vf + ',format=yuv420p',
-      '-c:v', 'libx264', '-preset', 'slow', '-crf', String(item.crf || 28), '-r', '30', '-movflags', '+faststart', '-an', join(OUT, name + '.mp4')],
+      '-c:v', 'libx264', '-preset', 'veryslow', '-crf', String(item.crf || 35), '-r', '30', '-movflags', '+faststart', '-an', join(OUT, name + '.mp4')],
     ['-i', join(tmp, String(pf).padStart(4, '0') + '.jpg'), '-vf', pv, '-q:v', '5', join(OUT, name + '.jpg')],
   ], tmp, () => console.log(`${name}.mp4 ${frames} frames ${rec}s${tag}${notes ? '  [' + notes + ']' : ''}`));
   return true;
