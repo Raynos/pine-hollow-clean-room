@@ -26,13 +26,17 @@
 //     The lens is set after the game's camera rig runs and before the world
 //     streams its trees and draws, so level of detail follows the lens.
 //   - There is no clock: the sun stands at one low morning angle all day
-//     (SUN_DIR in src/core/gfx.ts). Weather is 'clear', 'mist' (the dawn mist
-//     every session opens in, burning off over the first two and a half
-//     minutes) or 'rain' (the soft shower that passes over now and then).
-//   - The quality tier is the phone's: src/core/gfx.ts picks it from
-//     (pointer: coarse), which init.js reports on every view. Dynamic
-//     resolution reads the frame time from the fixed clock, so it stays at
-//     full resolution while frames are stepped.
+//     (SUN_DIR in src/core/gfx.ts). Weather (src/world/weather.ts, on the
+//     handle as wx) is held per shot: 'mist' is the moment every session
+//     opens on, dawn mist with the pines still dripping; 'clear' is after it
+//     has burnt off; 'rain' is the shower; 'after' is just past a shower,
+//     the rain gone, the needles dripping and the road wet.
+//   - Portrait and landscape are the phone: init.js fakes its touch screen,
+//     and src/core/gfx.ts takes the phone's quality tier from it. Desktop is
+//     a mouse and keyboard: query() adds ?mouse, which turns the fake touch
+//     off (init.js), so the HUD, the key prompts and the quality tier are a
+//     desktop player's. Dynamic resolution reads the frame time from the
+//     fixed clock, so it stays at full resolution while frames are stepped.
 //   - Story state is reached the honest way: A.progress() starts and
 //     finishes main-quest steps through the game's own QuestLog, as the
 //     game's ?skip test flag does, so levels, rewards, weapons and unlocks
@@ -44,11 +48,8 @@
 window.MEDIA_ADAPTER = {
   // ======================================================== node side (data)
 
-  /** any query skips the title screen; ?rain is the game's own shower flag (rain from the first frame) */
-  query(item, view) {
-    const rain = item && item.weather === 'rain';
-    return rain ? 'rain' : '';
-  },
+  /** any query skips the title screen; ?mouse is the kit's own (init.js): no fake touch screen on desktop */
+  query(item, view) { return view === 'd' ? 'mouse' : ''; },
 
   views: { p: [402, 874, 2], l: [874, 402, 2], d: [1440, 900, 1] },
 
@@ -86,7 +87,7 @@ window.MEDIA_ADAPTER = {
   _shake: false,
   _natural: false,
   _wx: 'clear',
-  _wxCall: 0,
+  _family: false,
   _lens: null,
   _face: null,
   _avatar: null,
@@ -103,18 +104,24 @@ window.MEDIA_ADAPTER = {
     this._track = null;
     this._clean = false;
     this._rigCam = null;
-    // weather: the game asks q.has('rain') twice a frame, first for the shower it wants, then
-    // whether to drop the dawn mist (src/main.ts). Answer per the weather this item wants.
-    if (!URLSearchParams.prototype.__mediaHas) {
-      const has = URLSearchParams.prototype.has;
-      URLSearchParams.prototype.__mediaHas = has;
-      URLSearchParams.prototype.has = function (k, ...rest) {
-        if (k !== 'rain') return has.call(this, k, ...rest);
-        const i = A._wxCall++;
-        if (A._wx === 'rain') return true;
-        if (A._wx === 'mist') return false;
-        return i % 2 === 1; // clear: no shower wanted, and no mist
-      };
+    // weather: the game's Weather (src/world/weather.ts) runs its own showers; held at what this item wants
+    const wx = g.wx;
+    if (!wx.__media) {
+      wx.__media = true;
+      wx.advance = () => A.holdWeather();
+    }
+    // the two Stillwater scenes (src/world/stillwater.ts) start by themselves near the lodge at their quest
+    // step, and would play over a staged shot: they run only for an item with `scene`
+    this._scene = !!item.scene;
+    const cut = g.cut;
+    if (!cut.__mediaStart) { cut.__mediaStart = cut.start; cut.start = (v) => { if (A._scene) cut.__mediaStart(v); }; }
+    if (cut.visit && !this._scene) cut.finish();
+    // the doe and her calf on the South Track (src/world/crossing.ts) come only when an item asks
+    this._family = !!item.family;
+    const cx = g.crossing;
+    if (!cx.__mediaUpdate) {
+      cx.__mediaUpdate = cx.update.bind(cx);
+      cx.update = (dt, input) => cx.__mediaUpdate(dt, A._family ? input : { ...input, forest: false });
     }
     // the hunter cannot die: the blow lands (flash, shake, the red edge) but health stays up
     const P = g.game.player;
@@ -144,6 +151,17 @@ window.MEDIA_ADAPTER = {
       ch.__mediaUpdate = ch.update.bind(ch);
       ch.update = (dt, pos, quiet) => ch.__mediaUpdate(dt, pos, quiet || !(A._natural || A._chatOn));
       if (life.herald) { const he = life.herald; he.__mediaUpdate = he.update.bind(he); he.update = (...a) => { if (A._natural) he.__mediaUpdate(...a); }; }
+    }
+    // the lodge's work parties (src/game/life/partyview.ts) walk their shifts by the play clock, and at its
+    // start stand in the lodge path: away unless an item names the minute of play it wants (parties: seconds)
+    this._parties = item.parties ?? null;
+    const pt = life && life.parties;
+    if (pt && !pt.__mediaUpdate) {
+      pt.__mediaUpdate = pt.update.bind(pt);
+      const game = pt.game, t0 = game.playTime;
+      pt.game = new Proxy(game, { get: (t, k) => { const v = k === 'playTime' ? (A._parties ?? 0) + t.playTime - t0 : t[k]; return typeof v === 'function' ? v.bind(t) : v; } });
+      const away = new g.THREE.Vector3(9999, 0, 9999);
+      pt.update = (dt, feet, ...a) => pt.__mediaUpdate(dt, A._parties === null ? away : feet, ...a);
     }
     // first-use hints (src/ui/hints.ts) are a new player's: this hunter has seen them all
     const hints = g.hud.hints;
@@ -225,7 +243,13 @@ window.MEDIA_ADAPTER = {
     g.gfx.resize();
   },
 
-  weather(kind) { this._wx = kind; },
+  weather(kind) { this._wx = kind; this.holdWeather(); },
+  /** [seconds played (the dawn mist is gone at 150), rain, cloud, needles, soil] of each kind of weather */
+  WX: { mist: [0, 0, 0.18, 0.68, 0.55], clear: [150, 0, 0, 0, 0.2], rain: [150, 1, 1, 1, 1], after: [150, 0, 0.18, 0.68, 0.9] },
+  holdWeather() {
+    const w = this.g.wx, [play, rain, cloud, needles, soil] = this.WX[this._wx] || this.WX.clear;
+    w.play = play; w.rain = rain; w.cloud = cloud; w.needles = needles; w.soil = soil;
+  },
 
   async settle() { await window.MEDIA.secs(0.3); },
 
@@ -288,7 +312,6 @@ window.MEDIA_ADAPTER = {
   pre(frame) {
     const g = this.g;
     if (!g) return;
-    this._wxCall = 0;
     this.holdFace();
     if (!this._shake) { g.rig.trauma = 0; g.rig.kickP = 0; g.rig.kickY = 0; g.rig.kickVP = 0; g.rig.kickVY = 0; }
     if (this._god) {
@@ -472,6 +495,44 @@ window.MEDIA_ADAPTER = {
     P.hp = P.maxHp;
     g.hud.talking && g.hud.say && (g.hud.lines = []);
     this.quiet();
+  },
+  /** main or side quest step 'quest:step' made the active one: the quest started and its earlier steps finished */
+  toStep(ref, level = 0) {
+    const [id, step] = ref.split(':'), q = this.g.game.quests;
+    if (this.MAIN.includes(id)) this.progress(id, level);
+    else if (q.status(id) !== 'active') q.start(id, true);
+    for (let n = 0; n < 60 && step && !q.isStepActive(ref) && q.status(id) === 'active'; n++) {
+      const at = q.stepIndex(id);
+      for (let i = 0; i < 8 && q.stepIndex(id) === at; i++) q.completeObjective(id, i);
+    }
+    this.quiet();
+    return q.isStepActive(ref);
+  },
+  /** the field view (key U, src/main.ts): weapon away, controls off, the lens at the hunter's eye */
+  watchForest(on = true) {
+    const ui = document.getElementById('ui');
+    if (on) { this.g.arsenal.equip(null); ui.setAttribute('data-watching', ''); } else ui.removeAttribute('data-watching');
+  },
+  /** a journal page: 'sketches' (with the step a plate opens on), 'careers', 'trophies' or 'deeds' (src/ui/panels.ts) */
+  journalPage(page, sketch) {
+    const p = this.g.panels;
+    p.show('quests');
+    p.homePage = page; p.sketch = sketch || ''; p.book = false; p.selSet = null; p.selQuest = null; p.qDetail = true;
+    p.show('quests');
+  },
+  /** an expedition under way (src/game/expeditions.ts): tracker, guide or keeper, trail 0 or 1, at stop `step` */
+  expedition(id, variant, step = 0) {
+    const e = this.g.game.expeditions;
+    if (e.run) e.cancel();
+    e.start(id, variant);
+    if (step) e.set({ id, variant, step, clean: true });
+    this.hideClutter();
+  },
+  /** boss e starts attack `id` now (src/game/ai/sim.ts), so its tell and its counter prop show */
+  attack(e, id) {
+    const i = e.def.attacks.findIndex((a) => a.id === id);
+    if (i < 0) throw new Error('no attack ' + id + ' on ' + e.def.id);
+    this.g.sim.startAttack(e, i);
   },
   /** close any conversation the script left open and drop its lines */
   quiet() {

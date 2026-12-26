@@ -5,7 +5,7 @@
 
 /** a clip: setup stages it, act runs on camera */
 const CL = (name, title, secs, o, setup, act, c) => ({
-  id: 'clips/' + name, title, secs, views: o.views || ['p'], weather: o.weather, natural: o.natural, keep: o.keep, poster: o.poster, crf: o.crf, hud: o.hud,
+  id: 'clips/' + name, title, secs, views: o.views || ['p'], weather: o.weather, natural: o.natural, keep: o.keep, poster: o.poster, crf: o.crf, hud: o.hud, family: o.family, parties: o.parties, scene: o.scene,
   async setup(M, A) { if (o.god !== false) A.god(true); await setup(M, A); },
   act,
   ...cap(c),
@@ -155,4 +155,36 @@ const MEDIA_CLIPS = [
     await M.secs(0.3);
   }, async (M, A) => { A.stick({ my: 1, sprint: true }); await M.secs(7); A.stick(null); },
   ["Running east across Dawnward Bridge from its landing to the next deck, spiral stairs climbing a giant trunk ahead, the forest floor far below.", "Dawnward Bridge, Silverbough (y 131).", "The city is walked on bridges between the giants (src/world/locs.ts)."]),
+  // ---------------------------------------------------------------- the scenes V3 added
+  CL('stillwater-the-first-visit', 'Stillwater, the first visit', 6, { keep: true, scene: true, poster: 0.45, views: ['p', 'l'] }, async (M, A) => {
+    await stage(M, A, { at: [-80, 128], look: [-103, 137] }, { step: 'mq1_tracks:pond', level: 1, secs: 0.3 });
+    A.g.cut.finish(); A.g.cut.start('tracks'); await M.frames(2);
+  }, async (M, A) => { await M.secs(6); }, ['', '', '']),
+  CL('stillwater-the-last-visit', 'Stillwater, the last visit', 6, { keep: true, scene: true, poster: 0.5, views: ['p', 'l'] }, async (M, A) => {
+    await stage(M, A, { at: [-56, 118], look: [-103, 137] }, { step: 'mq9_king:home', level: 14, secs: 0.3 });
+    A.g.cut.finish(); A.g.cut.start('home'); await M.frames(2);
+  }, async (M, A) => { await M.secs(6); }, ['', '', '']),
+  CL('the-deer-crossing', 'A doe and her calf cross the South Track', 9, { family: true, poster: 0.45, views: ['p', 'l'] }, async (M, A) => {
+    await stage(M, A, { at: [0, 224], look: [0, 210] }, { step: 'mq9_king:home', level: 14, secs: 0.2 });
+    A.stick({ crouch: true }); A.watchForest(); A._face = null; M.cam({ yaw: 0.02, pitch: -0.04 }); await M.secs(0.5);
+  }, async (M, A) => {
+    const t0 = window.__media.frame;
+    for (let i = 0; i < 540; i++) { const f = A.g.crossing.family; if (f) { const y = Math.atan2(-(f.doe.x * 0.6 + f.calf.x * 0.4), 224 - 216) * 0.8; const c = A.g.rig.yaw; M.cam({ yaw: c + (Math.max(-0.5, Math.min(0.7, y)) - c) * 0.03, pitch: -0.04 }); } await M.frames(1); if (window.__media.frame - t0 >= 538) break; }
+  }, ['', '', '']),
+  CL('marens-handoff', 'Maren hands over the revolver', 8, { keep: true, poster: 0.35, views: ['p', 'l'] }, async (M, A) => {
+    await stage(M, A, SPOT.lodge, { step: 'mq1_tracks:report', level: 1 });
+    await speak(M, A, 'warden', 1, 0.6);
+  }, async (M, A) => { await toLine(M, A, 2); await M.secs(7.4); }, ['', '', '']),
+  CL('the-king-freed', 'The Hollow King freed', 9, { keep: true, poster: 0.6 }, async (M, A) => {
+    await stage(M, A, { near: 'crown', dir: [0, 1], d: 10 }, { step: 'mq9_king:king', level: 15 });
+    const p = A.at('crown'); A._foes = [A.spawn('bs_king', p.x, p.z, { y: p.y, aggro: true, yaw: 0 })];
+    A._foes[0].hp = A._foes[0].maxHp * 0.1; await M.secs(1);
+  }, async (M, A) => { await M.secs(0.4); A.g.sim.kill(A._foes[0]); await M.secs(8.6); }, ['', '', '']),
+  CL('riding-the-lodge-horse', 'Riding the lodge horse', 8, {}, async (M, A) => {
+    await stage(M, A, { at: [2, 236], look: [0, 200] }, {});
+    A.mountUp('horse', A.g.rig.yaw); await M.secs(0.6); M.cam({ yaw: A.g.rig.yaw, pitch: 0.04, dist: 1.2 });
+  }, async (M, A) => { A.stick({ my: 1 }); await M.secs(2.5); A.stick({ my: 1, sprint: true }); await M.secs(5.5); A.stick(null); }, ['', '', '']),
+  CL('the-hunters-chat', "The hunters' chat", 7, { keep: true }, async (M, A) => {
+    await stage(M, A, SPOT.lodge, {}); A.hideClutter();
+  }, async (M, A) => { await M.secs(0.6); A.hunterCall(); await M.secs(3.4); A.g.life.chat.reply('thanks'); await M.secs(3); }, ['', '', '']),
 ];

@@ -3,7 +3,9 @@
 // takes its frame time from the requestAnimationFrame timestamp.
 //
 // Options: shoot.mjs puts `window.__MEDIA_OPTS = {...}` in front of this file.
-//   touch      (default true)  make the page believe it is a touch phone
+//   touch      (default true)  make the page believe it is a touch phone;
+//              ?mouse in the URL turns it off for that page, so a desktop take
+//              gets the game's own mouse layout, key prompts and quality tier
 //   seed       (default 0x2f6e2b1) the first Math.random seed
 //   fresh      (default true)  clear localStorage and sessionStorage
 //   virtualNow (default false) make performance.now() and Date.now() follow
@@ -30,7 +32,9 @@
 (() => {
   const O = Object.assign({ touch: true, seed: 0x2f6e2b1, fresh: true, virtualNow: false }, window.__MEDIA_OPTS || {});
 
-  if (O.touch) {
+  let mouse = false;
+  try { mouse = new URLSearchParams(location.search).has('mouse'); } catch (e) { /* about:blank */ }
+  if (O.touch && !mouse) {
     try {
       if (!('ontouchstart' in window)) {
         Object.defineProperty(window, 'ontouchstart', { value: null, writable: true, configurable: true });

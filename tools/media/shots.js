@@ -67,261 +67,286 @@ const MEDIA_SHOTS = [];
 
 /** zone captions: [what, where, why] (filled after looking at each frame) */
 const ZC = {
- "south-track-dawn-mist": [
-  "The hunter at the foot of the South Track in the dawn mist, low sun slanting through the trunks, the far pines going grey; the quest marker 134 m ahead.",
-  "The South Track (2, 236), where the zone's south road comes in; mist for the first two and a half minutes of a session.",
-  "Every session opens in the dawn mist, which burns off as the hunter walks in (the mist in src/main.ts; the tracks in src/world/layout.ts)."
- ],
- "birch-run": [
-  "The track passing a giant pine whose trunk fills half the frame, a lamp post on the right, the hunter dwarfed at its foot.",
-  "The Birch Run on the South Track (3, 196).",
-  "The trees are tall and dense and the forest closes in (ZONE-DESCRIPTION.md, Shape)."
- ],
- "hollow-lodge": [
-  "Hollow Lodge, the hunters' hall, at the end of the trail: Maren Holt, Warden of Hollow Lodge, under the porch roof, smoke from the chimney.",
-  "Hollow Lodge (-58, 116), the quest hub of Stillwater Woods; the trail from (-40, 125).",
-  "The forest floor is the human world of hunters and rangers, and the lodge is its home (ZONE-DESCRIPTION.md; src/world/layout.ts)."
- ],
- "stillwater-dock": [
-  "Stillwater Dock from the shore path: the hunter on the bank, the boardwalk running out into the dark water to a lamp post, the far shore's giant pines in haze. Weak: a mossy boulder takes the right edge and the lodge is out of frame.",
-  "Stillwater Dock on the Stillwater, south of the lodge (-65, 142); the hunter on the path down to it.",
-  "Ponds and lakes break the forest open (src/world/layout.ts)."
- ],
- "amber-shore": [
-  "The Stillwater from Amber Shore: a grassy bank and boulders at the left, the water through the gap, the far pines in haze. Weak: a young pine stands in the middle of the view.",
-  "Amber Shore (-97, 125), the south-west bank of the Stillwater.",
-  "A vista where the canopy opens over water (src/world/layout.ts)."
- ],
- "greyjaw-den": [
-  "Greyjaw Den under the pines, a journal page marked in the gloom. Weak: low branches fill the top of the frame and the den itself is lost in shadow.",
-  "Greyjaw Den, south-west of the South Track, the wolves' haunt; levels 1 to 3.",
-  "The wolves' home, where the legend Old Whitemuzzle lives (src/world/layout.ts; el_whitemuzzle in src/game/data/enemies.ts)."
- ],
- "tanners-camp": [
-  "Tanner's Camp, Willem Tarr the tanner at his frames. Weak: a pine bough hangs across the top half of the frame.",
-  "Tanner's Camp in the south-east of Stillwater Woods.",
-  "Hunters' camps along the trails, each with a quest giver (src/world/layout.ts; NPCS in src/game/data/npcs.ts)."
- ],
- "rangers-cabin": [
-  "The Ranger's Cabin in a clearing, its window lit, a journal page by the door.",
-  "The Ranger's Cabin (66, 90), east of the Heartpine.",
-  "Hesketh, the last Warden, lived here; the first journal page is at his door (COLLECTIBLES in src/game/data/collectibles.ts)."
- ],
- "alder-watermill": [
-  "Alder Watermill's house with its chimney and lit windows at the end of the track. Weak: the wheel is round the far side, out of view.",
-  "Alder Watermill (134, 26), on the river east of the Heartpine.",
-  "A watermill on the river, as the zone brief asks (ZONE-DESCRIPTION.md, In the zone)."
- ],
- "castor-weir": [
-  "Castor Weir, the beavers' dam of piled logs across the stream, a fallen trunk in front. Weak: pine boughs cover the top half.",
-  "Castor Weir, the beaver dam east of the Heartpine.",
-  "Beaver dams, as the brief asks; a side quest pulls the amber logs from it (TARGETS dam_amber in src/game/data/targets.ts)."
- ],
- "hunters-blind": [
-  "The Hunters' Blind, a raised wooden hide on legs with its stair, among the pines, the hunter before it.",
-  "The Hunters' Blind (124, 152) in the east of Stillwater Woods, seen from the north-west.",
-  "A hunting forest has its hides (src/world/layout.ts)."
- ],
- "alder-bend": [
-  "Alder Bend: the hunter on the bank above the river, the water running fast and white over stones, a fallen birch at the left.",
-  "Alder Bend (173, -48), on the river north-east of the mill.",
-  "Rivers are a way across, by canoe (ZONE-DESCRIPTION.md, Shape)."
- ],
- "the-old-bridge": [
-  "The Old Bridge, a timber footbridge over the river, the hunter standing in the shallows below it.",
-  "The Old Bridge (-150, 197), the south-west, where the canoe run ends.",
-  "The canoe run ends here (canoe_run in src/game/data/rides.ts)."
- ],
- "stag-run": [
-  "Stag Run, the road out east, sun on the gravel and a pine bough over the left edge.",
-  "Stag Run (231, -3), the east track where it leaves the zone.",
-  "Four tracks enter at the middle of the cube's four sides (ZONE-DESCRIPTION.md, Shape)."
- ],
- "the-west-road": [
-  "The West Road, a broad track running west through tall pines, the quest marker far down it. Weak: a low pine bough fills the top half of the frame.",
-  "The West Road (-233, 4), where the west track leaves the zone; Ashridge, levels 4 to 6.",
-  "Four tracks enter at the middle of the four sides (ZONE-DESCRIPTION.md)."
- ],
- "barrow-sawmill": [
-  "Barrow Sawmill: the open-sided mill shed and log stacks at the end of the track.",
-  "Barrow Sawmill in Ashridge (-178, 40); the Fire-Line zipline lands here.",
-  "The sawmill whose smoke starts the second chapter (QUESTS mq3_barrow in src/game/data/quests.ts)."
- ],
- "ashcloak-camp": [
-  "Ashcloak Camp, the poachers' camp: a rail fence, crates and a tent across the grass under a giant trunk.",
-  "Ashcloak Camp (-112, -62) in Ashridge.",
-  "The Ashcloaks are the forest's human enemy (QUESTS mq3_barrow, mq4_lookout)."
- ],
- "foot-of-the-crag": [
-  "The foot of the crag: the path climbing a sunlit dirt slope round the crag's rock, the hunter at its foot, pines behind. Weak: the slope fills most of the frame and the lookout is out of sight.",
-  "Foot of the Crag (-104, -98), in Ashridge under Cinder Lookout.",
-  "The climb to the lookout starts here (src/world/layout.ts, the crag spiral)."
- ],
- "cinder-lookout": [
-  "The hunter on the top landing of Cinder Lookout, high on the crag, the elven decks of Silverbough spiralling round the giant trunks across the valley.",
-  "Cinder Lookout's top landing, the end of the crag spiral; main quest \"Cinder Lookout\".",
-  "The forest is tall enough to look across at the city in the crowns (src/world/layout.ts)."
- ],
- "elk-meadow": [
-  "Elk Meadow: the Heartpine's flank behind a hunters' tent in a light shaft, the Turning Stones' name at the left and the prompt \"Read the carving on a flat stone\".",
-  "Elk Meadow (-60, 40), west of the Heartpine.",
-  "The meadow holds a hunters' camp and the Turning Stones puzzle (PUZZLES in src/game/hobby/data.ts); the legend the Amber Hart walks here (el_amber_hart in src/game/data/enemies.ts)."
- ],
- "the-whisper-lift": [
-  "The foot of the Whisper Lift: a timber frame with lanterns and the ropes running up into the crowns.",
-  "The Whisper Lift (62, -48), north-east of the Heartpine.",
-  "The way up to Silverbough (whisper_lift in src/game/data/rides.ts)."
- ],
- "the-root-door": [
-  "The Root Door: one of the Heartpine's great roots glowing amber where it meets the ground, a journal page marked by it.",
-  "The Root Door (0, 30), at the Heartpine's south foot.",
-  "The Heartwood's lower door, opened late in the story (TARGETS rootdoor_seal in src/game/data/targets.ts)."
- ],
- "mossfall": [
-  "Mossfall: a waterfall dropping off the ridge into a pool, a fallen log across the stream, sun haze.",
-  "Mossfall (150, -150) in the north-east.",
-  "A dwarven bell rings under it; the falls hide the way down (COLLECTIBLES jn_7)."
- ],
- "brakkenhold-gate": [
-  "Brakkenhold Gate: the dwarves' stone gatehouse cut into the ridge, its doors shut, a rail line running in.",
-  "The gate at the end of the gate trail (121, -110).",
-  "The way down to the dwarves; the seal opens it in main quest \"The Seal\" (TARGETS gate_lock)."
- ],
- "the-maw": [
-  "The rim of the Maw: a mossy mound and a rope-and-pole frame at the edge of the Hush, pines in haze. Weak: the mound hides the Maw itself.",
-  "The Maw (-48, -180), in the Hush; levels 13 to 15.",
-  "The north of the zone is its last band (ZONES hush in src/game/data/zones.ts)."
- ],
- "hushward-track": [
-  "The Hushward Track running north through the Hush, a grey stillness over the woods.",
-  "The Hushward Track (-3, -231), where the north road leaves.",
-  "Four tracks enter at the four sides (ZONE-DESCRIPTION.md)."
- ],
- "greywood-edge": [
-  "Greywood Edge: a sunlit mossy slope rising beside the hunter, tall pines beyond.",
-  "Greywood Edge (-112, -208), the Hush.",
-  "The Greywood is where the treants walk (hu_treant in src/game/data/enemies.ts)."
- ],
- "greywood-deep-mist": [
-  "Greywood Deep in the mist, the pines fading to grey shapes.",
-  "Greywood Deep (34, -226), the Hush; in the dawn mist.",
-  "The mist is the same dawn mist as the south (src/main.ts)."
- ],
- "the-gate-hall": [
-  "The Gate Hall inside Brakkenhold: the hunter between rows of great stone pillars, braziers and hanging lamps running away into the dark.",
-  "Brakkenhold's Gate Hall, the first hall inside the gate (y about -34); levels 7 to 9.",
-  "Below the forest, the dwarves' halls (ZONE-DESCRIPTION.md, In the zone)."
- ],
- "cobbleworth-station": [
-  "Cobbleworth Station: the hunter on the cart platform under its timber roof, rails running off into the dark, lamps on the stone, Nim Cobbleworth the cart-master and the Rune-Stone of the Rails ahead.",
-  "Cobbleworth Station, Brakkenhold.",
-  "Carts join the hold to the caves (cart_glimmer in src/game/data/rides.ts)."
- ],
- "the-great-forge": [
-  "The Great Forge: the hall's floor edged in glowing channels, Dorrik Emberhand the forgemaster by the lit hearth at the back, the Rune-Stone of the Forge. Weak: the hunter fills the lower middle of the frame.",
-  "The Great Forge, Brakkenhold; main quest \"The Cold Forge\".",
-  "The forge chapter relights it (QUESTS mq6_forge)."
- ],
- "glimmerdeep": [
-  "Glimmerdeep: violet and ice-blue crystals growing out of the cave floor and roof, a mine trestle across the dark.",
-  "Glimmerdeep, the crystal cavern at the end of the cart line.",
-  "Light growing in the dark (COLLECTIBLES rn_5)."
- ],
- "the-undertarn": [
-  "The Undertarn: a black underground lake, lamps along its shore, the Rune-Stone of the Lake.",
-  "The Undertarn, Brakkenhold.",
-  "The Tarnmother sleeps in it (bs_tarnmother in src/game/data/enemies.ts)."
- ],
- "the-crawl-nest": [
-  "The Crawl Nest: webs strung across the tunnel roof, lamps in the dark.",
-  "The Crawl Nest, Brakkenhold.",
-  "The crawlers' home; the surveyor's cache is here (TARGETS surveyor_cache)."
- ],
- "the-foundry": [
-  "The Foundry: brick walls, iron girders, a valve wheel and an arched furnace mouth.",
-  "The Foundry, Brakkenhold.",
-  "The automata were built here (COLLECTIBLES rn_7; TARGETS foundry_valve)."
- ],
- "the-pump-halls": [
-  "The Pump Halls of the lost deep mine: a great timber A-frame with a hanging lamp, the Rune-Stone of the Undermasters.",
-  "The Pump Halls, the lost deep mine below Brakkenhold (y -196); levels 13 to 15.",
-  "The undermasters' mine that drank from the Heartpine's root (COLLECTIBLES rn_8)."
- ],
- "whisper-landing": [
-  "Whisper Landing: a spiral stair and railings round a giant trunk at the top of the lift, the forest in haze below.",
-  "Whisper Landing, Silverbough (y 128).",
-  "Reaching the city the first time is a moment (ZONE-DESCRIPTION.md, In the zone)."
- ],
- "silverbough-plaza": [
-  "Silverbough Plaza's deck under a roof, lit strips in the boards and banners on the giant trunks beyond. Weak: the roof fills the top of the frame and the plaza's centre is behind the hunter.",
-  "Silverbough Plaza, the centre of the elven city (y 130).",
-  "A city in the crowns of the giant trees (ZONE-DESCRIPTION.md)."
- ],
- "the-leaf-archive": [
-  "The Leaf Archive's round deck with railings, giant branches overhead.",
-  "The Leaf Archive, Silverbough (y 133).",
-  "Halls and homes built into the crowns (ZONE-DESCRIPTION.md)."
- ],
- "the-moonwell": [
-  "The Moonwell deck, the glowing blue basin of the well at the right edge.",
-  "The Moonwell, Silverbough (y 135).",
-  "The moonwell quest step (TARGETS moonwell_basin)."
- ],
- "the-aerie": [
-  "The Aerie: a high deck with a curved rail, the forest falling away beyond it.",
-  "The Aerie, Silverbough (y 149).",
-  "The gloomwings nest here; the legend Duskmantle (el_duskmantle)."
- ],
- "the-wardpost": [
-  "The Wardpost: a deck with a railing, a lamp and a bucket, giant boughs overhead.",
-  "The Wardpost, Silverbough (y 137).",
-  "The elves' watch over the west (src/world/layout.ts)."
- ],
- "dawnward-bridge": [
-  "Dawnward Bridge: a lantern arch over the boards, a canopy tent and the Songleaf of Crossing on the landing.",
-  "Dawnward Bridge, Silverbough's east bridge (y 131).",
-  "Bridges join the decks (COLLECTIBLES, songleaves)."
- ],
- "the-crown-gate": [
-  "The Crown Gate: a carved arch in the Heartpine's trunk with a ring of light in its dark door, lanterns either side, and the prompt \"Enter the Heartpine\".",
-  "The Crown Gate, on the Heartpine at Silverbough's top (y 166).",
-  "The upper door into the Heartwood (src/world/doors.ts)."
- ],
- "the-root-hall": [
-  "The Root Hall inside the Heartpine: dark wood, amber veins and gold rings on the floor, a glowing arch ahead; the prompt \"Leave the Heartpine\".",
-  "The Root Hall, the Heartwood's lowest hall (y 13).",
-  "A dungeon inside the mana tree (ZONE-DESCRIPTION.md, Shape)."
- ],
- "the-heartchamber": [
-  "The Heartchamber: amber veins and floating motes in the dark, a glowing cradle in a root arch.",
-  "The Heartchamber, the Heartwood (y 103).",
-  "Where the heart-seed is planted (TARGETS heart_cradle)."
- ],
- "crown-of-the-heartpine": [
-  "The crown at the top of the Heartpine in golden light: rings of gold on the floor, the tree's last boughs against the sky.",
-  "Crown of the Heartpine (0, 222, 0), the highest point in the zone.",
-  "The Hollow King's arena, the end of the story (bs_king)."
- ],
- "the-market-hall": [
-  "The Market Hall from its west side: stalls under coloured awnings, strings of lamps and bunting, Tova Wickbright the lampwright and Hobb Ironwheel the cart-hand, the prompt \"Pick up Rune-Stone of the Market\". Weak: a stall's timber cuts the left of the frame.",
-  "The Market Hall, Brakkenhold; levels 7 to 9.",
-  "The dwarves' hall of trade and its people (src/world/locs.ts; the townsfolk in src/game/life/townsfolk.ts)."
- ],
- "the-forge-hands": [
-  "The Great Forge at work: Dorrik Emberhand the forgemaster at the lit hearth, Skeld Longbreath the bellows-hand and Runa Coalhand the striker at their benches, the hall's floor edged in glowing channels.",
-  "The Great Forge, Brakkenhold; levels 7 to 9.",
-  "The hold's people keep their posts and work them (the townsfolk in src/game/life/townsfolk.ts)."
- ],
- "plaza-people": [
-  "Silverbough Plaza and its people: Ilenne, Speaker of the Boughs, by the Crown Gate's ring of light, Thaenor Lowvoice the songkeeper and Aelin Threadfall under the pavilion, the Songleaf of the Plaza. Weak: a dark post and banner at the right and a bough overhead crowd the frame.",
-  "Silverbough Plaza, in the crowns of the Heartpine; levels 10 to 12.",
-  "The elves' city has its people at their places (the townsfolk in src/game/life/townsfolk.ts)."
- ],
- "plaza-people-b": [
-  "Silverbough Plaza's pavilions from the deck's edge: the hunter at the rail, a great bough overhead, Thaenor Lowvoice and Aelin Threadfall under the far pavilion. Weak: the people are small.",
-  "Silverbough Plaza, west side.",
-  "A city in the crowns, its people about (src/world/locs.ts)."
- ]
+  "south-track-dawn-mist": [
+    "The hunter at the foot of the South Track in the dawn mist: puddles in the ruts, a signpost at the right, the far pines fading to pale grey under a warm sky. The quest marker stands ahead over the track.",
+    "The South Track (2, 236), where the zone's south road comes in; the mist lies over the first two and a half minutes of a session.",
+    "Every session opens in the dawn mist, which burns off as the hunter walks in (src/world/weather.ts; the tracks in src/world/layout.ts).",
+  ],
+  "birch-run": [
+    "The track running down past the foot of a giant pine whose trunk fills the middle of the frame, a hanging lamp on the right, and a patch of Hollow Sage at the hunter's feet with its \"Pick the sage\" prompt.",
+    "The Birch Run on the South Track (3, 196).",
+    "The trees are tall and dense and the forest closes in (ZONE-DESCRIPTION.md, Shape).",
+  ],
+  "hollow-lodge": [
+    "Hollow Lodge at the end of the trail: the log hall under its antler gable, a cook fire and the people round it, stalls to either side, a giant pine behind in the haze.",
+    "Hollow Lodge (-58, 116), the quest hub of Stillwater Woods; the trail from (-40, 125). The lodge's work parties are kept out of frame.",
+    "The forest floor is the human world of hunters and rangers, and the lodge is its home (ZONE-DESCRIPTION.md; src/world/layout.ts).",
+  ],
+  "stillwater-dock": [
+    "Stillwater Dock from the path above: the boardwalk running out over dark water between two moored boats, journal page 2 marked beside it. Weak: the camera looks steeply down and the hunter is cut by the slope, and ragged dark scraps hang in the air at the top left.",
+    "Stillwater Dock on the Stillwater, south of the lodge; the hunter at (-64, 138) on the path down.",
+    "Ponds and lakes break the forest open (src/world/layout.ts).",
+  ],
+  "amber-shore": [
+    "The Stillwater from Amber Shore: the hunter on the bank between a dark trunk and a leaning pine, the wide water, and the giants of the far shore pale in the haze.",
+    "Amber Shore (-97, 125), the west bank of the Stillwater.",
+    "A vista where the canopy opens over water (src/world/layout.ts).",
+  ],
+  "greyjaw-den": [
+    "Greyjaw Den: open ground under heavy boughs in the far south-east woods, fallen wood and stones on the moss, journal page 5 marked in the gloom. Weak: nothing in the frame says den; it is a dark clearing.",
+    "Greyjaw Den (165, 231); levels 1 to 3.",
+    "The wolves' home ground, where the legend Old Whitemuzzle lives (src/world/locs.ts; el_whitemuzzle in src/game/data/enemies.ts).",
+  ],
+  "tanners-camp": [
+    "Tanner's Camp: a canvas tent, a cook fire and a hide stretched on its frame, more tents behind, sun coming through the pines.",
+    "Tanner's Camp in the south-east of Stillwater Woods, from the north.",
+    "Hunters' camps lie along the trails, each with a quest giver (src/world/layout.ts; NPCS in src/game/data/npcs.ts).",
+  ],
+  "rangers-cabin": [
+    "The Ranger's Cabin in a sunlit clearing, its windows lit, a timber watch platform at its side and a horse with its keeper by the wall.",
+    "The Ranger's Cabin (66, 90), east of the Heartpine.",
+    "Hesketh, the last Warden, lived here (COLLECTIBLES in src/game/data/collectibles.ts).",
+  ],
+  "alder-watermill": [
+    "Alder Watermill from the river: the log house on its stone footing with lit windows, the mossy wheel at its side standing still, the hunter waist-deep in the current.",
+    "Alder Watermill (134, 26), on the river east of the Heartpine; from the water at (142, 40).",
+    "The wheel stands still until the hunter mends it; features/the-mill-after shows it turning (src/world/works.ts).",
+  ],
+  "castor-weir": [
+    "Castor Weir: the beavers' dam of cut logs piled across the river below the hunter, foam on the water, tall ferns on the bank.",
+    "Castor Weir (112, 84), the beaver dam east of the Heartpine, from the west bank.",
+    "Beaver dams, as the brief asks; a side quest pulls the amber logs from it (sq_dam in src/game/data/quests.ts).",
+  ],
+  "hunters-blind": [
+    "The Hunters' Blind: a raised hide on tall legs with a lit roof and a long stair, journal page 3 on a boulder at the right. Weak: the blind stands half behind a pine bough.",
+    "The Hunters' Blind (124, 152) in the south-east, seen from the foot of its stair.",
+    "A hunting forest has its hides (src/world/rescue.ts, src/world/sites2.ts).",
+  ],
+  "alder-bend": [
+    "Alder Bend: the river bending away through the woods, flecked with foam, the hunter on the bank beside a dark spruce.",
+    "Alder Bend (174, -40), on the river north-east of the mill.",
+    "Rivers are a way across, by canoe (ZONE-DESCRIPTION.md, Shape).",
+  ],
+  "the-old-bridge": [
+    "The Old Bridge, a long railed timber span over the river, the hunter standing in the shallows below it beside a mossy boulder, a giant trunk behind.",
+    "The Old Bridge (-150, 197) in the south-west.",
+    "The canoe run ends here (canoe_run in src/game/data/rides.ts).",
+  ],
+  "stag-run": [
+    "Stag Run, the cart road out east, two ruts running over a rise between birches and spruce, a bar of sun across it.",
+    "Stag Run (231, -3), the east track where it leaves the zone.",
+    "Four tracks enter at the middle of the zone's four sides (ZONE-DESCRIPTION.md, Shape).",
+  ],
+  "the-west-road": [
+    "The West Road curving past the foot of a giant pine whose trunk fills the left half of the frame.",
+    "The West Road (-233, 4), where the west track leaves the zone; Ashridge, levels 4 to 6.",
+    "Four tracks enter at the middle of the four sides (ZONE-DESCRIPTION.md).",
+  ],
+  "barrow-sawmill": [
+    "Barrow Sawmill at the end of the track: the open-sided saw shed on its posts, a cart at the left, a lit cabin at the right.",
+    "Barrow Sawmill in Ashridge (-178, 40); the Fire-Line zipline lands here.",
+    "The sawmill whose smoke starts the third chapter (mq3_barrow in src/game/data/quests.ts).",
+  ],
+  "ashcloak-camp": [
+    "Ashcloak Camp, the poachers' camp: hide tents and a cook fire inside a palisade of sharpened logs, a winch frame at the left, one shaft of sun.",
+    "Ashcloak Camp (-112, -62) in Ashridge.",
+    "The Ashcloaks are the forest's human enemy (mq3_barrow and mq4_lookout in src/game/data/quests.ts).",
+  ],
+  "foot-of-the-crag": [
+    "The foot of the crag: a mossy rock face catching the sun at the left, birches at its corner, the hunter in the shade of the spruces. Weak: a dark trunk stands beside the hunter and the lookout is out of sight above.",
+    "Foot of the Crag (-104, -98) in Ashridge, under Cinder Lookout.",
+    "The climb to the lookout starts here (src/world/layout.ts, the crag spiral).",
+  ],
+  "cinder-lookout": [
+    "The hunter on the top landing of Cinder Lookout: a roofed timber platform high on the crag, a lamp burning on the rail, and forest in haze on every side.",
+    "Cinder Lookout's top landing, the end of the crag's climb.",
+    "The fourth chapter's boss waits here (mq4_lookout in src/game/data/quests.ts).",
+  ],
+  "elk-meadow": [
+    "Elk Meadow in shafts of morning sun: the flank of the Heartpine rising behind the pines, a hunters' tent and bench across the path.",
+    "Elk Meadow (-70, 32), west of the Heartpine.",
+    "The meadow holds a hunters' camp and the Turning Stones puzzle (PUZZLES in src/game/hobby/data.ts).",
+  ],
+  "the-whisper-lift": [
+    "The foot of the Whisper Lift: a round timber platform ringed by posts with pale blue lanterns, the lift's ropes running up out of the frame, Lisse the lift's keeper standing on it.",
+    "The Whisper Lift (62, -48), north-east of the Heartpine.",
+    "The way up to Silverbough (whisper_lift in src/game/data/rides.ts).",
+  ],
+  "the-root-door": [
+    "The Root Door: a carved wooden arch under one of the Heartpine's great roots, its opening knotted shut with roots, amber light showing through.",
+    "The Root Door (0, 30), at the Heartpine's south foot; from (8, 44).",
+    "The Heartwood's lower door, opened with the heart-seed late in the story (rootdoor_seal in src/game/data/targets.ts).",
+  ],
+  "mossfall": [
+    "Mossfall: a broad white waterfall dropping into a dark pool, a fallen log bridging two boulders in front of it, the hunter wading, journal page 7 marked.",
+    "Mossfall (150, -150) in the north-east.",
+    "A dwarven bell rings under it; the falls hide the way down (jn_7 in src/game/data/collectibles.ts).",
+  ],
+  "brakkenhold-gate": [
+    "Brakkenhold Gate in low sun: the dwarves' stone gatehouse, its tall doors inlaid with lines of light, a brazier and guard stones to either side, rails running up to it.",
+    "The gate at the end of the gate trail (121, -110).",
+    "The way down to the dwarves; the seal opens it in \"The Brakkenhold Seal\" (mq5_seal in src/game/data/quests.ts).",
+  ],
+  "the-maw": [
+    "The Maw: a timber tripod over a boarded shaft between two mossy boulders, one shaft of sun behind it.",
+    "The Maw (-48, -180), in the Hush.",
+    "The old way down to the lost deep mine (mq8_seed in src/game/data/quests.ts).",
+  ],
+  "hushward-track": [
+    "The Hushward Track running north through the Hush, grey light, a bare trunk standing dead at the right.",
+    "The Hushward Track (-3, -226), where the north road leaves; levels 13 to 15.",
+    "The north of the zone is its last band (ZONES hush in src/game/data/zones.ts).",
+  ],
+  "listening-stones": [
+    "The Listening Stones: standing stones cut with pale blue runes in a ring round a stone table, a giant pine's root flare and a wall of dark rock behind.",
+    "The Listening Stones (106, -196), in the Hush; from the west.",
+    "The heart-seed chapter starts at them, and Ashmantle sleeps among them (mq8_seed in src/game/data/quests.ts; bs_ashmantle in enemies.ts).",
+  ],
+  "listening-stones-rain": [
+    "The same ring in a shower, from the south: rain streaks across the stones and the lit table, the light flat and grey.",
+    "The Listening Stones (106, -196) in the rain.",
+    "Rain is the game's weather; it comes and goes on its own (src/world/weather.ts).",
+  ],
+  "greywood-edge": [
+    "Greywood Edge: a steep mossy slope, half in sun and half in the shadow of the boughs, tall pines falling away to the right.",
+    "Greywood Edge (-104, -208), the Hush.",
+    "The Greywood is where the treants walk (hu_treant in src/game/data/enemies.ts).",
+  ],
+  "greywood-deep-mist": [
+    "Greywood Deep in the mist: black spruce close by, the trunks behind them fading to grey.",
+    "Greywood Deep (35, -235), the Hush, in the dawn mist.",
+    "The mist is the same dawn mist as in the south (src/world/weather.ts).",
+  ],
+  "the-gate-hall": [
+    "The Gate Hall inside Brakkenhold: the hunter in the long nave between square stone pillars, braziers and wall lamps running away into the dark.",
+    "Brakkenhold's Gate Hall, the first hall inside the gate (y about -34); levels 7 to 9.",
+    "Below the forest, the dwarves' halls (ZONE-DESCRIPTION.md, In the zone).",
+  ],
+  "the-market-hall": [
+    "The Market Hall: a wide lamplit floor ringed with stalls under coloured awnings, strings of bunting and an iron chandelier overhead, a dwarf in red by the tables.",
+    "The Market Hall, Brakkenhold (y -58); levels 7 to 9.",
+    "The dwarves' hall of trade and its people (src/world/mines.ts; src/game/life/townsfolk.ts).",
+  ],
+  "cobbleworth-station": [
+    "Cobbleworth Station: the hunter on the cobbled platform under its timber roof, a name board on the posts, rails running off beside it, lamps on the brick, the Rune-Stone of the Rails marked on the track.",
+    "Cobbleworth Station, Brakkenhold.",
+    "Carts join the hold to the caves (cart_glimmer in src/game/data/rides.ts).",
+  ],
+  "the-great-forge": [
+    "The Great Forge while its fire is out: a high dark brick hall, wall lamps, a dead hearth at the back with Dorrik Emberhand beside it, dry channels edging the floor. Weak: the hunter fills the lower middle of the frame.",
+    "The Great Forge, Brakkenhold, at the start of \"The Cold Forge\".",
+    "The forge chapter relights it (mq6_forge in src/game/data/quests.ts); the next still shows it lit.",
+  ],
+  "the-forge-hands": [
+    "The Great Forge after it is relit: red fire in the hearth at the right, molten light in the trough at the left, Dorrik Emberhand, Skeld Longbreath and Runa Coalhand at their posts.",
+    "The Great Forge, Brakkenhold, after \"The Cold Forge\".",
+    "The hold's people keep their posts and the hall answers the story (src/world/works.ts; src/game/life/townsfolk.ts).",
+  ],
+  "glimmerdeep": [
+    "Glimmerdeep: violet and ice-blue crystals growing out of the cave floor and roof, a tall mine trestle with a tunnel mouth above, a crust of Glimmer to gather.",
+    "Glimmerdeep, the crystal cavern at the end of the cart line (y -104).",
+    "Light growing in the dark (rn_5 in src/game/data/collectibles.ts).",
+  ],
+  "the-undertarn": [
+    "The Undertarn: the hunter on a stone causeway beside black water, square lamps on their piers, a few lights far off across the lake. Weak: a dark place, and most of the frame is dark.",
+    "The Undertarn, Brakkenhold (y -92).",
+    "The Tarnmother sleeps in it (bs_tarnmother in src/game/data/enemies.ts).",
+  ],
+  "the-crawl-nest": [
+    "The Crawl Nest: a low brown cave, round webs and green roots hanging from the roof, pale green crystals on the floor, a chest under a lamp at the back wall and a dark tunnel at the right.",
+    "The Crawl Nest, Brakkenhold (y -66).",
+    "The crawlers' home; the surveyor's cache is here (surveyor_cache in src/game/data/targets.ts).",
+  ],
+  "the-foundry": [
+    "The Foundry: iron beams over a dark brick hall, a rusted boiler and valve wheels to either side, lamplight on the wet floor and an arched tunnel mouth at the far wall.",
+    "The Foundry, Brakkenhold; levels 7 to 9.",
+    "The automata were built here (rn_7 in src/game/data/collectibles.ts; foundry_valve in src/game/data/targets.ts).",
+  ],
+  "the-pump-halls": [
+    "The Pump Halls of the lost deep mine: a great timber tripod over the hunter with a load on its chain, scaffolds against the rock, rusted pump cylinders, a few lamps in the dark. Weak: most of the frame is dark.",
+    "The Pump Halls, the lost deep mine below Brakkenhold (y -196); levels 13 to 15.",
+    "The undermasters' mine that drank from the Heartpine's root (rn_8 in src/game/data/collectibles.ts).",
+  ],
+  "whisper-landing": [
+    "Whisper Landing at the top of the lift: a curving open stair between railings, a roofed deck above it, rope bridges and other tree platforms hanging in the haze.",
+    "Whisper Landing, Silverbough (y 128); levels 10 to 12.",
+    "Reaching the city the first time is a moment (ZONE-DESCRIPTION.md, In the zone).",
+  ],
+  "silverbough-plaza": [
+    "Silverbough Plaza: a wide timber deck with strips of light set in its boards, green banners and lantern arches round the rail, pines in the haze beyond.",
+    "Silverbough Plaza, the centre of the elven city (y 130).",
+    "A city in the crowns of the giant trees (ZONE-DESCRIPTION.md).",
+  ],
+  "plaza-people": [
+    "Silverbough Plaza from beside the Heartpine: a ring of small lights in a leaf-shaped arch at the left, Ilenne the Speaker before it, Thaenor Lowvoice under the far pavilion, sun catching a great bough overhead. Weak: a dark lamp post stands beside the hunter.",
+    "Silverbough Plaza, against the trunk of the Heartpine; levels 10 to 12.",
+    "The elves' city has its people at their places (src/game/life/townsfolk.ts).",
+  ],
+  "plaza-people-b": [
+    "The plaza's open side from its edge: one great bough running right across the frame, a pavilion with its lamps beneath it, banners along the rail. Weak: the people under the pavilion are too small to read.",
+    "Silverbough Plaza, west side.",
+    "A city in the crowns (src/world/locs.ts).",
+  ],
+  "the-leaf-archive": [
+    "The Leaf Archive: a green pavilion with shelves of pale scrolls and the Archive Table under it, the round deck running out past a giant trunk, a rope bridge at the rail. Weak: the sunlit foliage above it reads as large flat pale sheets.",
+    "The Leaf Archive, Silverbough (y 133).",
+    "Halls and homes built into the crowns (ZONE-DESCRIPTION.md); the table is one of the game's benches (src/game/hobby/).",
+  ],
+  "the-moonwell": [
+    "The Moonwell: a broad basin of glowing blue water sunk in the deck, square lamps round it, a heavy bough reaching over from the right.",
+    "The Moonwell, Silverbough (y 135).",
+    "A step of the elves' chapter is done at the well (moonwell_basin in src/game/data/targets.ts).",
+  ],
+  "the-aerie": [
+    "The Aerie: a high deck with a low rail and nothing beyond it but crowns and haze, a log beam jutting out over the drop.",
+    "The Aerie, Silverbough (y 149).",
+    "The highest of the outer decks; the gloomwings fly here, and the legend Duskmantle (el_duskmantle in src/game/data/enemies.ts).",
+  ],
+  "the-wardpost": [
+    "The Wardpost: a railed deck with a target butt and a rack of arms under a green awning, a fire bowl on the rail, a sprig of silverleaf to pluck.",
+    "The Wardpost, Silverbough (y 137).",
+    "The elves' watch over the west (src/world/layout.ts).",
+  ],
+  "dawnward-bridge": [
+    "The Dawnward Bridge landing: a round deck slung on ropes, a green pavilion in the middle of it, the Heartpine standing straight behind it with a stair round its trunk, the Songleaf of Crossing marked.",
+    "Dawnward Bridge, Silverbough's east bridge (y 131).",
+    "Bridges join the decks (src/world/layout.ts; the songleaves in src/game/data/collectibles.ts).",
+  ],
+  "highbough": [
+    "Highbough: the highest of the city's round decks, a great green awning on posts, a carved bench running round it, and past the rail nothing but the crowns of other trees and open sky.",
+    "Highbough, Silverbough (y 146).",
+    "Stormcrest's roost: the owl comes down on this deck (bs_stormcrest in src/game/data/enemies.ts).",
+  ],
+  "the-ring-deck": [
+    "The Duskward landing from outside its rail: the round deck under its ropes, a green pavilion, and behind it the Heartpine, a stair winding up its trunk and the plaza's lamps and banners on a branch beside it.",
+    "Duskward Bridge, Silverbough's west side.",
+    "The decks ring the great trees and look across to each other (src/world/layout.ts).",
+  ],
+  "the-crowns-in-the-rain": [
+    "The plaza in a shower: rain streaking past the lamps and the grey-green banners, the arch with its ring of lights against the Heartpine, two elves at the trunk under a huge bough.",
+    "Silverbough Plaza in the rain.",
+    "The rain falls in the crowns as it does on the forest floor (src/world/weather.ts).",
+  ],
+  "the-crown-gate": [
+    "The Crown Gate: a dark pointed door in the Heartpine's trunk with a ring of small lights in it, lamps and stone bowls to either side, a fallen bough as thick as a house at the right.",
+    "The Crown Gate, on the Heartpine at Silverbough's top (y 166).",
+    "The upper door into the Heartwood (src/world/doors.ts).",
+  ],
+  "the-root-hall": [
+    "The Root Hall inside the Heartpine: walls of dark living wood run through with amber veins, a low glowing arch ahead, rings of amber in the floor; the prompt \"Leave the Heartpine\".",
+    "The Root Hall, the Heartwood's lowest hall (y 13).",
+    "A dungeon inside the mana tree (ZONE-DESCRIPTION.md, Shape).",
+  ],
+  "the-heartchamber": [
+    "The Heartchamber: the hunter before a cradle of roots that burns amber from inside, veins of light climbing the dark walls, a hidden cache and a piece of amber root marked on the floor.",
+    "The Heartchamber, the Heartwood (y 103).",
+    "Where the heart-seed is planted (heart_cradle in src/game/data/targets.ts).",
+  ],
+  "crown-of-the-heartpine": [
+    "The crown of the Heartpine: rings and spokes of gold in the floor of a wide platform, stumps and the tree's last boughs round its edge, open pale sky.",
+    "Crown of the Heartpine (0, 222, 0), the highest point in the zone.",
+    "The Hollow King's arena, the end of the story (bs_king in src/game/data/enemies.ts).",
+  ],
 };
 
 /**
@@ -335,6 +360,7 @@ const Z = (name, title, spot0, o0 = {}) => ({
     const o = M.lens(o0), spot = o.spot ?? spot0;
     const [q, lvl] = STAGE[o.realm ?? 'forest'];
     A.progress(q, lvl);
+    if (o.before) await o.before(M, A);
     if (o.lens) await MS.lens(M, A, o.lens[0], o.lens[1], { ...o, hero: o.hero ?? spot.at });
     else if (spot.near) await MS.near(M, A, spot.near, { ...o, dir: spot.dir, d: spot.d, look: spot.look });
     else await MS.vista(M, A, spot.at[0], spot.at[1], spot.look[0], spot.look[1], { ...o, y: spot.at[2] ?? null });
@@ -348,40 +374,42 @@ MEDIA_SHOTS.push(
   Z('south-track-dawn-mist', 'The South Track at dawn, in the mist', { at: [2, 236], look: [0, 200] }, { weather: 'mist', pitch: 0.05 }),
   Z('birch-run', 'The Birch Run', { at: [3, 196], look: [14, 176] }),
   Z('hollow-lodge', 'Hollow Lodge', { at: [-40, 125], look: [-58, 116] }),
-  Z('stillwater-dock', 'Stillwater Dock', { at: [-61, 136], look: [-66, 146] }, { dist: 0.9 }),
+  Z('stillwater-dock', 'Stillwater Dock', { at: [-64, 138], look: [-66, 160] }),
   Z('amber-shore', 'Amber Shore on the Stillwater', { at: [-97, 125], look: [-70, 158] }, { pitch: -0.02, dist: 0.9 }),
-  Z('greyjaw-den', 'Greyjaw Den', { near: 'wolfden', d: 9 }),
-  Z('tanners-camp', "Tanner's Camp", { near: 'camp1', d: 9 }),
+  Z('greyjaw-den', 'Greyjaw Den', { near: 'wolfden', dir: [1, 0], d: 12 }),
+  Z('tanners-camp', "Tanner's Camp", { near: 'camp1', dir: [0, -1], d: 12 }),
   Z('rangers-cabin', "The Ranger's Cabin", { at: [48, 96], look: [66, 90] }),
-  Z('alder-watermill', 'Alder Watermill', { at: [127, 8], look: [134, 26] }, { dist: 1.4 }),
-  Z('castor-weir', 'Castor Weir, the beaver dam', { near: 'beaverdam', d: 9 }),
-  Z('hunters-blind', "The Hunters' Blind", { near: 'blind', dir: [-1, -0.6], d: 9 }, { turn: -0.12 }),
-  Z('alder-bend', 'Alder Bend on the river', { at: [172.7, -48.4], look: [164, -46] }, { turn: 0.45 }),
+  Z('alder-watermill', 'Alder Watermill', { at: [142, 40], look: [134, 26] }, { dist: 1.4 }),
+  Z('castor-weir', 'Castor Weir, the beaver dam', { near: 'beaverdam', dir: [-1, 0], d: 11 }),
+  Z('hunters-blind', "The Hunters' Blind", { near: 'blind', dir: [-0.62, 0.78], d: 11 }),
+  Z('alder-bend', 'Alder Bend on the river', { at: [174, -40], look: [160, -60] }),
   Z('the-old-bridge', 'The Old Bridge', { at: [-155.5, 204.2], look: [-150, 197] }),
   Z('stag-run', 'Stag Run, the east road out', { at: [231, -3], look: [222, -3] }),
   // ---------------------------------------------------------------- Ashridge (levels 4-6), the west
   Z('the-west-road', 'The West Road', { at: [-233, 4.2], look: [-224, 4] }),
   Z('barrow-sawmill', 'Barrow Sawmill', { at: [-166, 18], look: [-178, 40] }, { dist: 1.3 }),
   Z('ashcloak-camp', 'Ashcloak Camp, the poachers', { at: [-119.9, -66.4], look: [-112, -62] }),
-  Z('foot-of-the-crag', 'Foot of the Crag', { at: [-110.6, -104.2], look: [-104, -98] }, { turn: -0.5 }),
+  Z('foot-of-the-crag', 'Foot of the Crag', { at: [-112, -90], look: [-90, -106] }),
   Z('cinder-lookout', 'Cinder Lookout on the high crag', { near: 'lookout_top', d: 9 }),
   // ---------------------------------------------------------------- the middle and the east
-  Z('elk-meadow', 'Elk Meadow under the Heartpine', { at: [-67.5, 45], look: [-60, 40] }),
+  Z('elk-meadow', 'Elk Meadow under the Heartpine', { at: [-70, 32], look: [-40, 20] }),
   Z('the-whisper-lift', 'The Whisper Lift', { at: [69.1, -53.5], look: [62, -48] }),
-  Z('the-root-door', 'The Root Door', { at: [0, 39], look: [0, 30] }),
-  Z('mossfall', 'Mossfall', { at: [142, -146], look: [162, -166] }, { pitch: 0.1 }),
+  Z('the-root-door', 'The Root Door', { at: [8, 44], look: [2, 28] }),
+  Z('mossfall', 'Mossfall', { at: [146, -142], look: [160, -166] }, { pitch: 0.1 }),
   Z('brakkenhold-gate', 'Brakkenhold Gate', { at: [116, -94], look: [121, -110] }),
   // ---------------------------------------------------------------- the Hush (levels 13-15), the north
-  Z('the-maw', 'The Maw', { at: [-50.3, -188.7], look: [-48, -180] }, { realm: 'heart' }),
-  Z('hushward-track', 'The Hushward Track', { at: [-3.1, -231], look: [-3, -222] }, { realm: 'heart' }),
-  Z('greywood-edge', 'Greywood Edge', { at: [-115.2, -213.9], look: [-112, -208] }, { realm: 'heart' }),
+  Z('the-maw', 'The Maw', { at: [-42.5, -172], look: [-48, -180] }, { realm: 'heart' }),
+  Z('hushward-track', 'The Hushward Track', { at: [-3, -226], look: [-3, -210] }, { realm: 'heart' }),
+  Z('listening-stones', 'The Listening Stones', { near: 'stones', dir: [-1, 0.3], d: 15 }, { realm: 'heart' }),
+  Z('listening-stones-rain', 'The Listening Stones in the rain', { near: 'stones', dir: [-0.3, 1], d: 15 }, { realm: 'heart', weather: 'rain' }),
+  Z('greywood-edge', 'Greywood Edge', { at: [-104, -208], look: [-120, -206] }, { realm: 'heart' }),
   Z('greywood-deep-mist', 'Greywood Deep in the mist', { at: [35.3, -234.9], look: [34, -226] }, { realm: 'heart', weather: 'mist', l: { turn: 0.3 }, d: { turn: 0.3 } }),
   // ---------------------------------------------------------------- Brakkenhold (levels 7-9), under the forest
   Z('the-gate-hall', 'Brakkenhold: the Gate Hall', { near: 'gatehall', dir: [0, 1], d: 9 }, { realm: 'mines', secs: 2 }),
-  Z('the-market-hall', 'Brakkenhold: the Market Hall', { near: 'market', dir: [-1, 0.3], d: 9 }, { realm: 'mines', secs: 2 }),
+  Z('the-market-hall', 'Brakkenhold: the Market Hall', { near: 'market', dir: [-0.6, -1], d: 10 }, { realm: 'mines', secs: 2 }),
   Z('cobbleworth-station', 'Brakkenhold: Cobbleworth Station', { near: 'cartstation', dir: [-1, 0.1], d: 8 }, { realm: 'mines', secs: 2 }),
   Z('the-great-forge', 'Brakkenhold: the Great Forge', { near: 'forge', dir: [-0.4, 1], d: 9 }, { realm: 'mines', secs: 2 }),
-  Z('the-forge-hands', 'Brakkenhold: the forge hands at their work', { near: 'forge', dir: [1, 0.5], d: 10 }, { realm: 'mines', secs: 2 }),
+  Z('the-forge-hands', 'Brakkenhold: the forge hands at their work', { near: 'forge', dir: [0.6, 1], d: 11 }, { realm: 'deep', secs: 2 }),
   Z('glimmerdeep', 'Brakkenhold: Glimmerdeep, the crystal cavern', { near: 'glimmer', dir: [-1, -0.7], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('the-undertarn', 'Brakkenhold: the Undertarn', { near: 'undertarn', dir: [-1, 0.7], d: 9 }, { realm: 'mines', secs: 2 }),
   Z('the-crawl-nest', 'Brakkenhold: the Crawl Nest', { near: 'crawlnest', dir: [-0.2, -1], d: 9 }, { realm: 'mines', secs: 2 }),
@@ -397,6 +425,9 @@ MEDIA_SHOTS.push(
   Z('the-aerie', 'Silverbough: the Aerie', { near: 'aerie', dir: [1, 0], d: 5 }, { realm: 'canopy', secs: 2 }),
   Z('the-wardpost', 'Silverbough: the Wardpost', { near: 'wardpost', dir: [-0.6, -0.8], d: 5 }, { realm: 'canopy', secs: 2 }),
   Z('dawnward-bridge', 'Silverbough: Dawnward Bridge between the giants', { near: 'bridge_e', dir: [1, 0.15], d: 9 }, { realm: 'canopy', secs: 2 }),
+  Z('highbough', 'Silverbough: Highbough', { near: 'highbough', dir: [1, 0.2], d: 6 }, { realm: 'canopy', secs: 2 }),
+  Z('the-ring-deck', "The Heartpine from the city's ring", { near: 'bridge_w', dir: [-1, 0.1], d: 8 }, { realm: 'canopy', secs: 2 }),
+  Z('the-crowns-in-the-rain', 'Silverbough in the rain', { near: 'plaza', dir: [0.2, 1], d: 9 }, { realm: 'canopy', secs: 2, weather: 'rain' }),
   Z('the-crown-gate', 'The Crown Gate into the Heartpine', { near: 'crowngate', dir: [0.5, 1], d: 3 }, { realm: 'canopy', secs: 2 }),
   // ---------------------------------------------------------------- the Heartwood, inside the Heartpine
   Z('the-root-hall', 'The Heartwood: the Root Hall', { near: 'roothall', dir: [0, 1], d: 9 }, { realm: 'heart', secs: 2 }),
@@ -417,7 +448,7 @@ const SPOT = {
   meadow: { at: [-67.5, 45], look: [-60, 40] },
   poachers: { at: [-119.9, -66.4], look: [-112, -62] },
   crag: { at: [-110.6, -104.2], look: [-104, -98] },
-  edge: { at: [-115.2, -213.9], look: [-112, -208] },
+  edge: { at: [-104, -208], look: [-120, -206] },
   hushward: { at: [-3.1, -231], look: [-3, -222] },
   stones: { at: [92, -201], look: [106, -196] },
   market: { near: 'market', dir: [1, -0.3], d: 9 },
@@ -429,10 +460,10 @@ const SPOT = {
   aerie: { near: 'aerie', dir: [1, 0], d: 5 },
 };
 
-/** stage the story and put the hunter on a spot (see Z) */
+/** stage the story (o.realm's, or quest step o.step 'quest:step') and put the hunter on a spot (see Z) */
 async function stage(M, A, spot, o = {}) {
   const [q, lvl] = STAGE[o.realm ?? 'forest'];
-  A.progress(q, o.level ?? lvl);
+  if (o.step) A.toStep(o.step, o.level ?? 0); else A.progress(q, o.level ?? lvl);
   if (spot.near) await MS.near(M, A, spot.near, { ...o, dir: spot.dir, d: spot.d, look: spot.look });
   else await MS.vista(M, A, spot.at[0], spot.at[1], spot.look[0], spot.look[1], { ...o, y: spot.at[2] ?? null });
 }
@@ -492,6 +523,8 @@ MEDIA_SHOTS.push(
     ['Brakkenhold\'s gatehouse at the end of the trail between birches, the sun behind it.', 'Lens at (110, 2, -86).', 'The way down to the dwarves (src/world/doors.ts).']),
   GD('the-old-bridge', 'The Old Bridge', [-162, 2, 212], [-150, 2, 197], { p: { at: [-147.5, 1.2, 199.4] } },
     ['The Old Bridge over the river at the south-west, pine boughs hanging over the near bank.', 'Lens at (-162, 2, 212); in portrait it turns a little east, onto the bridge.', 'The canoe run ends here (src/game/data/rides.ts).']),
+  GD('ashcloak-camp', 'Ashcloak Camp', [-120.3, 2.2, -66.6], [-111, 1.2, -61.4], {}, ['', '', '']),
+  GD('the-listening-stones', 'The Listening Stones', [91, 2.2, -188], [106, 2.5, -197], { realm: 'heart' }, ['', '', '']),
   GD('the-market-stalls', 'The Market Hall: a stall and its keeper', [8, 2, 12], [2, 1.2, 16], { loc: 'market', realm: 'mines' },
     ["A stall of the Market Hall under its yellow awning, its keeper in red before the counter, glowing mushrooms on the shelf, more stalls and bunting beyond. Weak: a cart's corner takes the bottom right.", "Lens 13 m north-east of the Market Hall's centre, 2 m up.", "Checks goods, cloth and the hall's people (src/world/mines.ts stall)."]),
   GD('the-market-hall', 'The Market Hall', [10, 3, -3], [-4, 1, 1], { loc: 'market', realm: 'mines' },
@@ -525,12 +558,12 @@ MEDIA_SHOTS.push(
   H('aiming', 'Aiming down the sights', SPOT.field, {}, async (M, A) => {
     const [w] = foes(A, [['sw_wolf', 22, 1], ['sw_wolf', 24, -3]]);
     A.draw('lever'); await M.secs(0.5); A.track(w, 0.6); A.stick({ aim: true }); await M.secs(0.5);
-  }, ["First person behind Holt's Lever Rifle with the sights raised on a Hollowed Wolf across the meadow: the crosshair closes on it, the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: in portrait the rifle's body covers the middle of the frame.", "Elk Meadow (-48, 33), looking west over the hunters' camp. Staged: the wolf spawned.", "Drawing a weapon puts the camera in the hunter's eyes; third person is for walking (src/game/rig.ts, src/ui/hud.ts)."]),
+  }, ["First person behind Holt's Lever Rifle with the sights raised across the meadow, a Hollowed Wolf's name plate over the front sight; the magazine count sits by the weapon name, and on touch the fire, aim and reload buttons take the right thumb. Weak: the rifle's body covers the wolf, and in portrait most of the middle of the frame.", "Elk Meadow (-48, 33), looking west over the hunters' camp. Staged: the wolf spawned.", "Drawing a weapon puts the camera in the hunter's eyes; third person is for walking (src/game/rig.ts, src/ui/hud.ts)."]),
   H('in-a-fight', 'In a fight', SPOT.field, {}, async (M, A) => {
     const es = foes(A, [['sw_wolf', 12, -2], ['sw_wolf', 13, 2], ['sw_wolf', 15, 0]]);
     A.draw('lever'); await M.secs(0.5); A.track(es[0], 0.7); await M.secs(0.2);
     await shoot(M, A); await M.secs(0.4); await shoot(M, A); await M.secs(0.15);
-  }, ["Hollowed Wolves coming in past a hunters' tent: their names, levels and health bars float over them, the sights on the lead wolf, the magazine down to seven.", "Elk Meadow (-48, 33). Staged: the pack spawned, the hunter cannot die.", "Feedback without opening a panel (the enemyHit, xp and loot lines in src/ui/hud.ts)."]),
+  }, ["Hollowed Wolves coming in past the hunters' tents: their names, levels and health bars float over them, the lever rifle's sights up, the magazine down to seven. Weak: the rifle covers the lead wolf.", "Elk Meadow (-48, 33). Staged: the pack spawned, the hunter cannot die.", "Feedback without opening a panel (the enemyHit, xp and loot lines in src/ui/hud.ts)."]),
   H('hurt', 'Taking a hit', SPOT.field, {}, async (M, A) => {
     const [b] = foes(A, [['sw_boar', 3, 2.5]]);
     await M.secs(0.3);
@@ -539,12 +572,13 @@ MEDIA_SHOTS.push(
   H('legend', 'A legend: Old Whitemuzzle', SPOT.field, {}, async (M, A) => {
     foes(A, [['el_whitemuzzle', 9, 0], ['sw_wolf', 12, -3], ['sw_wolf', 12, 3]]);
     await M.secs(1.2);
-  }, ["Old Whitemuzzle with her pack: a legend gets the big bar across the top with her name and \"Legend of the Forest\", her title \"Alpha of the Wolfden\" in the middle, and a gold name plate over her. Weak: she is small behind the hunter.", "Staged in Elk Meadow (-48, 33); she lives at Greyjaw Den. Spawned and set on the hunter.", "Ten named legends hold the side places, one per haunt (ELITES in src/game/data/enemies.ts)."]),
+  }, ["Old Whitemuzzle with her pack: a legend gets the big bar across the top with her name and \"Legend of the Forest\", her title \"Alpha of the Wolfden\" in large gold letters, and a gold name plate over her. Weak: she runs in behind the hunter, and in portrait the large title prints over the bar's own name.", "Staged in Elk Meadow (-48, 33); she lives at Greyjaw Den. Spawned and set on the hunter.", "Ten named legends hold the side places, one per haunt (ELITES in src/game/data/enemies.ts)."]),
   H('boss-bar', 'The boss bar: Garrick Vane', { near: 'lookout_top', dir: [1, 1], d: 6 }, { level: 6 }, async (M, A) => {
     const p = A.at('lookout_top');
     A.spawn('bs_chief', p.x, p.z, { y: p.y, aggro: true });
+    M.cam({ yaw: A.g.rig.yaw + 0.3, pitch: 0.1, dist: 1.3 });
     await M.secs(2.2);
-  }, ['Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout: the boss bar across the top and his taunt as a subtitle.', 'Cinder Lookout\'s top landing, at level 6. Staged: the chief spawned and set on the hunter.', 'Bosses talk as they fight; their lines come in at the phases (BOSSES in src/game/data/enemies.ts, bossPhase in src/ui/hud.ts).']),
+  }, ["Garrick Vane on the top landing of Cinder Lookout, the bell over the hunter's head: the boss bar across the top with his counter under his name, \"Ring the bell as Vane takes aim\", and his taunt as a subtitle. Weak: in landscape the subtitle covers him.", "Cinder Lookout's top landing, at level 6. Staged: the chief spawned and set on the hunter.", "Each boss's bar says how he is beaten, and bosses talk as they fight (src/game/ai/counters.ts, bossPhase in src/ui/hud.ts)."]),
   H('talking', 'Talking: Maren Holt', SPOT.lodge, {}, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.id === 'npc:warden');
     const x = it.pos.x + 1.6, z = it.pos.z + 1.2;
@@ -552,16 +586,16 @@ MEDIA_SHOTS.push(
     M.cam({ yaw: A.g.rig.yaw + 0.5, pitch: 0, dist: 1 });
     await M.secs(1);
     A.g.hud.onUse(); await M.secs(1.5);
-  }, ['Maren Holt, the Warden, at the lodge door: her line in the dialogue box at the bottom with a TAP hint; the camera swings round to her and the rest of the HUD steps away while she talks.', 'Hollow Lodge (-58, 116), at "Smoke over Barrow".', 'Every quest is handed over face to face (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts).']),
+  }, ["Maren Holt, the Warden, at the lodge wall, her hand open as she talks: \"See that smoke? That's Barrow Sawmill.\" Her line is typed in the dialogue box; the camera swings round to her and the rest of the HUD steps away while she talks.", "Hollow Lodge (-58, 116), at \"Smoke over Barrow\".", "Every quest is handed over face to face, and the main story is voiced (talk in src/game/game.ts; the dialogue box in src/ui/hud.ts)."]),
   H('prompt', 'The use prompt', { at: [66.5, -48], look: [64.7, -50.2] }, { realm: 'canopy' }, async (M, A) => {
     const it = A.g.director.interactables.find((i) => i.id === 'ride:whisper_lift');
     A.place(it.pos.x + 1.2, it.pos.z + 1.2, MS.yaw(it.pos.x + 1.2, it.pos.z + 1.2, it.pos.x, it.pos.z), it.pos.y);
     M.cam({ yaw: A.g.rig.yaw + 0.4, pitch: 0.02, dist: 1.1 });
     await M.secs(1);
-  }, ['At the foot of the Whisper Lift: the use prompt "Ride the lift up to Silverbough"; Lisse, the lift\'s tender, stands at the left in landscape.', 'The Whisper Lift base (62, -48).', 'One button for everything you can use; the prompt names the act (director.focus in src/game/director.ts).']),
+  }, ["The hunter on the Whisper Lift's platform between its pale blue lanterns: the use prompt \"Ride the lift up to Silverbough\"; Lisse, the lift's tender, stands at the left in landscape.", "The Whisper Lift base (62, -48).", "One button for everything you can use; the prompt names the act (director.focus in src/game/director.ts)."]),
   H('riding-the-lift', 'Riding the Whisper Lift', { at: [66.5, -48], look: [64.7, -50.2] }, { realm: 'canopy' }, async (M, A) => {
     A.ride('whisper_lift', 0.55); M.cam({ yaw: A.g.rig.yaw + 2.4, pitch: -0.15, dist: 1.2 }); await M.secs(1.2);
-  }, ['Halfway up the Whisper Lift into the crowns: the HUD stays but the weapon bar and move stick have no work until it stops.', 'The Whisper Lift, between the forest floor and Whisper Landing.', 'The realms are joined by rides, not loading screens (RIDES in src/game/data/rides.ts).']),
+  }, ["Riding the Whisper Lift: the hunter in the open timber cage beside a baggage chest, going up between the giants' trunks, other tree platforms and stairs in the haze above. The HUD stays up for the ride.", "The Whisper Lift, between the forest floor and Whisper Landing.", "The realms are joined by rides, not loading screens (RIDES in src/game/data/rides.ts)."]),
   H('bag', 'The bag', SPOT.lodge, {}, async (M, A) => { A.openPanel('bag'); await M.secs(0.6); },
     ['The bag: the 40-slot inventory holding tonics, an Amber Root Sample and a Resin Draught, the hunter\'s 75 silver, health, tonics and charm count beside it, and the Items, Loadout and Hunter tabs. The panel tabs run along the bottom in portrait, down the side in landscape and along the top on desktop.', 'The bag button under the minimap, or I on a keyboard.', 'One panel frame for bag, journal, map and settings, tabbed (src/ui/panels.ts).']),
   H('journal', 'The journal', SPOT.lodge, {}, async (M, A) => { A.openPanel('quests'); await M.secs(0.6); },
@@ -569,11 +603,11 @@ MEDIA_SHOTS.push(
   H('map', 'The map', SPOT.lodge, {}, async (M, A) => { A.openPanel('map'); await M.secs(0.6); },
     ['The forest floor map, fogged where the hunter has not walked: Hollow Lodge with the quest marker and the hunter\'s arrow, the Stillwater, the South Track, the Heartpine and the Turning Stones to the north; a legend that now names benches, puzzles and hidden caches, zoom buttons, and tabs for the Mines, Canopy and Heartwood maps.', 'The map button, or M.', 'Four realms stacked in one place need four maps (MapPane in src/ui/panels.ts).']),
   H('settings', 'Settings', SPOT.lodge, {}, async (M, A) => { A.openPanel('gear'); await M.secs(0.6); },
-    ['Settings: look sensitivity for touch, mouse and gamepad, invert look, click-to-toggle or hold for the sights, aim help, the fight view (through the sights or over the shoulder) and the minimap\'s turn; beside them the controls for touch in landscape and the keys on desktop. Weak: the quality choice and volume sliders sit below the fold in every view.', 'The settings button, or Esc.', 'Phones differ: the quality and sensitivity are the player\'s (src/ui/panels.ts).']),
+    ["Settings: look sensitivity for touch, mouse and gamepad, invert look, click-to-toggle or hold for the sights, aim help, the fight view (through the sights or over the shoulder) and the minimap's turn; beside or under them the field view, \"Put your weapon away and hide the interface\". Weak: the volume sliders sit below the fold in every view.", "The settings button, or Esc.", "Phones differ: the quality and sensitivity are the player's (src/ui/panels.ts)."]),
   H('merchant', 'A merchant: Bess Carrow', SPOT.lodge, {}, async (M, A) => { A.openPanel('vendor', 'quartermaster'); await M.secs(0.6); },
     ['Bess Carrow, Lodge Quartermaster: Buy, Sell and Buy back tabs; tonics, herbs, resin, a recipe page, three charms, the Barrow Service Pistol and two "today only" goods (Raw Amber, an Antler Tine), with prices in silver and the Buy button greyed where the hunter\'s 75 silver is short; the Marshal\'s Six marked owned.', 'Hollow Lodge; talk to Bess Carrow.', 'Silver from hunting buys tonics, materials, recipes and charms; stock grows with the hunter\'s level and rare goods change each day (NPCS in src/game/data/npcs.ts; the shop in src/game/hobby/shop.ts).']),
   H('hunting-board', 'The hunting board', SPOT.lodge, {}, async (M, A) => { A.openPanel('hunt'); await M.secs(0.6); },
-    ['Aldo Fenn\'s hunting board: three of today\'s contracts (find a hidden cache, cull seven Bristle Boars, gather Weeping Pine), already in progress, and under them the bounties Thin the Pack, Bristle Season and the elite bounty on Old Whitemuzzle with Accept buttons. Weak: in portrait and landscape only the contracts fit; the bounties show on desktop.', 'Hollow Lodge, the board by the porch.', 'Daily contracts and repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts).']),
+    ["Aldo Fenn's hunting board: \"Three expeditions open here at level 15\", then today's contracts (find a hidden cache, cull seven Bristle Boars, gather Weeping Pine), already in progress, and on desktop the bounties under them with Accept buttons. Weak: in portrait and landscape only the contracts fit.", "Hollow Lodge, the board by the porch.", "Daily contracts and repeatable hunts keep the forest worth walking after the story (src/ui/panels.ts); features/the-expedition-board shows it at level 15."]),
   H('level-up', 'Level up', SPOT.birch, { keep: true }, async (M, A) => {
     A.hideClutter(); const P = A.g.game.player; P.addXp(P.xpNext, 'story'); await M.secs(0.9);
   }, ['The level-up announcement across the middle of the screen as the hunter reaches level 5.', 'The South Track; levelling from 4 to 5.', 'Levels 1 to 15 over the five areas (levelUp in src/ui/hud.ts).']),
@@ -649,7 +683,7 @@ MEDIA_SHOTS.push(
     ["The Ashwood Hunting Bow drawn in first person, the arrow at the cheek, a Hollowed Wolf loping in on the crosshair and a second behind it.", "Elk Meadow (-48, 33), at level 2. Staged: the wolves spawned and set on the hunter.", "Silent, drawn and loosed, harder the longer the draw (WEAPONS.bow in src/game/data/weapons.ts)."]),
   CB('marshals-six', "The Marshal's Six against a boar", SPOT.field, { level: 3, w: 'revolver', foes: [['sw_boar', 10, -5]], shots: 2, at: 0.6 },
     ["The Marshal's Six revolver fired at a Bristle Boar charging across the meadow: the hit numbers over the boar, its charge line on the grass, the cylinder down to four.", "Elk Meadow (-48, 33), at level 3. Staged.", "The sidearm: six quick shots, a slow reload (WEAPONS.revolver)."]),
-  CB('lever-rifle', "Holt's Lever Rifle against a stag", SPOT.field, { level: 4, w: 'lever', foes: [['sw_stag', 13, -6, { aggro: false }]], shots: 0, aim: true, at: 0.85, fastPump: false },
+  CB('lever-rifle', "Holt's Lever Rifle against a stag", SPOT.field, { level: 4, w: 'lever', foes: [['sw_stag', 11, -3, { aggro: false }]], shots: 0, at: 0.7, fastPump: false },
     ["Holt's Lever Rifle raised on a Hollowed Stag across the meadow by the hunters' camp. Weak: the rifle's body covers the stag; only its name plate shows above the sights.", "Elk Meadow (-48, 33), at level 4. Staged.", "Every creature has a weak point for extra damage; the stag's is its antler crown (weakPoint in src/game/data/enemies.ts)."]),
   CB('service-pistol', 'The Barrow Service Pistol against hounds', SPOT.poachers, { level: 5, w: 'pistol', foes: [['ar_hound', 11, -1.5], ['ar_hound', 13, 2]], shots: 2, gap: 0.15, wait: 0.05 },
     ["The Barrow Service Pistol fired twice at two Ashcloak Hounds running in through the poachers' camp: 74 and 37 over them.", "Ashcloak Camp (-112, -62), at level 5. Staged.", "Quick, light and accurate; hounds hunt in a pack (WEAPONS.pistol; behavior pack in src/game/data/enemies.ts)."]),
@@ -657,24 +691,24 @@ MEDIA_SHOTS.push(
     ["Vane's Windlass Crossbow through its scope: a bolt into an Ashcloak Poacher for 242 and +38 experience, a one-shot kill.", "Ashcloak Camp (-112, -62), at level 6. Staged.", "Garrick Vane's own crossbow, the reward for beating him: heavy, slow single bolts (WEAPONS.crossbow)."]),
   CB('surveyors-carbine', "The Surveyor's Carbine against crawlers", SPOT.glimmer, { realm: 'mines', w: 'ar15', foes: [['bk_crawler', 8, -1.5], ['bk_crawler', 9, 1.5], ['bk_crawler', 11, 0]], shots: 1, hold: 0.7, at: 0.5 },
     ["The Surveyor's Carbine on full auto into Cave Crawlers among the Glimmerdeep crystals, a red hit arc and damage over the swarm.", "Glimmerdeep, under Brakkenhold, at level 8. Staged.", "The only automatic weapon, from the surveyor's cache: made for swarms (WEAPONS.ar15; behavior swarm)."]),
-  CB('thunderbore', 'The Thunderbore against an automaton', SPOT.foundry, { realm: 'mines', w: 'thunderbore', foes: [['bk_auto', 12, 0]], shots: 1, hold: 1.1, at: 0.62 },
+  CB('thunderbore', 'The Thunderbore against an automaton', SPOT.foundry, { realm: 'mines', w: 'thunderbore', foes: [['bk_auto', 10, 0]], shots: 1, hold: 1.1, at: 0.62, wait: 0.9 },
     ["The dwarven Thunderbore charged and fired into a Rogue Automaton in the Foundry: 441 damage and +124 experience, the two numbers over each other.", "The Foundry, Brakkenhold, at level 8. Staged.", "The forge's reward: hold to charge, release for one huge shot (WEAPONS.thunderbore, mode charge)."]),
-  CB('starstring', 'The Starstring against a gloomwing', SPOT.aerie, { realm: 'canopy', w: 'starstring', foes: [['sb_gloom', 14, 3, { aggro: false }]], shots: 0, drawn: 0.9, aim: true, at: 0.5 },
+  CB('starstring', 'The Starstring against a gloomwing', SPOT.plaza, { realm: 'canopy', w: 'starstring', foes: [['sb_gloom', 11, 2]], shots: 0, drawn: 0.45, aim: true, at: 0.5 },
     ["The elven Starstring drawn on a Gloomwing over the Aerie, the owl on the crosshair against the boughs. Weak: the owl is a small dark shape; its name plate reads best.", "The Aerie, Silverbough (y 149), at level 12. Staged.", "The elves' bow, the last weapon: drawn like the hunting bow but far stronger (WEAPONS.starstring)."]),
   // ---------------------------------------------------------------- the creatures
   CB('the-bear', 'An Ashridge Bear', SPOT.crag, { level: 5, w: 'revolver', foes: [['ar_bear', 10, 0]], shots: 0, at: 0.6, wait: 0.6 },
     ["An Ashridge Bear coming down the path at the foot of the crag, the revolver up.", "Foot of the Crag (-104, -98), at level 5. Staged.", "The bear is the brute: slow, a lot of health, a heavy swipe (ar_bear, behavior brute)."]),
   CB('poachers-firing', 'Ashcloak poachers shooting back', SPOT.poachers, { level: 5, foes: [['ar_gunner', 14, -3], ['ar_skirm', 10, 3]], dist: 1.3, wait: 1.6 },
     ["An Ashcloak Trapper closing on the hunter by the camp fence, an Ashcloak Poacher holding back behind him, third person.", "Ashcloak Camp (-112, -62), at level 5. Staged.", "People fight differently from beasts: gunners hold range, trappers close in (behavior gunner and skirmisher)."]),
-  CB('deepwing-bats', 'Deepwing bats', SPOT.station, { realm: 'mines', w: 'ar15', foes: [['bk_bat', 8, -1], ['bk_bat', 9, 1.5]], shots: 0, at: 0.5, wait: 0.5, fastPump: false },
+  CB('deepwing-bats', 'Deepwing bats', { near: 'batroost', dir: [1, 0], d: 8 }, { realm: 'mines', w: 'ar15', foes: [['bk_bat', 7, -1], ['bk_bat', 8, 1.5]], shots: 0, at: 0.5, wait: 0.5, fastPump: false },
     ["Two Deepwing Bats swooping down the platform at Cobbleworth Station, the carbine up.", "Cobbleworth Station, Brakkenhold, at level 8. Staged.", "Divers drop in from above and pull away (bk_bat, behavior diver)."]),
   CB('bastion', 'A Bastion Automaton', SPOT.foundry, { realm: 'mines', w: 'pistol', foes: [['bk_turret', 10, 0]], shots: 0, at: 0.6, wait: 0.9 },
     ["A Bastion Automaton, the hold's fixed gun, in the Foundry by the valve wheel, its shots glowing on the way in; on desktop its firing lane lit on the floor.", "The Foundry, Brakkenhold, at level 8. Staged.", "A turret that never moves: break its line of sight (bk_turret, behavior turret)."]),
   CB('bough-sentinel', 'A Bough Sentinel', SPOT.bridge, { realm: 'canopy', w: 'pistol', foes: [['sb_sentinel', 9, 0]], shots: 0, at: 0.6, wait: 0.5 },
     ["A Bough Sentinel, a living wooden guard with glowing blue seams, under the pavilion on Dawnward Bridge, the pistol up.", "Dawnward Bridge, Silverbough (y 131), at level 12. Staged.", "Its weak point is the amber knot in its chest (sb_sentinel)."]),
-  CB('hollow-wisps', 'Hollow wisps', SPOT.aerie, { realm: 'canopy', foes: [['sb_wisp', 7, -1.5], ['sb_wisp', 8, 1.5]], dist: 1.3, wait: 1.2 },
+  CB('hollow-wisps', 'Hollow wisps', SPOT.plaza, { realm: 'canopy', foes: [['sb_wisp', 8, -2.5], ['sb_wisp', 9, 2.5]], dist: 1.3, wait: 0.9 },
     ["Two Hollow Wisps, white lights with name plates, over the Aerie's deck, their orange beams crossing toward the hunter.", "The Aerie, Silverbough (y 149), at level 12. Staged.", "Casters keep their distance and throw light (sb_wisp, behavior caster)."]),
-  CB('greywood-stalkers', 'Greywood stalkers', SPOT.edge, { realm: 'heart', foes: [['hu_stalker', 9, -2], ['hu_stalker', 10, 2], ['hu_stalker', 12, 0]], dist: 1.3, wait: 0.8 },
+  CB('greywood-stalkers', 'Greywood stalkers', SPOT.hushward, { realm: 'heart', foes: [['hu_stalker', 8, -2.6], ['hu_stalker', 9, 2.4], ['hu_stalker', 12, 1]], dist: 1.2, wait: 0.7 },
     ["Three Greywood Stalkers on the slope above the hunter, closing in.", "Greywood Edge (-112, -208), the Hush, at level 14. Staged.", "The Hush is the last band, levels 13 to 15; its wolves are the stalkers (hu_stalker)."]),
   CB('greywood-treant', 'A Greywood Treant', SPOT.hushward, { realm: 'heart', w: 'revolver', foes: [['hu_treant', 15, 0]], shots: 0, at: 0.55, wait: 0.6 },
     ["A Greywood Treant, five metres of walking tree, coming down the Hushward Track.", "The Hushward Track (-3, -231), at level 14. Staged.", "The forest itself turned on the hunter (hu_treant, behavior brute)."]),
@@ -685,22 +719,22 @@ MEDIA_SHOTS.push(
     ["Sootpaw, Legend of the Forest, a black bear coming down the path at the foot of the crag, the revolver up, the legend bar and her title \"Keeper of the Bear Cave\" across the top.", "Staged at the foot of the crag; she keeps Cinderden, the bear cave.", "A legend is a named, stronger form of a creature (el_sootpaw)."]),
   CB('unit-seven', 'Legend: Unit Seven', SPOT.station, { realm: 'mines', foes: [['el_unit_seven', 7, 2.5]], dist: 1.3, wait: 1, turn: 0.3 },
     ["Unit Seven, the Rust Warden, a legend automaton on the rails of Cobbleworth Station under the platform roof, the legend bar and his title across the top, the hunter on the platform at the left.", "Cobbleworth Station, Brakkenhold. Staged.", "el_unit_seven in src/game/data/enemies.ts."]),
-  CB('the-thornwarden', 'Legend: the Thornwarden', SPOT.bridge, { realm: 'canopy', foes: [['el_thornwarden', 9, 0]], dist: 1.3, wait: 1, l: { turn: 0.3 }, d: { turn: 0.3 } },
+  CB('the-thornwarden', 'Legend: the Thornwarden', SPOT.bridge, { realm: 'canopy', foes: [['el_thornwarden', 6, 2.2]], dist: 1.3, wait: 0.7, turn: 0.2, l: { turn: 0.35 }, d: { turn: 0.35 } },
     ["The Thornwarden, a legend Bough Sentinel, on the landing of Dawnward Bridge under the legend bar.", "Staged on Dawnward Bridge; he guards Duskward Bridge.", "el_thornwarden in src/game/data/enemies.ts."]),
   CB('old-greybark', 'Legend: Old Greybark', SPOT.hushward, { realm: 'heart', w: 'revolver', foes: [['el_greybark', 16, 0]], shots: 0, at: 0.55, wait: 0.6 },
     ["Old Greybark, a treant legend, striding down the Hushward Track under the legend bar.", "The Hushward Track (-3, -231), at level 14. Staged; he walks the Greywood.", "el_greybark in src/game/data/enemies.ts."]),
   // ---------------------------------------------------------------- the bosses
-  BS('garrick-vane', 'Boss: Garrick Vane', 'lookout_top', [1, 1], 6, 'bs_chief', { level: 6, l: { turn: 0.45 }, d: { turn: 0.3 } },
+  BS('garrick-vane', 'Boss: Garrick Vane', 'lookout_top', [1, 1], 6, 'bs_chief', { level: 6, turn: 0.3, l: { turn: 0.45 } },
     ["Garrick Vane, Chief of the Ashcloaks, on the top landing of Cinder Lookout, the boss bar across the top and his taunt \"A Warden. Up all those stairs, just to die at the top.\"", "Cinder Lookout's top landing, at level 6. Staged: spawned and set on the hunter. In landscape his subtitle sits across his head.", "The first boss, ending the Ashridge chapter (bs_chief in src/game/data/enemies.ts)."]),
-  BS('the-taproot-engine', 'Boss: the Taproot Engine', 'deep_arena', [0, 1], 14, 'bs_engine', { realm: 'deep', level: 13 },
+  BS('the-taproot-engine', 'Boss: the Taproot Engine', 'deep_arena', [0, 1], 14, 'bs_engine', { realm: 'deep', level: 13, turn: 0.22 },
     ["The Taproot Engine, Drinker of the Deep, a machine with a glowing core at the bottom of the lost mine: \"The engine shudders awake. Amber light floods its pipes.\"", "The deep arena (0, -222, 0), at level 13. Staged.", "The second boss (bs_engine)."]),
-  BS('ashmantle', 'Boss: Ashmantle', 'stones', [-1, 0.3], 14, 'bs_ashmantle', { realm: 'heart', w: 'starstring', at: 0.6 },
+  BS('ashmantle', 'Boss: Ashmantle', 'stones', [-1, 0.3], 15, 'bs_ashmantle', { realm: 'heart', w: 'starstring', at: 0.6, wait: 2.6 },
     ["Ashmantle, The Mountain That Walks, on a stone among the Listening Stones, the Starstring drawn on him. Weak: in portrait he is small between the stones.", "The Listening Stones (106, -196), the Hush, at level 14. Staged.", "One of the Hush's world bosses (bs_ashmantle)."]),
   BS('the-tarnmother', 'Boss: the Tarnmother', 'undertarn', [-1, 0.7], 12, 'bs_tarnmother', { realm: 'heart', w: 'starstring', at: 0.5 },
     ["The Tarnmother, Brood of the Black Water, a giant spider-crawler with a glowing back on the Undertarn's shore, the Starstring drawn.", "The Undertarn, Brakkenhold, at level 14. Staged.", "A world boss under the hold (bs_tarnmother)."]),
   BS('stormcrest', 'Boss: Stormcrest', 'highbough', [0, 1], 8, 'bs_stormcrest', { realm: 'heart', w: 'starstring', at: 0.5 },
     ["Stormcrest, Mother of the Highbough, a great owl wheeling over the highest deck in the low sun, the Starstring drawn.", "Highbough, Silverbough (y 146), at level 14. Staged.", "A world boss in the crowns (bs_stormcrest)."]),
-  BS('the-hollow-king', 'Boss: the Hollow King', 'crown', [0, 1], 14, 'bs_king', { realm: 'heart' },
+  BS('the-hollow-king', 'Boss: the Hollow King', 'crown', [0, 1], 14, 'bs_king', { realm: 'heart', turn: 0.22 },
     ["The Hollow King, Antlered Warden of the Heartpine, his glowing antlers over the crown, the boss bar and his line \"The crown is mine to keep. Go down, little hunter.\"", "Crown of the Heartpine (0, 222, 0), at level 14. Staged.", "The last boss; his fall ends the story (bs_king)."]),
 );
 
@@ -708,7 +742,7 @@ MEDIA_SHOTS.push(
 
 /** a feature still; fn stages it after the spot (o: weather, keep, natural, god, and any stage option; p, l and d keys hold per-view overrides) */
 const FT = (name, title, spot, o0, fn, c) => ({
-  id: 'features/' + name, title, keep: o0.keep, weather: o0.weather, natural: o0.natural, shake: o0.shake, fastPump: o0.fastPump,
+  id: 'features/' + name, title, keep: o0.keep, weather: o0.weather, natural: o0.natural, shake: o0.shake, fastPump: o0.fastPump, family: o0.family, parties: o0.parties, scene: o0.scene,
   async setup(M, A) { const o = M.lens(o0); if (o.god !== false) A.god(true); await stage(M, A, spot, o); if (fn) await fn(M, A); },
   ...cap(c),
 });
@@ -750,7 +784,7 @@ MEDIA_SHOTS.push(
   }, ["The hunter on the lodge horse trotting down the Birch Run toward the footbridge, a lamp post by the water. Weak: a giant pine's trunk takes the right third.", "The Birch Run (3, 196). Staged: the horse called and mounted by script.", "Horses, elk and rams carry the hunter faster than a walk (src/game/mount.ts; the stable at Hollow Lodge)."]),
   FT('the-whisper-lift', 'The Whisper Lift', { at: [66.5, -48], look: [64.7, -50.2] }, { realm: 'canopy' }, async (M, A) => { await riding(M, A, 'whisper_lift', 0.8, { turn: 2.6, pitch: -0.25, dist: 1.4 }); },
     ["The hunter in the Whisper Lift's open cage near the top, lanterns at its corners, the trunks of the giants around it.", "The Whisper Lift, from the forest floor (62, -48) up to Whisper Landing.", "The way up to the elven city: the realms are joined by rides, not loading screens (whisper_lift in src/game/data/rides.ts)."]),
-  FT('the-glimmerdeep-line', 'The Glimmerdeep Line', SPOT.station, { realm: 'mines' }, async (M, A) => { await riding(M, A, 'cart_glimmer', 0.45, { turn: 0, pitch: 0.05 }); },
+  FT('the-glimmerdeep-line', 'The Glimmerdeep Line', SPOT.station, { realm: 'mines' }, async (M, A) => { await riding(M, A, 'cart_glimmer', 0.82, { turn: 0.2, pitch: 0.05 }); },
     ["The hunter in a rusty mine cart in the dark of the Glimmerdeep Line. Weak: the tunnel is near black and only the cart reads.", "From Cobbleworth Station to Glimmerdeep, Brakkenhold.", "The cart line joins the hold to the crystal cavern (cart_glimmer in src/game/data/rides.ts)."]),
   FT('the-alder-canoe', 'The Alder Canoe', SPOT.lodge, {}, async (M, A) => { await riding(M, A, 'canoe_run', 0.35, { turn: 0.5, pitch: 0.02 }); },
     ["The hunter paddling the Alder Canoe down the river between wooded banks.", "The canoe run from Alder Watermill to the Old Bridge.", "Rivers are a way across (canoe_run in src/game/data/rides.ts)."]),
@@ -811,4 +845,191 @@ MEDIA_SHOTS.push(
     h.toasts.length = 0; h.toastCur = null; h.toastT = 0; h.feed.replaceChildren(); // the staged story's own weapon lines queue ahead in the one toast slot
     P.owned.delete('crossbow'); P.unlockWeapon('crossbow'); A.draw('crossbow'); await M.secs(0.9); // the story stage may already own it
   }, ["Vane's Windlass Crossbow just won: the \"New weapon: Vane's Windlass Crossbow\" line on the left and the crossbow raised in first person at the lodge, Mira Quell the stable hand and Maren Holt ahead.", "After beating Garrick Vane; staged at Hollow Lodge.", "Weapons are story rewards, one per chapter (WEAPONS in src/game/data/weapons.ts)."]),
+);
+
+// ======================================================================= what V3 added
+
+/** tap a conversation on to its line n (a tap may only finish the typing) */
+async function toLine(M, A, n) { for (let i = 0; i < 12 && A.g.hud.lineI < n; i++) { A.g.hud.advance(); await M.secs(0.3); } }
+/** walk up to person `ref` (an npc id) and speak: `n` lines on, `secs` into that line */
+async function speak(M, A, ref, n = 0, secs = 1.5, o = {}) {
+  o = M.lens(o);
+  const it = A.g.director.interactables.find((i) => i.id === 'npc:' + ref);
+  const dx = o.dx ?? 1.2, dz = o.dz ?? 1, x = it.pos.x + dx, z = it.pos.z + dz;
+  A.place(x, z, MS.yaw(x, z, it.pos.x, it.pos.z), it.pos.y);
+  M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0.5), pitch: 0, dist: 1 });
+  await M.secs(1);
+  A.g.hud.onUse(); await M.secs(0.4);
+  await toLine(M, A, n);
+  await M.secs(secs);
+}
+/** a hunting party (src/game/life/parties.ts: trail, hart or relief) at its work, the hunter d metres off at bearing ang */
+async function party(M, A, id, ang, d, o = {}) {
+  const pair = A.g.life.parties.pairs.find((p) => p.crew.id === id);
+  for (let t = 0; t < 420 && !(pair.shift && pair.shift.stage === 'work'); t += 6) { A._parties = t; await M.frames(2); }
+  A._parties += o.into ?? 6;
+  const s = pair.shift, x = s.x + Math.sin(ang) * d, z = s.z + Math.cos(ang) * d, y = s.mines ? A.at('gatehall').y : null;
+  M.note(id + ' ' + s.stage + ' at ' + s.x.toFixed(1) + ', ' + s.z.toFixed(1));
+  A.place(x, z, MS.yaw(x, z, s.x, s.z), y);
+  M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0.4), pitch: o.pitch ?? -0.02, dist: o.dist ?? 1 });
+  await M.secs(o.secs ?? 2); A.hideClutter();
+}
+/** the ring of text the HUD shows now: a staged shot waits on it */
+const seen = (t) => () => (document.getElementById('ui') || document.body).textContent.includes(t);
+
+MEDIA_SHOTS.push(
+  // ---------------------------------------------------------------- scenes
+  FT('stillwater-the-first-visit', 'Stillwater, the first visit', { at: [-86, 130], look: [-103, 137] }, { step: 'mq1_tracks:pond', level: 1, keep: true, scene: true }, async (M, A) => {
+    if (!A.g.cut.visit) A.g.cut.start('tracks');
+    await M.until(() => A.g.cut.time > 2.5, 600); A.g.cut.freeze = true; await M.frames(2);
+  }, ['', '', '']),
+  FT('stillwater-the-last-visit', 'Stillwater, the last visit', { at: [-56, 118], look: [-103, 137] }, { step: 'mq9_king:home', level: 14, keep: true, scene: true }, async (M, A) => {
+    if (!A.g.cut.visit) A.g.cut.start('home');
+    await M.until(() => A.g.cut.time > 2.75, 600); A.g.cut.freeze = true; await M.frames(2);
+  }, ['', '', '']),
+  FT('the-deer-crossing', 'A doe and her calf cross the South Track', { at: [2.8, 223.4], look: [-1, 214] }, { step: 'mq9_king:home', level: 14, family: true, secs: 0.4 }, async (M, A) => {
+    A.stick({ crouch: true }); M.cam({ yaw: A.g.rig.yaw + 0.22, pitch: 0.02, dist: 0.95 });
+    await M.until(() => A.g.crossing.family && A.g.crossing.family.leaving > 2.9, 900); A.hideClutter();
+  }, ['', '', '']),
+  FT('field-view', 'The field view', { at: [0, 223.2], look: [0, 210] }, { step: 'mq9_king:home', level: 14, family: true, secs: 0.4 }, async (M, A) => {
+    A.stick({ crouch: true }); A.watchForest(); A._face = null; M.cam({ yaw: 0.1, pitch: -0.05 });
+    await M.until(() => A.g.crossing.family && A.g.crossing.family.leaving > 2.9, 900);
+  }, ['', '', '']),
+  FT('marens-cutting', 'Maren reads the root', SPOT.lodge, { step: 'mq1_tracks:report', level: 1, keep: true }, async (M, A) => { await speak(M, A, 'warden', 0, 1.9); },
+    ['', '', '']),
+  FT('marens-handoff', 'Maren hands over the revolver', SPOT.lodge, { step: 'mq1_tracks:report', level: 1, keep: true }, async (M, A) => { await speak(M, A, 'warden', 2, 2.5); },
+    ['', '', '']),
+  FT('a-word-with-dorrik', 'A word with Dorrik Emberhand', { near: 'forge', dir: [1, 0.5], d: 10 }, { step: 'mq6_forge:smith', level: 8, keep: true }, async (M, A) => { await speak(M, A, 'smith', 0, 1.6); },
+    ['', '', '']),
+  FT('a-word-with-ilenne', 'A word with Ilenne, Speaker of the Boughs', SPOT.plaza, { step: 'mq9_king:speaker', level: 14, keep: true }, async (M, A) => { await speak(M, A, 'speaker', 0, 1.6); },
+    ['', '', '']),
+  // ---------------------------------------------------------------- the story answers back
+  FT('the-amber-root', 'A quest target: the glowing root', { near: 'pond_n', dir: [1, 0.2], d: 6 }, { step: 'mq1_tracks:root', level: 1 }, async (M, A) => {
+    const it = A.g.director.interactables.find((i) => i.ref === 'amber_root' || i.id.includes('amber_root'));
+    await beside(M, A, it.id, { dx: 2.2, dz: 0.8, turn: 0.45, secs: 1.6 });
+  }, ['', '', '']),
+  FT('the-field-horn', 'Another way: the Ashcloak field horn', { at: [-108.5, -50.5], look: [-112, -56] }, { step: 'mq3_barrow:clear', level: 5, turn: -0.35, secs: 2 }, null, ['', '', '']),
+  FT('the-steam-sluice', 'Another way: the steam sluice', { at: [115.2, -76.6, -33], look: [113, -80] }, { step: 'mq5_seal:gatehall', level: 7, secs: 2, turn: -0.35 }, null, ['', '', '']),
+  FT('the-prism-lane', 'The prism lane', { near: 'glimmer_drift', dir: [-1, 0.2], d: 7 }, { step: 'mq5_seal:glimmer', level: 7, realm: 'mines', secs: 2 }, async (M, A) => {
+    const q = A.g.game.quests; q.fieldCredit('mq5_seal', 'glimmer', q.station()); // the first prism, in the Shard Gallery, already broken: this is the second
+    await M.secs(1); await M.until(seen('Shoot the crystal'), 900); await M.secs(0.25); A.hideClutter();
+  },
+    ['', '', '']),
+  FT('the-ward-knots', 'The knots of the Ward Bridge', { near: 'ward_east', dir: [1, -0.15], d: 6 }, { step: 'mq7_silverbough:wardpost', level: 10, secs: 2 }, null, ['', '', '']),
+  FT('the-king-freed', 'The Hollow King freed', { near: 'crown', dir: [0, 1], d: 9 }, { step: 'mq9_king:king', level: 15, keep: true }, async (M, A) => {
+    const p = A.at('crown'), k = A.spawn('bs_king', p.x, p.z, { y: p.y, aggro: true, yaw: 0 });
+    await M.secs(0.6); A.g.sim.kill(k); await M.secs(3.4); A.hideClutter();
+  }, ['', '', '']),
+  // ---------------------------------------------------------------- works, before and after
+  FT('the-mill-before', 'Alder Watermill, the wheel still', { at: [142, 40], look: [134, 26] }, { step: 'mq2_tanner:board', level: 3, dist: 1.2, pitch: -0.04 }, null, ['', '', '']),
+  FT('the-mill-after', 'Alder Watermill, the wheel turning', { at: [142, 40], look: [134, 26] }, { step: 'mq2_tanner:board', level: 3, dist: 1.2, pitch: -0.04 }, async (M, A) => { A.finish('sq_wheel'); A.quiet(); await M.secs(2.5); A.quiet(); },
+    ['', '', '']),
+  FT('the-dam-before', 'The Alder below the mill, no way over', { at: [122, 56], look: [134, 49] }, { step: 'mq2_tanner:board', level: 3 }, null, ['', '', '']),
+  FT('the-dam-after', 'The Alder footbridge', { at: [122, 56], look: [134, 49] }, { step: 'mq2_tanner:board', level: 3 }, async (M, A) => { A.finish('sq_wheel'); A.toStep('sq_dam:wolves'); A.quiet(); await M.secs(1.5); A.quiet(); },
+    ['', '', '']),
+  FT('the-forge-before', 'The Great Forge, cold', { near: 'forge', dir: [0.6, 1], d: 11 }, { step: 'mq6_forge:smith', level: 8, secs: 2 }, null, ['', '', '']),
+  FT('the-forge-after', 'The Great Forge, lit', { near: 'forge', dir: [0.6, 1], d: 11 }, { step: 'mq6_forge:forged', level: 8, secs: 2 }, async (M, A) => { await M.secs(3.5); A.quiet(); }, ['', '', '']),
+  // ---------------------------------------------------------------- expeditions and the lodge wall
+  FT('the-expedition-board', 'The expedition board', SPOT.lodge, { step: 'mq9_king:home', level: 15 }, async (M, A) => {
+    const h = A.g.game.expeditions.history; Object.assign(h.tracker, { runs: 2, trails: 3, master: 3 }); Object.assign(h.guide, { runs: 1, trails: 1, master: 1 });
+    A.g.game.expeditions.read(true); A.openPanel('hunt'); await M.secs(0.6);
+  }, ['', '', '']),
+  FT('careers', 'The careers page', SPOT.lodge, { step: 'mq9_king:home', level: 15 }, async (M, A) => {
+    const h = A.g.game.expeditions.history; Object.assign(h.tracker, { runs: 2, trails: 3, master: 3 });
+    A.g.game.expeditions.read(true); A.journalPage('careers'); await M.secs(0.6);
+  }, ['', '', '']),
+  FT('expedition-tracker-birch-run', 'Expedition: White as a Birch, by the Birch Run', { near: 'track_e', dir: [1, 0.3], d: 12 }, { step: 'mq9_king:home', level: 15 }, async (M, A) => { A.expedition('tracker', 0, 2); await M.secs(1.4); A.hideClutter(); }, ['', '', '']),
+  FT('expedition-tracker-west-bank', 'Expedition: White as a Birch, by the west bank', { near: 'pond_n', dir: [1, 0.4], d: 3 }, { step: 'mq9_king:home', level: 15 }, async (M, A) => { A.expedition('tracker', 1, 0); await M.secs(1.4); A.hideClutter(); }, ['', '', '']),
+  FT('expedition-guide-station', 'Expedition: Two Lamps Short, from the station', { near: 'market', dir: [-0.6, -1], d: 4 }, { step: 'mq9_king:home', level: 15, secs: 2 }, async (M, A) => { A.expedition('guide', 0, 1); await M.secs(1.4); M.cam({ yaw: A.g.rig.yaw + 2.6, pitch: 0.06, dist: 1.2 }); await M.secs(0.4); A.hideClutter(); }, ['', '', '']),
+  FT('expedition-guide-north-drift', 'Expedition: Two Lamps Short, out at the gate', { near: 'gate', dir: [-0.4, 1], d: 4.5 }, { step: 'mq9_king:home', level: 15 }, async (M, A) => { A.expedition('guide', 1, 3); await M.secs(1.4); A.hideClutter(); }, ['', '', '']),
+  FT('expedition-keeper-glimmer', 'Expedition: The Roots Drink First, in Glimmerdeep', { near: 'glimmer', dir: [-1, -0.7], d: 3.2 }, { step: 'mq9_king:home', level: 15, secs: 2, turn: -0.5, pitch: -0.12 }, async (M, A) => { A.expedition('keeper', 0, 3); await M.secs(1); await M.until(() => A.g.game.expeditions.pulse > 0.68, 400); A.hideClutter(); }, ['', '', '']),
+  FT('expedition-keeper-undertarn', 'Expedition: The Roots Drink First, by the Undertarn', { near: 'undertarn', dir: [-1, 0.7], d: 3.2 }, { step: 'mq9_king:home', level: 15, secs: 2, turn: -0.5, pitch: -0.12 }, async (M, A) => { A.expedition('keeper', 1, 3); await M.secs(1); await M.until(() => A.g.game.expeditions.pulse > 0.68, 400); A.hideClutter(); }, ['', '', '']),
+  FT('the-trophy-wall', 'The trophy wall', SPOT.lodge, { step: 'mq9_king:home', level: 15 }, async (M, A) => {
+    const g = A.g, W = g.home.wall, h = g.game.expeditions.history;
+    for (const c of ['tracker', 'guide', 'keeper']) Object.assign(h[c], { runs: 1, trails: 1, master: 1 });
+    g.game.expeditions.read(true); W.forEach((w, i) => { if (i % 3) g.game.home.trophies.add(w.id); });
+    const c = W.reduce((a, w) => [a[0] + w.x / W.length, a[1] + w.y / W.length, a[2] + w.z / W.length], [0, 0, 0]);
+    const n = W[0].plate.pos, dx = n.x - W[0].x, dz = n.z - W[0].z, l = Math.hypot(dx, dz) || 1;
+    A.place(c[0] + (dx / l) * 3.4, c[2] + (dz / l) * 3.4, MS.yaw(dx, dz, 0, 0), c[1] - 1.4);
+    M.cam({ yaw: A.g.rig.yaw, pitch: 0.02, dist: 0.9 }); await M.secs(1.6); A.hideClutter();
+  }, ['', '', '']),
+  // ---------------------------------------------------------------- the journal's own pages
+  FT('the-field-sketches', 'The illustrated journal: the wolf and the flame', SPOT.lodge, { step: 'mq9_king:home', level: 14 }, async (M, A) => { A.journalPage('sketches', 'mq1_tracks:wolves'); await M.secs(0.6); }, ['', '', '']),
+  FT('the-field-sketches-b', 'The illustrated journal: the fire bell', SPOT.lodge, { step: 'mq9_king:home', level: 14 }, async (M, A) => { A.journalPage('sketches', 'mq4_lookout:seal'); await M.secs(0.6); }, ['', '', '']),
+  FT('the-trophies-page', 'The journal: Trophies', SPOT.lodge, {}, async (M, A) => { ['rare:sw_wolf', 'rare:sw_boar'].forEach((t) => A.g.game.home.trophies.add(t)); A.journalPage('trophies'); await M.secs(0.6); }, ['', '', '']),
+  FT('the-deeds-page', 'The journal: Deeds', SPOT.lodge, {}, async (M, A) => { A.journalPage('deeds'); await M.secs(0.6); }, ['', '', '']),
+  // ---------------------------------------------------------------- people on the roads
+  FT('the-trail-crew', 'A hunting party: the trail crew at work', SPOT.birch, { parties: 100 }, async (M, A) => { await party(M, A, 'trail', 0.9, 3.6); }, ['', '', '']),
+  FT('the-hart-trackers', 'A hunting party: the hart trackers', SPOT.birch, { parties: 30, realm: 'heart' }, async (M, A) => { A.place(-3, -175); await party(M, A, 'hart', 0.9, 3.6); }, ['', '', '']),
+  FT('the-pine-carriers', 'A hunting party: the Pine Carriers in the Gate Hall', { near: 'gatehall', dir: [0.3, 1], d: 5 }, { parties: 172, realm: 'mines', secs: 2 }, async (M, A) => { await party(M, A, 'relief', 0.5, 3.4); }, ['', '', '']),
+  // ---------------------------------------------------------------- gathering, caches, puzzles, benches
+  FT('gathering-sage', 'Gathering: Hollow Sage', SPOT.birch, {}, async (M, A) => {
+    const n = A.g.hobby.nodes.filter((o) => o.kind === 'herb').sort((a, b) => Math.hypot(a.x - 3, a.z - 196) - Math.hypot(b.x - 3, b.z - 196))[0];
+    A.place(n.x + 0.9, n.z + 0.9, MS.yaw(n.x + 0.9, n.z + 0.9, n.x, n.z)); M.cam({ yaw: A.g.rig.yaw + 0.7, pitch: -0.1, dist: 0.9 }); await M.secs(1);
+    A.g.hobby.use(); await M.secs(0.6);
+  }, ['', '', '']),
+  FT('gathering-ore', 'Gathering: an ore seam', SPOT.market, { realm: 'mines' }, async (M, A) => {
+    await M.until(() => A.g.hobby.nodes.some((o) => o.kind === 'ore'), 300);
+    const n = A.g.hobby.nodes.find((o) => o.kind === 'ore');
+    A.place(n.x + Math.sin(n.yaw) * 1.4, n.z + Math.cos(n.yaw) * 1.4, MS.yaw(n.x + Math.sin(n.yaw), n.z + Math.cos(n.yaw), n.x, n.z), n.y); M.cam({ yaw: A.g.rig.yaw + 0.6, pitch: -0.05, dist: 0.9 }); await M.secs(1.4);
+    A.g.hobby.use(); await M.secs(0.6);
+  }, ['', '', '']),
+  FT('a-hidden-cache', 'A hidden cache', SPOT.birch, { keep: true }, async (M, A) => {
+    const c = A.g.hobby.caches[5];
+    A.place(c.x + 1.1, c.z + 1.1, MS.yaw(c.x + 1.1, c.z + 1.1, c.x, c.z)); M.cam({ yaw: A.g.rig.yaw + 0.6, pitch: -0.1, dist: 0.95 }); await M.secs(1); A.hideClutter();
+    A.g.hobby.use(); await M.secs(0.9);
+  }, ['', '', '']),
+  FT('the-turning-stones', 'A puzzle: the Turning Stones', SPOT.meadow, {}, async (M, A) => {
+    const z = A.g.hobby.puzzles.find((p) => p.def.id === 'pz_stones'), s = z.pieces[0], x = s.x - 1.22, w = s.z + 1.18;
+    A.place(x, w, MS.yaw(x, w, s.x, s.z)); M.cam({ yaw: A.g.rig.yaw + 0.5, pitch: 0, dist: 1.1 }); await M.secs(1);
+    A.g.hobby.use(); await M.secs(0.8);
+  }, ['', '', '']),
+  FT('the-night-lanterns', 'A puzzle: the Night Lanterns', SPOT.plaza, { realm: 'canopy', secs: 2 }, async (M, A) => {
+    const z = A.g.hobby.puzzles.find((p) => p.def.id === 'pz_lanterns');
+    for (const i of [0, 1, 2]) {
+      const s = z.pieces[i]; A.place(s.x + 0.9, s.z + 0.9, MS.yaw(s.x + 0.9, s.z + 0.9, s.x, s.z), s.y); M.cam({ yaw: A.g.rig.yaw + 0.5, pitch: 0, dist: 1.2 }); await M.secs(0.6);
+      A.g.hobby.use(); await M.secs(0.6);
+    }
+  }, ['', '', '']),
+  FT('dorriks-anvil', "The bench at Dorrik's Anvil", { near: 'forge', dir: [1, 0.5], d: 10 }, { realm: 'deep' }, async (M, A) => { A.openPanel('craft', 'forge'); await M.secs(0.6); }, ['', '', '']),
+  FT('the-archive-table', 'The bench at the Archive Table', { near: 'archive', dir: [0, 1], d: 5 }, { realm: 'canopy' }, async (M, A) => { A.openPanel('craft', 'archive'); await M.secs(0.6); }, ['', '', '']),
+  FT('a-happening-begins', 'A happening is announced', { at: [-58, 126], look: [-65, 142] }, { natural: true, keep: true }, async (M, A) => {
+    A.hideClutter(); const hp = A.g.game.happenings; hp.reset(); hp.begin(1); await M.secs(0.9);
+  }, ['', '', '']),
+  FT('the-canopy-elk', 'The canopy elk', SPOT.bridge, { realm: 'canopy', secs: 2 }, async (M, A) => { A.mountUp('elk', A.g.rig.yaw + Math.PI); await M.secs(0.6); M.cam({ yaw: A.g.rig.yaw + 0.8, pitch: 0.02, dist: 1.3 }); await M.secs(0.8); A.hideClutter(); }, ['', '', '']),
+  FT('the-mine-ram', 'The mine ram', { near: 'market', dir: [-0.6, -1], d: 10 }, { realm: 'mines', secs: 2 }, async (M, A) => { A.mountUp('ram', A.g.rig.yaw); await M.secs(0.6); M.cam({ yaw: A.g.rig.yaw + 0.8, pitch: 0.02, dist: 1.2 }); await M.secs(0.8); A.hideClutter(); }, ['', '', '']),
+);
+
+// the bosses' counters (src/game/ai/counters.ts): a prop or a mark in each arena that opens while the boss winds up
+/** a boss held on attack `atk`, the hunter's weapon up on the counter; at: seconds into the wind-up */
+const BC = (name, title, loc, dir, d, kind, atk, o0, c) => ({
+  id: 'combat/' + name, title, keep: true,
+  async setup(M, A) {
+    const o = M.lens(o0);
+    A.god(true);
+    await stage(M, A, { near: loc, dir, d }, o);
+    const p = A.at(loc), e = A.spawn(kind, p.x + (o.off ? o.off[0] : 0), p.z + (o.off ? o.off[1] : 0), { y: p.y, aggro: true });
+    A._foes = [e];
+    if (o.w) A.draw(o.w);
+    await M.secs(o.wait ?? 1.6);
+    if (o.hp) e.hp = e.maxHp * o.hp;
+    if (atk) A.attack(e, atk);
+    const C = A.g.sim.counters && A.g.sim.counters.get(e);
+    const t0 = window.__media.frame;
+    await M.until(() => {
+      const k = C && C.centre; if (k && (k.x || k.z)) { if (o.w) A.aimAt(k.x + (e.pos.x - k.x) * (o.mix ?? 0.35), k.y + (e.pos.y + 1.6 - k.y) * (o.mix ?? 0.35), k.z + (e.pos.z - k.z) * (o.mix ?? 0.35)); }
+      return window.__media.frame - t0 > 60 * (o.at ?? 0.55);
+    }, 400);
+    if (!o.w) { M.cam({ yaw: A.g.rig.yaw + (o.turn ?? 0), pitch: o.pitch ?? 0.1, dist: o.dist ?? 1.3 }); await M.frames(3); }
+    A.hideClutter();
+  },
+  ...cap(c),
+});
+MEDIA_SHOTS.push(
+  BC('vane-and-the-bell', "Vane's counter: the fire bell", 'lookout_top', [1, 1], 7, 'bs_chief', 'vane_shot', { level: 6, w: 'lever', off: [1.6, -1.9], mix: 0.6 }, ['', '', '']),
+  BC('the-engine-piston', "The Engine's counter: the brass piston", 'deep_arena', [0, 1], 14, 'bs_engine', 'eng_rivets', { realm: 'deep', level: 13, w: 'thunderbore', mix: 0.3 }, ['', '', '']),
+  BC('ashmantle-and-the-blue-stone', "Ashmantle's counter: the blue stone", 'stones', [0.33, 1], 11, 'bs_ashmantle', null, { realm: 'heart', w: 'starstring', mix: 0.4 }, ['', '', '']),
+  BC('the-tarnmother-and-the-lantern', "The Tarnmother's counter: the hanging lantern", 'undertarn', [0, 1], 13, 'bs_tarnmother', 'spit', { realm: 'heart', w: 'starstring', mix: 0.4 }, ['', '', '']),
+  BC('stormcrest-and-the-white-feather', "Stormcrest's counter: the white feather", 'highbough', [0, 1], 8, 'bs_stormcrest', 'talons', { realm: 'heart', w: 'starstring', mix: 0.3 }, ['', '', '']),
+  BC('the-kings-last-bond', "The King's counter: the amber knots", 'crown', [0, 1], 11, 'bs_king', 'king_stomp', { step: 'mq9_king:king', level: 15, w: 'starstring', hp: 0.2, mix: 0.5 }, ['', '', '']),
 );
