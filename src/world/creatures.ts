@@ -1,5 +1,7 @@
+import { FieldProps } from './counters';
 // Presents the enemy simulation: one skinned rig per live enemy, attack telegraphs, enemy shots,
 // and the combat feedback (sparks, dissolve, sounds) driven by bus events.
+import { AntlerKnot } from './antlers';
 import * as THREE from 'three';
 import { shared } from '../core/gfx';
 import type { EnemySim } from '../game/ai/sim';
@@ -34,7 +36,11 @@ const POOL = { rig: 6, world: 2 };
 function castShadow(r: RigInst, on: boolean): void { if (r.shadow) r.shadow(on); else r.mesh.castShadow = on; }
 
 export class Creatures {
+  private knot?: AntlerKnot;
+  private rain = 0;
+  private wave = { at:new THREE.Vector3(), left:0, count:0, next:0 };
   readonly group = new THREE.Group();
+  private props = new FieldProps(this.group);
   private readonly views = new Map<number, View>();
   private readonly pool = new Map<string, View[]>();
   private frame = 0;
@@ -81,16 +87,39 @@ export class Creatures {
           gl_FragColor = vec4( vec3( 1.0, 0.17, 0.04 ) * a * ( 0.5 + 0.4 * uT ), 1.0 );   // additive blending scales by alpha: 0 here drew nothing
         }`,
     });
+    bus.on('bossWave', e=>{
+      const w=this.wave;
+      w.at.copy(e.pos); w.left=e.in; w.count=e.count; w.next=0;
+    });
+    bus.on('bossEnd',()=>{ this.wave.left=0; });
     bus.on('enemyHit', ({ enemyId, info }) => {
       const v = this.views.get(enemyId);
       _v.set(info.pos.x, info.pos.y, info.pos.z);
+      if(v?.enemy && this.sim.split.has(v.enemy) && this.sim.seams.delete(v.enemy)) {
+        this.fx.burst(_v,21,2.1,0.9,0.036,[3.8,1.12,0.1],0.24,4.3);
+      }
       this.fx.hit(_v, _v.clone().set(info.dir.x, info.dir.y, info.dir.z), info.crit, v ? [v.glow.r, v.glow.g, v.glow.b] : undefined);
       // impacts, hit feedback and creature voices: src/audio/combat.ts (audio.watch)
     });
-    bus.on('enemyKilled', ({ enemyId, pos }) => {
+    bus.on('enemyKilled', ({ enemyId, pos, boss }) => {
+      if (boss==='bs_king') {
+        const v = this.views.get(enemyId);
+        if(v) v.rig.head.getWorldPosition(_v);
+        else _v.set(pos.x,pos.y+3,pos.z);
+        this.rain=0;
+        this.fx.burst(_v, 75, 3.2, 1.9, 0.074, [3.5,1.65,0.26], 0.6, 4.6);
+        this.fx.glow(_v, 1.25, 6, 0.7, [1.1,0.68,0.21]);
+        return;
+      }
       const v = this.views.get(enemyId);
       const r = v ? v.rig.radius * (v.enemy?.scale ?? 1) : 0.6, h = v ? v.rig.height * (v.enemy?.scale ?? 1) : 1;
       this.fx.dissolve(_v.set(pos.x, pos.y, pos.z), r, h, v ? [v.glow.r, v.glow.g, v.glow.b] : undefined);
+    });
+    bus.on('bossCounter', ({pos,feature}) => {
+      const cool = feature==='lantern'||feature==='plate'||feature==='pinion';
+      _v.set(pos.x,pos.y,pos.z);
+      this.fx.burst(_v, 48, 5, 0.82, 0.058, cool?[0.66,2.9,3.8]:[3.7,1.58,0.26], 1.3, 6);
+      this.fx.glow(_v, 0.84, 4.5, 0.33, cool?[0.3,1.35,1.9]:[1.8,0.84,0.22]);
     });
     bus.on('enemyAttack', ({ enemyId, attack, pos }) => {
       const e = this.views.get(enemyId)?.enemy; if (!e) return;
@@ -150,6 +179,7 @@ export class Creatures {
     v.enemy = e;
     v.glow.setHex(e.rare && e.def.rareTint ? e.def.rareTint : ZONE_GLOW[e.def.zone] ?? 0xff9a2a);
     if (e.def.archetype === 'wisp') v.glow.setHex(tint);
+    if(e.boss?.id==='bs_king') v.glow.setHex(0xff8a21);
     v.rig.u.uGlow.value.copy(v.glow); v.rig.u.uGlowAmt.value = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
     v.rig.u.uDissolve.value = 0; v.rig.u.uFlash.value = 0;
     castShadow(v.rig, e.def.archetype !== 'wisp');
@@ -158,6 +188,7 @@ export class Creatures {
     return v;
   }
   private release(id: number, v: View): void {
+    if(v.enemy?.boss?.id==='bs_king') this.knot?.clear();
     this.group.remove(v.rig.mesh); v.enemy = null;
     let list = this.pool.get(v.key); if (!list) { list = []; this.pool.set(v.key, list); }
     if (list.length < (v.rig.world ? POOL.world : POOL.rig)) list.push(v); else v.rig.dispose();
@@ -172,6 +203,18 @@ export class Creatures {
 
   update(dt: number): void {
     this.frame++;
+    this.props.hide();
+    // One column per reinforcement. Their origin is the exact spot chosen
+    // by the spawn test. The circle contracts as the first arrival nears.
+    const w=this.wave;
+    if (w.left>0 && (w.left-=dt)>0 && (w.next-=dt)<=0) {
+      w.next+=0.06;
+      for(let i=0;i<w.count;i++) {
+        const a=i*6.283/w.count, r=0.35+0.63*w.left;
+        _v.set(w.at.x+r*Math.sin(a),w.at.y+0.18,w.at.z+r*Math.cos(a));
+        this.fx.glow(_v,0.28,0.014,0.64,[1.6,0.51,0.085],2.1);
+      }
+    }
     personBuild.budget = 1;   // at most one person's body built a frame (src/world/personrig.ts)
     for (const e of this.sim.enemies) {
       let v = this.views.get(e.id);
@@ -187,19 +230,62 @@ export class Creatures {
       p.pace = e.moveSpeed / Math.max(1, e.def.runSpeed);
       p.state = e.state; p.t = e.stateTime; p.dur = e.stateDur; p.atk = e.attack?.kind ?? ''; p.time += dt; p.hit = e.hitFlash; p.phase = e.phase; p.aggro = e.aggro;
       p.dying = e.state === 'dying' ? (e.stateDur > 0 ? e.stateTime / e.stateDur : 1) : 0;
+      const free = e.boss?.id==='bs_king' && e.state==='dying';
+      if (free) { p.dying=0; p.aggro=false; p.hit=0; }
       if (v.rig.world) { p.body = e; p.atkId = e.attack?.id ?? ''; p.dt = dt; p.camD = this.cam ? Math.hypot(e.pos.x - this.cam.x, e.pos.y - this.cam.y, e.pos.z - this.cam.z) : 0; p.focus = this.focus; }
       v.rig.pose(p);
+      if (!v.rig.world && e.flinch>0 && !p.dying && !free) {
+        const side = e.lastHitDir.x * Math.cos(e.yaw) - e.lastHitDir.z * Math.sin(e.yaw);
+        const strength = e.flinch * (e.boss ? 0.055 : 0.17);
+        m.rotation.z = -side*strength;
+        m.rotation.x = strength * (e.lastHitDir.z*Math.cos(e.yaw)+e.lastHitDir.x*Math.sin(e.yaw));
+      } else if (!v.rig.world) m.rotation.x=m.rotation.z=0;
+      if(e.boss) this.props.update(this.sim,e,v.rig);
+      if(e.def.id==='sw_wolf' && !this.sim.split.has(e) && !p.dying) {
+        // In the rest pose the two forks sit 7 cm above the chest joint.
+        const rib=m.getObjectByName('chest');
+        if (rib) {
+          let points=this.sim.seams.get(e);
+          if(!points) {
+            points=[new THREE.Vector3(),new THREE.Vector3()];
+            this.sim.seams.set(e,points);
+          }
+          rib.updateWorldMatrix(true,false);
+          for (let i=0;i<2;i++) Object.assign(points[i],_v.set(i ? -0.174 : 0.174,0.07,0.015).applyMatrix4(rib.matrixWorld));
+        }
+      }
+      if(e.boss?.id==='bs_king') (this.knot ??= new AntlerKnot()).update(this.sim,e,v.rig,p.time);
       if(v.rig.world)m.position.y=offset;
       v.rig.u.uFlash.value = e.hitFlash;
       // the body falls and settles in full view (the first 45% of its dying time), then goes
       const settle = v.rig.settle ?? 0.45;
       v.rig.u.uDissolve.value = p.dying > settle ? Math.min(1, (p.dying - settle) / (1 - settle) * 1.05) : 0;
+      if (free) v.rig.u.uDissolve.value = Math.max(0,(e.stateTime - 10.6)/1.4);
       if (p.dying > settle + 0.1) castShadow(v.rig, false);
       // a fire pot in the hand burns
       if (v.rig.hot?.(_v)) this.fx.flame(_v, 0.07, dt);
       // windup glow: creatures brighten as they commit to an attack
       const base = e.boss ? 1.7 : e.elite ? 1.5 : e.rare ? 1.35 : 1;
       v.rig.u.uGlowAmt.value = base * (e.state === 'windup' ? 1 + 1.6 * Math.min(1, e.stateTime / Math.max(0.1, e.stateDur)) : e.aggro ? 1.15 : 0.8);
+      if (e.def.id==='sw_wolf') v.rig.u.uGlowAmt.value *= this.sim.split.has(e) ? 0.08 : 1.35+0.35*Math.sin(p.time*4.1);
+      if (free) {
+        v.rig.u.uGlowAmt.value = Math.max(0,1.18-0.56*e.stateTime);
+        // Last drops drain from the rack during the bow, spreading farther
+        // from the centre as the light travels out towards the tines.
+        if(e.stateTime<3.45) {
+          this.rain+=dt*(112-24*e.stateTime);
+          while(this.rain>=1) {
+            this.rain--;
+            const arm=(0.12+Math.random()*0.82)*(Math.random()<0.5?-1:1);
+            v.rig.head.localToWorld(_v.set(arm,0.4+Math.abs(arm)*0.83,-0.16));
+            this.fx.burst(_v,1,0.74,1.35,0.064,[3.9,1.62,0.14],-0.4,3.9);
+            this.fx.glow(_v,0.12,0.012,1.2,[2.3,1.03,0.2],-1.9);
+          }
+        }
+      } else if (e.boss?.id==='bs_king') {
+        // Retire the competing glow as soon as the moving knot is exposed.
+        v.rig.u.uGlowAmt.value *= this.sim.knots.has(e) ? 0.105 : 0.45;
+      }
     }
     for (const [id, v] of this.views) if (v.seen !== this.frame) this.release(id, v);
 
