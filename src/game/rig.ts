@@ -27,9 +27,9 @@ const CLEAR = { step: 0.1, floor: 1.2, sides: [0.25, 0.5, 0.75], costIn: 1, cost
  *  left the lens in the boughs on 79 frames of the camera bot's run, 72 of them at a gallop, and more
  *  once trunks no longer held the arm in among the trees; a margin past the ball buys the easing time. */
 const CROWN_PAD = 0.36;
-/** Lane R4-A: the talk shot's look: the pitches tried (level first), the cover of the frame by scenery that
- *  is free (a fifth: the brief's bar) and what each share over it costs, and what a steeper look costs. */
-const TALK = { pitches: [-0.05, -0.2, -0.34], coverFree: 0.12, coverCost: 14, pitchCost: 2, propHalf: 0.15, topK: 12, slender: 0.15 } as const;
+/** During talk the boom is a separate axis from the lens. A short shoulder orbit keeps
+ * the view under porch roofs. Narrow the lens once the speaker is acquired. */
+const TALK = { radius: 1.58, coverCost: 16, propHalf: 0.15, slender: 0.15 } as const;
 /** lane U: the fastest the keep-the-hunter-in-view tilt turns the view, radians a second */
 const TILT_RATE = 2.5;
 /** lane U: how far the pivot may duck out of something solid (metres tried, the floor over the feet) and how fast */
@@ -136,7 +136,10 @@ export class CameraRig {
   shake(amount: number): void { this.trauma = Math.min(1, this.trauma + amount); }
   punch(fov: number): void { this.fovPunch = Math.max(this.fovPunch, fov); }
   land(impact: number): void { this.landV -= Math.min(impact, 16) * 0.22; }
-  snap(feet: THREE.Vector3): void { this.hasY = false; this.smoothY = feet.y; this.lag.set(0, 0, 0); this.hasFeet = false; this.lastStep = 0; this.scaleK = this.distScale; }
+  snap(feet: THREE.Vector3): void {
+    this.hasY = false; this.smoothY = feet.y; this.lag.set(0, 0, 0); this.hasFeet = false; this.lastStep = 0; this.scaleK = this.distScale;
+    this.talkFocus = null; this.talkK = this.talkOrbit = this.orbit = 0;
+  }
 
   /**
    * Lane U: the yaw near `prefer` that shows the hunter best from where she stands: the arm has its room
@@ -164,70 +167,62 @@ export class CameraRig {
     return best;
   }
 
-  /**
-   * Lane W: the yaw for a conversation's two-shot. From where the lens would sit for each yaw near
-   * `prefer` (the arm swept against walls as in update, at the talk shot's length `want`), it asks:
-   * is the speaker's face in the picture, right of the middle, with the hunter (left of it) not in the
-   * way; can the lens see the speaker's head, chest and knees past walls and rock (thin posts fade, so
-   * they do not count); and how much arm is left. The talk shot (src/game/stage.ts) turns to the best.
-   */
+  talkFocus: { x: number; y: number; z: number } | null = null;
+  talkHeight = 1.63;
+  talkPitch = 0;
+  framingExchange = false;
+  private talkOrbit = 0;
+  private talkK = 0;
+  private orbit = 0;
+  private readonly subject = new THREE.Vector3();
+
+  /** Choose the shoulder that leaves a clear view of the face and hands. In wide layouts
+   * the hunter frames the edge of the shot. On a narrow phone favour a clean single. */
   talkYaw(feet: THREE.Vector3, speaker: { x: number; y: number; z: number }, prefer: number, exclude: number, want: number, portrait = false): number {
-    const lift = portrait ? 0.2 : 0.11, side = (portrait ? 0.34 : 0.62) / want;
-    const tanV = Math.tan(this.camera.fov * Math.PI / 360), tanH = tanV * this.camera.aspect;
-    const halfW = Math.atan(tanH), edge = Math.tan(halfW) * 0.8;
+    const radius = Math.min(want, TALK.radius), aspect = this.camera.aspect;
     this.pivot.set(feet.x, feet.y + 1.62, feet.z);
-    const cand: { yaw: number; pitch: number; s: number; far: number; lx: number; ly: number; lz: number }[] = [];
-    for (const pitch of TALK.pitches) for (let k = -16; k <= 16; k++) {
-      const yaw = prefer + k * 0.1;
-      const room = this.reach(this.armDir(this.probe, yaw, pitch, 0, side, lift), want, exclude);
-      this.at3.copy(this.pivot).addScaledVector(this.probe, room);   // the lens
-      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-      const dx = speaker.x - this.at3.x, dz = speaker.z - this.at3.z, ahead = dx * fx + dz * fz;
-      const sx = ahead > 0.3 ? (dx * rx + dz * rz) / ahead : 9;   // where across the picture the speaker stands (tan)
-      const hx = feet.x - this.at3.x, hz = feet.z - this.at3.z, hAhead = hx * fx + hz * fz;
-      const hsx = hAhead > 0.2 ? (hx * rx + hz * rz) / hAhead : -9;
-      // the hunter's body beside the line to the speaker: her axis 0.7 m off it leaves both whole (her
-      // shoulders and quiver are 0.3 m, the speaker's half 0.25 m), nearer is a share of a point lost
-      const L = Math.hypot(dx, dz), t = L > 1e-3 ? Math.min(1, Math.max(0, (hx * dx + hz * dz) / (L * L))) : 0;
-      const off = t > 0.02 && t < 0.98 ? Math.hypot(hx - dx * t, hz - dz * t) : 9, clear = Math.min(1, Math.max(0, (off - 0.25) / 0.45));
-      // A counter can hide both shoulders while the centre ray sees past
-      // its edge. Compare the body outline and favour a clear speaking face.
-      let seen = 0;
-      for (const height of [0.26, 0.58, 0.94, 1.29, 1.62]) for (const lateral of [-0.18,0,0.18]) {
-        this.from.set(speaker.x + rx*lateral, speaker.y + height, speaker.z + rz*lateral).sub(this.at3);
-        const length = this.from.length(), limit = length-0.05;
-        if (limit <= 0) continue;
-        this.from.multiplyScalar(1/length);
-        if (this.physics.sphereCastWhere(this.at3,this.from,0.03,limit,Layer.World,exclude,this.solid) >= limit)
-          seen += height > 1.5 ? 1.3 : 1;
+    let best = 0, bestScore = -Infinity;
+    for (const angle of [0.68, 0.54, 0.8, 0.4, 0.98, 1.2, 1.45]) for (const sign of [1, -1]) {
+      const orbit = angle * sign, yaw = prefer + orbit;
+      const room = this.reach(this.armDir(this.probe, yaw, 0, 0, 0, 0), radius, exclude);
+      this.at3.copy(this.pivot).addScaledVector(this.probe, room);
+      const dx = speaker.x - this.at3.x, dz = speaker.z - this.at3.z, depth = Math.hypot(dx, dz);
+      const toFace = Math.atan2(-dx,-dz), rx = Math.cos(toFace), rz = -Math.sin(toFace);
+      const clearance = Math.abs((feet.x - this.at3.x) * rx + (feet.z - this.at3.z) * rz);
+      // Score the same framing we will render, including the wider miner shot.
+      const rise = speaker.y + this.talkHeight - this.at3.y;
+      const tanV = this.talkTan(portrait, depth, rise), tanH = tanV * aspect;
+      const targetYaw = toFace + sign * Math.atan((portrait ? 0.08 : 0.27) * tanH);
+      const pitch = Math.atan2(rise, depth) - Math.atan((this.talkHeight < 1.35 ? 0.24 : 0.36) * tanV);
+      const cover = this.talkCover(this.at3, targetYaw, pitch, tanH, tanV, depth - 0.5, Math.min(feet.y, speaker.y) + 0.45, exclude);
+      const preferred = this.framingExchange ? 0.98 : portrait ? 0.68 : 0.54;
+      let score = -TALK.coverCost * cover - Math.abs(angle - preferred) * 2;
+      if (!this.lensOk(this.at3.x,this.at3.y,this.at3.z,exclude)) score -= 6;
+      score -= (radius - room) * 2 + Math.max(0,0.54 - clearance) * 12;
+      // A small preference for the right shoulder and a larger one for keeping the current side.
+      if (sign > 0) score += 0.12;
+      if (this.talkK > 0.5 && Math.sign(this.talkOrbit) === sign) score += 0.4;
+      for (const h of [0, -0.28, -0.55]) for (const x of [-0.12, 0, 0.12]) {
+        this.from.set(speaker.x + rx * x, speaker.y + this.talkHeight + h, speaker.z + rz * x).sub(this.at3);
+        const len = this.from.length();
+        if (len < 0.05) continue;
+        this.from.multiplyScalar(1 / len);
+        // A shield or a stall valance can hide a face without having a body in the physics world.
+        const prop = h === 0 && this.props.ray(this.at3.x, this.at3.y, this.at3.z,
+          this.from.x, this.from.y, this.from.z, len - 0.12, TALK.propHalf) < Infinity;
+        if (prop || this.physics.sphereCastWhere(this.at3, this.from, 0.03, len - 0.05, Layer.World, exclude, this.solid) < len - 0.05)
+          score -= h === 0 ? 6 : 1;
       }
-      // Lane R4-A: the face is in the picture up and down (a steep look under a roof can drop it off the
-      // top), and a steeper look than level costs a little
-      const fy = (speaker.y + 1.62 - this.at3.y) / Math.max(0.3, ahead), up = (fy - Math.tan(pitch)) / (1 + fy * Math.tan(pitch));
-      const s = seen * 0.95 + (Math.abs(sx) < edge ? 5 : -9) + clear * 3
-        + (sx > 0.04 && sx < edge*0.75 ? 0.6 : 0) + (sx-hsx > 0.25 ? 0.4 : 0)
-        + Math.min(room,want)*0.4 - Math.abs(k)*0.047
-        + (Math.abs(up) < tanV * 0.8 ? 0 : -6) - Math.abs(pitch - TALK.pitches[0]) * TALK.pitchCost;
-      cand.push({ yaw, pitch, s, far: Math.hypot(dx, dz) - 0.5, lx: this.at3.x, ly: this.at3.y, lz: this.at3.z });
+      if (score > bestScore) { bestScore = score; best = orbit; }
     }
-    // Lane R4-A: what of the picture the scenery nearer than the speaker fills, above her knees (a porch
-    // roof, an awning, a beam, a wall beside the lens): rays through a grid across the frame from the lens.
-    // The review's phone talk had the porch roof over 60 % of the screen. Asked of the best few only (it
-    // is the dearest test).
-    cand.sort((a, b) => b.s - a.s);
-    let best = cand[0], bestS = -Infinity;
-    for (let n = 0; n < Math.min(TALK.topK, cand.length); n++) {
-      const c = cand[n]; if (c.s - TALK.coverCost < bestS) break;   // no cover can lift it past the best
-      this.at3.set(c.lx, c.ly, c.lz);
-      const cover = this.talkCover(this.at3, c.yaw, c.pitch, tanH, tanV, c.far, Math.min(feet.y, speaker.y) + 0.45, exclude);
-      const s = c.s - Math.max(0, cover - TALK.coverFree) * TALK.coverCost;
-      if (s > bestS) { bestS = s; best = c; }
-    }
-    this.talkPitch = best.pitch;
-    return best.yaw;
+    this.talkOrbit = best;
+    return prefer;
   }
-  /** Lane R4-A: the pitch the last talkYaw chose with its yaw (src/game/stage.ts eases to both). */
-  talkPitch: number = TALK.pitches[0];
+
+  private talkTan(portrait: boolean, depth: number, dy: number): number {
+    const halfHeight = portrait ? 1.02 : this.talkHeight < 1.35 ? 0.84 : 0.64;
+    return clamp(halfHeight / Math.max(0.5, Math.hypot(depth, dy)), 0.14, 0.6);
+  }
 
   /** Lane R4-A: the share of a view from `lens` (yaw, pitch) whose rays meet something solid nearer than
    *  `far` and higher than `floorY` (not the floor it stands on), on a 6 by 5 grid across the frame. */
@@ -352,7 +347,15 @@ export class CameraRig {
     this.bob += dt * (5.2 + run * 5.4) * (run > 0.05 ? 1 : 0);
     const bobY = Math.sin(this.bob * 2) * 0.028 * run * (1 - ads * 0.8), bobX = Math.cos(this.bob) * 0.02 * run * (1 - ads * 0.8);
 
-    const pitch = this.pitch + this.kickP, yaw = this.yaw + this.kickY;
+    // Release the orbit and focus together on a manual look or the end of a conversation.
+    // Keep the gameplay heading independent so closing the dialogue still faces the speaker.
+    if (this.talkFocus) this.subject.set(this.talkFocus.x, this.talkFocus.y + this.talkHeight, this.talkFocus.z);
+    this.talkK = damp(this.talkK, this.talkFocus ? 1 : 0, this.talkFocus ? 4 : 9, dt);
+    if (this.talkK < 0.001) this.talkK = 0;
+    const focus = smoothstep(0, 1, this.talkK);
+    this.orbit = damp(this.orbit, this.talkFocus ? this.talkOrbit : 0, this.talkFocus ? 4 : 9, dt);
+    if (Math.abs(this.orbit) < 0.001) this.orbit = 0;
+    const pitch = this.pitch + this.kickP, yaw = this.yaw + this.kickY + this.orbit;
     const cp = Math.cos(pitch), sp = Math.sin(pitch), sy = Math.sin(yaw), cy = Math.cos(yaw);
     this.forward.set(-sy * cp, sp, -cy * cp);
     this.right.set(cy, 0, -sy);
@@ -361,14 +364,15 @@ export class CameraRig {
     this.eye.set(i.feet.x, this.smoothY + this.eyeH + this.landDip + bobY * fp, i.feet.z).addScaledVector(this.right, bobX * fp);
 
     // third-person boom
-    const shoulder = i.portrait ? 0.34 : 0.62;
+    const shoulder = (i.portrait ? 0.34 : 0.62) * (1 - focus);
     this.mountK = damp(this.mountK, i.mounted ? 1 : 0, 3.2, dt); const mk = smoothstep(0, 1, this.mountK);
     this.stageK = damp(this.stageK, this.stageScale, 2.2, dt);
     // lane U: the room's and the speed's share of the arm are eased too: set at once, a door or the end of a
     // gallop shortened the arm in one frame (the sweep only looks as far as the arm wants)
     this.scaleK = damp(this.scaleK, this.distScale, 3, dt); this.speedK = damp(this.speedK, clamp(i.speed - 5.5, 0, 3) * 0.05, 2, dt);
-    const want = (i.portrait ? 4.3 : 3.5) * this.scaleK * this.stageK * (1 + 0.45 * mk) * (1 + this.speedK);
-    const lift = i.portrait ? 0.2 : 0.11, side = shoulder / want;
+    const travel = (i.portrait ? 4.3 : 3.5) * this.scaleK * this.stageK * (1 + 0.45 * mk) * (1 + this.speedK);
+    const want = travel + (Math.min(TALK.radius, travel) - travel) * focus;
+    const lift = (i.portrait ? 0.2 : 0.11) * (1 - focus), side = shoulder / want;
     if (this.hasFeet) {
       const jx = i.feet.x - this.lastFeet.x, jz = i.feet.z - this.lastFeet.z, j = Math.hypot(jx, jz);
       // lane U: a step no longer than the last one is the walk or a ride going on, not a jump (a ride
@@ -402,7 +406,7 @@ export class CameraRig {
     const third = this.fp < 0.5;
     let craneWant = 0;
     const straight = this.reach(this.armDir(this.dir, yaw, pitch, 0, side, lift), want, i.exclude);
-    if (third && this.craneOk && straight < Math.min(want, ARM.craneAt)) {
+    if (third && !this.talkFocus && this.craneOk && straight < Math.min(want, ARM.craneAt)) {
       for (const c of this.cranes) c.free = this.reach(this.armDir(this.probe, yaw, pitch, c.a, side, lift), want, i.exclude);
       for (const s of this.sides) s.free = this.reach(this.armDir(this.probe, yaw + s.turn * s.a, pitch, ARM.cranes[0], side, lift), want, i.exclude);
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
@@ -515,7 +519,24 @@ export class CameraRig {
     const s = this.trauma * this.trauma;
     const n = this.t * 34;
     const shP = (noise2(n, 1.3) - 0.5) * 0.09 * s, shY = (noise2(n, 7.7) - 0.5) * 0.09 * s, shR = (noise2(n, 13.1) - 0.5) * 0.11 * s;
-    this.e.set(viewPitch + shP, yaw + shY, shR + bobX * 0.3 * fp, 'YXZ');
+    // Aim from the actual swept position, even when a nearby wall shortened the boom.
+    let lensYaw = yaw, lensPitch = viewPitch, fov = 0;
+    if (focus > 0) {
+      const dx = this.subject.x - cam.position.x, dy = this.subject.y - cam.position.y, dz = this.subject.z - cam.position.z;
+      const depth = Math.hypot(dx, dz), sign = clamp(this.orbit * 3, -1, 1) * (1 - fp);
+      // Keep headroom above the short miners for helmets and the returning hand.
+      const tanV = this.talkTan(i.portrait, depth, dy);
+      fov = 360 / Math.PI * Math.atan(tanV);
+      const aimYaw = Math.atan2(-dx, -dz) + sign * Math.atan((i.portrait ? 0.08 : 0.27) * tanV * cam.aspect);
+      const aimPitch = Math.atan2(dy, depth) - Math.atan((this.talkHeight < 1.35 ? 0.24 : 0.36) * tanV);
+      lensYaw += wrapAngle(aimYaw - yaw) * focus;
+      lensPitch += (aimPitch - viewPitch) * focus;
+      // Closing a conversation hands back firing immediately, even during
+      // the pull-out. Keep the aiming ray aligned through that transition.
+      this.forward.set(-Math.sin(lensYaw) * Math.cos(lensPitch), Math.sin(lensPitch), -Math.cos(lensYaw) * Math.cos(lensPitch));
+      this.right.set(Math.cos(lensYaw), 0, -Math.sin(lensYaw));
+    }
+    this.e.set(lensPitch + shP, lensYaw + shY, shR + bobX * 0.3 * fp, 'YXZ');
     cam.quaternion.setFromEuler(this.e);
 
     // field of view
@@ -524,6 +545,7 @@ export class CameraRig {
     const base = tpFov + (fpFov - tpFov) * fp;
     const zoomed = 2 * Math.atan(Math.tan(base * Math.PI / 360) * this.adsZoom) * 180 / Math.PI;
     this.fov = base + (zoomed - base) * ads + this.fovPunch + clamp(i.speed - 5.6, 0, 2.2) * 2.2 * (1 - ads);
+    this.fov += (fov - this.fov) * focus;
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
   }
 }

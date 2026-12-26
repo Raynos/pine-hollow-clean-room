@@ -115,6 +115,58 @@ test('talking: a two-shot, the speaker clear of the hunter\'s own back, even wit
   }
 });
 
+test('lodge dialogue keeps faces and handoff above the text, and returns aim on a manual look', async () => {
+  const { Stage } = await load('/src/game/stage.ts');
+  for (const aspect of [1320/820, 874/402, 402/874]) {
+    const { THREE, r, cam } = await rig(posts([]));
+    cam.aspect = aspect;
+    const stage = new Stage(r), feet = new THREE.Vector3(), portrait = aspect < 1;
+    const spk = { x: 0, y: 0, z: -1.8 };
+    const tick = look => {
+      stage.update(DT, { ride: null, feet, look, mounted: false, talking: true,
+        talkYaw: (yaw, speaker) => r.talkYaw(feet, speaker, yaw, -1, 2.9, portrait) });
+      r.update(DT, { ...input(feet), portrait });
+      cam.updateMatrixWorld();
+    };
+    stage.talk = { ref: 'warden', pos: spk };
+    for (let i=0; i<100; i++) tick(0);
+    const face = new THREE.Vector3(0, 1.63, -1.8).project(cam);
+    const palm = new THREE.Vector3(0.09, 1.39, -1.31).project(cam);
+    assert.ok(face.y > 0.25 && face.y < 0.5 && Math.abs(face.x) < 0.35);
+    assert.ok(palm.y > -0.34 && Math.abs(palm.x) < 0.75);
+    const aim = new THREE.Vector3();
+    for (let i=0; i<36; i++) {
+      tick(0.02);
+      assert.ok(cam.getWorldDirection(aim).dot(r.forward) > 0.9999);
+    }
+    assert.ok(Math.abs(cam.fov - (portrait ? 84 : 60)) < 0.05);
+  }
+});
+
+test('talk camera keeps a hanging shield without a collider out of the face line', async () => {
+  const { LensProps } = await load('/src/game/lensprops.ts');
+  const { THREE, r, cam } = await rig(posts([]));
+  r.props = new LensProps();
+  const feet = new THREE.Vector3(), speaker = new THREE.Vector3(0, 0, -1.8);
+  const face = speaker.clone().setY(1.63);
+  const aim = () => {
+    r.talkFocus = speaker;
+    r.talkYaw(feet, speaker, 0, -1, 2.9);
+    for (let i=0; i<90; i++) r.update(DT, input(feet));
+  };
+  aim();
+  const centre = cam.position.clone().lerp(face, 0.86);
+  r.props.add(centre.x, centre.y, centre.z, new THREE.Matrix4().elements, 0.085, 0.2, 0.025, 'shield');
+  const blocked = () => {
+    const dir = face.clone().sub(cam.position), len = dir.length();
+    dir.normalize();
+    return r.props.ray(...cam.position.toArray(), ...dir.toArray(), len, 0.15) < Infinity;
+  };
+  assert.ok(blocked());
+  aim();
+  assert.equal(blocked(), false);
+});
+
 test('only posts whose actual surface fades may pass through the arm', async () => {
   const {stubDom} = await import('../scripts/canvas-stub.mjs');
   stubDom();
