@@ -1,34 +1,34 @@
-desktop single hint true 
-desktop prompt replaces hint true 
-desktop device prompt true 
-desktop prompt expires when out of reach true 
-desktop advance label true 
+desktop single hint true
+desktop prompt replaces hint true
+desktop device prompt true
+desktop prompt expires when out of reach true
+desktop advance label true
 desktop fixed bounds through longest line true [ 175.75, 175.75, 534.25, 534.25, 332 ]
-desktop conversation releases movement true 
-desktop reply key true 
-desktop speaker answers key true 
-desktop reply click true 
-desktop speaker answers click true 
-desktop reply skip true 
-desktop new call opens horn true 
-desktop dismissed horn stays folded true 
-desktop next call waits true 
-desktop next call opens when first clears true 
-desktop horn folds after reading true 
-touch single hint true 
-touch prompt replaces hint true 
-touch device prompt true 
-touch prompt expires when out of reach true 
-touch advance label true 
+desktop conversation releases movement true
+desktop reply key true
+desktop speaker answers key true
+desktop reply click true
+desktop speaker answers click true
+desktop reply skip true
+desktop new call opens horn true
+desktop dismissed horn stays folded true
+desktop next call waits true
+desktop next call opens when first clears true
+desktop horn folds after reading true
+touch single hint true
+touch prompt replaces hint true
+touch device prompt true
+touch prompt expires when out of reach true
+touch advance label true
 touch fixed bounds through longest line true [ 175.75, 175.75, 534.25, 534.25, 332 ]
-touch conversation releases movement true 
-touch reply key true 
-touch speaker answers key true 
-touch reply click true 
-touch speaker answers click true 
-touch reply skip true 
-touch new call opens horn true 
-touch dismissed horn stays folded true 
-touch next call waits true 
-touch next call opens when first clears true 
-touch horn folds after reading true 
+touch conversation releases movement true
+touch reply key true
+touch speaker answers key true
+touch reply click true
+touch speaker answers click true
+touch reply skip true
+touch new call opens horn true
+touch dismissed horn stays folded true
+touch next call waits true
+touch next call opens when first clears true
+touch horn folds after reading true
