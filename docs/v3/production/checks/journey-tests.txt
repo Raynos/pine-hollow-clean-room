@@ -1,0 +1,54 @@
+
+> pine-hollow@0.1.0 typecheck .
+> tsc --noEmit
+
+✔ the xp curve climbs every level and stops at 15 (111.865041ms)
+✔ the main story alone keeps the hunter at each quest's level and ends at 15 (112.34275ms)
+✔ all the side content together is worth about two levels (1.130959ms)
+✔ in every level band the silver buys about one meaningful thing (0.771625ms)
+✔ glimmer continues at every old count and pays only for the remaining work (236.863333ms)
+✔ glimmer allows a mixed route, friendly hunters and eight ordinary takedowns (1.779959ms)
+✔ wardpost continues at every old count and pays only for the remaining work (2.235667ms)
+✔ wardpost allows a mixed route, friendly hunters and eight ordinary takedowns (1.265ms)
+✔ all eight field tactics earn experience without registering a hunt or paying twice (3.3335ms)
+✔ the Heart-Seed and upper rings pay before the crown, Maren keeps the physical rewards (10.019791ms)
+✔ older crown, King and home saves carry the rank without replaying a heal or a return reward (1.841833ms)
+✔ a direct shot respects the wall, the nearest enemy and the lifetime of the target (0.37175ms)
+✔ every prism and binding has a physical line of fire on the shipping mine or canopy (7380.497875ms)
+placement audit {"overlap":0,"floor":0,"plinth":0,"apron":0,"step":0,"tree":0,"camp":0}
+✔ every camp and elite sits where the placement rules allow (1085.571459ms)
+✔ camps below and above the forest stand on a walkway (5.086792ms)
+✔ the first woods hold small packs, and the count is kept (0.216333ms)
+✔ placement audit: buildings, doors, trees and camps (2.211167ms)
+✔ free keeps scattered things off roads, out of buildings and doorways (0.332416ms)
+✔ spot finds the flattest free site, and every point of it is free (3.026125ms)
+✔ seat: the floor clears the ground, the plinth reaches the lowest corner (0.39875ms)
+✔ the final shot follows a moving antler, cannot pierce two bonds, and retires the living stag once (292.287209ms)
+✔ story visits are read-only, save-stable and give the healthy wolf a different exit (4.624959ms)
+✔ the opening shelters the sample trail and the first horn can still sound afterwards (0.998583ms)
+✔ each field solution replaces a real kill step and cannot trigger on the next step (1.326625ms)
+✔ five recognisable interrupts only open on the intended attack (0.433584ms)
+✔ a shot into a shoulder fork splits its vein once and still leaves the head vulnerable (0.778625ms)
+✔ the first long approach tempts Ashmantle across the near stone and interrupts the rush (3.910209ms)
+✔ a saved place survives the round trip, and junk is dropped (316.011708ms)
+✔ xp gained seconds before the page goes is kept, with the place and the quest step (3.608458ms)
+✔ every event that matters marks the save to be written (1.920334ms)
+✔ on page hide the place is written even when nothing else changed; never while on the title (1.0255ms)
+✔ Continue stands the hunter on safe ground they saved on, else at their last settlement, else the spawn (404.175667ms)
+✔ the live journey and kill history survive cooldown expiry and older saves (0.83475ms)
+✔ Continue resumes a running happening with its counters and time left (0.910916ms)
+✔ a save taken in the step notification contains the new counters (0.483458ms)
+✔ Continue reopens the unfinished King objective from an older step checkpoint (0.508ms)
+✔ quest replies survive Continue and a skipped reply leaves the scene unmarked (0.677042ms)
+✔ data tables are consistent and the main quest can be finished (809.364375ms)
+✔ the marked hunts contain enough prey before any respawn (1095.011959ms)
+✔ every aerie nest is reachable on the same walkable deck as its marker (392.315583ms)
+✔ the tracker follows actual interactions and the next woodland pack (0.790667ms)
+ℹ tests 41
+ℹ suites 0
+ℹ pass 41
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8412.413

@@ -1,0 +1,21 @@
+✔ an occluded gloomwing has a firing position on the aerie ring above the stair (1514.258708ms)
+✔ glimmer continues at every old count and pays only for the remaining work (240.118583ms)
+✔ glimmer allows a mixed route, friendly hunters and eight ordinary takedowns (1.889792ms)
+✔ wardpost continues at every old count and pays only for the remaining work (3.6845ms)
+✔ wardpost allows a mixed route, friendly hunters and eight ordinary takedowns (1.07875ms)
+✔ all eight field tactics earn experience without registering a hunt or paying twice (3.424666ms)
+✔ the Heart-Seed and upper rings pay before the crown, Maren keeps the physical rewards (9.730334ms)
+✔ older crown, King and home saves carry the rank without replaying a heal or a return reward (0.84525ms)
+✔ a direct shot respects the wall, the nearest enemy and the lifetime of the target (0.27475ms)
+✔ every prism and binding has a physical line of fire on the shipping mine or canopy (7296.504666ms)
+✔ the marked hunts contain enough prey before any respawn (1117.250334ms)
+✔ every aerie nest is reachable on the same walkable deck as its marker (356.892417ms)
+✔ the tracker follows actual interactions and the next woodland pack (1.4065ms)
+ℹ tests 13
+ℹ suites 0
+ℹ pass 13
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8526.074208

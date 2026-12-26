@@ -1,5 +1,12 @@
 # Pine Hollow: where V1 stands and what comes next
 
+> For the playable V3 remaster, start with the [production results](docs/v3/production/RESULTS.md),
+> [production plan](docs/v3/MEGA-PLAN.md) and [Stillwater film](docs/v3/production/stillwater.mp4).
+> The [first build](docs/v3/BUILD.md), [master plan](docs/V3-MASTER-PLAN.md),
+> [V2 follow-up and measurements](docs/v3/BASELINE.md) and
+> [Stillwater milestone](docs/v3/STILLWATER.md) describe the target. The V1 and V2 notes below
+> describe the builds at the time those sessions closed.
+
 Written 2026-11-30 at the end of the V1 build session.
 
 > V2 was built on top of this from 2026-12-03 and stopped on

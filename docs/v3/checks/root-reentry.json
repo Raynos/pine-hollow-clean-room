@@ -1,0 +1,28 @@
+{
+  "log": [
+    "mq9_king:roothall L14 t0",
+    "mq9_king:sapway L14 t22",
+    "mq9_king:plant L14 t61",
+    "mq9_king:rings L14 t81",
+    "mq9_king:crown L14 t106",
+    "mq9_king:king L14 t124",
+    "DIED mq9_king:king L14 at -5,222,-21 boss 3% phase 3",
+    "mq9_king:home L15 t230",
+    "DONE mq9_king L15 t299 deaths1 walked928m tps0",
+    "THE_END"
+  ],
+  "level": 15,
+  "hp": 268,
+  "coins": 5798,
+  "deaths": 1,
+  "walk": {
+    "metres": 928,
+    "tps": 0
+  },
+  "min": 5.1,
+  "pos": [
+    -55,
+    10,
+    121
+  ]
+}

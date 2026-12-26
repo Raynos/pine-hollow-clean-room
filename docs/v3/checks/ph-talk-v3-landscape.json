@@ -1,0 +1,40 @@
+{
+  "bad": 2,
+  "cover": 1,
+  "coverMean": 0.008,
+  "faceHid": 0,
+  "hidden": 1,
+  "layout": "landscape",
+  "list": [
+    {
+      "bad": "cover",
+      "cover": 0.29,
+      "faceHid": 0,
+      "hx": -1.41,
+      "k": 1,
+      "self": 0,
+      "who": "skinner",
+      "world": 0,
+      "x": -49.2,
+      "z": 130.2
+    },
+    {
+      "bad": "hidden",
+      "cover": 0,
+      "faceHid": 0,
+      "hx": -0.42,
+      "k": 2,
+      "self": 0,
+      "who": "sweeper",
+      "world": 0.4,
+      "x": 61.5,
+      "z": -26.7
+    }
+  ],
+  "maxCover": 0.289,
+  "middle": 0,
+  "noFace": 0,
+  "scenes": 145,
+  "self": 0,
+  "speakers": 42
+}

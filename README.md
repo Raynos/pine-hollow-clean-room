@@ -1,5 +1,7 @@
 # Pine Hollow
 
+[Play and test V3](docs/v3/production/RESULTS.md) · [Compare six views](docs/v3/production/index.html) · [Watch Stillwater](docs/v3/production/stillwater.mp4) · [Production plan](docs/v3/MEGA-PLAN.md) · [Nine-room comparison](docs/v3/SCORECARD.md)
+
 Make an absolutely amazing single-player game that feels like an MMO
 zone and plays like a AAA PS5 MMORPG. `ZONE-DESCRIPTION.md` describes
 the zone; read all of it before you start.

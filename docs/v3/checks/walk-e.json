@@ -1,0 +1,38 @@
+{
+  "log": [
+    "mq1_tracks:arrive L1 t1",
+    "mq1_tracks:warden L1 t19",
+    "mq1_tracks:pond L1 t23",
+    "mq1_tracks:wolves L1 t40",
+    "mq1_tracks:root L1 t73",
+    "mq1_tracks:report L1 t77",
+    "DONE mq1_tracks L2 t86 deaths0 walked336m tps0",
+    "mq2_tanner:board L2 t88",
+    "mq2_tanner:camp L2 t95",
+    "mq2_tanner:boars L2 t117",
+    "mq2_tanner:trail L2 t174",
+    "mq2_tanner:stag L2 t183",
+    "mq2_tanner:willem L2 t205",
+    "mq2_tanner:report L2 t215",
+    "DONE mq2_tanner L3 t238 deaths0 walked858m tps0",
+    "mq3_barrow:smoke L3 t241",
+    "mq3_barrow:road L3 t243",
+    "mq3_barrow:defend L3 t286",
+    "slow mq3_barrow:defend at -176,8,37",
+    "STUCK mq3_barrow:defend at -176,8,37"
+  ],
+  "level": 3,
+  "hp": 124,
+  "coins": 122,
+  "deaths": 0,
+  "walk": {
+    "metres": 1199,
+    "tps": 0
+  },
+  "min": 16,
+  "pos": [
+    -176,
+    8,
+    37
+  ]
+}

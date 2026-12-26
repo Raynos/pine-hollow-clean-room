@@ -1,0 +1,29 @@
+[
+  {
+    "layout": "portrait",
+    "w": 402,
+    "h": 874,
+    "steps": 24,
+    "overlaps": {},
+    "examples": [],
+    "earlyChrome": false
+  },
+  {
+    "layout": "landscape",
+    "w": 874,
+    "h": 402,
+    "steps": 24,
+    "overlaps": {},
+    "examples": [],
+    "earlyChrome": false
+  },
+  {
+    "layout": "desktop",
+    "w": 1400,
+    "h": 900,
+    "steps": 24,
+    "overlaps": {},
+    "examples": [],
+    "earlyChrome": false
+  }
+]

@@ -1,0 +1,64 @@
+{
+  "bad": 4,
+  "cover": 3,
+  "coverMean": 0.011,
+  "faceHid": 0,
+  "hidden": 1,
+  "layout": "desktop",
+  "list": [
+    {
+      "bad": "cover",
+      "cover": 0.3,
+      "faceHid": 0,
+      "hx": -0.89,
+      "k": 0,
+      "self": 0,
+      "who": "jory",
+      "world": 0,
+      "x": -146.1,
+      "z": 211.3
+    },
+    {
+      "bad": "cover",
+      "cover": 0.82,
+      "faceHid": 0,
+      "hx": -0.87,
+      "k": 3,
+      "self": 0,
+      "who": "jory",
+      "world": 0,
+      "x": -148.3,
+      "z": 210.1
+    },
+    {
+      "bad": "hidden",
+      "cover": 0,
+      "faceHid": 0,
+      "hx": -0.66,
+      "k": 2,
+      "self": 0,
+      "who": "sweeper",
+      "world": 0.4,
+      "x": 61.5,
+      "z": -26.7
+    },
+    {
+      "bad": "cover",
+      "cover": 0.21,
+      "faceHid": 0,
+      "hx": 0.87,
+      "k": 2,
+      "self": 0,
+      "who": "sorrel",
+      "world": 0,
+      "x": -63.9,
+      "z": -95.6
+    }
+  ],
+  "maxCover": 0.821,
+  "middle": 0,
+  "noFace": 0,
+  "scenes": 147,
+  "self": 0,
+  "speakers": 42
+}

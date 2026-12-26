@@ -1,0 +1,14 @@
+✔ the gate mallet meets the mill tally on each strike in both rigs, and leaving puts out the lamp (2289.77425ms)
+✔ clearing the dam and releasing the wheel in either order unlocks a cheaper lodge refit (395.294625ms)
+✔ the bellows start the forge during defence, and rescued fledglings remain safe (0.923083ms)
+✔ Whisper Lift Continue preserves time, position and duration on the delivery and subsequent runs (1905.606666ms)
+✔ Dawnward owls wait for an approach, signal a full crossing, then rest between calls (0.300458ms)
+✔ a late Dawnward patrol member retreats only until the first signal expires (1.24025ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2415.921584

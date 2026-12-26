@@ -1,0 +1,14 @@
+ℹ tests 443
+ℹ suites 0
+ℹ pass 443
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 57898.018292
+rendering chunks...
+[INEFFECTIVE_DYNAMIC_IMPORT] src/world/mines.ts is dynamically imported by src/world/world.ts but also statically imported by src/main.ts, dynamic import will not move module into another chunk.
+✓ built in 43.86s
+Fresh title, Settings and return, saved choices, rifle hidden at title, cancel preserves slot, Continue with rifle passed.
+459 files, 82220485 bytes, all served unchanged over HTTP, including 374 voice clips.
+No errors detected in compressed data of .asset-cache/pine-hollow-v3-remaster.zip.

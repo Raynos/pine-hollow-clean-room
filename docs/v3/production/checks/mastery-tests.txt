@@ -1,0 +1,17 @@
+✔ expeditions are opt-in at 15, incompatible runs stay out, old and broken records are safe (297.026458ms)
+✔ both trails for each posting work back-to-back through real save restores and pay once (5.765708ms)
+✔ a missed pulse, a shot, falling or outrunning the pair only lose mastery (1.551875ms)
+✔ career pins read earlier side quests, discoveries and deeds together, without duplicate grants (4.726625ms)
+✔ a packed bag keeps its contents and receives the full supply value (0.957875ms)
+✔ six trails each pay once after a clean run, repeated falls, and a clean replay with full bags (306.341292ms)
+✔ a cart ride costs escort mastery only after both lamps join the ranger (84.126667ms)
+✔ a saved star teaches both trails, a base clear alone teaches neither, readings need live samples (1.761834ms)
+✔ eight clean clears from an empty purse buy a working Courier Saddle, seven cannot (11.692084ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 635.330166

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Pine Hollow · V3 field review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101817;color:#f4ebd7;font:16px/1.5 system-ui,sans-serif;--gold:#ebc282;--line:#3a4943}
+main{max-width:1420px;padding:0 4vw 3rem;margin:auto}
+header,nav,.label,.count,footer{display:flex;align-items:center;gap:1rem}
+header{padding:1.3rem 0;border-bottom:1px solid var(--line);margin-bottom:1.8rem}
+h1,h2,h3{font-family:Georgia,serif;font-weight:normal;line-height:1.1;margin:0}
+h1{font-size:1.7rem}
+h2{font-size:clamp(2rem,3.1vw,3.4rem);text-wrap:balance}
+h3{font-size:1.75rem}
+p{color:#c6cfc6;max-width:59ch;margin:1.2rem 0}
+header svg{width:34px;color:var(--gold)}
+.label,.count,small{font-size:.73rem;font-weight:600;text-transform:uppercase;letter-spacing:.16em;color:var(--gold)}
+nav{margin-left:auto}
+a{color:var(--gold);font-size:.92rem;text-decoration-thickness:1px;text-underline-offset:.35em}
+a:hover{color:white}
+section{display:grid;grid-template-columns:minmax(0,2.65fr) minmax(17rem,1fr);align-items:center;gap:clamp(1.2rem,3vw,3.6rem)}
+#plate{position:relative;aspect-ratio:3/2;overflow:hidden;--at:43%;isolation:isolate;background:#24332b}
+#plate img,#sweep,video{width:100%;display:block}
+#plate img,#sweep{position:absolute;inset:0;height:100%;margin:0}
+#old{clip-path:inset(0 calc(100% - var(--at)) 0 0)}
+#sweep{opacity:0;cursor:ew-resize;touch-action:pan-y;z-index:3}
+#plate:focus-within{outline:3px solid var(--gold);outline-offset:4px}
+#seam{position:absolute;top:0;height:100%;left:var(--at);width:2px;background:#f1d39b;box-shadow:0 0 6px #0009;transform:translateX(-50%)}
+#seam:after{content:'‹  ›';white-space:pre;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#182420e6;color:#ffe1a7;font-size:1.4rem;line-height:32px;text-align:center;width:34px;height:34px;border:1px solid var(--gold);border-radius:50%}
+#plate small{position:absolute;bottom:3%;background:#101815dc;color:#fff5df;left:2%;padding:.4rem .65rem;font-size:.65rem}
+#plate small+small{left:auto;right:2%}
+.count{margin-bottom:1rem}
+.count:after{content:'';width:7ch;border-top:1px solid var(--gold)}
+#places{display:grid;grid-template-columns:repeat(3,1fr);gap:.55rem;margin:1.5rem 0}
+button{appearance:none;cursor:pointer;padding:0;border:0;background:none;color:#f4ebd7;text-align:left;font:inherit;font-size:.8rem}
+button img{width:100%;aspect-ratio:1.45;object-fit:cover;display:block;margin-bottom:.3rem;opacity:.68}
+button:is(:hover,[aria-pressed=true]) img{opacity:1;outline:2px solid var(--gold);outline-offset:1px}
+button[aria-pressed=true]{color:var(--gold)}
+.hint{font-size:.84rem;color:#abb9b0}
+#film,footer{border-top:1px solid var(--line);margin-top:2.5rem;padding-top:2rem}
+video{aspect-ratio:16/9;background:#081110}
+footer{flex-wrap:wrap}
+@media(max-width:850px){section{grid-template-columns:1fr}#places{grid-template-columns:repeat(6,1fr)}header .label{display:none}header{margin-bottom:1rem}p{margin:.75rem 0}#film{margin-top:1rem}}
+@media(max-width:565px){h1{font-size:1.35rem}#places{grid-template-columns:repeat(3,1fr)}button img{aspect-ratio:2.1}header,nav{gap:.5rem}header svg{width:25px}a{font-size:.8rem}header{padding:1rem 0}#plate small{font-size:.55rem}}
+</style>
+<main>
+<header>
+<svg viewBox="0 0 40 48" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 2 9 17l7-2L5 29l9-3L2 40l18-6 18 6-12-14 9 3-11-14 7 2Z M20 13v34 M12 21l8 6 8-6"/></svg>
+<h1>Pine Hollow</h1><span class="label">V3 &nbsp; / &nbsp; Field review</span>
+<nav><a href="#film">Watch Stillwater</a></nav>
+</header>
+<section aria-label="Matched views">
+<div id="plate">
+<img id="now" src="frames/first-after.jpg" alt="The remastered approach">
+<img id="old" src="frames/first-before.jpg" alt="The original approach">
+<div id="seam"></div>
+<small>First pass</small><small>Remaster</small>
+<input type="range" min="0" max="100" value="43" id="sweep" aria-label="Percentage of first pass visible">
+</div>
+<div>
+<div aria-live="polite"><div class="count" id="number"></div><h2 id="where"></h2><p id="notes"></p></div>
+<div class="hint">Drag across the image or use the slider’s arrow keys.</div>
+<div id="places" role="group" aria-label="Choose a location"></div>
+<a id="left" href="frames/first-before.jpg">First pass</a> &nbsp; · &nbsp;
+<a id="right" href="frames/first-after.jpg">Remaster</a>
+<p class="hint">1536 × 1024 &nbsp; / &nbsp; Frame 96 &nbsp; / &nbsp; HUD hidden</p>
+</div>
+</section>
+<section id="film">
+<video controls playsinline preload="metadata" poster="frames/tracks-0072.jpg" src="stillwater.mp4" aria-label="Two encounters by the lake. Ambient sound and animal calls."></video>
+<div><div class="count">Two visits &nbsp; / &nbsp; 11.6 s</div><h2>Stillwater</h2><p>Watch the torch, then the wolf’s ears. At the same bend in the trail, the second animal catches the firelight and runs uphill. Look back at the roots and the marks in the mud.</p>
+<a href="stillwater.mp4">Open film</a> &nbsp; · &nbsp; <a href="frames/last-film.jpg">Contact sheet</a></div>
+</section>
+<footer><small>Production notes</small><a href="RESULTS.md">Results</a><a href="CAST.md">Cast</a><a href="JOURNEY.md">Journey</a></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s)
+const views=[
+ ['first','Trail','The approach','Follow the light through the trees to the fork. Inspect the seams of the hunter’s coat, the weight of the sling and the worn ground on either side of the path.'],
+ ['lodge','Lodge','Hollow Lodge','Look under the overhang and along the threshold. The gable carries the lodge’s antlers. Warm windows pick out the working yard through the mist.'],
+ ['fight','Camp','Ashcloak Camp','Trace the patched line of stakes past the tents. Follow the broken rail toward the gap beside the fire.'],
+ ['mines','Market','Brakkenhold','Look beneath the tables, then follow the tracks across the floor. Lamps, bunting and taut lines mark the path to the forge.'],
+ ['canopy','Canopy','Silverbough','The opening between the shelters frames the tree. Check the changing tension of the canopy cloth and the shapes of the shadows on the boards.'],
+ ['heartwood','Crown','Heartwood','Follow each feeder into the chamber. The broken arcs of sap draw the eye from the dark wood to the light at its centre.']
+]
+function show(i){
+ const [id,label,title,text]=views[i]
+ $('#number').textContent='0'+(i+1)+' / 06'
+ $('#where').textContent=title
+ $('#notes').textContent=text
+ $('#old').src=$('#left').href='frames/'+id+'-before.jpg'
+ $('#now').src=$('#right').href='frames/'+id+'-after.jpg'
+ $('#old').alt=title+', first pass'
+ $('#now').alt=title+', remaster'
+ Array.from($('#places').children).forEach((b,k)=>b.setAttribute('aria-pressed',String(i===k)))
+}
+for(const [i,[id,label]] of views.entries()){
+ const b=document.createElement('button'),img=new Image()
+ img.src='frames/'+id+'-after.jpg'
+ img.alt=''
+ b.append(img,label)
+ b.onclick=()=>show(i)
+ $('#places').append(b)
+}
+const sweep=$('#sweep')
+sweep.oninput=()=>{
+ const pct=Number(sweep.value)
+ $('#plate').style.setProperty('--at',pct+'%')
+ $('#plate small').hidden=pct<25
+ $('#plate small+small').hidden=pct>75
+}
+show(0)
+sweep.oninput()
+</script>
+</html>

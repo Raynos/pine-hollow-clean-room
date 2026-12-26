@@ -1,0 +1,30 @@
+{
+  "log": [
+    "mq9_king:open L14 t0",
+    "mq9_king:roothall L14 t4",
+    "mq9_king:sapway L14 t19",
+    "mq9_king:plant L14 t50",
+    "mq9_king:rings L14 t71",
+    "mq9_king:crown L14 t101",
+    "mq9_king:king L14 t119",
+    "slow mq9_king:king at -5,222,-18",
+    "mq9_king:home L15 t240",
+    "slow mq9_king:home at -44,10,123",
+    "DONE mq9_king L15 t361 deaths0 walked1070m tps0",
+    "THE_END"
+  ],
+  "level": 15,
+  "hp": 268,
+  "coins": 5771,
+  "deaths": 0,
+  "walk": {
+    "metres": 1070,
+    "tps": 0
+  },
+  "min": 6.3,
+  "pos": [
+    -55,
+    10,
+    121
+  ]
+}

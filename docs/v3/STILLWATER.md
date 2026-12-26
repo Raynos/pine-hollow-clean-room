@@ -22,9 +22,9 @@ Times are design targets for a new player following the main trail, never timers
 
 **A proposed performance test.** Stage the opening without speech first. Then try a short exchange while Maren works.
 
-> **Ranger** · How close did it get?  
-> **Maren** · Burned the hair off its nose.  
-> *She turns the torch. A few grey hairs are caught in the pitch.*  
+> **Ranger** · How close did it get?<br>
+> **Maren** · Burned the hair off its nose.<br>
+> *She turns the torch. A few grey hairs are caught in the pitch.*<br>
 > **Maren** · Didn’t blink.
 
 On the way home try no speech until the player is inside. Compare Maren’s existing “I nearly cried” with a version where she simply moves the lamp so the player can see the drawing. Ask what she felt. Keep the take that needs the least explanation.

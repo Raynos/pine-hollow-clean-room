@@ -1,0 +1,3 @@
+Forge turn-in passed with both prompts in range.
+Root Hall approach {"prompt":"Enter the Heartwood","path":[[21,29,25,63],[22,37,25,63],[23,45,25,63],[24,53,25,63],[25,60,25,63],[21,63,9,68],[16,65,9,68],[11,67,10,29],[11,62,10,29],[11,57,10,29],[11,51,10,29],[11,46,10,29],[10,41,10,29],[10,35,10,29]]}
+Root Hall door passed on foot.

@@ -1,0 +1,15 @@
+{
+  "layout": "desktop",
+  "speakers": 42,
+  "scenes": 145,
+  "bad": 0,
+  "noFace": 0,
+  "faceHid": 0,
+  "hidden": 0,
+  "self": 0,
+  "cover": 0,
+  "middle": 0,
+  "maxCover": 0.069,
+  "list": [],
+  "coverMean": 0.001
+}

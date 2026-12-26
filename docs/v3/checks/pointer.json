@@ -1,0 +1,74 @@
+[
+  {
+    "width": 1400,
+    "height": 900,
+    "buttons": 207,
+    "failures": [],
+    "reply": [
+      [
+        "dialogue0",
+        true
+      ],
+      [
+        "dialogue1",
+        true
+      ],
+      [
+        "mark",
+        true
+      ],
+      [
+        "thanks",
+        true
+      ]
+    ]
+  },
+  {
+    "width": 402,
+    "height": 874,
+    "buttons": 175,
+    "failures": [],
+    "reply": [
+      [
+        "dialogue0",
+        true
+      ],
+      [
+        "dialogue1",
+        true
+      ],
+      [
+        "mark",
+        true
+      ],
+      [
+        "thanks",
+        true
+      ]
+    ]
+  },
+  {
+    "width": 874,
+    "height": 402,
+    "buttons": 207,
+    "failures": [],
+    "reply": [
+      [
+        "dialogue0",
+        true
+      ],
+      [
+        "dialogue1",
+        true
+      ],
+      [
+        "mark",
+        true
+      ],
+      [
+        "thanks",
+        true
+      ]
+    ]
+  }
+]

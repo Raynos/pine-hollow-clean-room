@@ -1,0 +1,29 @@
+{
+  "log": [
+    "mq4_lookout:warden L5 t0",
+    "mq4_lookout:cragfoot L5 t22",
+    "mq4_lookout:climb L5 t71",
+    "mq4_lookout:l1 L5 t116",
+    "mq4_lookout:l2 L5 t134",
+    "mq4_lookout:l3 L5 t152",
+    "mq4_lookout:chief L6 t183",
+    "mq4_lookout:seal L6 t265",
+    "mq4_lookout:report L6 t267",
+    "DONE mq4_lookout L6 t371 deaths0 walked1601m tps0",
+    "THE_END lookout"
+  ],
+  "level": 6,
+  "hp": 160,
+  "coins": 743,
+  "deaths": 0,
+  "walk": {
+    "metres": 1602,
+    "tps": 0
+  },
+  "min": 6.4,
+  "pos": [
+    -55,
+    11,
+    121
+  ]
+}

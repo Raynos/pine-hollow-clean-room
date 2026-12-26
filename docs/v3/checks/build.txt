@@ -1,0 +1,11 @@
+ℹ tests 419
+ℹ suites 0
+ℹ pass 419
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 36953.94325
+✓ built in 20.10s
+Fresh title, Settings and return, saved choices, cancel preserves slot, Continue passed.
+459 files, 82119285 bytes, all served unchanged over HTTP, including 374 voice clips.

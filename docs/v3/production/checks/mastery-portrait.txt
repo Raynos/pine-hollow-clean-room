@@ -1,0 +1,79 @@
+Portrait fixture 1. North Drift escort, Glimmer pulse and West bank stalk.
+board [
+  'MAIN QUEST\nAmber in the Tracks\n\nFollow the south track to Hollow Lodge',
+  null,
+  null
+]
+accessible [
+  [ 'tracker-0', true, 0 ],
+  [ 'tracker-1', true, 0 ],
+  [ 'guide-0', true, 0 ],
+  [ 'guide-1', true, 0 ],
+  [ 'keeper-0', true, 0 ],
+  [ 'keeper-1', true, 0 ]
+]
+{ x: 64, y: -57.99990234375, z: -22 }
+guide [
+  'NORTH DRIFT · 2/4 ★\nTwo Lamps Short\n\nLast lamp 1 m • The Market Hall',
+  { id: 'guide', variant: 1, step: 1, clean: true },
+  5.200000000000079
+]
+{ x: 24.6, y: -59.25538530349731, z: -66.8 }
+keeper [
+  'GLIMMER · 1/4 ★\nThe Roots Drink First\n\nThe North Drift • Green lasts 1.8 s',
+  { id: 'keeper', variant: 0, step: 0, clean: true },
+  3.0021056548162344
+]
+bud frames { green: 51, shut: 94, bad: 0 }
+{
+  x: -224.50133293425722,
+  z: 0.031541194742088496,
+  y: 8.107378203033543,
+  slope: 0.05291402889361052,
+  dist: 4
+}
+tracker [
+  'WEST BANK · 3/3 ★\nWhite as a Birch\n\nSnowtip 11 m • Hold 60%',
+  { id: 'tracker', variant: 1, step: 2, clean: true },
+  11.034270052315156
+]
+
+Portrait fixture 2. Reverse market approach, Undertarn pulse and Birch Run stalk.
+board [
+  'MAIN QUEST\nAmber in the Tracks\n\nFollow the south track to Hollow Lodge',
+  null,
+  null
+]
+accessible [
+  [ 'tracker-0', true, 0 ],
+  [ 'tracker-1', true, 0 ],
+  [ 'guide-0', true, 0 ],
+  [ 'guide-1', true, 0 ],
+  [ 'keeper-0', true, 0 ],
+  [ 'keeper-1', true, 0 ]
+]
+{ x: 64, y: -57.99990234375, z: -22 }
+guide [
+  'NORTH DRIFT · 2/4 ★\nTwo Lamps Short\n\nLast lamp 1 m • The Market Hall',
+  { id: 'guide', variant: 1, step: 1, clean: true },
+  7.000000000000059
+]
+{ x: 18, y: -85.99990234375001, z: 116 }
+keeper [
+  'UNDERTARN · 1/4 ★\nThe Roots Drink First\n\nThe Foundry • Green lasts 1.8 s',
+  { id: 'keeper', variant: 1, step: 0, clean: true },
+  3.000000000000015
+]
+bud frames { green: 71, shut: 74, bad: 0 }
+{
+  x: 222.97409840761404,
+  z: -0.16254827489809598,
+  y: 8.86187724446756,
+  slope: 0.13893447063082576,
+  dist: 3
+}
+tracker [
+  'BIRCH RUN · 3/3 ★\nWhite as a Birch\n\nSnowtip 12 m • Hold 41%',
+  { id: 'tracker', variant: 0, step: 2, clean: true },
+  12.032147706950123
+]

@@ -1,0 +1,28 @@
+{
+  "bad": 1,
+  "cover": 0,
+  "coverMean": 0.002,
+  "faceHid": 0,
+  "hidden": 1,
+  "layout": "portrait",
+  "list": [
+    {
+      "bad": "hidden",
+      "cover": 0,
+      "faceHid": 0,
+      "hx": -5.65,
+      "k": 2,
+      "self": 0,
+      "who": "sweeper",
+      "world": 0.4,
+      "x": 61.5,
+      "z": -26.7
+    }
+  ],
+  "maxCover": 0.093,
+  "middle": 0,
+  "noFace": 0,
+  "scenes": 145,
+  "self": 0,
+  "speakers": 42
+}

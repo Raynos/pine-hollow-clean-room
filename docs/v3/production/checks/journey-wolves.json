@@ -1,0 +1,158 @@
+[
+  {
+    "log": [
+      "mq1_tracks:arrive L1 t1",
+      "mq1_tracks:warden L1 t19",
+      "mq1_tracks:pond L1 t23",
+      "mq1_tracks:wolves L1 t41",
+      "mq1_tracks:root L1 t50",
+      "mq1_tracks:report L1 t53",
+      "DONE mq1_tracks L2 t63 deaths0 walked295m tps0",
+      "THE_END first chapter"
+    ],
+    "level": 2,
+    "hp": 112,
+    "coins": 33,
+    "deaths": 0,
+    "walk": {
+      "metres": 296,
+      "tps": 0
+    },
+    "min": 1.2,
+    "pos": [
+      -57,
+      11,
+      120
+    ]
+  },
+  {
+    "log": [
+      "mq1_tracks:arrive L1 t1",
+      "mq1_tracks:warden L1 t19",
+      "mq1_tracks:pond L1 t23",
+      "mq1_tracks:wolves L1 t40",
+      "mq1_tracks:root L1 t47",
+      "mq1_tracks:report L1 t64",
+      "DONE mq1_tracks L2 t74 deaths0 walked354m tps0",
+      "THE_END first chapter"
+    ],
+    "level": 2,
+    "hp": 112,
+    "coins": 32,
+    "deaths": 0,
+    "walk": {
+      "metres": 355,
+      "tps": 0
+    },
+    "min": 1.5,
+    "pos": [
+      -56,
+      11,
+      120
+    ]
+  },
+  {
+    "log": [
+      "mq1_tracks:arrive L1 t1",
+      "mq1_tracks:warden L1 t19",
+      "mq1_tracks:pond L1 t23",
+      "mq1_tracks:wolves L1 t40",
+      "mq1_tracks:root L1 t52",
+      "mq1_tracks:report L1 t70",
+      "DONE mq1_tracks L2 t79 deaths0 walked352m tps0",
+      "THE_END first chapter"
+    ],
+    "level": 2,
+    "hp": 112,
+    "coins": 31,
+    "deaths": 0,
+    "walk": {
+      "metres": 353,
+      "tps": 0
+    },
+    "min": 1.6,
+    "pos": [
+      -57,
+      10,
+      122
+    ]
+  },
+  {
+    "log": [
+      "mq1_tracks:arrive L1 t1",
+      "mq1_tracks:warden L1 t19",
+      "mq1_tracks:pond L1 t23",
+      "mq1_tracks:wolves L1 t40",
+      "mq1_tracks:root L1 t125",
+      "mq1_tracks:report L1 t142",
+      "DONE mq1_tracks L2 t150 deaths0 walked571m tps0",
+      "THE_END first chapter"
+    ],
+    "level": 2,
+    "hp": 112,
+    "coins": 32,
+    "deaths": 0,
+    "walk": {
+      "metres": 572,
+      "tps": 0
+    },
+    "min": 2.6,
+    "pos": [
+      -57,
+      10,
+      123
+    ]
+  },
+  {
+    "log": [
+      "mq1_tracks:arrive L1 t1",
+      "mq1_tracks:warden L1 t19",
+      "mq1_tracks:pond L1 t23",
+      "mq1_tracks:wolves L1 t40",
+      "mq1_tracks:root L1 t53",
+      "mq1_tracks:report L1 t70",
+      "DONE mq1_tracks L2 t80 deaths0 walked354m tps0",
+      "THE_END first chapter"
+    ],
+    "level": 2,
+    "hp": 112,
+    "coins": 33,
+    "deaths": 0,
+    "walk": {
+      "metres": 354,
+      "tps": 0
+    },
+    "min": 1.6,
+    "pos": [
+      -56,
+      11,
+      120
+    ]
+  },
+  {
+    "log": [
+      "mq1_tracks:arrive L1 t1",
+      "mq1_tracks:warden L1 t19",
+      "mq1_tracks:pond L1 t23",
+      "mq1_tracks:wolves L1 t40",
+      "mq1_tracks:root L1 t53",
+      "mq1_tracks:report L1 t73",
+      "DONE mq1_tracks L2 t81 deaths0 walked354m tps0",
+      "THE_END first chapter"
+    ],
+    "level": 2,
+    "hp": 112,
+    "coins": 37,
+    "deaths": 0,
+    "walk": {
+      "metres": 355,
+      "tps": 0
+    },
+    "min": 1.6,
+    "pos": [
+      -56,
+      11,
+      120
+    ]
+  }
+]
