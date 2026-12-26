@@ -1,5 +1,9 @@
 # Pine Hollow: where V1 stands and what comes next
 
+> The current build is [V3.1 · After the Rain](docs/v3.1/RESULTS.md).
+> See the [plan](docs/v3.1/PLAN.md), [interactive comparisons](docs/v3.1/index.html)
+> and [return to South Track](docs/v3.1/after-the-rain.mp4).
+
 > For the playable V3 remaster, start with the [production results](docs/v3/production/RESULTS.md),
 > [production plan](docs/v3/MEGA-PLAN.md) and [Stillwater film](docs/v3/production/stillwater.mp4).
 > The [first build](docs/v3/BUILD.md), [master plan](docs/V3-MASTER-PLAN.md),

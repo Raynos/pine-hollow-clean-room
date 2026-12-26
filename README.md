@@ -1,5 +1,7 @@
 # Pine Hollow
 
+**V3.1 · After the Rain** &nbsp; [Play and test](docs/v3.1/RESULTS.md) · [Watch the crossing](docs/v3.1/after-the-rain.mp4) · [Compare the forest](docs/v3.1/index.html) · [Design plan](docs/v3.1/PLAN.md)
+
 [Play and test V3](docs/v3/production/RESULTS.md) · [Compare six views](docs/v3/production/index.html) · [Watch Stillwater](docs/v3/production/stillwater.mp4) · [Production plan](docs/v3/MEGA-PLAN.md) · [Nine-room comparison](docs/v3/SCORECARD.md)
 
 Make an absolutely amazing single-player game that feels like an MMO
