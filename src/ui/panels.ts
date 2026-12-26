@@ -20,8 +20,10 @@ import { LAYERS, LINKS, NAV, layerMetres as layerMetresOf, layerVersion, layerXY
 import { cluster, overlaps, placeLabels, type Box, type Mark } from './mapmarks';
 import { BENCHES, RECIPE_BY_ID, type BenchId } from '../game/hobby/data';   // lane V: the hobbies' pages
 import { buybackHtml, craftHtml, notebookHtml, notebookRow, stockHtml } from './hobbyui';
+import { fieldPage, fieldRow, fieldSketches } from './fieldnotes';
 import { HOBBY_MARKS, drawHobbyMark } from './hobbymarks';
 import { compareItem } from './compare';
+import { careersHtml, expeditionBoard } from './expeditionui';
 import { boardHtml, deedsHtml, homeRows, sheetHtml, stashHtml, trophiesHtml } from './homeui';   // lane Y: the lodge as a home
 
 export type PanelId = 'bag' | 'quests' | 'map' | 'gear' | 'vendor' | 'hunt' | 'craft' | 'stash';
@@ -36,6 +38,7 @@ export interface PanelDeps {
   questMarker: () => Vec3 | null;
   equip: (w: WeaponId | null) => void;
   onClose?: () => void;
+  fieldView?: () => void;
   /** Settings > Journey > Unstuck: move the hunter to open ground nearby (pressed again soon: back to the last settlement). Says what it did, or null when it is not for now (the title). */
   unstuck?: () => string | null;
 }
@@ -123,6 +126,7 @@ export class Panels {
   private vendorNpc = ''; private vendTab: 'buy' | 'sell' | 'back' = 'buy'; private sellArm = ''; private flash = ''; private vendSel = '';
   private confirmNew = false; private note = '';
   private bench: BenchId = 'lodge'; private book = false;   // lane V: the bench open, the notebook page shown
+  private sketch = '';
   private homePage = ''; private stashTab: 'put' | 'take' = 'put';   // lane Y: the journal's trophies or deeds page, the stash's side
 
   constructor(d: PanelDeps) {
@@ -170,7 +174,7 @@ export class Panels {
     if (id === 'craft') { if (!arg || !(arg in BENCHES)) return; this.bench = arg as BenchId; }
     const was = this._open; this._open = id;
     this.note = ''; this.abandonArm = ''; this.sellArm = ''; this.confirmNew = false; this.pickCharm = -1; this.assigning = false;
-    if (id === 'quests' && !this.selQuest && !this.selSet) this.selQuest = this.d.game.quests.tracked ?? this.d.game.quests.active()[0] ?? null;
+    if (id === 'quests' && !this.selQuest && !this.selSet && !this.book && !this.homePage) this.selQuest = this.d.game.quests.tracked ?? this.d.game.quests.active()[0] ?? null;
     if (id === 'quests' && this.selQuest && this.d.game.quests.status(this.selQuest) !== 'active') this.selQuest = null;
     if (!was) {
       this.el.classList.add('on'); this.d.root.classList.add('cine'); this.d.input.uiMode = true; audio.setPaused(true); sfx('ui_open');
@@ -357,15 +361,20 @@ export class Panels {
       ['Hunts', act.filter((id) => QUESTS[id].kind === 'hunt')], ['Events', act.filter((id) => QUESTS[id].kind === 'happening')],
     ];
     if (this.selQuest && !act.includes(this.selQuest)) this.selQuest = null;
+    const sketches = fieldSketches(q);
+    const reading = sketches.length > 0 && (this.homePage === 'sketches' ||
+      (!act.length && !this.homePage && !this.book && !this.selSet));
     let list = '';
     for (const [name, ids] of groups) {
-      if (!ids.length) continue;
+      const field = name === 'Main story' ? fieldRow(sketches, reading) : '';
+      if (!ids.length && !field) continue;
       list += `<h4 class="pp-h">${name}</h4>`;
       for (const id of ids) {
         const d = QUESTS[id]; const o = q.objectiveText(id).find((x) => !x.done);
         const line = o ? `${esc(o.text)}${o.need > 1 ? ` <em>${Math.min(o.have, o.need)}/${o.need}</em>` : ''}` : esc(d.steps[q.stepIndex(id)]?.title ?? '');
         list += `<button type="button" class="pp-qrow k-${d.kind}${id === this.selQuest ? ' sel' : ''}${q.tracked === id ? ' tracked' : ''}" data-act="quest" data-arg="${id}"><i class="mk"></i><div><b>${esc(d.name)}</b><small>${line}</small></div><span class="lv">${d.level}</span></button>`;
       }
+      list += field;
     }
     if (!act.length) list += `<div class="pp-hint pad">No quests in hand. The people of the lodge always need something done.</div>`;
     list += `<h4 class="pp-h">Lore <small>${this.d.game.collected.size} / ${COLLECTIBLES.length}</small></h4>`;
@@ -376,8 +385,9 @@ export class Panels {
     list += notebookRow(this.d.game, this.book);
     list += homeRows(this.d.game, this.homePage);
     list += `<div class="pp-done">${GLYPH.check}<span><b>${this.completedCount()}</b> quests completed</span></div>`;
-    const det = this.homePage === 'trophies' ? trophiesHtml(this.d.game) : this.homePage === 'deeds' ? deedsHtml(this.d.game) : this.book ? notebookHtml(this.d.game) : this.selSet ? this.setDetail(this.selSet) : this.selQuest ? this.questDetail(this.selQuest) : `<div class="pp-empty"><div class="pp-orn"></div><p>Choose a quest to read its entry.</p></div>`;
-    return `<div class="pp-split${this.qDetail ? ' det' : ''}"><div class="pp-list pp-scroll" data-sk="qlist">${list}</div><div class="pp-det pp-scroll" data-sk="qdet"><button type="button" class="pp-back" data-act="qback">${GLYPH.back}<span>Journal</span></button>${det}</div></div>`;
+    const det = reading ? fieldPage(sketches, this.sketch)
+      : this.homePage === 'careers' ? careersHtml(this.d.game,this.abandonArm === 'expedition') : this.homePage === 'trophies' ? trophiesHtml(this.d.game) : this.homePage === 'deeds' ? deedsHtml(this.d.game) : this.book ? notebookHtml(this.d.game) : this.selSet ? this.setDetail(this.selSet) : this.selQuest ? this.questDetail(this.selQuest) : `<div class="pp-empty"><div class="pp-orn"></div><p>Choose a quest to read its entry.</p></div>`;
+    return `<div class="pp-split${this.qDetail ? ' det' : ''}"><div class="pp-list pp-scroll" data-sk="qlist">${list}</div><div class="pp-det pp-scroll" data-sk="${reading ? 'sketch-' + this.sketch : 'qdet'}"><button type="button" class="pp-back" data-act="qback">${GLYPH.back}<span>Journal</span></button>${det}</div></div>`;
   }
 
   private rewardHtml(r: QuestDef['reward']): string {
@@ -436,9 +446,12 @@ export class Panels {
       + `<div class="pp-srow col"><label>Aim help</label>${this.seg('aimhelp', g.settings.aimHelp === false ? 'off' : 'on', [['on', 'On'], ['off', 'Off']])}</div><div class="pp-srow col"><label>Fight view</label>${this.seg('fightview', g.settings.fightView === 'tp' ? 'tp' : 'fp', [['fp', 'Through the sights'], ['tp', 'Over the shoulder']])}</div>`
       + `<p class="pp-hint">Aim help slows the view a little on a beast and, with the sights raised, eases it the last few degrees onto one. Over the shoulder keeps the hunter in view while you fight.</p>`
       + `<div class="pp-srow col"><label>Minimap</label>${this.seg('minirot', g.settings.minimapRotate ? 'turn' : 'north', [['north', 'North up'], ['turn', 'Turn with view']])}</div></div>`
+      + (this.d.fieldView && !this.el.classList.contains('notabs')
+        ? `<div class="pp-card"><h4 class="pp-h">Field view</h4><p class="pp-hint">Put your weapon away and hide the interface. Drag to look. Tap or press U to return. Danger brings your controls back.</p><div class="pp-acts"><button type="button" class="pp-btn" data-act="fieldview">Watch the forest</button></div></div>`
+        : '')
       + `<div class="pp-card"><h4 class="pp-h">${this.d.layout() === 'desktop' ? 'Keys' : 'Touch'}</h4>${this.controlsHtml()}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Graphics</h4><div class="pp-srow col"><label>Quality</label>${this.seg('quality', q, [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High']])}</div><p class="pp-hint">Auto matches your device. A new quality takes effect the next time the forest loads.</p></div>`
-      + `<div class="pp-card"><h4 class="pp-h">Sound</h4>${slider('v:master', 'Master', v.master, 0, 1, 0.01)}${slider('v:music', 'Music', v.music, 0, 1, 0.01)}${slider('v:sfx', 'Effects', v.sfx, 0, 1, 0.01)}${slider('v:ambience', 'Ambience', v.ambience, 0, 1, 0.01)}</div>`
+      + `<div class="pp-card"><h4 class="pp-h">Sound</h4>${slider('v:master', 'Master', v.master, 0, 1, 0.01)}${slider('v:speech', 'Voices', v.speech, 0, 1, 0.01)}${slider('v:music', 'Music', v.music, 0, 1, 0.01)}${slider('v:sfx', 'Effects', v.sfx, 0, 1, 0.01)}${slider('v:ambience', 'Ambience', v.ambience, 0, 1, 0.01)}</div>`
       + `<div class="pp-card"><h4 class="pp-h">Journey</h4><dl class="pp-kv"><dt>Level</dt><dd>${g.player.level}</dd><dt>Time in the forest</dt><dd>${play >= 60 ? `${Math.floor(play / 60)} h ${play % 60} min` : `${play} min`}</dd><dt>Quests completed</dt><dd>${this.completedCount()}</dd></dl>`
       + (this.confirmNew
         ? `<div class="pp-confirm"><p>Begin again from the South Track? Your ranger, bags and journal will be <b>erased</b>. This cannot be undone.</p><div class="pp-acts"><button type="button" class="pp-btn" data-act="cancelnew">Keep playing</button><button type="button" class="pp-btn warn" data-act="confirmnew">Erase and begin</button></div></div>`
@@ -456,7 +469,7 @@ export class Panels {
       [tog ? 'Right click|two-finger click|Ctrl + click' : 'Hold right click', tog ? 'Raise or lower the sights' : 'Aim down the sights'],
       ['R', 'Reload'], ['1 – 4|wheel', 'Weapons'], ['Q', 'Put the weapon away'], ['Z', 'Drink a tonic'], ['E', 'Talk, use, travel'],
       ['H', 'Call, ride or dismount'], ['G', 'Ride forward at a walk, trot, gallop, then stop'],
-      ['M', 'Map'], ['J', 'Journal'], ['I|B', 'Bag'], ['Esc', 'Close, cancel a draw, settings'],
+      ['M', 'Map'], ['J', 'Journal'], ['I|B', 'Bag'], ['U', 'Field view'], ['Esc', 'Close, cancel a draw, settings'],
     ] : [
       ['Drag left', 'Walk; push to the rim to run'], ['Drag right', 'Look'], ['Fire', 'Hold to draw or keep firing; drag it to aim'],
       ['Horseshoe', 'Call, ride or dismount'], ['Aim', 'Raise or lower the sights'], ['Dodge', 'A hop the way you walk, or back'], ['Reload|Jump|Crouch', 'As named'], ['Hand prompt', 'Talk, use, travel'], ['Minimap', 'Open the map'],
@@ -548,7 +561,7 @@ export class Panels {
         + `<p>${esc(d.summary)}</p><div class="tg"><span>Target</span><b>${esc(targets.map(enemyName).join(' or '))}</b>${count > 1 ? `<em>× ${count}</em>` : ''}</div>`
         + `${this.rewardHtml(d.reward)}${times && st !== 'done' ? `<small class="times">Claimed ${times}×</small>` : ''}<footer>${foot}</footer></article>`;
     }).join('');
-    return `<div class="pp-board pp-scroll" data-sk="board"><p class="pp-intro">“Board's fresh. Pick a notice, bring me proof.” <span>— Aldo Fenn, Huntmaster</span></p>${boardHtml(this.d.game)}<div class="pp-notes">${notes}</div></div>`;
+    return `<div class="pp-board pp-scroll" data-sk="board"><p class="pp-intro">“Board's fresh. Pick a notice, bring me proof.” <span>— Aldo Fenn, Huntmaster</span></p>${expeditionBoard(this.d.game,this.abandonArm === 'expedition')}${boardHtml(this.d.game)}<div class="pp-notes">${notes}</div></div>`;
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -598,6 +611,7 @@ export class Panels {
       case 'quest': this.selQuest = arg; this.selSet = null; this.book = false; this.homePage = ''; this.qDetail = true; this.abandonArm = ''; break;
       case 'set': this.selSet = arg; this.selQuest = null; this.book = false; this.homePage = ''; this.qDetail = true; break;
       case 'notebook': this.book = true; this.homePage = ''; this.selSet = null; this.selQuest = null; this.qDetail = true; break;
+      case 'sketch': this.sketch = arg; this.homePage = 'sketches'; this.book = false; this.selSet = null; this.selQuest = null; this.qDetail = true; break;
       case 'qback': this.qDetail = false; break;
       case 'track': g.quests.track(arg); g.touch(); break;
       case 'abandon':
@@ -612,6 +626,7 @@ export class Panels {
       case 'quality': g.setSetting('quality', arg); break;
       case 'holdmode': this.d.input.holdMode = arg === 'hold' ? 'hold' : 'toggle'; break;
       case 'minirot': g.setSetting('minimapRotate', arg === 'turn'); break;
+      case 'fieldview': this.close(); this.d.fieldView?.(); return;
       case 'aimhelp': g.setSetting('aimHelp', arg === 'on'); break;
       case 'fightview': g.setSetting('fightView', arg === 'tp' ? 'tp' : 'fp'); break;
       case 'unstuck': { const said = this.d.unstuck?.(); if (said === null || said === undefined) break; this.close(); this.d.game.bus.emit('toast', { text: said, kind: 'info' }); return; }
@@ -641,10 +656,19 @@ export class Panels {
       case 'sputall': ok = g.home.deposit(arg, p.count(arg)) > 0; break;
       case 'stake': ok = g.home.withdraw(arg, 1) > 0; if (ok) this.flash = arg; break;
       case 'stakeall': ok = g.home.withdraw(arg, g.home.stashed(arg)) > 0; break;
+      case 'depart': {
+        const [id, variant] = arg.split('-');
+        ok = g.expeditions.start(id, Number(variant));
+        if (ok) { this.close(); return; }
+        break;
+      }
+      case 'retire':
+        if (this.abandonArm !== 'expedition') { this.abandonArm = 'expedition'; break; }
+        this.abandonArm = ''; g.expeditions.cancel(); break;
       case 'hclaim': ok = g.home.claim(Number(arg)) > 0; break;
       default: return;
     }
-    if (a !== 'abandon') this.abandonArm = '';
+    if (a !== 'abandon' && a !== 'retire') this.abandonArm = '';
     if (a !== 'sell') this.sellArm = '';
     if (!ok) sfx('ui_error'); else if (a !== 'buy' && a !== 'hbuy' && a !== 'hback' && a !== 'craft' && a !== 'upgrade' && a !== 'sell' && a !== 'sellall' && a !== 'accept' && a !== 'use') sfx('ui_tap');
     this.render(); this.dirty = false;

@@ -105,8 +105,8 @@ export class Hints {
   refresh(): void { if (this.cur) this.el.innerHTML = this.text(this.cur); }
 
   /**
-   * `blocked`: the HUD is hidden or taken (talk, a menu, the fall); a hint showing is taken down.
-   * `busy`: a prompt or a blow just taken; no new hint starts, but one showing stays up. A hint taken
+   * `blocked` hides a hint while talking, using a prompt, opening a menu or falling.
+   * `busy` keeps a hint through a blow or reward and defers new hints. A hint taken
    * down by a blow came back after the fight, so "X to dodge" showed twice (docs/REVIEW-R3-INTERIM.md).
    */
   update(dt: number, blocked: boolean, busy = false, danger = false): void {

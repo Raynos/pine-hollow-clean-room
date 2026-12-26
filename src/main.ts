@@ -1,9 +1,17 @@
-import { firstThreshold } from './game/thresholds';
+import { Fieldwork } from './world/fieldwork';
+import { Weather } from './world/weather';
+import { Crossing } from './world/crossing';
+import { Throughfall, BootTrail } from './world/rainfall';
+import { disturbWater } from './world/ripples';
+import { Stillwater } from './world/stillwater';
+import { RUN_TIME, restored, shoreCues, trackingRoot, visitAt, type Visit } from './game/stillwater';
+import { firstThreshold, rootApproach } from './game/thresholds';
 import * as THREE from 'three';
 import { Gfx, shared, setMaxAnisotropy } from './core/gfx';
 import { Physics } from './core/physics';
 import { Input } from './core/input';
 import { World } from './world/world';
+import { WorldWorks } from './world/works';
 import { groundHeight, groundNormal, waterLevel } from './world/layout';
 import { stepOff } from './game/landing'; // lane N hook
 import { CrownField } from './world/crowns'; // lane N hook
@@ -16,6 +24,7 @@ import { Avatar, floorProbe } from './game/avatar';
 import { HunterZoo } from './game/hunterzoo';
 import { LIFE_LOOKS, NPC_LOOKS, varyLook } from './chars/person';
 import { audio } from './audio/audio';
+import { speech } from './audio/speech';
 import { riding, setHoofWater } from './audio/riding';
 import { body as bodyAudio, footSurfaceOf, footstepOf, landing } from './audio/body';
 import { Fx } from './fx/fx';
@@ -152,6 +161,7 @@ async function boot(): Promise<void> {
   // ?skip=mq1_tracks,mq2_tanner : finish quests outright (testing)
   for (const id of (q.get('skip') ?? '').split(',').filter(Boolean)) { const qs = game.quests; if (qs.status(id) !== 'active') qs.start(id, true); for (let n = 0; n < 200 && qs.status(id) === 'active'; n++) for (let i = 0; i < 8; i++) qs.completeObjective(id, i); }
   if (q.has('lvl')) while (game.player.level < Number(q.get('lvl'))) game.player.addXp(game.player.xpNext, 'debug');
+  const works = new WorldWorks(world, game, audio);
   for (const w of WEAPON_ORDER) if (game.player.owned.has(w)) arsenal.give(w);
   bus.on('weaponUnlocked', ({ weapon }) => { arsenal.give(weapon); arsenal.warm(); });
   arsenal.equip((game.journey ? game.journey.weapon : game.player.activeWeapon) as WeaponId | null);
@@ -168,6 +178,11 @@ async function boot(): Promise<void> {
   const pt = { x: 0, y: 0, z: 0 };
   const tellfx = new TellFx(gfx.scene, sim.cones);   // cone tells (game/tellfx.ts)
   const fight = new Fight(bus, sim, () => arsenal.current, () => arsenal.nearShot);
+  let blockedAt = -1;
+  arsenal.onBlocked = () => {
+    if (sim.time-blockedAt<1) return;
+    blockedAt=sim.time; bus.emit('toast',{text:'Muzzle blocked · Step clear of cover',kind:'warn'});
+  };
   arsenal.targets = {
     raycast: (ox, oy, oz, dx, dy, dz, max, r) => sim.raycast(ox, oy, oz, dx, dy, dz, max, r),
     damage: (enemy, def, dist, part, point, dir, mult) => {
@@ -208,7 +223,7 @@ async function boot(): Promise<void> {
   registerMapLayer('mines', minesMap, full, undefined, minesPlainMap); registerMapLayer('canopy', canopyMap, full); registerMapLayer('heartwood', heartMap, { minX: -40, minZ: -40, maxX: 40, maxZ: 40 }, heartMapProject);
   // doors: use-to-travel thresholds between realms
   let nearDoor: Door | null = null; let going: { to: Door; t: number; done: boolean; warming?: boolean } | null = null;
-  const doorOpen = (d: Door) => { if (!d.lock) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
+  const doorOpen = (d: Door) => { if (!d.lock || d.lock === 'gate_lock' && game.expeditions.minePass) return true; let any = false; for (const it of director.interactables) if (it.ref === d.lock) { any = true; if (!it.spent) return false; } return any; };
   // Continue: back on the safe ground the hunter saved on, or at the settlement they last checked in at (Director.resumePoint), never the new-game spawn; debug URLs keep their own spawn
   // the place written is open ground only: where the hunter stands when it is, else the last safe spot (src/game/unstuck.ts)
   game.where = () => {
@@ -256,18 +271,31 @@ async function boot(): Promise<void> {
   env.only = { mines: named('mines'), heartwood: named('heartwood').map((g) => g.getObjectByName('heartwood:inner') ?? g) };
   let musicT = 0, music = '', calm = 9;
   // weather: dawn mist burns off over the first minutes; now and then a soft shower passes over
-  const wx = { t: 0, rain: q.has('rain') ? 1 : 0, next: 200 + Math.random() * 140, len: 0, play: 0 };
+  const wx = new Weather(q.has('rain'));
+  const runoff = new Throughfall(gfx.quality.phone), tracks = new BootTrail();
+  gfx.scene.add(runoff.points, tracks.mesh);
+  const settleRain = (outside: boolean) => {
+    runoff.update(gfx.camera.position, gfx.height*gfx.pixelRatio, outside ? wx.dripping : 0);
+    tracks.update(outside);
+  };
   // the ending: a breath after the Hollow King falls, then the forest's fate and the zone handed back
   let ending = false;
   bus.on('questDone', ({ quest }) => {
     if (quest !== 'mq9_king') return;
-    setTimeout(() => {
+    const closeStory = () => {
+      if (hud.talking || panels.open || cut.visit) { setTimeout(closeStory, 250); return; }
       ending = true; input.uiMode = true; audio.music('victory'); music = 'victory'; const ui = document.getElementById('ui')!; ui.style.transition = 'opacity 1.5s'; ui.style.opacity = '0';
       void showEnding({ level: game.player.level, quests: Object.keys(QUESTS).filter((id) => game.quests.isDone(id)).length, legends: Object.keys(ELITES).length }).then(() => { ending = false; input.uiMode = false; ui.style.opacity = '1'; hud.line('The legends of the forest still roam. The hunting board has new marks.', 'good'); });
-    }, 5200);
+    };
+    setTimeout(closeStory, 5200);
   });
   const actors = new Actors(director, fx, physics, realm => world.ready(realm));
-  world.lamps.add(actors.glows());
+  const rootLamps=actors.glows();
+  world.lamps.add(rootLamps);
+  function setBank(healed:boolean) {
+    actors.restored=healed;
+    for (const lamp of rootLamps) lamp.intensity=healed ? 0 : 22;
+  }
   world.onRealmReady = (realm,group) => {
     if (mountLater && realmAt(mountLater.x, mountLater.y + 1, mountLater.z) === realm) resumeMount(mountLater);
     if (realm === 'mines' || realm === 'heartwood') {
@@ -299,15 +327,22 @@ async function boot(): Promise<void> {
   // the lodge's hunters, the herald of happenings, the hunters' chat (src/game/life, lane F)
   const life = new Life({ scene: gfx.scene, world, phone: gfx.quality.phone || q.get('lod') === 'phone', start: { x: at[0], z: at[1] }, fires: world.lamps.fires, fight: { sim, bus, game, fx }, npcs: director.interactables });
   // happenings wait for a hunter who is below, indoors, riding or at a boss (filled each frame below)
-  const whereabouts = { realm: 'forest', indoors: false, riding: false, boss: false };
+  const whereabouts = { realm: 'forest', indoors: false, riding: false, boss: false, learning:false, speaking:false };
   game.happenings.where = whereabouts; game.happenings.realmOf = (id) => loc(id)?.realm;
-  actors.walk = (ref) => life.walkOf(ref);
+  actors.walk = (ref) => (ref === 'miller' && works.trade.work(life.town?.state(ref), game.playTime)) || life.walkOf(ref);
   // the hobbies in the world (src/game/hobby/view.ts, lane V); a shot spends the load in the gun
   const hobby = new HobbyView({ game, bus, scene: gfx.scene, physics, lamps: () => world.lamps.lamps, ready: realm => world.ready(realm), routes: { mines: mineRoutes(), canopy: canopyRoutes(), heartwood: heartRoutes() },
     say: (lines) => hud.say(lines, true), bench: (id) => { arsenal.equip(null); panels.show('craft', id); } });
   { const prev = arsenal.onShot; arsenal.onShot = (def) => { prev?.(def); game.hobby.spendShot(); }; }
   let hobbyFirst = false;
-  const home = new HomeView({ game, bus, scene: gfx.scene, enemies: () => sim.enemies, lamps: () => world.lamps.lamps, stash: () => { arsenal.equip(null); panels.show('stash'); } });
+  const fieldwork = new Fieldwork(gfx.scene,game,sim,fx,
+    (x,y,z)=>world.floorY(x,y,z), (x,y,z)=>world.clear(x,y,z,0.42,0.25,1.7));
+  arsenal.targets = fieldwork.withTargets(arsenal.targets);
+  const home = new HomeView({
+    game, bus, scene:gfx.scene, camera:gfx.camera, sinceShot:()=>arsenal.sinceShot,
+    los:(ax,ay,az,bx,by,bz)=>world.los(ax,ay,az,bx,by,bz),
+    ground:floorProbe((x,y,z)=>world.floorY(x,y-0.9,z),groundHeight,groundNormal),
+    enemies: () => sim.enemies, lamps: () => world.lamps.lamps, stash: () => { arsenal.equip(null); panels.show('stash'); } });
   let homeFirst = false;
   creatures.onSlam = (pos, radius) => { const d = pos.distanceTo(player.body.position); rig.shake(Math.max(0, 0.9 - d / (radius * 4))); };
   bus.on('playerDied', () => { audio.play('death'); arsenal.equip(null); });
@@ -353,9 +388,18 @@ async function boot(): Promise<void> {
   const resolve = (id: string) => {
     const t = director.resolve(id); if (!t) return t;
     const f = player.body.position, now = performance.now();
+    // Lead west along the lit bank. A straight bearing from the dock
+    // points through the deep channel and leaves a swimmer unable to fire.
+    if (id==='reed_pack' && f.x > -98 && f.x < -50 && f.z > 112 && f.z < 158 && f.y<20 && f.y>-5) {
+      return {x:-100, y:groundHeight(-100,133), z:133};
+    }
     let h = hops.get(id);
     if (!h || now - h.at > 500) { h = { at: now, p: firstHop(f, t) }; hops.set(id, h); }
-    return h.p ?? t;
+    const next = h.p ?? t;
+    const root = door('root_outside');
+    if (root && (next === root || (id === 'rootdoor' && !h.p)))
+      return rootApproach(f, root, groundHeight) ?? next;
+    return next;
   };
   const hud = new Hud({ root: document.getElementById('ui')!, input, game, arsenal, sim, creatures, camera: gfx.camera, resolve, equip: (w) => arsenal.equip(w), los: (a, b, c, d, e, f) => world.los(a, b, c, d, e, f), layout: (q.get('ui') as Layout) ?? undefined });
   new DeathNote(document.getElementById('ui')!, bus, () => director.fall);   // the fall: the HUD goes, one line says who and where you wake
@@ -363,11 +407,36 @@ async function boot(): Promise<void> {
   const markerOf = new Map<string, Marker>();
   for (const it of director.interactables) markerOf.set(it.id, { id: it.id, pos: it.pos, name: it.label, title: it.kind === 'npc' ? NPCS[it.ref]?.title : undefined, kind: it.kind === 'npc' || it.kind === 'vendor' ? 'npc' : 'thing', mark: '' });
   let markT = 0, placeKey = '';
+  const uiRoot = document.getElementById('ui')!;
+  const stopWatching = () => uiRoot.removeAttribute('data-watching');
+  function fieldView() {
+    if (uiRoot.hasAttribute('data-watching')) { stopWatching(); return; }
+    if (!canUse() || input.uiMode || cut.visit) return;
+    if (hud.unsafeToWatch || sim.encounter()) { hud.line('Wait until the danger passes.', ''); return; }
+    if (arsenal.current) arsenal.equip(null);
+    input.clearAim();
+    uiRoot.setAttribute('data-watching','');
+  }
+  addEventListener('keydown', e => {
+    if (e.code === 'KeyU' && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey) fieldView();
+  });
+  let viewTap: { x:number; y:number; id:number } | null = null;
+  canvas.addEventListener('pointerdown', e => {
+    if (uiRoot.hasAttribute('data-watching')) viewTap = {x:e.clientX,y:e.clientY,id:e.pointerId};
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (viewTap?.id===e.pointerId && Math.hypot(e.clientX-viewTap.x,e.clientY-viewTap.y)>10) viewTap=null;
+  });
+  canvas.addEventListener('pointerup', e => {
+    if (viewTap?.id===e.pointerId) { viewTap=null; stopWatching(); }
+  });
+  canvas.addEventListener('pointercancel', () => { viewTap=null; });
   const panels = new Panels({
+    fieldView,
     root: document.getElementById('ui')!, input, game, layout: () => hud.layout, playerPos: () => player.body.position, playerYaw: () => rig.yaw,
     markers: () => hud.markers, equip: (w) => arsenal.equip(w), unstuck: () => unstuckNow(),
     onClose: () => { if(attract && titleEl){titleEl.style.display='';document.getElementById('ui')!.style.display='none';} },
-    questMarker: () => { const id = game.quests.tracked; const m = id ? game.quests.currentMarker(id) : null; return (m && director.resolve(m)) || null; },
+    questMarker: () => { const id = game.quests.tracked; const m = game.expeditions.marker ?? (id ? game.quests.currentMarker(id) : null); return (m && director.resolve(m)) || null; },
   });
   // the hunter freed: onto open ground nearby, else back at the last settlement (the quest's respawn)
   const freeHunter = (fr: Freed, say?: string): string => {
@@ -407,6 +476,7 @@ async function boot(): Promise<void> {
   hud.onUse = () => {
     if (!canUse()) return;
     if (hud.prompt?.startsWith('Join: ') && game.happenings.join()) return;
+    if (hud.prompt && hud.prompt===fieldwork.prompt && fieldwork.use(player.body.position,player.crouching,arsenal.sinceShot)) return;
     if (life.use()) return;
     if (homeFirst && home.use()) return;
     if (hobbyFirst && hobby.use()) return;
@@ -418,7 +488,7 @@ async function boot(): Promise<void> {
       arsenal.equip(null); going = { to, t: 0, done: false }; audio.play(nearDoor.id.startsWith('gate') ? 'door_stone' : 'door_wood'); return;
     }
     { const f = player.body.position, hg = director.focus ? null : nearestHinge(f.x, f.y, f.z); if (hg) { toggleHinge(hg, f.x, f.z); return; } }
-    const f = director.focus; const r = director.use(); if (!r) return;
+    const f = director.focus; const r = director.use(); if (!r) { if (!f) life.parties?.ask(); return; }
     if (r.kind === 'talk') { arsenal.equip(null); if (r.lines.length) { hud.say(r.lines, true); if (f) stage.talk = { ref: r.npc, pos: f.pos }; } }
     else if (r.kind === 'vendor') { arsenal.equip(null); panels.show('vendor', r.npc); }
     else if (r.kind === 'board') { arsenal.equip(null); panels.show('hunt'); }
@@ -427,9 +497,20 @@ async function boot(): Promise<void> {
     else if (r.kind === 'collectible' && f) { audio.play('collectible'); fx.burst(new THREE.Vector3(f.pos.x, f.pos.y + 1, f.pos.z), 22, 2, 1.0, 0.05, [0.8, 1.8, 2.4], 1.6, 0); }
   };
   if (q.has('nohud') || attract) document.getElementById('ui')!.style.display = 'none';
+  // Pose only the visible rig on the bank for a returning hunter. The
+  // controller stays on its safe ground and Continue owns the real journey.
+  const returning = !!saved && !!titleEl && attractAt===null && world.ready('forest');
+  const fireside = new THREE.Vector3(-103.62,groundHeight(-103.62,136.53),136.53);
   if (attract && titleEl) {
     // the world is up: drop the painted backdrop, offer the way in
     const has = game.hasSave();
+    if (has) {
+      titleEl.classList.add('returning');
+      const quest=game.quests.tracked;
+      titleEl.querySelector('small')!.textContent='Ranger  ·  Level '+game.player.level;
+      titleEl.querySelector('p')!.textContent=restored(game.quests) ? 'The wolves fear fire again.' :
+        quest && QUESTS[quest] ? QUESTS[quest].name : 'The trail waits for you.';
+    }
     titleEl.querySelector<HTMLElement>('[data-go="continue"]')!.classList.toggle('show', has);
     const nw = titleEl.querySelector<HTMLElement>('[data-go="new"]')!; nw.classList.add('show'); if (!has) nw.classList.add('main');
     const buttons=Array.from(titleEl.querySelectorAll<HTMLButtonElement>('[data-go]'));
@@ -450,7 +531,7 @@ async function boot(): Promise<void> {
       if (go === 'overwrite' && has) { game.newGame(); location.search = '?go'; return; }
       game.quiet = false;
       if (has) resumeTravel();
-      if (!has) game.saveNow();   // the first save: from here a reload continues this journey
+      if (!has) { game.saveNow(); hud.say(QUESTS.mq1_tracks.steps[0].onStart!,false); }   // the first save: from here a reload continues this journey
       attract = false; free = null; gfx.fx.fade = 1; titleEl.classList.add('gone'); setTimeout(() => titleEl.remove(), 1200);
       document.getElementById('ui')!.style.display = ''; rig.snap(player.body.position);
     });
@@ -531,8 +612,39 @@ async function boot(): Promise<void> {
     try { await gfx.warm(env.id==='mines'||env.id==='heartwood' ? env.surface : undefined); }
     finally { pooled.removeFromParent(); pooled.clear(); }
   };
+  bus.on('bossCounter', ({feature,pos}) => {
+    audio.play(feature==='bell'?'bell_dwarven':feature==='piston'?'dwarven_vent':
+      feature==='plate'?'boss_slam':feature==='pinion'?'owl_screech':'wisp_burst', { pos, volume:0.85 });
+  });
+  const pond = new Stillwater(gfx.scene, world.lamps);
+  const crossing = new Crossing(gfx.scene);
+  const skip = document.createElement('button');
+  skip.textContent = 'Skip';
+  skip.style.cssText = 'position:fixed;right:max(22px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));z-index:110;min-height:44px;padding:0 22px;border:1px solid #d9bc8566;border-radius:3px;background:#110e0abd;color:#f9e7bd;font:16px Georgia;cursor:pointer';
+  const watched = new Set<Visit>();
+  const cut = { visit:null as Visit|null, time:0, freeze:false, start(visit:Visit) {
+    if (cut.visit) return;
+    stopWatching();
+    watched.add(visit); cut.visit=visit; cut.time=0;
+    setBank(visit==='home');
+    pond.frame(gfx.camera,0,visit);
+    actors.update(0,gfx.camera.position,player.body.position);
+    input.uiMode=true; latch.cancel(); arsenal.cancelDraw();
+    uiRoot.style.visibility='hidden'; document.body.append(skip);
+    audio.loop('campfire','shore-fire',{volume:0.46});
+  }, finish() {
+    if (!cut.visit) return;
+    cut.visit=null; cut.freeze=false; skip.remove();
+    uiRoot.style.removeProperty('visibility'); input.uiMode=false;
+    audio.stopLoop('shore-fire',0.3); rig.snap(player.body.position);
+  }};
+  skip.onclick = () => cut.finish();
+  document.addEventListener('keydown',e=>{
+    if (!cut.visit || !['Escape','Space','Enter'].includes(e.code)) return;
+    e.stopImmediatePropagation(); e.preventDefault(); cut.finish();
+  },true);
   await prepareEntry(player.body.position);
-  (window as unknown as Record<string, unknown>).__ph = { here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, home, firstHop, atlas: { NAV, fog, buildLinks } };
+  (window as unknown as Record<string, unknown>).__ph = { cut, wx, tracks, runoff, crossing, here: HERE, doors: DOORS, avatar, gfx, world, player, creatures, get mount() { return mount; }, stable, stage, thinFade, rig, input, dbg, arsenal, fx, game, sim, bus, hud, groundHeight, THREE, director, panels, actors, fight, life, hobby, home, firstHop, atlas: { NAV, fog, buildLinks } };
   let firstDraw = true;
   let wasAboard = mount.aboard;
   let last = performance.now();
@@ -546,9 +658,38 @@ async function boot(): Promise<void> {
       }).catch(showError);
       return;
     }
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
     shared.uTime.value += dt;
     input.update();
+    if (!attract && !firstDraw && !ending && !cut.visit && !going && !free && !director.ride &&
+        !hud.talking && !input.uiMode && !game.player.dead && realm === 'forest' && !sim.encounter()) {
+      const visit = visitAt(game.quests,pos.x,pos.z);
+      if (visit && !watched.has(visit)) cut.start(visit);
+    }
+    if (cut.visit) {
+      // Pause the controller, quest log, life simulation and projectiles together. Only the
+      // environment and the interlude advance. No game timers can expire during the shot.
+      const advance = cut.freeze || document.hidden ? 0 : dt;
+      const before = cut.time;
+      cut.time += advance;
+      for (const {at,id,volume,pitch} of shoreCues[cut.visit]) {
+        if (before < at && cut.time >= at) audio.play(id,{volume,pitch});
+      }
+      pond.frame(gfx.camera,cut.time,cut.visit);
+      settleRain(true);
+      avatar.setHidden(true); gfx.viewVisible=false;
+      world.update(gfx.camera,advance);
+      world.lamps.update(advance,gfx.camera.position,fx);
+      fx.update(advance,gfx.fog.far);
+      audio.setListener(gfx.camera.position,rig.forward,up);
+      audio.update(advance);
+      gfx.render(dt);
+      if (cut.time >= RUN_TIME) cut.finish();
+      input.endFrame(); requestAnimationFrame(frame); return;
+    }
+    if(attract && returning) pond.rest(fireside.x,fireside.z);
+    else pond.rest(pos.x,pos.z,dt,realm==='forest' && restored(game.quests),
+      realm==='forest' && trackingRoot(game.quests));
     const lk = input.consumeLook();
     const lkx = lk.x * (1 - arsenal.friction), lky = lk.y * (1 - arsenal.friction);
     const changingSeat = mount.changingSeat;
@@ -600,10 +741,15 @@ async function boot(): Promise<void> {
     const ev = player.events;
     if (!hold) riding.update(dt, mount); // hoof falls (struck in mounthooves.ts), whistle, tack, breath
     if (ev.footstep && !mount.aboard) audio.play(footstepOf(ev.footSurface), { volume: player.sprinting ? 0.7 : 0.5 });
+    if (ev.footstep && ev.footSurface === 'ground' && !hold && !mount.aboard && !player.frozen &&
+        !HERE.room && realm === 'forest') tracks.stamp(feet.x, feet.y, feet.z, moveYaw);
     if (!hold && !mount.aboard) bodyAudio.update(dt, player.sprinting, speed); // gear on a sprint start and stop
     if (ev.jumped) audio.play('jump');
     if (ev.landed > 0) { const l = landing(ev.landed); audio.play(l.id, { volume: l.volume }); rig.land(ev.landed); }
     if (ev.splash) audio.play('splash');
+    if (!hold && (ev.splash || (ev.footstep && ev.footSurface === 'water'))) {
+      disturbWater(feet.x, feet.z, ev.splash ? 1.55 : player.swimming || mount.aboard ? 1.0 : 0.67);
+    }
     // hinged doors: walked into or walked at, they give way; left alone they shut (src/world/hinges.ts)
     if (!hold) { const s = Math.sin(intent.yaw), c = Math.cos(intent.yaw), m = player.frozen ? 0 : Math.hypot(intent.x, intent.y), wx = m > 0.2 ? (intent.x * c - intent.y * s) / m : 0, wz = m > 0.2 ? (-intent.x * s - intent.y * c) / m : 0; updateHinges(sdt, feet.x, feet.y, feet.z, player.body.radius, wx, wz, player.body.blockedBy); }
 
@@ -625,16 +771,27 @@ async function boot(): Promise<void> {
     if (HERE.room && Math.min(HERE.room.f.b.w, HERE.room.f.b.d) - HERE.room.f.b.wall < 3.2) rig.wantFP = true;
     input.lookScale = 1 - rig.ads * (1 - Math.max(0.35, rig.adsZoom));
     if (!mount.aboard && mountedCombat.pending) rig.fp = 1;
-    if (mount.changingSeat) { rig.wantFP = false; rig.wantADS = false; }
+    if (mount.changingSeat || attract) { rig.wantFP = false; rig.wantADS = false; }
+    // The lakeside camera owns the whole frame. Keep the saved weapon equipped for Continue.
+    if (attract) gfx.viewVisible = false;
     rig.update(dt, { feet, mounted: mount.aboard && (mount.state !== 'mounting' || rig.fp < 0.002), crouch: player.crouching, speed, grounded: player.grounded, swimming: player.swimming, portrait: gfx.portrait, exclude: player.body.collider });
     avatar.pitch = rig.pitch; avatar.setLight(gfx.hemi, gfx.sun);
-    if (hz) hz.update(dt); else if (!zlN) avatar.setCarry(game.player.loadout, arsenal.current, game.player.charms);
-    if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard && mount.seatK > 0.45   // lane R: on foot to the flank, then astride
+    const playerVoice = avatar.person.u.uSpeech;
+    playerVoice.value += (speech.mouth('You') - playerVoice.value) * (1 - Math.exp(-dt * 24));
+    if (playerVoice.value < 0.001) playerVoice.value = 0;
+    if (hz) hz.update(dt);
+    else if (!zlN) {
+      avatar.setCarry(game.player.loadout, attract ? null : arsenal.current, game.player.charms);
+      avatar.insignia(game.expeditions.badges);
+    }
+    if(attract && returning) avatar.update(dt,fireside,-1.35,{speed:0,moveYaw:-1.35,grounded:true,crouch:false,swimming:false,vy:0,stride:0,face:-1.15},false);
+    else if (!hz) avatar.update(dt, mount.aboard ? mount.riderFeet : feet, rig.yaw, mount.aboard && mount.seatK > 0.45   // lane R: on foot to the flank, then astride
       ? { speed: 0, moveYaw: mount.yaw, grounded: true, crouch: true, swimming: false, vy: 0, stride: 0, face: mount.yaw, ride: 'sit', astride: true }
-      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed: mount.aboard ? 1.6 : speed, moveYaw: mount.aboard ? mount.yaw : moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, climb: player.climbing, face: talkFace ?? (mount.aboard ? mount.yaw : undefined) }, rig.wantFP || rig.tpAim);
+      : director.ride ? { speed: 0, moveYaw: rig.yaw, grounded: true, crouch: director.ride.kind === 'cart' || director.ride.kind === 'canoe', swimming: false, vy: 0, stride: 0, face: director.ride.kind === 'lift' ? undefined : director.ride.yaw, ride: director.ride.kind === 'zip' ? 'hang' : director.ride.kind === 'canoe' ? 'paddle' : 'sit' } : { speed: mount.aboard ? 1.6 : speed, moveYaw: mount.aboard ? mount.yaw : moveYaw, grounded: player.grounded, crouch: player.crouching, swimming: player.swimming, vy: v.y, stride, hands: actors.handoff.hunterHands, climb: player.climbing, face: talkFace ?? (mount.aboard ? mount.yaw : undefined) }, rig.wantFP || rig.tpAim);
     // ---- simulation
     probe.alive = !game.player.dead && !attract && !ending && !hz;   // nothing hunts the turntable
-    probe.level = game.player.level; probe.crouching = player.crouching; probe.sinceShot = arsenal.sinceShot;
+    probe.level = game.player.level; probe.crouching = player.crouching ||
+      (mount.aboard && !intent.sprint && game.expeditions.trained('tracker')); probe.sinceShot = arsenal.sinceShot;
     const wdt = hold ? 0 : fight.worldDt(dt);   // hit-stop: the world waits, the hunter does not
     sim.update(wdt, probe);
     // nothing stands inside the player: grounded enemies are held at arm's length, drawn body and all,
@@ -643,6 +800,10 @@ async function boot(): Promise<void> {
       if (probe.alive) sim.hold(feet.x, feet.y, feet.z, player.push);   // lane U: a body with no ground to give holds her off
       // where the hunter is, for the world's events: they wait below, indoors, on a ride and at a boss (happenings.ts Whereabouts)
       whereabouts.realm = director.area.realm; whereabouts.indoors = !!HERE.room; whereabouts.riding = !!director.ride; whereabouts.boss = !!sim.encounter()?.boss;
+      whereabouts.speaking = hud.talking;
+      // Keep the first trail clear of invitations. A hunter who wanders
+      // away can still join a happening before going back to the lodge.
+      whereabouts.learning = !game.quests.isDone('mq1_tracks') && Math.hypot(feet.x+72,feet.z-143)<93;
       if (!attract) game.update(sdt, feet, locPos);
       sight.yaw = rig.yaw; gfx.camera.getWorldDirection(sight.direction);
       director.view = sight;
@@ -650,18 +811,21 @@ async function boot(): Promise<void> {
     }
     const ride = director.ride;
     if (ride) player.teleport(ride.pos.x, ride.pos.y, ride.pos.z);
+    rig.framingExchange = actors.handoff.framingExchange;
     talkFace = stage.update(sdt, { ride, feet, vel: v, look: Math.abs(lkx) + Math.abs(lky), mounted: mount.aboard, talking: hud.talking, dest: (id) => director.rideDest(id), clearYaw: (y) => rig.clearYaw(player.body.position, y, player.body.collider), talkYaw: (y, s) => rig.talkYaw(player.body.position, s, y, player.body.collider, (gfx.portrait ? 4.3 : 3.5) * TALK_SHOT.scale * rig.distScale, gfx.portrait) }); life.talkWith = actors.talking = stage.talk?.ref ?? null;   // lane R (src/game/stage.ts)
+    if (gfx.portrait && rig.talkFocus && actors.talking === 'warden' && actors.handoff.detailFocus)
+      rig.talkFocus = actors.handoff.detailFocus;
     thinFade.update(gfx.camera.position, player.body.position, mount.aboard, rig.fp < 0.5 ? rig.heroAlpha : 0, stage.talk?.pos ?? null);
     {
       const open = env.id === 'forest' || env.id === 'canopy';
-      if (!attract) { wx.play += dt; if (open) wx.t += dt; }
-      let want = q.has('rain') ? 1 : 0;
-      if (wx.t > wx.next) { if (!wx.len) wx.len = 80 + Math.random() * 50; want = 1; if (wx.t > wx.next + wx.len) { wx.next = wx.t + 280 + Math.random() * 260; wx.len = 0; want = 0; } }
-      wx.rain += (want - wx.rain) * Math.min(1, dt * 0.08);
+      if (open && !attract) wx.advance(sdt);
+      shared.uSoil.value = wx.soil;
+      shared.uCloud.value = wx.cloud;
       // indoors (src/world/plan.ts): no rain falls, the haze thins, the room sounds like a room, and the
       // camera arm comes in to a tight over-the-shoulder view
       env.indoors = !!HERE.room; world.lamps.indoors = env.indoors; rig.distScale = HERE.room ? 0.62 : 1; rig.craneOk = !HERE.room;
-      env.rain = wx.rain; env.mist = q.has('rain') ? 0 : Math.max(0, 1 - wx.play / 150) * 0.85; world.atmos.rain = open && !HERE.room ? wx.rain : 0;
+      env.rain = wx.rain; env.mist = wx.mist;
+      world.atmos.rain = open && !HERE.room ? wx.rain : 0;
     }
     env.update(dt, RealmEnv.pick(director.area.realm, feet.y));
     { const c = gfx.camera.position, dx = c.x - feet.x, dz = c.z - feet.z, l = Math.hypot(dx, dz) || 1, r = Math.min(1.3, l * 0.6); env.lantern.position.set(feet.x + (dx / l) * r, feet.y + 1.9, feet.z + (dz / l) * r); }
@@ -676,9 +840,14 @@ async function boot(): Promise<void> {
       if (want !== music) { music = want; audio.music(want as Parameters<typeof audio.music>[0]); }
       audio.setAmbienceParams({ rain: wx.rain, water: Math.max(0, 1 - riverDistance(feet.x, feet.z) / 30) * (env.id === 'forest' ? 1 : 0), height: env.id === 'canopy' || env.id === 'crown' ? 1 : 0, danger: Math.min(1, hot / 4) });
     }
+    setBank(restored(game.quests));
+    actors.hunter = !mount.aboard && !player.crouching && rig.fp < 0.5 && rig.heroAlpha >= 0.5 &&
+      arsenal.current !== 'bow' && arsenal.current !== 'starstring' ? avatar : undefined;
+    actors.rescue.update(sdt, game.quests, feet, life.nav);
     actors.update(dt, gfx.camera.position, feet);
     if (!hold) life.update(dt, feet, gfx.camera.position, director.area.realm === 'forest' && !attract);
     if (!hold) hobby.update(dt, feet, director.area.realm);
+    if (!hold) works.update(sdt, feet, director.ride, sim);
     if (!hold) home.update(dt, feet, director.area.realm, mount.aboard, !!director.ride || !!going);
     panels.update(dt);
     creatures.terrainVisible=world.terrain.group.visible;
@@ -700,7 +869,13 @@ async function boot(): Promise<void> {
     fx.update(wdt, gfx.fog.far);
     zooStep?.(dt);
     if (!hz) avatar.setHidden(rig.fp > 0.55 || rig.heroAlpha < 0.5);
-    if (attract) {
+    if (attract && returning) {
+      attractT+=dt;
+      const slip=Math.sin(attractT*0.095);
+      avatar.setHidden(false);
+      // Leave the shaded bank for the menu, and keep the hunter and the torch in the clear.
+      free=[-107.65+slip*0.25,1.46+slip*0.085,139.13,gfx.portrait ? -1.1 : -0.70,0.068];
+    } else if (attract) {
       // title shot: from low over the Stillwater, Hollow Lodge on its bluff with the morning sun behind it; a slow drift in.
       // public/ui/title-*.webp are this camera at attractT 0 (docs/LOOK.md says how they are shot): move one, reshoot the other
       attractT = attractAt !== null ? Number(attractAt) : attractT + dt; const az = -0.78 + Math.sin(attractT * 0.05) * 0.035, dist = 62 - Math.sin(attractT * 0.045) * 3; const tx = -48, tz = 122;
@@ -714,12 +889,23 @@ async function boot(): Promise<void> {
       if (q.has('fov')) { c.fov = Number(q.get('fov')); c.updateProjectionMatrix(); }
     }
     if (hz) hz.camera(gfx.camera);
+    settleRain(realm === 'forest' && !HERE.room);
+    crossing.update(sdt, {feet, camera:gfx.camera, speed, crouched:player.crouching,
+      sinceShot:arsenal.sinceShot, forest:realm==='forest' && !attract && !ending,
+      restored:restored(game.quests), paused:hold || game.player.dead});
     // ---- prompt, markers, place label
+    fieldwork.update(dt,feet,player.crouching,arsenal.sinceShot);
     const focus = director.focus;
     const hinge = focus || nearDoor ? null : nearestHinge(feet.x, feet.y, feet.z);
-    hobbyFirst = !!hobby.prompt && !life.prompt && !mount.nearby && (!focus || hobby.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z));
-    homeFirst = !!home.prompt && !life.prompt && !mount.nearby && (!focus || home.dist < Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z)) && (!hobbyFirst || home.dist < hobby.dist); if (homeFirst) hobbyFirst = false;
-    hud.prompt = ride || game.player.dead || going ? null : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : game.happenings.invitation ? 'Join: ' + game.happenings.invitation : null;
+    // Looking at a quest turn-in should talk to the smith even when the
+    // anvil is by the hunter's elbow. Turn away to use the workbench.
+    const turnIn = focus?.mark === '?' && (focus.kind === 'npc' || focus.kind === 'vendor');
+    const freeToWork = !turnIn && !life.prompt && !mount.nearby;
+    const focusDistance = focus ? Math.hypot(focus.pos.x - feet.x, focus.pos.z - feet.z) : Infinity;
+    hobbyFirst = freeToWork && !!hobby.prompt && hobby.dist < focusDistance;
+    homeFirst = freeToWork && !!home.prompt && home.dist < focusDistance && (!hobbyFirst || home.dist < hobby.dist);
+    if (homeFirst) hobbyFirst = false;
+    hud.prompt = ride || game.player.dead || going ? null : fieldwork.prompt && !mount.aboard ? fieldwork.prompt : life.prompt ? life.prompt : homeFirst ? home.prompt : hobbyFirst ? hobby.prompt : mount.nearby ? 'Mount up' : focus ? focus.verb : nearDoor ? (doorOpen(nearDoor) ? nearDoor.label : nearDoor.lockedLabel ?? nearDoor.label) : hinge ? (isShut(hinge) ? 'Open' : 'Close') : game.happenings.invitation ? 'Join: ' + game.happenings.invitation : life.parties?.prompt ?? null;
     markT -= dt;
     if (markT <= 0) {
       markT = 0.25; const list: Marker[] = [];
@@ -730,13 +916,15 @@ async function boot(): Promise<void> {
         if (!npc && (!it.active || it.spent)) continue;
         const m = markerOf.get(it.id)!; m.mark = it.mark; m.name = it.label; list.push(m);
       }
-      list.push(...life.markers, ...hobby.markers, ...home.markers); hud.markers = list;
+      list.push(...life.markers, ...hobby.markers, ...home.markers, ...fieldwork.markers); hud.markers = list;
       const a = director.area; const key = a.name + a.zone;
       if (key !== placeKey) { placeKey = key; const z = ZONES[a.zone]; hud.setPlace(a.name || z.name, 'Levels ' + z.levels[0] + ' – ' + z.levels[1]); }
     }
     world.update(gfx.camera, dt);
     world.lamps.update(dt, gfx.camera.position, fx);
     hud.update(dt, feet, rig.yaw);
+    if (uiRoot.hasAttribute('data-watching') && (hud.unsafeToWatch || !canUse() ||
+        arsenal.current || input.uiMode || sim.encounter() || input.pressed('interact'))) stopWatching();
     fhud.update(fight.edgeWarnings(gfx.camera, innerWidth, innerHeight, feet));
     audio.setListener(gfx.camera.position, rig.forward, up);
     audio.update(dt);

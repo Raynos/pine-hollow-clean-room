@@ -255,6 +255,21 @@ export class Input {
   /** lane R: a conversation: the hunter stands still and no action runs, but the view still turns (look and
    *  pointer lock stay). Buttons and movement read neutral; UI_PASS buttons still work. */
   still = false;
+  // Spoken lines still allow free look. The first interactive response
+  // needs a visible cursor, including a late lock from a closing panel.
+  private replyOpen = false;
+  private heldBeforeReply = false;
+  set choosingReply(open: boolean) {
+    if (this.replyOpen === open) return;
+    this.replyOpen = open;
+    if (open) {
+      this.heldBeforeReply = this._locked;
+      this.exitPointerLock();
+    } else if (this.heldBeforeReply && !this._isTouch) {
+      this.heldBeforeReply = false;
+      this.requestPointerLock();
+    }
+  }
   get uiMode(): boolean { return this._uiMode; }
   set uiMode(v: boolean) {
     if (v === this._uiMode) return;
@@ -319,7 +334,7 @@ export class Input {
   setMoveZone(r: Rect | null): void { this.moveZone = r; }
 
   requestPointerLock(): void {
-    if (this._uiMode || this._locked || !('requestPointerLock' in this.canvas)) return;
+    if (this._uiMode || this.replyOpen || this._locked || !('requestPointerLock' in this.canvas)) return;
     try {
       const r: unknown = this.canvas.requestPointerLock();
       if (r instanceof Promise) r.catch(() => { /* needs a gesture / too soon after exit */ });
@@ -716,6 +731,11 @@ export class Input {
       const locked = document.pointerLockElement === this.canvas;
       if (locked === this._locked) return;
       this._locked = locked;
+      if (locked && (this.replyOpen || this._uiMode)) {
+        this.heldBeforeReply = this.replyOpen;
+        this.exitPointerLock();
+        return;
+      }
       if (!locked) {
         this.setSrc(IDX.fire, SRC_MOUSE, false);
         this.clearAim(); this.secButton = -1;

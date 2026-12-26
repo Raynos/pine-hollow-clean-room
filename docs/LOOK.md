@@ -67,7 +67,7 @@ composed first frame).
   at its first moment with the title hidden. Landscape: 1980x900,
   desktop tier. Portrait: 900x1200 with `tier=phone`. Saved as
   `public/ui/title-land.webp` and `title-port.webp` at quality 88
-  (130 KB and 87 KB). Both are wider than the screens they meet, so
+  (139 KB and 99 KB for V3). Both are wider than the screens they meet, so
   CSS `cover` fits them by height, as the camera's fixed vertical
   field of view does. Move the title camera in `src/main.ts` and
   both must be shot again.

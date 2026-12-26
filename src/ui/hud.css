@@ -11,6 +11,8 @@
 }
 #ui * { box-sizing: border-box; }
 #ui .hide { display: none !important; }
+/* Keep speech captions. Invisible controls must not intercept the look gesture. */
+#ui[data-watching] > :not(.ph-caption):not(.ph-sub) { visibility: hidden !important; pointer-events: none !important; }
 #ui .serif { font-family: var(--serif); letter-spacing: 0.04em; }
 #ui .caps { text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.78em; }
 
@@ -123,6 +125,8 @@
 .ph-prompt kbd { font-family: var(--sans); font-size: 11px; font-weight: 700; min-width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: #1a1a14; display: grid; place-items: center; text-shadow: none; }
 .ph-talk { position: absolute; left: 50%; bottom: calc(26px + var(--sb)); transform: translateX(-50%); width: min(92vw, 620px); padding: 12px 16px 14px; background: linear-gradient(rgba(16, 19, 16, 0.9), rgba(10, 12, 10, 0.94)); border: 1px solid var(--line); border-top: 2px solid var(--gold); pointer-events: auto; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
 .ph-talk h5 { margin: 0 0 4px; font-family: var(--serif); font-size: 15px; color: var(--gold); font-weight: 600; letter-spacing: 0.04em; }
+.ph-talk .ph-replay { position: absolute; top: 0; right: 0; padding: 9px 15px; min-height: 36px; color: var(--gold); background: transparent; border: 0; font: inherit; font-size: 12px; letter-spacing: .05em; cursor: pointer; }
+.ph-talk .ph-replay:hover, .ph-talk .ph-replay:focus-visible { color: #fff3d6; text-decoration: underline; }
 .ph-talk p { margin: 0; font-size: 14.5px; line-height: 1.42; min-height: 3.2em; text-shadow: none; }
 .ph-talk .more { position: absolute; right: 12px; bottom: 6px; font-size: 10px; color: var(--mute); letter-spacing: 0.12em; text-transform: uppercase; animation: ph-pulse 1.2s infinite; }
 @keyframes ph-pulse { 50% { opacity: 0.35; } }
@@ -260,6 +264,8 @@
 @keyframes ph-feed-out { to { opacity: 0; transform: translateY(6px); } }
 
 /* portrait: a larger minimap */
+#ui[data-layout="portrait"] .ph-feed { left: calc(10px + var(--sl)); max-width: calc(100vw - 175px - var(--sl) - var(--sr)); bottom: auto; top: calc(172px + var(--st)); }
+#ui[data-layout="portrait"] .ph-feed div { white-space: normal; overflow-wrap: anywhere; }
 #ui[data-layout="portrait"] .ph-mini { width: 158.4px; height: 158.4px; }
 #ui[data-layout="portrait"] .ph-zone { top: calc(174px + var(--st)); width: 180px; }
 #ui[data-layout="portrait"] .ph-menu { top: calc(208px + var(--st)); right: calc(22px + var(--sr)); }
@@ -268,10 +274,11 @@
 
 /* hide combat chrome while cinematic / in menus */
 #ui.cine > :not(.ph-talk):not(.ph-catch):not(.ph-banner):not(.ph-fade):not(.ph-panel) { opacity: 0; pointer-events: none; }
+#ui.cine:has(.ph-talk:not(.hide)) > .ph-banner { visibility: hidden; }
 #ui > * { transition: opacity 0.35s; }
 #ui.cine:has(.ph-talk:not(.hide)):not(:has(.ph-panel.on)) > .lf-chat:not(.empty) { opacity: 1; pointer-events: auto; }
 .ph-catch { position: absolute; inset: 0; pointer-events: auto; }
-.ph-sub { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(312px + var(--sb)); width: min(86vw, 560px); text-align: center; font-size: 13.5px; line-height: 1.35; padding: 6px 12px; background: linear-gradient(90deg, transparent, var(--ink) 18%, var(--ink) 82%, transparent); }
+.ph-sub { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(72px + var(--sb)); width: min(68vw, 420px); text-wrap: balance; text-align: center; font-size: 13.5px; line-height: 1.35; padding: 6px 12px; background: linear-gradient(90deg, transparent, var(--ink) 18%, var(--ink) 82%, transparent); }
 .ph-sub b { color: var(--gold); font-family: var(--serif); font-weight: 600; margin-right: 4px; }
 #ui[data-layout="landscape"] .ph-sub { bottom: calc(118px + var(--sb)); width: min(46vw, 520px); }
 #ui[data-layout="desktop"] .ph-sub { bottom: 170px; font-size: 16px; }

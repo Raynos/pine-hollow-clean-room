@@ -1,3 +1,4 @@
+import { counters } from '../game/ai/counters';
 // In-play HUD: vitals, crosshair, touch controls, name plates, damage numbers, minimap, quest
 // tracker, banners, loot feed, prompts and dialogue. One DOM tree, three layouts (see hud.css).
 import { conOf } from '../game/con';
@@ -10,6 +11,7 @@ import type { EnemySim } from '../game/ai/sim';
 
 import type { Creatures } from '../world/creatures';
 import { repliesFor } from '../game/data/replies';
+import { recording, speech } from '../audio/speech';
 import type { DialogueLine, Vec3, WeaponId } from '../game/types';
 import { bus } from '../game/events';
 import { ITEMS, NPCS, QUESTS, WEAPONS, ZONES, BOSSES } from '../game/data';
@@ -18,11 +20,13 @@ import { drawMinimap } from './mapview';
 import { NAV, navUpdate, realmOf, fogStep } from './atlas';
 import { Hints, aimedTell, hintText, type FireKind } from './hints';
 import { rewardCard } from './reward';
+import { handInReward } from '../game/quests';
+import { routeLine } from './expeditionui';
 import { nextLine } from './next';
 
 export type Layout = 'portrait' | 'landscape' | 'desktop';
 /** A labelled thing in the world: NPCs, interactables. `mark` is the quest glyph above the head. */
-export interface Marker { id: string; pos: Vec3; name: string; title?: string; kind: 'npc' | 'thing'; mark?: '!' | '?' | ''; range?: number }
+export interface Marker { id: string; pos: Vec3; name: string; title?: string; kind: 'npc' | 'thing'; mark?: '!' | '?' | ''; range?: number; aimable?: boolean }
 export interface HudDeps {
   root: HTMLElement; input: Input; game: Game; arsenal: Arsenal; sim: EnemySim; creatures: Creatures; camera: THREE.PerspectiveCamera;
   /** resolve a quest marker id (loc / npc / interact target / ride) to a world position */
@@ -52,6 +56,7 @@ export class Hud {
   markers: Marker[] = [];
   /** true while a blocking conversation is on screen */
   talking = false;
+  get unsafeToWatch(): boolean { return this.combatT > 0 || this.talking || this.d.game.player.dead; }
   /** extra dots for the minimap (set by the game: camps, vendors) */
   w = 0; h = 0;
 
@@ -65,6 +70,7 @@ export class Hud {
   private readonly boss: HTMLElement; private readonly bossName: HTMLElement; private readonly bossSub: HTMLElement; private readonly bossFill: HTMLElement; private readonly bossLag: HTMLElement;
   private readonly banner: HTMLElement; private readonly feed: HTMLElement; private readonly promptEl: HTMLElement; private readonly promptText: HTMLElement;
   private readonly more: HTMLElement;
+  private readonly replay: HTMLButtonElement;
   private readonly talk: HTMLElement; private readonly talkWho: HTMLElement; private readonly talkText: HTMLElement; private readonly sub: HTMLElement; private readonly catcher: HTMLElement;
   private readonly weap: HTMLElement; private readonly slots: HTMLElement[] = []; private readonly ammo: HTMLElement; private readonly reload: HTMLElement; private readonly reloadFill: HTMLElement;
   private readonly stick: HTMLElement; private readonly knob: HTMLElement; private readonly way: HTMLElement; private readonly wayText: HTMLElement;
@@ -150,6 +156,15 @@ export class Hud {
     this.catcher = el('div', 'ph-catch hide', '', r); this.catch(this.catcher);
     this.talk = el('div', 'ph-talk hide', '<h5></h5><p></p><div class="more"></div>', r); this.talkWho = this.talk.querySelector('h5')!; this.talkText = this.talk.querySelector('p')!; this.more = this.talk.querySelector('.more')!;
     this.tap(this.talk, () => this.advance());
+    this.replay = el('button', 'ph-replay', '', this.talk);
+    this.replay.type = 'button';
+    this.replay.onpointerdown = e => e.stopPropagation();
+    this.replay.onclick = () => {
+      if (this.replay.hidden || !this.talking) return;
+      if (this.lines[this.lineI].reply) this.lineI--;
+      this.replay.blur();
+      this.show();
+    };
     this.caption = el('div', 'ph-caption', '', r);
     this.hints = new Hints(r, (id) => hintText(id, d.input.promptTouch, d.input.toggles, this.fireKind()));
     addEventListener('keydown', (e) => {
@@ -159,6 +174,10 @@ export class Hud {
         e.preventDefault(); return;
       }
       if (e.repeat && this.talking) return;
+      if (this.talking && !this.replay.hidden && !d.input.uiMode && e.code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        this.replay.click(); e.preventDefault(); return;
+      }
+      if (this.talking && e.target instanceof HTMLButtonElement && this.talk.contains(e.target)) return;
       if (this.lines.length && (e.code === 'KeyE' || e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter')) { this.advance(); e.preventDefault(); }
       else if (e.code === 'KeyE' || e.code === 'KeyF') { if (this.prompt && !d.input.uiMode) { this.hints.done('interact'); this.onUse?.(); } }
     });
@@ -234,7 +253,7 @@ export class Hud {
     bus.on('toast', ({ text, kind }) => { if (kind === 'area' && text.length <= 30) this.announce(text, ''); else this.line(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : ''); });
     bus.on('levelUp', ({ level }) => this.announce(`Level ${level}`, 'Level up'));
     bus.on('questStarted', ({ quest }) => { const q = QUESTS[quest]; if (q) this.announce(q.name, q.kind === 'main' ? 'Main quest' : q.kind === 'hunt' ? 'Hunt accepted' : 'Quest accepted'); });
-    bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.bannerQ.unshift([q.name, 'Quest complete', rewardCard(q.reward)]); });   // ahead of the level-up its xp set off
+    bus.on('questDone', ({ quest }) => { const q = QUESTS[quest]; if (q) this.bannerQ.unshift([q.name, 'Quest complete', rewardCard(handInReward(q))]); });   // ahead of the level-up its xp set off
     bus.on('zoneEntered', ({ zone }) => { const z = ZONES[zone]; this.announce(z.name, `Levels ${z.levels[0]} – ${z.levels[1]}`); });
     bus.on('discover', ({ name }) => { if (this.playT > 3) this.line(`Discovered: ${name}`, 'good'); });   // lane R: the first frame has the place title
     bus.on('bossStart', () => { this.bannerQ.length = 0; });   // the boss bar is its own announcement
@@ -293,13 +312,17 @@ export class Hud {
 
   private show(): void {
     const l = this.lines[this.lineI]; this.lineT = 0; this.typed = 0;
+    const voiced = speech.play(l, this.lines[this.lineI + 1]);
     if (this.modal) {
       // lane R: the hunter stands still, but the view still turns (input.still, not uiMode): the player may look away
-      this.talking = true; this.d.input.still = true; this.root.classList.add('cine');
+      this.talking = true; this.d.input.still = true; this.d.input.choosingReply = !!l.reply; this.root.classList.add('cine');
       this.more.textContent = this.d.input.promptTouch ? 'Tap' : 'E';
+      this.replay.hidden = !speech.enabled || !recording(l.reply ? this.lines[this.lineI - 1] : l);
+      this.replay.textContent = this.d.input.promptTouch ? 'Replay' : 'Replay  ·  P';
       this.talk.classList.remove('hide'); this.catcher.classList.remove('hide'); this.sub.classList.add('hide');
       this.talkWho.textContent = l.who; this.talkText.textContent = '';
       if (l.reply) this.replyButtons(l.reply);
+      else if (voiced) { this.typed = l.text.length; this.talkText.textContent = l.text; }
     } else {
       this.sub.classList.remove('hide'); this.sub.innerHTML = ''; const b = el('b', '', '', this.sub); b.textContent = l.who; this.sub.append(' ' + l.text);
     }
@@ -322,7 +345,8 @@ export class Hud {
     if (!pair) return;
     this.d.game.quests.replies.set(reply.scene,index);
     this.d.game.touch();
-    this.lines.splice(this.lineI+1,0,{ who: NPCS[reply.npc].name, text: pair[1] });
+    const question = { who: 'You', text: pair[0] };
+    this.lines.splice(this.lineI+1,0,...(recording(question) ? [question] : []),{ who: NPCS[reply.npc].name, text: pair[1] });
     this.advance();
   }
   private advance(): void {
@@ -330,8 +354,9 @@ export class Hud {
     const l = this.lines[this.lineI];
     if (this.modal && this.typed < l.text.length) { this.typed = l.text.length; this.talkText.textContent = l.text; return; }
     if (++this.lineI >= this.lines.length) {
+      speech.stop();
       this.lines = []; this.talk.classList.add('hide'); this.catcher.classList.add('hide'); this.sub.classList.add('hide'); this.root.classList.remove('cine');
-      if (this.talking) { this.talking = false; this.d.input.still = false; }
+      if (this.talking) { this.talking = false; this.d.input.still = false; this.d.input.choosingReply = false; }
     } else this.show();
   }
 
@@ -427,6 +452,18 @@ export class Hud {
     const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
     if (this.frame % 6 === 1) this.readKeepOut();   // often enough to follow the horn panel opening and fading
     const em = this.layout === 'desktop' ? 4.1 : 3.4;   // px per letter of a plate's name, about
+    // The hanging target and its timing cue need a clear patch through a
+    // crowded sightline. Allow incoming threats to keep a health bar above it.
+    let aimX=Infinity, aimTop=0, aimBottom=0;
+    if (!this.talking) for (const m of this.markers) {
+      if (!m.aimable) continue;
+      const a=m.pos;
+      if (Math.hypot(a.x-cx,a.y-cy,a.z-cz) > (m.range ?? 26) ||
+          !this.project(a.x,a.y+0.9,a.z) || !this.d.los(cx,cy,cz,a.x,a.y,a.z)) continue;
+      aimX=_v.x; aimTop=_v.y-35;
+      aimBottom=this.project(a.x,a.y-0.55,a.z)?_v.y+6:aimTop+95;
+      break;
+    }
     let ep = 0;
     for (const e of sim.enemies) {
       if (e.state === 'dying' || e.state === 'dead') continue;
@@ -446,13 +483,19 @@ export class Hud {
       const name = e.elite ? e.elite.name : e.rare && e.def.rareName ? e.def.rareName : e.def.name;
       const sc = Math.max(0.72, Math.min(1.1, 14 / dist)), hw = Math.min(60, 8 + (name.length + 3) * em) * sc;
       // two foes on one spot: the later plate steps up a line, so the names never print over each other
-      const lh = (this.layout === 'desktop' ? 22 : 18) * sc;
+      const lh = (this.layout === 'desktop' ? 26 : 22) * sc;
+      if (Math.abs(aimX-_v.x)<hw+78 && _v.y>aimTop && _v.y-lh<aimBottom) {
+        if (!e.aggro && !e.elite && !hurt) continue;
+        _v.y=aimTop;
+      }
+      let clash = false;
       for (let n = 0; n < 3; n++) {
-        let clash = false;
-        for (let k = 0; k < ep; k += 3) if (Math.abs(this.epXY[k] - _v.x) < this.epXY[k + 2] + hw && Math.abs(this.epXY[k + 1] - _v.y) < lh) { clash = true; break; }
+        clash=false;
+        for (let k = 0; k < ep; k += 3) if (Math.abs(this.epXY[k] - _v.x) < this.epXY[k + 2] + hw && Math.abs(this.epXY[k + 1] - _v.y) < lh-0.5) { clash = true; break; }
         if (!clash) break;
         _v.y -= lh;
       }
+      if (clash && !e.elite) continue;
       if (this.covered(_v.x, _v.y, hw, (e.elite ? 48 : 36) * sc)) continue;
       if (ep < this.epXY.length) { this.epXY[ep++] = _v.x; this.epXY[ep++] = _v.y; this.epXY[ep++] = hw; }
       const pl = this.plate(pi++); this.plateN++;
@@ -476,7 +519,7 @@ export class Hud {
       if (!this.project(m.pos.x, m.pos.y + (m.kind === 'npc' ? 2.08 : 0.9), m.pos.z)) continue;
       if (_v.x < -60 || _v.x > this.w + 60 || _v.y < -20 || _v.y > this.h + 20) continue;
       // names only for those in plain sight, and never two on top of each other
-      let named = dist < 26 && (dist < 6 || this.d.los(cx, cy, cz, m.pos.x, m.pos.y + 1.6, m.pos.z));
+      let named = dist < 26 && (dist < 6 || this.d.los(cx, cy, cz, m.pos.x, m.pos.y + (m.aimable ? 0 : 1.6), m.pos.z));
       const sc = Math.max(0.75, Math.min(1.1, 12 / dist));
       const hw = named ? Math.min(75, 8 + Math.max(m.name.length * em, (m.title?.length ?? 0) * 3.3)) : 12;
       if (this.covered(_v.x, _v.y, hw * sc, ((m.mark ? 22 : 0) + (named ? 30 : 0)) * sc)) continue;
@@ -496,6 +539,11 @@ export class Hud {
       this.bossSub.textContent = boss ? boss.boss?.title ?? 'Legend of the forest' : '';
     }
     if (boss) {
+      const knot=sim.knots.get(boss), rule=boss.boss && counters[boss.boss.id];
+      const prop=sim.counters.get(boss);
+      const hint=knot ? (knot.side===-1?'Free the stag · Shoot the bright knot':'One bond left · The other antler') :
+        rule && prop && sim.time>=prop.next ? rule.hint : boss.boss?.title ?? 'Legend of the forest';
+      if(this.bossSub.textContent!==hint) this.bossSub.textContent=hint;
       const con = conOf(boss.level,p.level);
       if (this.set('bossCon',con)) this.boss.className = 'ph-boss con-' + con;
     }
@@ -522,8 +570,10 @@ export class Hud {
     // ---- dialogue
     if (this.lines.length) {
       const l = this.lines[this.lineI]; this.lineT += dt;
-      if (this.modal) { if (this.typed < l.text.length) { this.typed = Math.min(l.text.length, this.typed + dt * 70); this.talkText.textContent = l.text.slice(0, Math.floor(this.typed)); } }
-      else if (this.lineT > 2.2 + l.text.length * 0.055) this.advance();
+      if (this.modal && !speech.enabled && !this.replay.hidden) this.replay.hidden = true;
+      if (speech.finished) this.advance();
+      else if (this.modal) { if (this.typed < l.text.length) { this.typed = Math.min(l.text.length, this.typed + dt * 70); this.talkText.textContent = l.text.slice(0, Math.floor(this.typed)); } }
+      else if (!speech.busy && this.lineT > 2.2 + l.text.length * 0.055) this.advance();
     }
 
     // ---- prompt
@@ -533,9 +583,13 @@ export class Hud {
     if (this.set('pglyph', Number(input.promptTouch))) { this.more.textContent = input.promptTouch ? 'Tap' : 'E'; this.hints.refresh(); const kb = this.promptEl.querySelector('kbd')!; kb.innerHTML = input.promptTouch ? icon('use') : 'E'; kb.classList.toggle('touch', input.promptTouch); }
 
     // ---- toasts: one slot, a queue behind it
-    this.toastT -= dt;
+    // The spoken line owns the bottom band. Preserve the discovery
+    // message and its full reading time until speech has stopped.
+    const reading = this.lines.length > 0;
+    this.feed.classList.toggle('hide', reading);
+    if (!reading) this.toastT -= dt;
     if (this.toastT <= 0 && this.toastCur) { this.toastCur = null; this.feed.firstElementChild?.classList.add('out'); const old = this.feed.firstElementChild; setTimeout(() => old?.remove(), 260); this.toastT = 0.12; }
-    if (this.toastT <= 0 && !this.toastCur && this.toasts.length) {
+    if (!reading && this.toastT <= 0 && !this.toastCur && this.toasts.length) {
       const t = this.toastCur = this.toasts.shift()!;
       const e = el('div', t.cls, '', this.feed); e.textContent = t.n > 1 ? `${t.text}  ×${t.n}` : t.text;
       while (this.feed.childElementCount > 2) this.feed.firstElementChild!.remove();
@@ -559,7 +613,7 @@ export class Hud {
     if (this.playT > 150) H.want('map');
     // lane R: one hint at a time, and never with a prompt, a line of talk or in a fight
     // (nor over a reward card, which would cover it on a phone)
-    H.update(dt, this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, !!pk || this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')),
+    H.update(dt, !!pk || this.talking || p.dead || !!this.d.input.uiMode || this.lineI < this.lines.length, this.hurtT > 0 || (this.bannerT > 0 && this.banner.classList.contains('reward')),
       (!H.has('dodge') || H.showing === 'dodge') && aimedTell(sim,pos,this.d.los));
 
     // ---- slow updates: quest tracker, zone, tonic, waypoint target
@@ -570,13 +624,18 @@ export class Hud {
       const tracked = game.quests.tracked;
       const qid = tracked && showQuest(tracked) ? tracked : game.quests.active().find(showQuest);
       let html = ''; this.hasMarker = false;
-      if (qid && QUESTS[qid]) {
+      const e = game.expeditions, r = e.run;
+      if (r) {
+        html = `<h4><small>${e.trail!.name} · ${r.step + 1}/${e.trail!.stops.length}${r.clean ? ' ★' : ''}</small>${e.posting!.title}</h4><p>${routeLine(game)}</p>`;
+        const mp = e.nearSite ?? this.d.resolve(e.marker!);
+        if (mp) { Object.assign(this.markerPos, mp); this.hasMarker = true; }
+      } else if (qid && QUESTS[qid]) {
         const q = QUESTS[qid]; const objs = game.quests.objectiveText(qid);
         html = `<h4><small>${q.kind === 'main' ? 'Main quest' : q.kind === 'hunt' ? 'Hunt' : 'Quest'}</small>${q.name}</h4>` + objs.map((o) => `<p class="${o.done ? 'done' : ''}">${o.text}${o.need > 1 ? ` <b>${Math.min(o.have, o.need)}/${o.need}</b>` : ''}</p>`).join('');
         const mid = game.quests.currentMarker(qid); const mp = mid ? this.d.resolve(mid) : undefined;
         if (mp) { this.markerPos.x = mp.x; this.markerPos.y = mp.y; this.markerPos.z = mp.z; this.hasMarker = true; }
       }
-      const nx = nextLine(game.quests, qid ?? null, p.level);
+      const nx = r ? '' : nextLine(game.quests, qid ?? null, p.level);
       if (nx) html += `<p class="next">${nx}</p>`;
       navUpdate(pos, this.hasMarker ? this.markerPos : null, performance.now());
       fogStep(pos, realmOf(pos));
@@ -592,7 +651,7 @@ export class Hud {
     }
     // waypoint
     let showWay = false;
-    if (this.hasMarker && !this.talking) {
+    if (this.hasMarker && !this.talking && !game.expeditions.watching) {
       // the diamond points along the route (a road node ahead, round water), the distance is what is left to walk
       const m = NAV.next ?? this.markerPos; const dist = NAV.next && NAV.route ? Math.max(NAV.left, Math.hypot(this.markerPos.x - pos.x, this.markerPos.z - pos.z)) : Math.hypot(m.x - pos.x, m.y - pos.y, m.z - pos.z);
       if (dist > 9) {

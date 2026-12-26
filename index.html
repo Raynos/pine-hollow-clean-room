@@ -17,32 +17,67 @@
       #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
       #ui:not([data-drawn]) { visibility: hidden; }
       #ui { position: absolute; inset: 0; pointer-events: none; }
-      /* Title: a frame of the game itself, shot from the title camera (public/ui/title-*.webp), painted before any
-         script runs; the live world fades in behind it from the same camera. Both frames are wider than any screen
-         they meet, so "cover" fits them by height, which is how the camera's fixed vertical field of view frames it. */
-      #title { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #efe6d2; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; text-align: center; transition: opacity 0.9s ease; }
-      #title .bg { position: absolute; inset: 0; transition: opacity 1.8s ease; background: #10171a url(ui/title-land.webp) center / cover no-repeat; }
-      @media (orientation: portrait) { #title .bg { background-image: url(ui/title-port.webp); } }
-      #title .shade { position: absolute; inset: 0; background: radial-gradient(70% 40% at 50% 41%, rgba(5, 8, 6, 0.46), rgba(5, 8, 6, 0.04) 74%), linear-gradient(rgba(5, 8, 6, 0.34), transparent 24%, transparent 60%, rgba(5, 8, 6, 0.84)); }
-      #title .mid { position: relative; padding: 0 24px; transform: translateY(-7vh); }
-      #title small { display: block; letter-spacing: 0.5em; text-indent: 0.5em; font-size: 11px; color: #c9a55a; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; text-transform: uppercase; color: #dcb96a; text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85); }
-      #title h1 { margin: 14px 0 12px; font-weight: 500; font-size: clamp(40px, 12.5vw, 96px); letter-spacing: 0.1em; text-indent: 0.1em; line-height: 1; color: #f4e9cf; text-shadow: 0 2px 30px rgba(0, 0, 0, 0.75), 0 0 60px rgba(255, 200, 120, 0.16); }
-      #title .rule { width: min(62vw, 420px); height: 1px; margin: 0 auto; background: linear-gradient(90deg, transparent, #c9a55a, transparent); position: relative; }
-      #title .rule::after { content: ""; position: absolute; left: 50%; top: -3px; width: 7px; height: 7px; background: #c9a55a; transform: translateX(-50%) rotate(45deg); }
-      #title p { margin: 16px 0 0; font-size: 14px; letter-spacing: 0.08em; color: #cfc6b2; font-style: italic; }
-      #title .foot { position: absolute; left: 0; right: 0; bottom: calc(8vh + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 12px; }
-      /* the bar is as full as the world is built: main.ts and world.build() call __stage() as each stage ends */
-      #title .bar { width: min(56vw, 320px); height: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; border-radius: 2px; }
-      #title .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #8f7438, #e2c079); transform-origin: left; transform: scaleX(var(--p, 0.03)); transition: transform 0.35s ease-out; }
-      #title .tip { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 11px; letter-spacing: 0.22em; text-indent: 0.22em; text-transform: uppercase; color: #b9b09a; }
-      #title .hint { min-height: 2.6em; max-width: min(84vw, 520px); margin-top: 6px; font-size: 14px; line-height: 1.3; font-style: italic; color: #d8cfba; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); transition: opacity 0.3s ease; }
-      #title .hint.out { opacity: 0; }
-      #title button { display: none; min-width: min(70vw, 300px); padding: 15px 22px; background: linear-gradient(rgba(24, 28, 22, 0.82), rgba(12, 15, 12, 0.9)); border: 1px solid rgba(201, 165, 90, 0.55); color: #f1e6cc; font-family: inherit; font-size: 17px; letter-spacing: 0.14em; text-indent: 0.14em; text-transform: uppercase; cursor: pointer; pointer-events: auto; touch-action: manipulation; }
-      #title button.main { border-color: #c9a55a; box-shadow: 0 0 0 1px rgba(201, 165, 90, 0.25), 0 8px 30px rgba(0, 0, 0, 0.5); }
-      #title button:active { background: rgba(201, 165, 90, 0.22); }
-      #title.ready .bg { opacity: 0; } #title.ready .bar, #title.ready .tip, #title.ready .hint { display: none; } #title.ready button.show { display: block; animation: ph-rise 0.7s ease both; }
-      #title.gone { opacity: 0; pointer-events: none; }
-      @media (max-height: 520px) { #title .mid { transform: translateY(-17vh); } #title h1 { font-size: clamp(34px, 15vh, 64px); margin: 8px 0 8px; } #title p { margin-top: 9px; font-size: 12px; } #title .foot { flex-direction: row; flex-wrap: wrap; justify-content: center; bottom: calc(6vh + env(safe-area-inset-bottom)); gap: 8px 12px; } #title .bar { flex: 0 0 min(56vw, 320px); } #title .tip, #title .hint { flex-basis: 100%; } #title .hint { min-height: 1.3em; margin-top: 0; font-size: 12px; } #title button { min-width: 210px; padding: 12px 18px; font-size: 14px; } }
+      /* Keep the loading plate and the live camera in register. */
+      #title {
+        position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; justify-content: center;
+        --side: max(6.4vw, calc(26px + env(safe-area-inset-left))); --w: min(43vw, 605px);
+        gap: clamp(24px, 6vh, 76px); transition: opacity .8s ease;
+        color: #f7f0d9; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+      }
+      #title .bg { position: absolute; inset: 0; transition: opacity 1.8s ease; background: #10171a url(/ui/title-land.webp) center / cover no-repeat; }
+      #title .shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4,15,14,.91), rgba(4,16,14,.6) 29%, transparent 68%), linear-gradient(0deg, #091310b8, transparent 37%, transparent 86%, #06130e50); }
+      #title .mid, #title .foot { position: relative; margin-left: var(--side); width: var(--w); text-align: center; }
+      #title .insignia { display: block; margin: 0 auto clamp(10px,2vh,24px); width: clamp(85px,14.5vh,182px); color: #ebca83; filter: drop-shadow(0 3px 8px #0b0f0d90); }
+      #title small, #title .tip { display: block; font: 500 clamp(10px,.82vw,14px) system-ui,sans-serif; line-height: 1.3; letter-spacing: .33em; text-indent: .33em; text-transform: uppercase; color: #f4d59a; text-shadow: 0 2px 5px #111b18; }
+      #title h1 { margin: 16px 0 11px; font-weight: 500; font-size: min(5.75vw,81px); text-transform: uppercase; letter-spacing: .045em; text-indent: .045em; line-height: 1.05; white-space: nowrap; text-shadow: 0 2px 26px #0d130fde; }
+      #title .rule { width: 96%; margin: 0 auto; background: linear-gradient(90deg,transparent,#cea95c 23%,#f5d195 45%,transparent 49%,transparent 51%,#f5d195 55%,#cea95c 77%,transparent); height: 1px; }
+      #title .rule::before { content: ""; display:block; margin:auto; position:relative; top:-3px; width:7px; height:7px; background:#ebca83; transform:rotate(45deg); }
+      #title p { margin: 16px 0 0; font-size: clamp(15px,1.34vw,21px); letter-spacing: .025em; color: #f8edd3; font-style: italic; text-shadow: 0 2px 5px #06100d; text-wrap:balance; }
+      #title .foot { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 122px; }
+      #title .bar { width: 70%; height: 2px; background: #c9b4864a; overflow: hidden; }
+      #title .bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #9d8351, #f4d797); transform-origin: left; transform: scaleX(var(--p, .03)); transition: transform .35s ease-out; }
+      #title .tip { font-size: 10px; margin-top: 10px; }
+      #title .hint { max-width: 88%; margin-top: 5px; font-size: 15px; line-height: 1.3; font-style: italic; color: #ede4d5; text-wrap: balance; text-shadow: 0 1px 8px #050908; transition: opacity .3s ease; }
+      #title .hint.out, #title.ready .bg { opacity: 0; }
+      #title button {
+        display: none; position:relative; padding: 14px 9px; width: min(330px,96%); min-height: 49px;
+        background: linear-gradient(90deg, transparent,#091710a0 20%,#091710a0 80%,transparent); border: 0;
+        color: #f5ebd1; font-weight: 500; line-height: 1.24; font-family: inherit; font-size: 15px; letter-spacing: .16em; text-indent: .16em;
+        text-transform: uppercase; text-shadow: 0 1px 4px #0b140f; cursor: pointer; pointer-events: auto; touch-action: manipulation;
+      }
+      #title button.main, #title [data-go="cancel"], #title button:hover, #title button:focus-visible {
+        background: linear-gradient(90deg, transparent,#4a4124a8 26%,#544729b0 73%,transparent); color: #ffe7ae;
+      }
+      #title button:is(.main,[data-go="cancel"],:hover,:focus-visible)::before,
+      #title button:is(.main,[data-go="cancel"],:hover,:focus-visible)::after {
+        content:""; position:absolute; height:1px; left:0; right:0; top:0; background:linear-gradient(90deg,transparent,#cfb076 24%,#f8deb0 55%,#cfb076 76%,transparent);
+      }
+      #title button:is(.main,[data-go="cancel"],:hover,:focus-visible)::after { top:auto; bottom:0; }
+      #title button:focus-visible { outline: 1px solid #f1d896; outline-offset: 2px; }
+      #title button:active { background-color: #b6935360; }
+      #title [data-go="overwrite"] { color:#ffc0a1; font-size:13px; }
+      #title.ready :is(.bar,.tip,.hint) { display: none; }
+      #title.ready button.show { display: block; animation: ph-rise .6s ease both; }
+      #title.gone, #title.gone button { opacity: 0; pointer-events: none; }
+      @media (orientation:portrait) {
+        #title { --side: 5vw; --w: 90vw; justify-content: space-between; gap: 14px; padding-top: calc(8vh + env(safe-area-inset-top)); padding-bottom: calc(7vh + env(safe-area-inset-bottom)); }
+        #title .bg { background-image: url(/ui/title-port.webp); }
+        #title .shade { background:linear-gradient(0deg,#04110ff7, #051512b0 20%, transparent 48%,#07191899 68%,#061411bc); }
+        #title .insignia { width:min(25vw,13vh,156px); }
+        #title h1 { font-size: min(11.7vw,88px); }
+        #title .foot { min-height:0; }
+      }
+      @media (max-height: 610px) {
+        #title { gap: 3.6vh; }
+        #title .insignia { width:14vh; margin-bottom:6px; }
+        #title h1 { margin:8px 0; font-size:min(5.54vw,10.7vh); }
+        #title p, #title .hint { margin-top:8px; font-size:13px; }
+        #title .foot { gap:2px; min-height:0; }
+        #title button { padding:9px 6px; min-height:43px; font-size:13px; }
+        #title .tip { margin-top:5px; }
+      }
+      @media (max-height: 360px) { #title .insignia { display:none; } }
+      @media (prefers-reduced-motion:reduce) { #title.ready button.show { animation:none; } }
       @keyframes ph-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
     </style>
   </head>
@@ -52,10 +87,23 @@
     <div id="title">
       <div class="bg"></div><div class="shade"></div>
       <div class="mid">
+        <svg class="insignia" viewBox="0 0 148 112" fill="none" stroke="currentColor" aria-hidden="true">
+          <g stroke-width="1.1">
+            <path d="M56 12A46 46 0 1 0 92 12M47 24A40 40 0 1 0 101 24"/>
+            <path d="M41 41Q33 62 49 79M107 41Q115 62 99 79M56 86Q74 97 92 86" opacity=".64"/>
+            <path d="M21 53H4m123 0h17M74 91v20M32 23l8 7m76-7-8 7M30 83l8-6m80 6-8-6"/>
+            <path d="M15 49l4 4-4 4-4-4zM133 49l4 4-4 4-4-4zM71 104l3-4 3 4-3 4z"/>
+          </g>
+          <g stroke="none" fill="currentColor">
+            <path d="M74 0l3 7-3 7-3-7zM74 13q-4 12-14 19l9-2q-4 9-18 17l14-3q-4 8-21 17l19-4q-6 8-19 14 21-4 28-10l-1 15-12 6 15-3 15 3-12-6-1-15q7 6 28 10-13-6-19-14l19 4Q87 52 83 44l14 3Q83 39 79 30l9 2Q78 25 74 13"/>
+            <path d="M56 26l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM97 31l1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
+          </g>
+          <path stroke="#2b3525" d="M74 26v36m-9-26 9-5 9 5M58 51l16-9 16 9M56 63l18-10 18 10"/>
+        </svg>
         <small>A forest of three realms</small>
         <h1>Pine Hollow</h1>
         <div class="rule"></div>
-        <p>Something is hollowing out the old wood.</p>
+        <p>The wolves no longer fear fire.</p>
       </div>
       <div class="foot">
         <div class="bar"><i></i></div><div class="tip">Waking the forest</div><div class="hint"></div>

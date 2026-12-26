@@ -24,7 +24,7 @@ export interface EndingStats { level: number; quests: number; legends: number }
 export function showEnding(stats: EndingStats): Promise<void> {
   if (!document.getElementById('ph-end-css')) { const s = document.createElement('style'); s.id = 'ph-end-css'; s.textContent = CSS; document.head.appendChild(s); }
   const el = document.createElement('div'); el.className = 'ph-end';
-  el.innerHTML = `<small>The Hollow King is fallen</small><h1>The Heartpine Wakes</h1><i></i>
+  el.innerHTML = `<small>The warden walks the crown again</small><h1>The Heartpine Wakes</h1><i></i>
     <p>Sap runs gold again from root to crown. The forges of Brakkenhold stay lit, and over Silverbough the gloomwings come home to roost.</p>
     <p>The forest remembers its warden.</p>
     <div class="st">Level ${stats.level} &nbsp;·&nbsp; ${stats.quests} tales finished<br>${stats.legends} legends still roam</div>

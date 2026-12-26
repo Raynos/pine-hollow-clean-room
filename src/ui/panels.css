@@ -403,6 +403,8 @@
 .pp-note .tg b { color: #f1e4c2; font-family: var(--serif); font-weight: 600; }
 .pp-note .tg em { color: var(--gold); font-style: normal; font-variant-numeric: tabular-nums; }
 .pp-note .times { display: block; margin-top: 8px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--mute); }
+.pp-board .pp-h small, .pp-qd .pp-h small { white-space: normal; line-height: 1.5; }
+.pp-note .pp-trails { display: grid; gap: 6px; }
 .pp-note footer { margin-top: 14px; }
 .pp-note footer .pp-btn { width: 100%; }
 .pp-state { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 6px 10px; text-align: center; border: 1px dashed rgba(227, 194, 122, 0.25); font-size: 10.5px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--mute); }
@@ -472,3 +474,35 @@
 .pp-keys dt { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 .pp-keys dd { margin: 0; color: var(--ptext); }
 .pp-keys kbd { font-family: var(--sans); font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(227, 194, 122, 0.45); border-bottom-width: 2px; background: rgba(40, 36, 26, 0.9); color: #f3d999; white-space: nowrap; }
+
+/* Field sketches. A sewn edge, cream rag paper and the ranger’s two inks. */
+.pp-sketch-row { background: linear-gradient(96deg, #b9a57716, transparent); border: 1px solid var(--phair); border-left: 2px solid var(--gold-dim); }
+.pp-sketch-row b { color: #f3d999; font-size: 16px; font-style: italic; }
+.pp-sketch-row small { letter-spacing: .07em; }
+.pp-leaves { display: flex; align-items: stretch; border: 1px solid var(--phair); margin-bottom: 6px; color: var(--gold); }
+.pp-leaves button { text-align: center; min-width: 46px; min-height: 44px; font: 26px var(--serif); }
+.pp-leaves button:nth-child(2) { flex: 1; font: 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; border-inline: 1px solid var(--phair); }
+.pp-leaves button:disabled { opacity: .23; cursor: default; }
+.pp-leaves button:enabled:hover, .pp-sketch-row:hover { background-color: #f7d89c15; }
+.pp-plates {
+  position: relative; margin: 0 3px 5px; padding: 22px 6% 26px 9%; font: 17px/1.45 var(--serif); color: #312d23;
+  box-shadow: 0 2px #816847, 2px 3px #d1bd94, inset 4px 0 25px #744e1f32;
+  background: linear-gradient(94deg, #8c5c2c52, transparent 7%), radial-gradient(ellipse at 72% 28%, #fff6da, transparent 68%),
+    repeating-linear-gradient(83deg,#87683b06 0 1px, transparent 1px 4px), #e8d7ae;
+}
+.pp-plates::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5%; border-right: 1px solid #88613f40;
+  background: radial-gradient(ellipse 3px 3px at center, #483826 45%, #a27d52 70%, transparent 95%) center/100% 46px; }
+.pp-plates header { display: flex; justify-content: space-between; gap: 6px; color: #75502f; border-bottom: 1px solid #79553673; padding-bottom: 8px; }
+.pp-plates small { font: 600 10px/1.4 var(--sans); text-transform: uppercase; letter-spacing: .16em; }
+.pp-plates h2 { font-size: 1.65em; font-weight: 500; line-height: 1.15; margin: 12px 0; color: #173d34; }
+.pp-plates .pp-drawing { display: block; margin: 10px auto; width: 100%; max-height: 26vh; color: #302c22; }
+.pp-plates p + p { color: #1c483b; font-style: italic; padding-top: .55em; margin-top: .55em; border-top: 1px solid #385d4840; }
+.pp-plates button { display: flex; align-items: center; width: 100%; gap: 14px; min-height: 46px; border-top: 1px solid #79553650; }
+.pp-plates button small { color: #814820; }
+.pp-plates button:hover { color: #843c20; }
+.pp-plates button:focus-visible { outline-color: #843c20; }
+.ph-panel[data-l="desktop"] .pp-plates { font-size: 19px; }
+.ph-panel[data-l="landscape"] .pp-plates { font-size: 15px; padding-block: 12px; }
+.ph-panel[data-l="landscape"] .pp-plates h2 { margin: 5px 0; font-size: 22px; }
+.ph-panel[data-l="landscape"] .pp-drawing { float: left; width: 46%; margin: 0 8px 0 0; }
+.ph-panel[data-l="landscape"] .pp-plates p + p { clear: both; }
