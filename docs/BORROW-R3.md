@@ -1,9 +1,9 @@
 # Round 3: Pine Hollow
 
 Scored 6.94 (evidence: `docs/REVIEW-R3.md`). Aim: 7 everywhere. Weakest:
-animation 6.50, UI 6.50, polish 6.67. Keep both Stillwater visits, the
-King's release, realms' light, boss counters. South Track has no
-triangles to spare.
+animation 6.50, UI 6.50, polish 6.67. Keep both Stillwater visits,
+King's release, realms' light, boss counters. South Track: no spare
+triangles.
 
 ## Fix first (confirm each is still broken)
 
@@ -25,23 +25,24 @@ triangles to spare.
 
 1. **Eight people worth a close-up.** Ilenne, Maren, Nell, Aldo, Pip,
    Bess, Dorrik, Thaenor: own build, face, hands, acted talk. Three
-   visible plaza jobs. Done: seven of eight named from outlines; no pose
-   held past 4 s.
+   plaza jobs. Done: seven of eight named from outlines; no pose past
+   4 s.
 2. **Quiet in the hand, full at the desk.** Phone: one news line, seven
-   fight buttons. Desktop: eight-key belt, target, effects, helpers,
-   talk. Done: pictures every 2 s for 15 minutes, middle clear in 95 %.
+   fight buttons, fire 90 px, others 56; dodge lights on cue. Desktop:
+   eight-key belt, target, effects, helpers, talk. Done: 15 minutes
+   pictured, middle 95 % clear.
 3. **Bodies that carry the hit.** Hunter: braced stops, bent knees,
-   hands on the zipline. Beasts: flinch, stumble, fall, lie 2 s; body
-   warns before the mark. Done: numbers off, nine of ten hits read
-   correctly.
+   hands on zipline. Beasts: flinch, stumble, fall, lie 2 s; body warns
+   before mark. Done: numbers off, nine of ten hits read.
 4. **Follow the lamps, trust the ground.** Guide line follows walkable
-   ground; honest banks; lens stays outside solids. Finish dock, mill,
-   porch, lodge bank, gate hall, cart ride, Aerie, plaza. Done: a
-   line-following bot makes every quest trip, no stop over 3 s.
+   ground; quest line names lift, ladder, jump; steady distance. Honest
+   banks; lens outside solids. Finish dock, mill, porch, lodge bank,
+   gate hall, cart ride, Aerie, plaza. Done: line-following bot makes
+   every quest trip, stops under 3 s.
 5. **Every beast asks its own question.** Boars stick in trunks; hounds
-   bolt without their trapper; crawlers drop when cut; sentinels open
-   wings; stalkers move unseen. Carter's road becomes an escort, the
-   moonwell a chase. Done: the answer wins 30 % faster.
+   bolt without trapper; crawlers drop when cut; sentinels open wings;
+   stalkers move unseen. Seams whiten when answers open. Carter's road:
+   escort. Moonwell: chase. Done: answers win 30 % faster.
 
 ## Not this round
 
@@ -49,5 +50,5 @@ Day and night, late silver, repeated reports.
 
 ## Projected
 
-Graphics 7.50, world 7.75, MMO 7.33, animation 7.13, UI 7.10, polish
-7.00. Overall 7.30.
+Graphics 7.50, world 7.75, MMO 7.33, animation 7.13, UI 7.20, polish
+7.00. Overall 7.32.
